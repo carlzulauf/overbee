@@ -1,5 +1,23 @@
-<%= turbo_frame_tag "hosts", target: "_top", data: { controller: "poll", poll_url_value: root_path } do %>
-  <%= render "host_list", hosts: @hosts %>
+<div class="mb-4 flex items-center justify-end gap-3 border-b border-zinc-800 pb-3"
+     data-controller="refresh-all" data-refresh-all-poll-outlet="[data-controller~='poll']" data-action="poll:changed@window->refresh-all#sync">
+  <span class="mr-auto text-sm text-zinc-400">All machines</span>
+  <%= render "refresh_settings", controller: "refresh-all", name: "all machines" %>
+</div>
+
+<%# The controls sit outside the frame, so that loading it never touches them %>
+<% Host.all.each do |host| %>
+  <div class="group relative" data-controller="poll" data-action="turbo:before-morph-attribute->poll#keepDisclosure">
+    <div class="absolute top-0 right-0 z-10 flex items-center gap-3">
+      <button type="button" data-action="poll#refresh" aria-label="Refresh <%= host.name %>" title="Refresh"
+              class="cursor-pointer rounded px-1 text-zinc-400 hover:text-amber-400">
+        <span class="inline-block group-has-[[busy]]:animate-spin">↻</span>
+      </button>
+      <%= render "refresh_settings", controller: "poll", name: host.name %>
+    </div>
+    <%= turbo_frame_tag "host_#{host.name}", src: host_path(host), refresh: "morph", target: "_top", data: { poll_target: "frame" } do %>
+      <%= render "host_skeleton", host: host %>
+    <% end %>
+  </div>
 <% end %>
 
 <section class="mt-8 rounded-lg border border-zinc-800 p-4">

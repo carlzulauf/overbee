@@ -1,0 +1,4 @@
+<%# Without a src, which Turbo rejects on a frame that loaded from that same URL %>
+<%= turbo_frame_tag "host_#{status.host.name}" do %>
+  <%= render "host", status: status %>
+<% end %>

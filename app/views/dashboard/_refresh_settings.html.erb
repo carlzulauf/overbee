@@ -1,0 +1,15 @@
+<%# The targets and actions of the RefreshSettings controller named by `controller` %>
+<% seconds_action = "input->#{controller}#mirror change->#{controller}#changed" %>
+<label class="flex cursor-pointer items-center gap-1.5 text-xs text-zinc-400">
+  <input type="checkbox" class="peer sr-only" aria-label="Auto-refresh <%= name %>"
+         data-<%= controller %>-target="toggle" data-action="change-><%= controller %>#changed">
+  <span class="relative h-4 w-7 rounded-full bg-zinc-700 transition-colors peer-checked:bg-amber-500 peer-indeterminate:bg-amber-500/50 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-amber-500 after:absolute after:top-0.5 after:left-0.5 after:size-3 after:rounded-full after:bg-zinc-100 after:transition-transform peer-checked:after:translate-x-3"></span>
+  Auto
+</label>
+<%= range_field_tag nil, 20, min: 5, max: 300, step: 1, id: nil, aria: { label: "Seconds between refreshes of #{name}" },
+      data: { "#{controller}-target": "range", action: seconds_action }, class: "hidden w-24 accent-amber-500 sm:block" %>
+<span class="flex items-center gap-1 text-xs text-zinc-500">
+  <%= number_field_tag nil, 20, min: 5, max: 300, step: 1, id: nil, aria: { label: "Seconds between refreshes of #{name}" },
+        data: { "#{controller}-target": "number", action: seconds_action }, class: "w-14 rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 text-right text-zinc-200" %>
+  s
+</span>

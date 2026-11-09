@@ -4,9 +4,12 @@ class DashboardController < ApplicationController
   end
 
   def show
-    # in parallel, so a slow machine costs one timeout rather than one each
-    @hosts = Host.all.map { |host| Thread.new { status_for(host) } }.map(&:value)
-    render partial: "hosts", locals: { hosts: @hosts } if turbo_frame_request?
+  end
+
+  # One host's turbo frame, so a slow machine only delays its own section
+  def host
+    host = Host.find(params[:host_name]) or return head(:not_found)
+    render partial: "host_frame", locals: { status: status_for(host) }
   end
 
   private

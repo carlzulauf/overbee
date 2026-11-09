@@ -18,6 +18,7 @@ Rails.application.routes.draw do
 
   # tmux session names can hold anything but : and .
   scope "hosts/:host_name", constraints: { host_name: /[^\/]+/, name: /[^\/]+/ }, format: false do
+    get "/" => "dashboard#host", as: :host
     get "sessions/:name" => "terminals#show", as: :host_session
     delete "sessions/:name" => "terminals#destroy"
     get "sessions/:name/socket" => "terminals#socket", as: :host_session_socket

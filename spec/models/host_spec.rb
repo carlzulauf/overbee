@@ -22,4 +22,24 @@ RSpec.describe Host do
   it "attaches locally with argv" do
     expect(Host.new(name: "local").attach_command("a")).to eq(%w(tmux -u attach -t =a))
   end
+
+  describe "#projects" do
+    it "never hands a concurrent request an unfinished cache" do
+      host = Host.new(name: "local")
+      reading, finish = Queue.new, Queue.new
+      allow(host).to receive(:run) do
+        reading << true
+        finish.pop
+        Host::Result.new("[]", true)
+      end
+
+      first = Thread.new { host.projects }
+      reading.pop
+      second = Thread.new { host.projects }
+      reading.pop(timeout: 1)
+      2.times { finish << true }
+
+      expect([first.value, second.value]).to eq([[], []])
+    end
+  end
 end

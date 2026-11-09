@@ -68,8 +68,11 @@ class Host
   # often, so it's asked at most once a minute.
   def projects
     return @projects if @projects_at&.after?(PROJECTS_TTL.ago)
-    @projects_at = Time.current
+    # Hosts are shared between requests, so the time is only set once there's
+    # something for another request to find
     @projects = read_projects
+    @projects_at = Time.current
+    @projects
   end
 
   def project(name)

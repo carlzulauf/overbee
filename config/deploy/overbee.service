@@ -1,0 +1,22 @@
+# Installed by bin/deploy into ~/.config/systemd/user. A user service rather than
+# a system one, so `bin/deploy` needs no sudo; lingering keeps it up across logins.
+[Unit]
+Description=Overbee, web terminals for tmux
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/projects/overbee
+Environment=RAILS_ENV=production
+Environment=LANG=en_US.UTF-8
+Environment=RAILS_MAX_THREADS=5
+Environment=PATH=%h/.local/bin:/run/wrappers/bin:/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin
+Environment=LOCALE_ARCHIVE=/run/current-system/sw/lib/locale/locale-archive
+ExecStart=%h/projects/overbee/.runtime/bin/overbee-env bin/rails server -b 0.0.0.0 -p 3336
+Restart=always
+RestartSec=2
+# Puma doesn't track hijacked sockets, so don't wait around for them
+KillMode=mixed
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target

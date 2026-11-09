@@ -1,0 +1,15 @@
+# Underbee's settings that aren't secret. The client id and secret come from
+# the environment in development, and credentials in production.
+development:
+  issuer: <%= ENV.fetch("UNDERBEE_ISSUER", "http://localhost:3333") %>
+  recheck_minutes: 60
+
+test:
+  issuer: http://underbee.test
+  recheck_minutes: 60
+  client_id: overbee-test        # fake, for WebMock stubs
+  client_secret: overbee-test
+
+production:
+  issuer: https://underbee.mrks.io
+  recheck_minutes: 60

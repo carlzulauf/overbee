@@ -1,0 +1,4 @@
+@import url("vendor/xterm.css");
+
+.terminal-screen .xterm { height: 100%; }
+.terminal-screen .xterm-viewport { background: var(--terminal-background) !important; }

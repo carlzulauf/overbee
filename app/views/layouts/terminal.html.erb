@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en" class="terminal-html">
+  <head>
+    <title><%= @session %> · <%= @host.name %></title>
+    <%= render "layouts/head" %>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+    <%# Each page holds one emulator, so it always gets a full load %>
+    <meta name="turbo-visit-control" content="reload">
+    <%= stylesheet_link_tag :app %>
+    <%= stylesheet_link_tag current_emulator.stylesheet %>
+    <%= javascript_importmap_tags %>
+  </head>
+  <body class="terminal-body">
+    <%= yield %>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+@import url("vendor/terminal.css");
+
+.terminal-screen.wterm {
+  --term-bg: var(--terminal-background);
+  --term-fg: var(--terminal-foreground);
+  --term-font-family: var(--terminal-font);
+  --term-font-size: var(--terminal-font-size);
+  height: 100%;
+  padding: 2px;
+  border-radius: 0;
+  box-shadow: none;
+}

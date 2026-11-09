@@ -1,0 +1,22 @@
+# Overbee's own settings. urls are the addresses it answers on; a sign-in stays
+# on the one it started from.
+development:
+  urls:
+    - <%= ENV.fetch("OVERBEE_URL", "http://localhost:3335") %>
+  default_emulator: wterm
+  systemd_scope: false
+
+test:
+  urls:
+    - http://overbee.test
+  default_emulator: wterm
+  systemd_scope: false
+
+production:
+  urls:
+    - https://overbee.mrks.io
+    - http://nax:3336
+  default_emulator: wterm
+  # tmux servers started by overbee mustn't land in its service's cgroup, where
+  # the next restart would kill them
+  systemd_scope: true

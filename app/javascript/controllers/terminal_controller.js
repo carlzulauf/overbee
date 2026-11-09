@@ -1,0 +1,266 @@
+import { Controller } from "@hotwired/stimulus"
+import { Connection } from "terminal/connection"
+import { attachScrolling } from "terminal/scrolling"
+
+const KEYS = {
+  esc: "\x1b", tab: "\t", enter: "\r", prefix: "`",
+  up: "\x1b[A", down: "\x1b[B", right: "\x1b[C", left: "\x1b[D",
+  pgup: "\x1b[5~", pgdn: "\x1b[6~", home: "\x1b[H", end: "\x1b[F",
+}
+const FONT_KEY = "overbee.fontSize"
+const KEYBAR_KEY = "overbee.keybar"
+const THEME = { background: "#0f1115", foreground: "#d4d7dd", cursor: "#d4d7dd" }
+const FONT = '"JetBrainsMono Nerd Font", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace'
+const CLAUDE_MARKS = { busy: "●", waiting: "?", idle: "✓" }
+
+// The page around an emulator. Everything here is shared by all of them, and
+// only ever talks to one through the adapter's contract.
+export default class extends Controller {
+  static targets = ["screen", "status", "windows", "keybar", "paste", "composeDialog", "composeText",
+    "copyDialog", "copyText", "exitDialog", "exitMessage", "reattach", "menu", "ctrl", "alt"]
+  static values = { adapter: String, socketUrl: String, captureUrl: String, dashboardUrl: String, launch: String }
+
+  async connect() {
+    this.modifiers = { ctrl: false, alt: false }
+    this.encoder = new TextEncoder()
+    this.fontSize = this.savedFontSize()
+    this.grid = { cols: 80, rows: 24 }
+    this.applyViewport()
+
+    if (!window.isSecureContext) this.pasteTarget.hidden = true
+    this.setKeybar(this.keybarPreferred())
+
+    const { mount } = await import(this.adapterValue)
+    this.term = await mount(this.screenTarget, { fontSize: this.fontSize, fontFamily: FONT, theme: THEME })
+    window.overbeeTerminal = this.term
+    this.term.onInput(data => this.input(data))
+    this.term.onResize(grid => this.gridChanged(grid))
+    this.grid = this.term.fit()
+
+    attachScrolling(this.screenTarget, {
+      lineHeight: () => this.screenTarget.clientHeight / this.grid.rows,
+      onScroll: lines => this.connection.sendControl({ type: "scroll", lines }),
+      onTap: () => this.term.focus(),
+    })
+
+    this.connection = new Connection({
+      url: this.socketUrlValue,
+      size: () => this.grid,
+      onOutput: bytes => this.term.write(bytes),
+      onControl: message => this.control(message),
+      onState: state => this.showState(state),
+      onUnauthorized: () => location.reload(),
+    })
+    this.connection.open(this.launchValue ? { launch: this.launchValue } : {})
+
+    this.onViewportChange = () => this.applyViewport()
+    window.visualViewport?.addEventListener("resize", this.onViewportChange)
+    window.visualViewport?.addEventListener("scroll", this.onViewportChange)
+    this.resizeObserver = new ResizeObserver(() => this.refit())
+    this.resizeObserver.observe(this.screenTarget)
+    if (matchMedia("(pointer: fine)").matches) this.term.focus()
+  }
+
+  disconnect() {
+    this.connection?.close()
+    this.resizeObserver?.disconnect()
+    window.visualViewport?.removeEventListener("resize", this.onViewportChange)
+    window.visualViewport?.removeEventListener("scroll", this.onViewportChange)
+  }
+
+  // Input ------------------------------------------------------------------
+
+  input(data) {
+    this.connection?.sendInput(typeof data === "string" ? this.encoder.encode(this.applyModifiers(data)) : data)
+  }
+
+  applyModifiers(data) {
+    if (!this.modifiers.ctrl && !this.modifiers.alt) return data
+    let result = data
+    if (this.modifiers.ctrl && data.length === 1) {
+      const code = data.toUpperCase().charCodeAt(0)
+      if (code >= 0x40 && code <= 0x5f) result = String.fromCharCode(code - 0x40)
+      else if (data === " ") result = "\0"
+    }
+    if (this.modifiers.alt) result = `\x1b${result}`
+    this.clearModifiers()
+    return result
+  }
+
+  clearModifiers() {
+    this.setModifier("ctrl", false)
+    this.setModifier("alt", false)
+  }
+
+  setModifier(name, value) {
+    this.modifiers[name] = value
+    this[`${name}Target`].classList.toggle("armed", value)
+  }
+
+  // Keeps the on-screen keyboard up: taps on the bar mustn't take focus
+  keepFocus(event) {
+    event.preventDefault()
+  }
+
+  key(event) {
+    this.connection?.sendInput(this.encoder.encode(this.applyModifiers(KEYS[event.params.key])))
+  }
+
+  toggleModifier(event) {
+    const name = event.params.modifier
+    this.setModifier(name, !this.modifiers[name])
+  }
+
+  async paste() {
+    const text = await navigator.clipboard.readText()
+    if (text) this.sendText(text)
+    this.term.focus()
+  }
+
+  toggleKeyboard() {
+    if (this.screenTarget.contains(document.activeElement)) document.activeElement.blur()
+    else this.term.focus()
+  }
+
+  // Multi-line text goes as a bracketed paste, so each line doesn't submit.
+  // tmux strips the brackets for programs that didn't ask for them.
+  sendText(text, { submit = false } = {}) {
+    const body = text.includes("\n") ? `\x1b[200~${text}\x1b[201~` : text
+    this.connection?.sendInput(this.encoder.encode(submit ? `${body}\r` : body))
+  }
+
+  // Key bar ----------------------------------------------------------------
+
+  keybarPreferred() {
+    const saved = this.readStorage(KEYBAR_KEY)
+    return saved === null ? !matchMedia("(pointer: fine)").matches : saved === "1"
+  }
+
+  toggleKeybar() {
+    this.setKeybar(this.keybarTarget.hidden)
+    this.writeStorage(KEYBAR_KEY, this.keybarTarget.hidden ? "0" : "1")
+    this.closeMenu()
+  }
+
+  setKeybar(visible) {
+    this.keybarTarget.hidden = !visible
+  }
+
+  // Layout -----------------------------------------------------------------
+
+  // Sized to what the on-screen keyboard leaves. iOS doesn't resize the page
+  // for it, and interactive-widget covers Chrome.
+  applyViewport() {
+    const height = window.visualViewport?.height ?? window.innerHeight
+    document.documentElement.style.setProperty("--viewport-height", `${height}px`)
+    window.scrollTo(0, 0)
+  }
+
+  refit() {
+    clearTimeout(this.fitTimer)
+    this.fitTimer = setTimeout(() => {
+      if (this.term) this.grid = this.term.fit()
+    }, 60)
+  }
+
+  gridChanged(grid) {
+    this.grid = grid
+    this.connection?.sendControl({ type: "resize", ...grid })
+  }
+
+  savedFontSize() {
+    const saved = parseInt(this.readStorage(FONT_KEY), 10)
+    return saved || (matchMedia("(pointer: fine)").matches ? 14 : 12)
+  }
+
+  fontStep(event) {
+    this.fontSize = Math.min(Math.max(this.fontSize + event.params.step, 7), 32)
+    this.writeStorage(FONT_KEY, this.fontSize)
+    this.term.setFontSize(this.fontSize)
+    this.refit()
+  }
+
+  // Server messages --------------------------------------------------------
+
+  control(message) {
+    if (message.type === "windows") this.showWindows(message.windows)
+    else if (message.type === "exit") this.sessionExited(message)
+  }
+
+  showWindows(windows) {
+    this.windowsTarget.replaceChildren(...windows.map(window => {
+      const button = document.createElement("button")
+      button.type = "button"
+      button.className = window.active ? "window-tab active" : "window-tab"
+      const mark = CLAUDE_MARKS[window.claude]
+      button.textContent = `${window.index}${mark ? ` ${mark}` : ""} ${window.name}`
+      if (window.claude) button.dataset.claude = window.claude
+      button.addEventListener("mousedown", event => event.preventDefault())
+      button.addEventListener("click", () => this.connection.sendControl({ type: "select_window", index: window.index }))
+      return button
+    }))
+  }
+
+  sessionExited({ session_alive }) {
+    this.connection.finish()
+    this.showState("closed")
+    this.exitMessageTarget.textContent = session_alive ? "Detached from this session." : "This session has ended."
+    this.reattachTarget.hidden = !session_alive
+    this.exitDialogTarget.showModal()
+  }
+
+  reattach() {
+    location.reload()
+  }
+
+  showState(state) {
+    this.statusTarget.dataset.state = state
+    this.statusTarget.title = state
+  }
+
+  // Compose, copy and menu -------------------------------------------------
+
+  openCompose() {
+    this.composeDialogTarget.showModal()
+    this.composeTextTarget.focus()
+  }
+
+  closeCompose() {
+    this.composeDialogTarget.close()
+    this.term.focus()
+  }
+
+  sendCompose(event) {
+    this.sendText(this.composeTextTarget.value, { submit: event.params.submit })
+    this.composeTextTarget.value = ""
+    this.closeCompose()
+  }
+
+  async openCopy() {
+    const response = await fetch(this.captureUrlValue)
+    this.copyTextTarget.textContent = response.ok ? await response.text() : "Couldn't read the pane."
+    this.copyDialogTarget.showModal()
+    this.copyTextTarget.scrollTop = this.copyTextTarget.scrollHeight
+  }
+
+  closeCopy() {
+    this.copyDialogTarget.close()
+  }
+
+  openMenu() {
+    this.menuTarget.showModal()
+  }
+
+  closeMenu() {
+    this.menuTarget.close()
+  }
+
+  // Storage can throw in private windows
+  readStorage(key) {
+    try { return localStorage.getItem(key) } catch { return null }
+  }
+
+  writeStorage(key, value) {
+    try { localStorage.setItem(key, value) } catch { /* only a preference */ }
+  }
+}

@@ -1,0 +1,18 @@
+<%= turbo_frame_tag "hosts", target: "_top", data: { controller: "poll", poll_url_value: root_path } do %>
+  <%= render "host_list", hosts: @hosts %>
+<% end %>
+
+<section class="mt-8 rounded-lg border border-zinc-800 p-4">
+  <h2 class="mb-3 font-medium">New session</h2>
+  <%= form_with url: host_sessions_path(host_name: Host.all.first), data: { turbo: false, controller: "new-session" }, class: "grid gap-3 sm:grid-cols-[auto_1fr_1fr_auto]" do |form| %>
+    <% if Host.all.many? %>
+      <%= select_tag :target_host, options_for_select(Host.all.map(&:name)), aria: { label: "Host" }, data: { new_session_target: "host", action: "change->new-session#retarget" },
+            class: "rounded border border-zinc-700 bg-zinc-900 px-3 py-2" %>
+    <% end %>
+    <%= form.text_field :session_name, placeholder: "name", required: true, pattern: "[A-Za-z0-9_\\-]+", autocapitalize: "off", autocorrect: "off", spellcheck: false, aria: { label: "Session name" },
+          class: "rounded border border-zinc-700 bg-zinc-900 px-3 py-2" %>
+    <%= form.text_field :directory, placeholder: "directory (optional)", autocapitalize: "off", autocorrect: "off", spellcheck: false, aria: { label: "Directory" },
+          class: "rounded border border-zinc-700 bg-zinc-900 px-3 py-2" %>
+    <%= form.submit "Create", class: "rounded bg-amber-500 px-4 py-2 font-medium text-black hover:bg-amber-400" %>
+  <% end %>
+</section>

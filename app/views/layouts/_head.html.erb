@@ -1,0 +1,9 @@
+<meta name="application-name" content="Overbee">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1115">
+<%= csrf_meta_tags %>
+<%= tag.link rel: "manifest", href: "/manifest.json" if request.ssl? %>
+<link rel="icon" href="/icon.png" type="image/png">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.png">

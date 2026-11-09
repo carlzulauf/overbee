@@ -1,0 +1,25 @@
+Rails.application.routes.draw do
+  get "up" => "rails/health#show", as: :rails_health_check
+
+  get "sign_in" => "sessions#new"
+  # POST /auth/underbee is OmniAuth's, which sends the user to underbee
+  get "auth/underbee/callback" => "sessions#create"
+  get "auth/failure" => "sessions#failure"
+  get "auth/status" => "sessions#status"
+  delete "sign_out" => "sessions#destroy"
+
+  root "dashboard#show"
+
+  resource :emulator, only: :update
+  get "stats" => "stats#show"
+
+  # tmux session names can hold anything but : and .
+  scope "hosts/:host_name", constraints: { host_name: /[^\/]+/, name: /[^\/]+/ }, format: false do
+    post "sessions" => "terminals#create", as: :host_sessions
+    get "sessions/:name" => "terminals#show", as: :host_session
+    delete "sessions/:name" => "terminals#destroy"
+    get "sessions/:name/socket" => "terminals#socket", as: :host_session_socket
+    get "sessions/:name/capture" => "terminals#capture", as: :host_session_capture
+    post "projects/:name/launch" => "terminals#launch", as: :launch_host_project
+  end
+end

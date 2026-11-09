@@ -1,0 +1,145 @@
+require "etc"
+require "open3"
+require "shellwords"
+
+# A machine with tmux on it: the one overbee runs on, or one reached over SSH.
+# Everything that runs a command goes through here, always as an argv array.
+class Host
+  Result = Struct.new(:output, :success) do
+    alias_method :success?, :success
+  end
+
+  SSH_OPTIONS = %w(
+    -o BatchMode=yes -o ConnectTimeout=3 -o ServerAliveInterval=15
+    -o ControlMaster=auto -o ControlPath=~/.ssh/overbee-%C -o ControlPersist=60s
+  )
+  OFFLINE_BACKOFF = 30.seconds
+  # Left alone so a shell behaves as it would over SSH, and so nothing of the
+  # app's own ruby, gems or secrets leaks into what runs in the terminal
+  INHERITED_ENV = %w(HOME USER LOGNAME LANG LC_ALL LC_CTYPE XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS TMUX_TMPDIR SSH_AUTH_SOCK LOCALE_ARCHIVE TZDIR)
+
+  attr_reader :name, :ssh
+
+  def self.all
+    @all ||= Rails.application.config_for(:hosts).map { |config| new(**config) }
+  end
+
+  def self.find(name)
+    all.detect { |host| host.name == name }
+  end
+
+  def initialize(name:, ssh: nil)
+    @name, @ssh = name, ssh
+  end
+
+  def to_param
+    name
+  end
+
+  def local?
+    ssh.nil?
+  end
+
+  def tmux
+    @tmux ||= Tmux.new(self)
+  end
+
+  # Offline hosts are skipped for a while, so one down machine doesn't stall
+  # every refresh of the dashboard
+  def offline?
+    self.class.offline_until[name]&.future?
+  end
+
+  def mark_offline!
+    self.class.offline_until[name] = OFFLINE_BACKOFF.from_now
+  end
+
+  def mark_online!
+    self.class.offline_until.delete(name)
+  end
+
+  def self.offline_until
+    @offline_until ||= Concurrent::Map.new
+  end
+
+  # The configured tproj projects here. A host with an older tproj, or none,
+  # simply has no projects.
+  def projects
+    result = run("tproj", "--list", "--json", timeout: 5)
+    return [] unless result.success?
+    JSON.parse(result.output).map { |attributes| Project.new(attributes) }
+  rescue JSON::ParserError
+    []
+  end
+
+  def project(name)
+    projects.detect { |project| project.launch_name == name }
+  end
+
+  # Runs a command to completion, returning its stdout. stderr is discarded
+  # rather than read: a backgrounded ssh ControlMaster would hold it open.
+  def run(*argv, timeout: 5)
+    argv = command(*argv)
+    Open3.popen2(self.class.child_env, *argv, unsetenv_others: true, err: File::NULL) do |stdin, stdout, wait|
+      stdin.close
+      output = +""
+      reader = Thread.new { output << stdout.read.to_s }
+      if wait.join(timeout)
+        reader.join(1)
+        Result.new(output, wait.value.success?)
+      else
+        Process.kill("KILL", wait.pid)
+        wait.join
+        reader.kill
+        Result.new("", false)
+      end
+    end
+  rescue SystemCallError => e
+    Rails.logger.warn "[overbee] couldn't run #{argv.first}: #{e.message}"
+    Result.new("", false)
+  end
+
+  # What a PTY runs to attach to a session
+  def attach_command(session)
+    interactive("tmux", "-u", "attach", "-t", "=#{session}")
+  end
+
+  def launch_command(project)
+    interactive(*scoped("tproj", project))
+  end
+
+  # A new tmux server must outlive overbee, which matters only on this machine
+  def scoped(*argv)
+    local? && OVERBEE[:systemd_scope] ? ["systemd-run", "--user", "--scope", "--quiet", *argv] : argv
+  end
+
+  # The environment for everything overbee starts
+  def self.child_env
+    ENV.to_h.slice(*INHERITED_ENV).merge(
+      "PATH" => child_path,
+      "SHELL" => Etc.getpwuid.shell,
+      "TERM" => "xterm-256color",
+      "COLORTERM" => "truecolor",
+    ).tap { |env| env["LANG"] ||= "C.UTF-8" }
+  end
+
+  # The system's PATH, without the app's own ruby, gems and dev shell
+  def self.child_path
+    home = Dir.home
+    usual = ["#{home}/.local/bin", "/run/wrappers/bin", "/etc/profiles/per-user/#{Etc.getpwuid.name}/bin", "#{home}/.nix-profile/bin", "/run/current-system/sw/bin", "/usr/local/bin", "/usr/bin", "/bin"]
+    inherited = ENV.fetch("PATH", "").split(":").reject do |path|
+      path.start_with?("/nix/store/", "#{home}/.local/share/gems/", Rails.root.to_s) || path.empty?
+    end
+    (usual.select { |path| Dir.exist?(path) } + inherited).uniq.join(":")
+  end
+
+  private
+
+  def command(*argv)
+    local? ? argv : ["ssh", *SSH_OPTIONS, ssh, "--", Shellwords.join(argv)]
+  end
+
+  def interactive(*argv)
+    local? ? argv : ["ssh", "-tt", *SSH_OPTIONS, ssh, "--", Shellwords.join(argv)]
+  end
+end

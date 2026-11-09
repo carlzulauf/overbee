@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Deploys what's pushed to origin/main onto nax, then restarts the service.
+# Terminals reconnect on their own, and tmux sessions aren't touched.
+set -euo pipefail
+
+host="${OVERBEE_HOST:-nax}"
+
+git push origin main
+
+ssh "$host" bash -s <<'REMOTE'
+set -euo pipefail
+app="$HOME/projects/overbee"
+[ -d "$app/.git" ] || git clone git@mrks.io:overbee "$app"
+cd "$app"
+git pull --ff-only origin main
+
+nix build .#runtime -o .runtime
+nix develop --command bash -c '
+  bundle install --quiet
+  RAILS_ENV=production SECRET_KEY_BASE_DUMMY=1 bin/rails assets:precompile
+'
+RAILS_ENV=production .runtime/bin/overbee-env bin/rails db:prepare
+
+mkdir -p "$HOME/.config/systemd/user"
+install -m 644 config/deploy/overbee.service "$HOME/.config/systemd/user/overbee.service"
+systemctl --user daemon-reload
+systemctl --user enable overbee.service
+systemctl --user restart overbee.service
+
+for attempt in $(seq 1 30); do
+  if curl -fsS -o /dev/null http://localhost:3336/up; then
+    echo "overbee is up on $(hostname)"
+    exit 0
+  fi
+  sleep 1
+done
+journalctl --user -u overbee.service -n 40 --no-pager
+exit 1
+REMOTE

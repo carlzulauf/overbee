@@ -1,0 +1,28 @@
+# Overbee
+
+Web terminals for tmux. Lists, attaches to and creates tmux sessions on nax and
+other tailnet machines, launches `tproj` projects, and signs in through underbee.
+
+## Development
+
+```sh
+# in underbee
+bin/register-oauth-app "Overbee (development)" http://localhost:3335
+# put the printed id and secret in .env as UNDERBEE_CLIENT_ID and UNDERBEE_CLIENT_SECRET
+bin/rails db:prepare
+bin/dev    # http://localhost:3335
+```
+
+For LAN or tailnet access in development, run both apps with `-b 0.0.0.0`, and
+set `OIDC_ISSUER` in underbee, and `UNDERBEE_ISSUER` and `OVERBEE_URL` in overbee,
+to the machine's address.
+
+`bundle exec rspec` runs the tests. `emulators/README.md` describes how terminal
+emulators plug in.
+
+## Production
+
+`bin/deploy` pushes to origin, then builds and restarts the `overbee` user service
+on nax. `config/master.key` is copied to nax by hand, once. It serves
+`https://overbee.mrks.io`, proxied by dokku on blyt, and `http://nax:3336` on the
+tailnet. `journalctl --user -u overbee -f` on nax follows its log.

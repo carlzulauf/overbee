@@ -1,0 +1,19 @@
+# An underbee user who has signed in. Only global admins get that far.
+class User < ApplicationRecord
+  has_many :sessions, dependent: :destroy
+
+  def self.sign_in!(auth)
+    info = auth.extra.raw_info
+    find_or_initialize_by(sub: auth.uid).tap do |user|
+      user.update!(name: info["name"], email: info["email"], role: info["role"], last_signed_in_at: Time.current)
+    end
+  end
+
+  def admin?
+    role == "admin"
+  end
+
+  def display_name
+    name.presence || email.presence || sub
+  end
+end

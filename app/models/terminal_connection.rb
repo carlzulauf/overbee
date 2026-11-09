@@ -93,6 +93,7 @@ class TerminalConnection
 
   def start
     @socket = env["rack.hijack"].call
+    tune_socket
     @driver = WebSocket::Driver.rack(self, max_length: 8 * 1024 * 1024, binary_data_format: :string)
     @driver.on(:message) { |message| receive(message.data, binary: binary?(message)) }
     @driver.on(:close) { shutdown }
@@ -109,6 +110,16 @@ class TerminalConnection
   private
 
   def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+  # Keystrokes and their echoes are tiny, so they can't wait for a full packet.
+  # Puma corks sockets while it writes responses, and doesn't uncork a hijacked one.
+  def tune_socket
+    return unless @socket.respond_to?(:setsockopt)
+    @socket.setsockopt(Socket::IPPROTO_TCP, Socket::TCP_NODELAY, 1)
+    @socket.setsockopt(Socket::IPPROTO_TCP, Socket::TCP_CORK, 0)
+  rescue SystemCallError
+    nil
+  end
 
   def spawn_pty
     @pty_read, @pty_write, @pid = PTY.spawn(Host.child_env, *@command, unsetenv_others: true)

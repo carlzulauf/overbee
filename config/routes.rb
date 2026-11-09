@@ -13,9 +13,11 @@ Rails.application.routes.draw do
   resource :emulator, only: :update
   get "stats" => "stats#show"
 
+  # the host comes from the form, whose CSRF token is tied to this one path
+  post "sessions" => "terminals#create", as: :sessions
+
   # tmux session names can hold anything but : and .
   scope "hosts/:host_name", constraints: { host_name: /[^\/]+/, name: /[^\/]+/ }, format: false do
-    post "sessions" => "terminals#create", as: :host_sessions
     get "sessions/:name" => "terminals#show", as: :host_session
     delete "sessions/:name" => "terminals#destroy"
     get "sessions/:name/socket" => "terminals#socket", as: :host_session_socket

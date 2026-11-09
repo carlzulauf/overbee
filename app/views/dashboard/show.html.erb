@@ -4,10 +4,12 @@
 
 <section class="mt-8 rounded-lg border border-zinc-800 p-4">
   <h2 class="mb-3 font-medium">New session</h2>
-  <%= form_with url: host_sessions_path(host_name: Host.all.first), data: { turbo: false, controller: "new-session" }, class: "grid gap-3 sm:grid-cols-[auto_1fr_1fr_auto]" do |form| %>
+  <%= form_with url: sessions_path, data: { turbo: false }, class: "grid gap-3 sm:grid-cols-[auto_1fr_1fr_auto]" do |form| %>
     <% if Host.all.many? %>
-      <%= select_tag :target_host, options_for_select(Host.all.map(&:name)), aria: { label: "Host" }, data: { new_session_target: "host", action: "change->new-session#retarget" },
+      <%= select_tag :host_name, options_for_select(Host.all.map(&:name)), aria: { label: "Host" },
             class: "rounded border border-zinc-700 bg-zinc-900 px-3 py-2" %>
+    <% else %>
+      <%= hidden_field_tag :host_name, Host.all.first.name %>
     <% end %>
     <%= form.text_field :session_name, placeholder: "name", required: true, pattern: "[A-Za-z0-9_\\-]+", autocapitalize: "off", autocorrect: "off", spellcheck: false, aria: { label: "Session name" },
           class: "rounded border border-zinc-700 bg-zinc-900 px-3 py-2" %>

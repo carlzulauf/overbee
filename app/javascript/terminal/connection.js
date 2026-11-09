@@ -20,6 +20,10 @@ export class Connection {
     this.wake = () => this.resume()
     document.addEventListener("visibilitychange", this.wake)
     window.addEventListener("online", this.wake)
+    // A page kept in the back/forward cache would hold its tmux client open
+    this.leave = () => this.dropSocket()
+    window.addEventListener("pagehide", this.leave)
+    window.addEventListener("pageshow", this.wake)
   }
 
   close() {
@@ -28,7 +32,16 @@ export class Connection {
     clearTimeout(this.retry)
     document.removeEventListener("visibilitychange", this.wake)
     window.removeEventListener("online", this.wake)
+    window.removeEventListener("pagehide", this.leave)
+    window.removeEventListener("pageshow", this.wake)
     this.socket?.close()
+  }
+
+  dropSocket() {
+    if (!this.socket) return
+    this.socket.onclose = null
+    this.socket.close()
+    this.socket = null
   }
 
   // The session ended on the server, so don't come back on our own
@@ -113,9 +126,7 @@ export class Connection {
     const socket = this.socket
     this.pongTimeout = setTimeout(() => {
       if (socket !== this.socket) return
-      socket.onclose = null
-      socket.close()
-      this.socket = null
+      this.dropSocket()
       this.scheduleReconnect()
     }, HEARTBEAT_LIMIT)
   }

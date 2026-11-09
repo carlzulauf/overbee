@@ -14,6 +14,7 @@ class Host
     -o ControlMaster=auto -o ControlPath=~/.ssh/overbee-%C -o ControlPersist=60s
   )
   OFFLINE_BACKOFF = 30.seconds
+  PROJECTS_TTL = 60.seconds
   # Left alone so a shell behaves as it would over SSH, and so nothing of the
   # app's own ruby, gems or secrets leaks into what runs in the terminal
   INHERITED_ENV = %w(HOME USER LOGNAME LANG LC_ALL LC_CTYPE XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS TMUX_TMPDIR SSH_AUTH_SOCK LOCALE_ARCHIVE TZDIR)
@@ -63,13 +64,12 @@ class Host
   end
 
   # The configured tproj projects here. A host with an older tproj, or none,
-  # simply has no projects.
+  # simply has no projects. Config rarely changes, and the dashboard refreshes
+  # often, so it's asked at most once a minute.
   def projects
-    result = run("tproj", "--list", "--json", timeout: 5)
-    return [] unless result.success?
-    JSON.parse(result.output).map { |attributes| Project.new(attributes) }
-  rescue JSON::ParserError
-    []
+    return @projects if @projects_at&.after?(PROJECTS_TTL.ago)
+    @projects_at = Time.current
+    @projects = read_projects
   end
 
   def project(name)
@@ -134,6 +134,14 @@ class Host
   end
 
   private
+
+  def read_projects
+    result = run("tproj", "--list", "--json", timeout: 5)
+    return [] unless result.success?
+    JSON.parse(result.output).map { |attributes| Project.new(attributes) }
+  rescue JSON::ParserError
+    []
+  end
 
   def command(*argv)
     local? ? argv : ["ssh", *SSH_OPTIONS, ssh, "--", Shellwords.join(argv)]

@@ -4,11 +4,13 @@ class DashboardController < ApplicationController
   end
 
   def show
+    @hosts = Host.ordered.to_a
   end
 
-  # One host's turbo frame, so a slow machine only delays its own section
+  # One host's turbo frame, so a slow machine only delays its own section.
+  # A disabled one isn't asked.
   def host
-    host = Host.find(params[:host_name]) or return head(:not_found)
+    host = Host.enabled.find_by(name: params[:host_name]) or return head(:not_found)
     render HostComponent.new(status: status_for(host)), layout: false
   end
 

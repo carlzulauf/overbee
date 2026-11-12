@@ -1,7 +1,7 @@
 require "rails_helper"
 
 RSpec.describe HostComponent, type: :component do
-  let(:host) { Host.find("local") }
+  let(:host) { hosts(:local) }
   let(:session) { Tmux::SessionInfo.new("work", 2, 1, 5.minutes.ago, 1.day.ago, "/tmp") }
   let(:windows) { { "work" => [Tmux::WindowInfo.new("work", 1, true, "waiting", "claude")] } }
 

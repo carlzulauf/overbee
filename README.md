@@ -3,6 +3,9 @@
 Web terminals for tmux. Lists, attaches to and creates tmux sessions on nax and
 other tailnet machines, launches `tproj` projects, and signs in through underbee.
 
+Machines are kept in the database, and added, disabled and deleted on the
+dashboard. `config/hosts.yml` seeds them when the database is created.
+
 ## Development
 
 ```sh

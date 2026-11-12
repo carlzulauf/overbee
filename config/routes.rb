@@ -17,9 +17,13 @@ Rails.application.routes.draw do
   # the host comes from the form, whose CSRF token is tied to this one path
   post "sessions" => "terminals#create", as: :sessions
 
+  post "hosts" => "hosts#create", as: :hosts
+
   # tmux session names can hold anything but : and .
   scope "hosts/:host_name", constraints: { host_name: /[^\/]+/, name: /[^\/]+/ }, format: false do
     get "/" => "dashboard#host", as: :host
+    patch "/" => "hosts#update"
+    delete "/" => "hosts#destroy"
     get "sessions/:name" => "terminals#show", as: :host_session
     delete "sessions/:name" => "terminals#destroy"
     get "sessions/:name/socket" => "terminals#socket", as: :host_session_socket

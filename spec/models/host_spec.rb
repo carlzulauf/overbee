@@ -43,3 +43,15 @@ RSpec.describe Host do
     end
   end
 end
+
+RSpec.describe Host, "seeding" do
+  it "copies config/hosts.yml into an empty table, and only then" do
+    Host.delete_all
+    Host.seed!
+    expect(Host.ordered.pluck(:name, :ssh)).to eq([["local", nil], ["remote", "carl@remote"]])
+
+    Host.find_by(name: "remote").destroy
+    Host.seed!
+    expect(Host.pluck(:name)).to eq(%w(local))
+  end
+end

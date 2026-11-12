@@ -2,7 +2,7 @@
   <%= link_to "‹", root_path, class: "btn btn-ghost btn-sm btn-square text-lg", aria: { label: "Back to sessions" }, data: { turbo: false } %>
   <span class="status status-warning" data-terminal-target="status" data-state="connecting"></span>
   <span class="text-sm font-semibold whitespace-nowrap">
-    <%= @session %><% if Host.all.many? %><span class="font-normal opacity-60">@<%= @host.name %></span><% end %>
+    <%= @session %><% if Host.enabled.many? %><span class="font-normal opacity-60">@<%= @host.name %></span><% end %>
   </span>
   <nav class="tabs tabs-box tabs-xs min-w-0 flex-1 flex-nowrap overflow-x-auto" data-terminal-target="windows" aria-label="tmux windows"></nav>
   <button type="button" class="btn btn-ghost btn-sm btn-square text-lg" aria-label="Menu" data-action="terminal#openMenu">⋯</button>

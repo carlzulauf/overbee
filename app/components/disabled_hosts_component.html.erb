@@ -1,0 +1,18 @@
+<details class="collapse collapse-arrow border border-base-300 bg-base-100">
+  <summary class="collapse-title">Disabled machines (<%= @hosts.size %>)</summary>
+  <div class="collapse-content">
+    <ul class="list">
+      <% @hosts.each do |host| %>
+        <li class="list-row items-center">
+          <div class="list-col-grow">
+            <div><%= host.name %></div>
+            <div class="text-xs opacity-60"><%= host.address %></div>
+          </div>
+          <%= button_to "Enable", host_path(host), method: :patch, params: { enabled: true }, class: "btn btn-sm" %>
+          <%= button_to "Delete", host_path(host), method: :delete, class: "btn btn-sm btn-error btn-soft",
+                form: { data: { turbo_confirm: "Delete #{host.name}?" } } %>
+        </li>
+      <% end %>
+    </ul>
+  </div>
+</details>

@@ -1,11 +1,24 @@
-<div class="flex items-center justify-end gap-2"
+<% enabled, disabled = @hosts.partition(&:enabled?) %>
+
+<div class="flex flex-wrap items-center justify-end gap-2"
      data-controller="refresh-all" data-refresh-all-poll-outlet="[data-controller~='poll']" data-action="poll:changed@window->refresh-all#sync">
   <h1 class="mr-auto text-lg font-semibold">Sessions</h1>
-  <%= render RefreshSettingsComponent.new(controller: "refresh-all", name: "all machines") %>
+  <% if enabled.any? %>
+    <%= render RefreshSettingsComponent.new(controller: "refresh-all", name: "all machines") %>
+  <% end %>
+  <%= render NewHostFormComponent.new %>
 </div>
 
-<% Host.all.each do |host| %>
+<% enabled.each do |host| %>
   <%= render HostPanelComponent.new(host: host) %>
 <% end %>
 
-<%= render NewSessionFormComponent.new(hosts: Host.all) %>
+<% if enabled.empty? %>
+  <p class="rounded-box bg-base-100 p-4 opacity-60">No machines are enabled. Add one, or enable one below.</p>
+<% end %>
+
+<%= render DisabledHostsComponent.new(hosts: disabled) %>
+
+<% if enabled.any? %>
+  <%= render NewSessionFormComponent.new(hosts: enabled) %>
+<% end %>

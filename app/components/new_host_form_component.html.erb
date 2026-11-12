@@ -1,0 +1,25 @@
+<button type="button" class="btn btn-sm" popovertarget="<%= ID %>" style="anchor-name: --<%= ID %>">Add machine</button>
+<div popover id="<%= ID %>" class="dropdown dropdown-end card card-sm mt-1 w-80 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md" style="position-anchor: --<%= ID %>">
+  <div class="card-body">
+    <%= form_with model: Host.new, url: hosts_path, scope: :host do |form| %>
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend">Add a machine</legend>
+
+        <%= form.label :name, "Name", class: "label" %>
+        <%= form.text_field :name, required: true, maxlength: 63, pattern: NAME_PATTERN, autofocus: true,
+              autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input validator w-full" %>
+        <p class="validator-hint hidden">Letters, numbers, ., - and _</p>
+
+        <%= form.label :ssh, "SSH target", class: "label" %>
+        <%= form.text_field :ssh, placeholder: "user@host", maxlength: 255, pattern: SSH_PATTERN,
+              autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input validator w-full" %>
+        <p class="label">Empty for the machine overbee runs on</p>
+
+        <div class="card-actions mt-4">
+          <%= form.submit "Add", class: "btn btn-primary btn-sm" %>
+          <button type="button" class="btn btn-ghost btn-sm" popovertarget="<%= ID %>" popovertargetaction="hide">Cancel</button>
+        </div>
+      </fieldset>
+    <% end %>
+  </div>
+</div>

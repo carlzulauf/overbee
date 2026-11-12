@@ -60,7 +60,7 @@ class TerminalsController < ApplicationController
   private
 
   def find_host
-    @host = Host.find(params[:host_name]) or head(:not_found)
+    @host = Host.enabled.find_by(name: params[:host_name]) or head(:not_found)
   end
 
   def socket_command

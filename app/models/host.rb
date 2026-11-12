@@ -4,7 +4,9 @@ require "shellwords"
 
 # A machine with tmux on it: the one overbee runs on, or one reached over SSH.
 # Everything that runs a command goes through here, always as an argv array.
-class Host
+# config/hosts.yml seeds them; after that they're added, disabled and deleted
+# on the dashboard. Overbee never asks a disabled one for anything.
+class Host < ApplicationRecord
   Result = Struct.new(:output, :success) do
     alias_method :success?, :success
   end
@@ -19,18 +21,28 @@ class Host
   # app's own ruby, gems or secrets leaks into what runs in the terminal
   INHERITED_ENV = %w(HOME USER LOGNAME LANG LC_ALL LC_CTYPE XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS TMUX_TMPDIR SSH_AUTH_SOCK LOCALE_ARCHIVE TZDIR)
 
-  attr_reader :name, :ssh
+  # Safe in a URL and a DOM id. An SSH target can't start with "-", which ssh
+  # would take as an option.
+  NAME = /\A[A-Za-z0-9][A-Za-z0-9_.-]*\z/
+  SSH = /\A(?:[A-Za-z0-9_][A-Za-z0-9_.-]*@)?[A-Za-z0-9_][A-Za-z0-9_.-]*\z/
 
-  def self.all
-    @all ||= Rails.application.config_for(:hosts).map { |config| new(**config) }
-  end
+  normalizes :name, with: ->(name) { name.strip }
+  normalizes :ssh, with: ->(ssh) { ssh.strip.presence }
 
-  def self.find(name)
-    all.detect { |host| host.name == name }
-  end
+  validates :name, presence: true, uniqueness: { case_sensitive: false }, length: { maximum: 63 },
+    format: { with: NAME, message: "uses letters, numbers, ., - and _" }
+  validates :ssh, length: { maximum: 255 }, format: { with: SSH, message: "is a host or user@host", allow_nil: true }
 
-  def initialize(name:, ssh: nil)
-    @name, @ssh = name, ssh
+  scope :ordered, -> { order(:id) }
+  scope :enabled, -> { where(enabled: true).ordered }
+  scope :disabled, -> { where(enabled: false).ordered }
+
+  after_destroy :forget
+
+  # Copies config/hosts.yml into an empty table, as when the database is created
+  def self.seed!
+    return if exists?
+    Rails.application.config_for(:hosts).each { |config| create!(config.slice(:name, :ssh)) }
   end
 
   def to_param
@@ -39,6 +51,11 @@ class Host
 
   def local?
     ssh.nil?
+  end
+
+  # Where it's reached, for people
+  def address
+    ssh || "this machine"
   end
 
   def tmux
@@ -65,14 +82,17 @@ class Host
 
   # The configured tproj projects here. A host with an older tproj, or none,
   # simply has no projects. Config rarely changes, and the dashboard refreshes
-  # often, so it's asked at most once a minute.
+  # often, so it's asked at most once a minute. Each request loads its own
+  # Host, so the answer is kept by name.
   def projects
-    return @projects if @projects_at&.after?(PROJECTS_TTL.ago)
-    # Hosts are shared between requests, so the time is only set once there's
-    # something for another request to find
-    @projects = read_projects
-    @projects_at = Time.current
-    @projects
+    projects, at = self.class.projects_cache[name]
+    return projects if at&.after?(PROJECTS_TTL.ago)
+    # The pair is only stored once there's something for another request to find
+    read_projects.tap { |read| self.class.projects_cache[name] = [read, Time.current] }
+  end
+
+  def self.projects_cache
+    @projects_cache ||= Concurrent::Map.new
   end
 
   def project(name)
@@ -137,6 +157,11 @@ class Host
   end
 
   private
+
+  def forget
+    self.class.offline_until.delete(name)
+    self.class.projects_cache.delete(name)
+  end
 
   def read_projects
     result = run("tproj", "--list", "--json", timeout: 5)

@@ -16,6 +16,8 @@ gem "turbo-rails"
 gem "stimulus-rails"
 # Use Tailwind CSS [https://github.com/rails/tailwindcss-rails]
 gem "tailwindcss-rails"
+# Views built from components, styled with daisyUI [https://viewcomponent.org]
+gem "view_component"
 
 # Sign in with underbee
 gem "omniauth"

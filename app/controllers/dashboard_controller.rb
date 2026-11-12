@@ -9,7 +9,7 @@ class DashboardController < ApplicationController
   # One host's turbo frame, so a slow machine only delays its own section
   def host
     host = Host.find(params[:host_name]) or return head(:not_found)
-    render partial: "host_frame", locals: { status: status_for(host) }
+    render HostComponent.new(status: status_for(host)), layout: false
   end
 
   private

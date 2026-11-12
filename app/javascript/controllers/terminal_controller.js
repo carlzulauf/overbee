@@ -12,6 +12,7 @@ const KEYBAR_KEY = "overbee.keybar"
 const THEME = { background: "#0f1115", foreground: "#d4d7dd", cursor: "#d4d7dd" }
 const FONT = '"JetBrainsMono Nerd Font", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace'
 const CLAUDE_MARKS = { busy: "●", waiting: "?", idle: "✓" }
+const STATUS_COLORS = { connecting: "status-warning", reconnecting: "status-warning", connected: "status-success", closed: "status-error" }
 
 // The page around an emulator. Everything here is shared by all of them, and
 // only ever talks to one through the adapter's contract.
@@ -94,7 +95,7 @@ export default class extends Controller {
 
   setModifier(name, value) {
     this.modifiers[name] = value
-    this[`${name}Target`].classList.toggle("armed", value)
+    this[`${name}Target`].classList.toggle("btn-primary", value)
   }
 
   // Keeps the on-screen keyboard up: taps on the bar mustn't take focus
@@ -191,7 +192,7 @@ export default class extends Controller {
     this.windowsTarget.replaceChildren(...windows.map(window => {
       const button = document.createElement("button")
       button.type = "button"
-      button.className = window.active ? "window-tab active" : "window-tab"
+      button.className = window.active ? "tab tab-active" : "tab"
       const mark = CLAUDE_MARKS[window.claude]
       button.textContent = `${window.index}${mark ? ` ${mark}` : ""} ${window.name}`
       if (window.claude) button.dataset.claude = window.claude
@@ -215,6 +216,8 @@ export default class extends Controller {
 
   showState(state) {
     this.statusTarget.dataset.state = state
+    this.statusTarget.classList.remove(...Object.values(STATUS_COLORS))
+    this.statusTarget.classList.add(STATUS_COLORS[state])
     this.statusTarget.title = state
   }
 

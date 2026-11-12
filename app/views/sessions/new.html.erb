@@ -1,3 +1,6 @@
-<h1 class="text-2xl font-semibold text-amber-400">Overbee</h1>
-<%= button_to "Sign in with Underbee", "/auth/underbee", data: { turbo: false },
-      class: "rounded bg-amber-500 px-5 py-3 font-medium text-black hover:bg-amber-400" %>
+<div class="card card-border w-full max-w-xs border-base-300">
+  <div class="card-body items-center gap-6 text-center">
+    <h1 class="card-title text-2xl text-primary">Overbee</h1>
+    <%= button_to "Sign in with Underbee", "/auth/underbee", data: { turbo: false }, class: "btn btn-primary btn-lg" %>
+  </div>
+</div>

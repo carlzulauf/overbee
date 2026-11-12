@@ -1,0 +1,12 @@
+<label class="flex cursor-pointer items-center gap-1.5 text-xs text-base-content/70">
+  <%= tag.input type: "checkbox", class: "toggle toggle-xs toggle-primary", aria: { label: "Auto-refresh #{@name}" },
+        data: target("toggle").merge(action: "change->#{@controller}#changed") %>
+  Auto
+</label>
+<%= range_field_tag nil, DEFAULT_SECONDS, **seconds_options, data: target("range").merge(action: seconds_action),
+      class: "range range-xs range-primary hidden w-24 sm:block" %>
+<label class="input input-xs w-[4.5rem] text-base-content/50">
+  <%= number_field_tag nil, DEFAULT_SECONDS, **seconds_options, data: target("number").merge(action: seconds_action),
+        class: "w-full text-right text-base-content" %>
+  s
+</label>

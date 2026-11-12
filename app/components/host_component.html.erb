@@ -1,0 +1,31 @@
+<%# Without a src, which Turbo rejects on a frame that loaded from that same URL %>
+<%= turbo_frame_tag "host_#{@host.name}" do %>
+  <section class="mb-6">
+    <h2 class="mb-2 flex items-center gap-2 font-medium">
+      <%= render StatusComponent.new(@status.online? ? :success : :neutral) %>
+      <%= @host.name %>
+      <% unless @status.online? %><span class="text-sm font-normal text-base-content/50">offline</span><% end %>
+    </h2>
+
+    <% if @status.online? %>
+      <ul class="list rounded-box border border-base-300">
+        <% @status.sessions.each do |session| %>
+          <%= render SessionRowComponent.new(host: @host, session: session, windows: @status.windows[session.name]) %>
+        <% end %>
+        <% if @status.sessions.empty? %><li class="list-row px-3 py-3 text-sm text-base-content/50">No tmux sessions</li><% end %>
+      </ul>
+
+      <% if @status.projects.any? %>
+        <details class="collapse collapse-arrow mt-2 rounded-box border border-base-300">
+          <summary class="collapse-title min-h-0 py-2 ps-3 text-sm text-base-content/70">Projects (<%= @status.projects.count(&:launchable?) %>)</summary>
+          <div class="collapse-content flex flex-wrap gap-2 px-3">
+            <% projects.each do |project| %>
+              <%= button_to project.key, launch_host_project_path(@host, project.launch_name), disabled: !project.launchable?,
+                    form: { data: { turbo: false } }, title: project.dir, class: "btn btn-sm font-normal" %>
+            <% end %>
+          </div>
+        </details>
+      <% end %>
+    <% end %>
+  </section>
+<% end %>

@@ -1,0 +1,10 @@
+<li class="list-row items-center gap-3 px-3 py-2">
+  <%= link_to host_session_path(@host, @session.name), data: { turbo: false }, class: "list-col-grow min-w-0 py-1" do %>
+    <span class="font-medium"><%= @session.name %></span>
+    <span class="ml-2 text-sm text-base-content/50"><%= details %></span>
+    <span class="block truncate text-sm"><%= render ClaudeSummaryComponent.new(windows: @windows) %></span>
+  <% end %>
+  <%= button_to "Kill", host_session_path(@host, @session.name), method: :delete,
+        form: { data: { turbo_confirm: "Kill #{@session.name} on #{@host.name}?" } },
+        class: "btn btn-ghost btn-sm font-normal text-base-content/50 hover:text-error" %>
+</li>

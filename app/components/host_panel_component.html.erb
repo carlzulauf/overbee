@@ -1,0 +1,12 @@
+<div class="group relative" data-controller="poll" data-action="turbo:before-morph-attribute->poll#keepDisclosure">
+  <div class="absolute top-0 right-0 z-10 flex items-center gap-3">
+    <button type="button" data-action="poll#refresh" aria-label="Refresh <%= @host.name %>" title="Refresh"
+            class="btn btn-ghost btn-xs btn-square text-base text-base-content/60 hover:text-primary">
+      <span class="inline-block group-has-[[busy]]:animate-spin">↻</span>
+    </button>
+    <%= render RefreshSettingsComponent.new(controller: "poll", name: @host.name) %>
+  </div>
+  <%= turbo_frame_tag "host_#{@host.name}", src: host_path(@host), refresh: "morph", target: "_top", data: { poll_target: "frame" } do %>
+    <%= render HostSkeletonComponent.new(host: @host) %>
+  <% end %>
+</div>

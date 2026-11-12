@@ -1,5 +1,0 @@
-<%= form_with url: emulator_path, method: :patch, data: { controller: "autosubmit", turbo: false }, class: "inline" do |form| %>
-  <%= form.select :id, options_for_select(Emulator.all.map { |emulator| [emulator.label, emulator.id] }, current_emulator.id),
-        {}, aria: { label: "Terminal emulator" }, data: { action: "change->autosubmit#submit" },
-        class: "rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-sm text-zinc-200" %>
-<% end %>

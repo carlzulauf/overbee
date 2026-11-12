@@ -8,17 +8,10 @@
     <%= javascript_importmap_tags %>
   </head>
 
-  <body class="min-h-screen bg-[#0f1115] text-zinc-200">
-    <header class="flex items-center justify-between gap-3 border-b border-zinc-800 px-4 py-3">
-      <%= link_to "Overbee", root_path, class: "font-semibold text-amber-400" %>
-      <div class="flex items-center gap-3 text-sm">
-        <%= render "shared/emulator_switcher" %>
-        <span class="hidden text-zinc-500 sm:inline"><%= current_user.display_name %></span>
-        <%= button_to "Sign out", sign_out_path, method: :delete, class: "text-zinc-400 hover:text-white" %>
-      </div>
-    </header>
-    <%= render "shared/flash" %>
+  <body class="min-h-screen bg-base-100 text-base-content">
+    <%= render AppHeaderComponent.new(user: current_user, emulator: current_emulator) %>
     <main class="mx-auto max-w-3xl px-4 py-5">
+      <%= render FlashComponent.new(alert: alert, notice: notice, class: "mb-4") %>
       <%= yield %>
     </main>
   </body>

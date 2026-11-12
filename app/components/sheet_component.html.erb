@@ -1,0 +1,8 @@
+<%= tag.dialog(**@attributes, class: ["modal modal-bottom", @attributes[:class]]) do %>
+  <div class="modal-box flex w-full max-w-2xl flex-col gap-2.5 justify-self-center border border-base-300 bg-base-200 p-3 text-base-content <%= "h-[85dvh]" if @tall %>">
+    <%= content %>
+    <% if actions? %>
+      <div class="modal-action mt-0 gap-2"><%= actions %></div>
+    <% end %>
+  </div>
+<% end %>

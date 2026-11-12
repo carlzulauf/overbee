@@ -7,8 +7,8 @@
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
   </head>
-  <body class="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#0f1115] p-6 text-zinc-200">
-    <%= render "shared/flash" %>
+  <body class="flex min-h-screen flex-col items-center justify-center gap-4 bg-base-100 p-6 text-base-content">
+    <%= render FlashComponent.new(alert: alert, notice: notice) %>
     <%= yield %>
   </body>
 </html>

@@ -3,65 +3,52 @@
      data-terminal-socket-url-value="<%= host_session_socket_path(@host, @session) %>"
      data-terminal-capture-url-value="<%= host_session_capture_path(@host, @session) %>"
      data-terminal-launch-value="<%= @launch %>">
-  <header class="terminal-header">
-    <%= link_to "‹", root_path, class: "header-button", aria: { label: "Back to sessions" }, data: { turbo: false } %>
-    <span class="status-dot" data-terminal-target="status" data-state="connecting"></span>
-    <span class="session-name"><%= @session %><% if Host.all.many? %><span class="host-name">@<%= @host.name %></span><% end %></span>
-    <nav class="window-strip" data-terminal-target="windows" aria-label="tmux windows"></nav>
-    <button type="button" class="header-button" aria-label="Menu" data-action="terminal#openMenu">⋯</button>
-  </header>
+  <%= render TerminalHeaderComponent.new(host: @host, session: @session) %>
 
   <main class="terminal-screen" data-terminal-target="screen"></main>
 
-  <div class="key-bar" data-terminal-target="keybar" data-action="mousedown->terminal#keepFocus">
-    <button type="button" data-action="terminal#key" data-terminal-key-param="esc">Esc</button>
-    <button type="button" data-terminal-target="ctrl" data-action="terminal#toggleModifier" data-terminal-modifier-param="ctrl">Ctrl</button>
-    <button type="button" data-terminal-target="alt" data-action="terminal#toggleModifier" data-terminal-modifier-param="alt">Alt</button>
-    <button type="button" data-action="terminal#key" data-terminal-key-param="tab">Tab</button>
-    <button type="button" data-action="terminal#key" data-terminal-key-param="prefix">`</button>
-    <button type="button" data-action="terminal#key" data-terminal-key-param="left" aria-label="Left">←</button>
-    <button type="button" data-action="terminal#key" data-terminal-key-param="up" aria-label="Up">↑</button>
-    <button type="button" data-action="terminal#key" data-terminal-key-param="down" aria-label="Down">↓</button>
-    <button type="button" data-action="terminal#key" data-terminal-key-param="right" aria-label="Right">→</button>
-    <button type="button" data-action="terminal#key" data-terminal-key-param="pgup">PgUp</button>
-    <button type="button" data-action="terminal#key" data-terminal-key-param="pgdn">PgDn</button>
-    <button type="button" data-terminal-target="paste" data-action="terminal#paste">Paste</button>
-    <button type="button" data-action="terminal#toggleKeyboard" aria-label="Toggle keyboard">⌨</button>
-  </div>
+  <%= render KeyBarComponent.new %>
 
-  <dialog class="sheet" data-terminal-target="composeDialog">
-    <textarea data-terminal-target="composeText" rows="6" placeholder="Write something to send…"></textarea>
-    <div class="sheet-actions">
-      <button type="button" data-action="terminal#closeCompose">Cancel</button>
-      <button type="button" data-action="terminal#sendCompose" data-terminal-submit-param="false">Insert</button>
-      <button type="button" class="primary" data-action="terminal#sendCompose" data-terminal-submit-param="true">Send</button>
-    </div>
-  </dialog>
+  <%= render SheetComponent.new(data: { terminal_target: "composeDialog" }) do |sheet| %>
+    <textarea class="textarea w-full bg-base-100 text-base" data-terminal-target="composeText" rows="6" placeholder="Write something to send…"></textarea>
+    <% sheet.with_actions do %>
+      <button type="button" class="btn btn-neutral" data-action="terminal#closeCompose">Cancel</button>
+      <button type="button" class="btn btn-neutral" data-action="terminal#sendCompose" data-terminal-submit-param="false">Insert</button>
+      <button type="button" class="btn btn-primary" data-action="terminal#sendCompose" data-terminal-submit-param="true">Send</button>
+    <% end %>
+  <% end %>
 
-  <dialog class="sheet tall" data-terminal-target="copyDialog">
-    <pre class="copy-text" data-terminal-target="copyText"></pre>
-    <div class="sheet-actions"><button type="button" class="primary" data-action="terminal#closeCopy">Done</button></div>
-  </dialog>
+  <%= render SheetComponent.new(tall: true, data: { terminal_target: "copyDialog" }) do |sheet| %>
+    <pre class="copy-text min-h-0 flex-1 overflow-auto text-xs break-all whitespace-pre-wrap" data-terminal-target="copyText"></pre>
+    <% sheet.with_actions do %>
+      <button type="button" class="btn btn-primary" data-action="terminal#closeCopy">Done</button>
+    <% end %>
+  <% end %>
 
-  <dialog class="sheet" data-terminal-target="exitDialog">
+  <%= render SheetComponent.new(data: { terminal_target: "exitDialog" }) do |sheet| %>
     <p data-terminal-target="exitMessage"></p>
-    <div class="sheet-actions">
-      <%= link_to "Sessions", root_path, class: "sheet-link", data: { turbo: false } %>
-      <button type="button" class="primary" data-terminal-target="reattach" data-action="terminal#reattach">Reattach</button>
-    </div>
-  </dialog>
+    <% sheet.with_actions do %>
+      <%= link_to "Sessions", root_path, class: "btn btn-neutral", data: { turbo: false } %>
+      <button type="button" class="btn btn-primary" data-terminal-target="reattach" data-action="terminal#reattach">Reattach</button>
+    <% end %>
+  <% end %>
 
-  <dialog class="sheet" data-terminal-target="menu">
-    <div class="menu-grid">
-      <button type="button" data-action="terminal#openCompose terminal#closeMenu">Compose</button>
-      <button type="button" data-action="terminal#openCopy terminal#closeMenu">Copy text</button>
-      <button type="button" data-action="terminal#toggleKeybar">Key bar</button>
-      <div class="font-stepper">
-        <button type="button" aria-label="Smaller text" data-action="terminal#fontStep" data-terminal-step-param="-1">A−</button>
-        <button type="button" aria-label="Larger text" data-action="terminal#fontStep" data-terminal-step-param="1">A+</button>
+  <%= render SheetComponent.new(data: { terminal_target: "menu" }) do |sheet| %>
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" class="btn btn-neutral" data-action="terminal#openCompose terminal#closeMenu">Compose</button>
+      <button type="button" class="btn btn-neutral" data-action="terminal#openCopy terminal#closeMenu">Copy text</button>
+      <button type="button" class="btn btn-neutral" data-action="terminal#toggleKeybar">Key bar</button>
+      <div class="join">
+        <button type="button" class="btn btn-neutral join-item flex-1" aria-label="Smaller text" data-action="terminal#fontStep" data-terminal-step-param="-1">A−</button>
+        <button type="button" class="btn btn-neutral join-item flex-1" aria-label="Larger text" data-action="terminal#fontStep" data-terminal-step-param="1">A+</button>
       </div>
     </div>
-    <div class="menu-row"><span>Emulator</span><%= render "shared/emulator_switcher" %></div>
-    <div class="sheet-actions"><button type="button" class="primary" data-action="terminal#closeMenu">Close</button></div>
-  </dialog>
+    <div class="flex items-center justify-between">
+      <span>Emulator</span>
+      <%= render EmulatorSwitcherComponent.new(current: current_emulator) %>
+    </div>
+    <% sheet.with_actions do %>
+      <button type="button" class="btn btn-primary" data-action="terminal#closeMenu">Close</button>
+    <% end %>
+  <% end %>
 </div>

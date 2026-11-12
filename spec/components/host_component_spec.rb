@@ -21,7 +21,10 @@ RSpec.describe HostComponent, type: :component do
     row = page.at_css("ul.list li.list-row")
     expect(row.at_css("a")["href"]).to eq("/hosts/local/sessions/work")
     expect(row.text).to include("work", "2 windows · 1 attached", "? claude")
-    expect(row.at_css("form button").text).to eq("Kill")
+    kill = row.at_css("form button")
+    expect(kill.text.strip).to be_empty
+    expect(kill.at_css("svg[aria-hidden=true]")).to be_present
+    expect(%w(aria-label title).map { |attribute| kill[attribute] }).to eq(["Kill work"] * 2)
   end
 
   it "says when an online host has no sessions" do

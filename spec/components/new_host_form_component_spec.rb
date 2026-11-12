@@ -6,7 +6,9 @@ RSpec.describe NewHostFormComponent, type: :component do
 
     button = page.at_css("button[popovertarget=new-host]")
     popover = page.at_css("[popover]#new-host")
-    expect(button.text).to eq("Add machine")
+    expect(button.text.strip).to be_empty
+    expect(button.at_css("svg[aria-hidden=true]")).to be_present
+    expect(%w(aria-label title).map { |attribute| button[attribute] }).to eq(["Add machine"] * 2)
     expect(popover["style"]).to include("position-anchor: --new-host")
     expect(popover.at_css("form")["action"]).to eq("/hosts")
     expect(popover.css("input[type=text]").map { |input| input["name"] }).to eq(%w(host[name] host[ssh]))

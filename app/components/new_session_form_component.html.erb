@@ -1,26 +1,36 @@
-<%= form_with url: sessions_path, data: { turbo: false } do |form| %>
-  <fieldset class="fieldset rounded-box border border-base-300 bg-base-100 p-4">
-    <legend class="fieldset-legend">New session</legend>
+<button type="button" popovertarget="<%= ID %>" style="anchor-name: --<%= ID %>"
+        aria-label="New session" title="New session" class="btn btn-ghost btn-sm btn-circle">
+  <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="4" width="18" height="16" rx="2"/>
+    <path d="M7 9l3 3-3 3M16 10v4M14 12h4"/>
+  </svg>
+</button>
+<div popover id="<%= ID %>" class="dropdown dropdown-end card card-sm mt-1 w-80 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md" style="position-anchor: --<%= ID %>">
+  <div class="card-body">
+    <%= form_with url: sessions_path, data: { turbo: false } do |form| %>
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend">New session</legend>
 
-    <% if @hosts.many? %>
-      <%= label_tag :host_name, "Host", class: "label" %>
-      <%= select_tag :host_name, options_for_select(@hosts.map(&:name)), class: "select" %>
-    <% else %>
-      <%= hidden_field_tag :host_name, @hosts.first.name %>
-    <% end %>
+        <% if @hosts.many? %>
+          <%= label_tag :host_name, "Host", class: "label" %>
+          <%= select_tag :host_name, options_for_select(@hosts.map(&:name)), class: "select w-full" %>
+        <% else %>
+          <%= hidden_field_tag :host_name, @hosts.first.name %>
+        <% end %>
 
-    <div class="grid gap-x-4 sm:grid-cols-2">
-      <div class="fieldset">
         <%= form.label :session_name, "Name", class: "label" %>
-        <%= form.text_field :session_name, required: true, pattern: "[A-Za-z0-9_\\-]+", autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input validator w-full" %>
+        <%= form.text_field :session_name, required: true, pattern: "[A-Za-z0-9_\\-]+", autofocus: true,
+              autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input validator w-full" %>
         <p class="validator-hint hidden">Letters, numbers, - and _</p>
-      </div>
-      <div class="fieldset">
+
         <%= form.label :directory, "Directory", class: "label" %>
         <%= form.text_field :directory, placeholder: "optional", autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input w-full" %>
-      </div>
-    </div>
 
-    <%= form.submit "Create", class: "btn btn-primary mt-4 w-fit" %>
-  </fieldset>
-<% end %>
+        <div class="card-actions mt-4">
+          <%= form.submit "Create", class: "btn btn-primary btn-sm" %>
+          <button type="button" class="btn btn-ghost btn-sm" popovertarget="<%= ID %>" popovertargetaction="hide">Cancel</button>
+        </div>
+      </fieldset>
+    <% end %>
+  </div>
+</div>

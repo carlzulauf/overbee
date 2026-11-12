@@ -1,6 +1,16 @@
 require "rails_helper"
 
 RSpec.describe NewSessionFormComponent, type: :component do
+  it "opens a popover anchored to an icon button named only by its label and title" do
+    page = render_inline(described_class.new(hosts: Host.all))
+
+    button = page.at_css("button[popovertarget=new-session]")
+    expect(button.text.strip).to be_empty
+    expect(%w(aria-label title).map { |attribute| button[attribute] }).to eq(["New session"] * 2)
+    expect(page.at_css("[popover]#new-session")["style"]).to include("position-anchor: --new-session")
+    expect(page.at_css("[popover]#new-session form")["action"]).to eq("/sessions")
+  end
+
   it "offers a choice of hosts when there are several" do
     page = render_inline(described_class.new(hosts: Host.all))
 

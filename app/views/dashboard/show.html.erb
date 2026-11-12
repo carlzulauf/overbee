@@ -1,12 +1,25 @@
 <% enabled, disabled = @hosts.partition(&:enabled?) %>
 
-<div class="flex flex-wrap items-center justify-end gap-2"
+<div class="flex items-center gap-1"
      data-controller="refresh-all" data-refresh-all-poll-outlet="[data-controller~='poll']" data-action="poll:changed@window->refresh-all#sync">
   <h1 class="mr-auto text-lg font-semibold">Sessions</h1>
   <% if enabled.any? %>
-    <%= render RefreshSettingsComponent.new(controller: "refresh-all", name: "all machines") %>
+    <%= render NewSessionFormComponent.new(hosts: enabled) %>
   <% end %>
   <%= render NewHostFormComponent.new %>
+  <% if enabled.any? %>
+    <button type="button" popovertarget="refresh-all-controls" style="anchor-name: --refresh-all-controls"
+            aria-label="Refresh controls for all machines" title="Refresh controls" class="btn btn-ghost btn-sm btn-circle text-lg">⋮</button>
+    <div popover id="refresh-all-controls" style="position-anchor: --refresh-all-controls"
+         class="dropdown dropdown-end card card-sm mt-1 w-72 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md">
+      <div class="card-body">
+        <h2 class="card-title">All machines</h2>
+        <div class="flex items-center gap-2">
+          <%= render RefreshSettingsComponent.new(controller: "refresh-all", name: "all machines") %>
+        </div>
+      </div>
+    </div>
+  <% end %>
 </div>
 
 <% enabled.each do |host| %>
@@ -18,7 +31,3 @@
 <% end %>
 
 <%= render DisabledHostsComponent.new(hosts: disabled) %>
-
-<% if enabled.any? %>
-  <%= render NewSessionFormComponent.new(hosts: enabled) %>
-<% end %>

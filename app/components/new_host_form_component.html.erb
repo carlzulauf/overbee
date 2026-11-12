@@ -1,4 +1,10 @@
-<button type="button" class="btn btn-sm" popovertarget="<%= ID %>" style="anchor-name: --<%= ID %>">Add machine</button>
+<button type="button" popovertarget="<%= ID %>" style="anchor-name: --<%= ID %>"
+        aria-label="Add machine" title="Add machine" class="btn btn-ghost btn-sm btn-circle">
+  <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="4" width="18" height="12" rx="2"/>
+    <path d="M8 20h8M12 16v4M12 7v6M9 10h6"/>
+  </svg>
+</button>
 <div popover id="<%= ID %>" class="dropdown dropdown-end card card-sm mt-1 w-80 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md" style="position-anchor: --<%= ID %>">
   <div class="card-body">
     <%= form_with model: Host.new, url: hosts_path, scope: :host do |form| %>

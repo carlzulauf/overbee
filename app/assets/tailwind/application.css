@@ -3,6 +3,13 @@
   themes: emerald --default, abyss --prefersdark;
 }
 
+/* The nav bar bee's colours, each as light-dark(<light theme>, <dark theme>): its outline, abdomen
+   and eyes, then its wings, stripes, face and pupils */
+:root {
+  --bee-outer: light-dark(var(--color-neutral), var(--color-base-300));
+  --bee-inner: light-dark(var(--color-warning), var(--color-primary-content));
+}
+
 /* The terminal page's, read by the emulators' adapter.css, and the viewport height the terminal controller keeps */
 :root {
   --terminal-background: var(--color-base-100);

@@ -9,6 +9,9 @@ Rails.application.configure do
   # Make code changes take effect immediately without server restart.
   config.enable_reloading = true
 
+  # AppHeaderComponent reads the bee into a constant, so editing it reloads that code too
+  config.watchable_files << "app/assets/images/bee.svg"
+
   # Do not eager load code on boot.
   config.eager_load = false
 

@@ -16,7 +16,7 @@ class AppHeaderComponent < ViewComponent::Base
 
   def bee
     link_to BEE, root_path, aria: { label: "Overbee" },
-      class: "absolute -top-1 left-1/2 z-10 -translate-x-1/2 text-base-300"
+      class: "absolute -top-1 left-1/2 z-10 -translate-x-1/2"
   end
 
   def initials

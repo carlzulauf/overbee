@@ -1,7 +1,7 @@
 <%# Without a src, which Turbo rejects on a frame that loaded from that same URL %>
 <%= turbo_frame_tag "host_#{@host.name}" do %>
   <ul class="list rounded-box bg-base-100 shadow-md">
-    <li class="flex items-center gap-2 p-4 pb-2 text-xs tracking-wide opacity-60">
+    <li class="flex items-center gap-2 p-4 <%= "pb-2" if @status.online? %> text-xs tracking-wide opacity-60">
       <span class="status <%= @status.online? ? "status-success" : "status-neutral" %>"></span>
       <%= @host.name %>
       <% unless @status.online? %><span>offline</span><% end %>

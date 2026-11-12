@@ -1,20 +1,23 @@
 <div class="group relative" data-controller="poll" data-action="turbo:before-morph-attribute->poll#keepDisclosure">
-  <div class="dropdown dropdown-end absolute top-3 right-4 z-10 focus-within:z-20">
-    <div tabindex="0" role="button" aria-label="Controls for <%= @host.name %>" title="Controls" class="btn btn-ghost btn-xs btn-circle">
-      <span class="group-has-[[busy]]:loading group-has-[[busy]]:loading-spinner">⋮</span>
-    </div>
-    <div tabindex="0" class="dropdown-content card card-sm mt-1 w-72 border border-base-300 bg-base-100 shadow-md">
-      <div class="card-body">
-        <h2 class="card-title"><%= @host.name %></h2>
-        <p class="opacity-60"><%= @host.address %></p>
-        <button type="button" data-action="poll#refresh" class="btn btn-sm">Refresh now</button>
-        <div class="flex items-center gap-2">
-          <%= render RefreshSettingsComponent.new(controller: "poll", name: @host.name) %>
-        </div>
-        <div class="card-actions mt-2">
-          <%= button_to "Disable", host_path(@host), method: :patch, params: { enabled: false }, class: "btn btn-sm" %>
-          <%= button_to "Delete", host_path(@host), method: :delete, class: "btn btn-sm btn-error btn-soft",
-                form: { data: { turbo_confirm: "Delete #{@host.name}? Its tmux sessions keep running." } } %>
+  <div class="absolute top-3 right-4 z-10 flex items-center gap-1 focus-within:z-20">
+    <button type="button" data-action="poll#refresh" aria-label="Refresh <%= @host.name %>" title="Refresh now"
+            class="btn btn-ghost btn-xs btn-circle">
+      <span class="group-has-[[busy]]:loading group-has-[[busy]]:loading-spinner">↻</span>
+    </button>
+    <div class="dropdown dropdown-end">
+      <div tabindex="0" role="button" aria-label="Controls for <%= @host.name %>" title="Controls" class="btn btn-ghost btn-xs btn-circle">⋮</div>
+      <div tabindex="0" class="dropdown-content card card-sm mt-1 w-72 border border-base-300 bg-base-100 shadow-md">
+        <div class="card-body">
+          <h2 class="card-title"><%= @host.name %></h2>
+          <p class="opacity-60"><%= @host.address %></p>
+          <div class="flex items-center gap-2">
+            <%= render RefreshSettingsComponent.new(controller: "poll", name: @host.name) %>
+          </div>
+          <div class="card-actions mt-2">
+            <%= button_to "Disable", host_path(@host), method: :patch, params: { enabled: false }, class: "btn btn-sm" %>
+            <%= button_to "Delete", host_path(@host), method: :delete, class: "btn btn-sm btn-error btn-soft",
+                  form: { data: { turbo_confirm: "Delete #{@host.name}? Its tmux sessions keep running." } } %>
+          </div>
         </div>
       </div>
     </div>

@@ -9,12 +9,17 @@
       <%= hidden_field_tag :host_name, @hosts.first.name %>
     <% end %>
 
-    <%= form.label :session_name, "Name", class: "label" %>
-    <%= form.text_field :session_name, required: true, pattern: "[A-Za-z0-9_\\-]+", autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input validator" %>
-    <p class="validator-hint hidden">Letters, numbers, - and _</p>
-
-    <%= form.label :directory, "Directory", class: "label" %>
-    <%= form.text_field :directory, placeholder: "optional", autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input" %>
+    <div class="grid gap-x-4 sm:grid-cols-2">
+      <div class="fieldset">
+        <%= form.label :session_name, "Name", class: "label" %>
+        <%= form.text_field :session_name, required: true, pattern: "[A-Za-z0-9_\\-]+", autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input validator w-full" %>
+        <p class="validator-hint hidden">Letters, numbers, - and _</p>
+      </div>
+      <div class="fieldset">
+        <%= form.label :directory, "Directory", class: "label" %>
+        <%= form.text_field :directory, placeholder: "optional", autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input w-full" %>
+      </div>
+    </div>
 
     <%= form.submit "Create", class: "btn btn-primary mt-4 w-fit" %>
   </fieldset>

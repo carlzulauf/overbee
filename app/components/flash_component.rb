@@ -1,4 +1,4 @@
-# The flash, as a toast at the top of the page
+# The flash, as a dismissable alert. Layouts place it: below the nav bar, or as a toast.
 class FlashComponent < ViewComponent::Base
   def initialize(alert:, notice:)
     @alert, @notice = alert, notice
@@ -9,10 +9,13 @@ class FlashComponent < ViewComponent::Base
   end
 
   def call
-    tag.div(class: "toast toast-top toast-center z-50") do
-      tag.div(role: @alert ? "alert" : "status", class: ["alert", @alert ? "alert-error" : "alert-info"]) do
-        tag.span(@alert || @notice)
-      end
+    tag.div(role: @alert ? "alert" : "status", class: ["alert", @alert ? "alert-error" : "alert-info"],
+            data: { controller: "dismiss" }) do
+      safe_join([
+        tag.span(@alert || @notice, class: "flex-1"),
+        tag.button("✕", type: "button", class: "btn btn-ghost btn-xs btn-circle", aria: { label: "Dismiss" },
+                         data: { action: "dismiss#close" })
+      ])
     end
   end
 end

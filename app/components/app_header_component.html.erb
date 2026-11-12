@@ -3,23 +3,23 @@
   <div class="flex-1">
     <%= link_to "Overbee", root_path, class: "btn btn-ghost text-xl" %>
   </div>
-  <div class="dropdown dropdown-end">
-    <div tabindex="0" role="button" class="btn btn-ghost btn-circle avatar avatar-placeholder" aria-label="Account">
-      <div class="w-10 rounded-full bg-neutral text-neutral-content">
-        <span><%= initials %></span>
-      </div>
+  <button type="button" popovertarget="<%= MENU_ID %>" style="anchor-name: --<%= MENU_ID %>"
+          class="btn btn-ghost btn-circle avatar avatar-placeholder" aria-label="Account">
+    <div class="w-10 rounded-full bg-neutral text-neutral-content">
+      <span><%= initials %></span>
     </div>
-    <div tabindex="0" class="dropdown-content card card-sm z-50 mt-3 w-72 border border-base-300 bg-base-100 shadow-md">
-      <div class="card-body">
-        <h2 class="card-title"><%= @user.display_name %></h2>
-        <p>Theme</p>
-        <%= render PickerComponent.new(url: theme_path, label: "Theme", choices: THEME_CHOICES, current: @theme || "auto") %>
-        <p>Terminal emulator</p>
-        <%= render PickerComponent.new(url: emulator_path, label: "Terminal emulator",
-              choices: Emulator.choices, current: @emulator.id) %>
-        <div class="card-actions mt-2">
-          <%= button_to "Sign out", sign_out_path, method: :delete, class: "btn btn-sm" %>
-        </div>
+  </button>
+  <div popover id="<%= MENU_ID %>" style="position-anchor: --<%= MENU_ID %>"
+       class="dropdown dropdown-end card card-sm mt-3 w-72 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md">
+    <div class="card-body">
+      <h2 class="card-title"><%= @user.display_name %></h2>
+      <p>Theme</p>
+      <%= render PickerComponent.new(url: theme_path, label: "Theme", choices: THEME_CHOICES, current: @theme || "auto") %>
+      <p>Terminal emulator</p>
+      <%= render PickerComponent.new(url: emulator_path, label: "Terminal emulator",
+            choices: Emulator.choices, current: @emulator.id) %>
+      <div class="card-actions mt-2">
+        <%= button_to "Sign out", sign_out_path, method: :delete, class: "btn btn-sm" %>
       </div>
     </div>
   </div>

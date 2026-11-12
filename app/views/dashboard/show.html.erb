@@ -22,7 +22,9 @@
 
 <section class="mt-8 rounded-lg border border-zinc-800 p-4">
   <h2 class="mb-3 font-medium">New session</h2>
-  <%= form_with url: sessions_path, data: { turbo: false }, class: "grid gap-3 sm:grid-cols-[auto_1fr_1fr_auto]" do |form| %>
+  <%# minmax(0,1fr) lets the text fields shrink below their intrinsic width instead of overflowing %>
+  <%= form_with url: sessions_path, data: { turbo: false },
+        class: ["grid gap-3", Host.all.many? ? "sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto]" : "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"] do |form| %>
     <% if Host.all.many? %>
       <%= select_tag :host_name, options_for_select(Host.all.map(&:name)), aria: { label: "Host" },
             class: "rounded border border-zinc-700 bg-zinc-900 px-3 py-2" %>

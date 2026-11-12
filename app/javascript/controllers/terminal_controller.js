@@ -9,7 +9,13 @@ const KEYS = {
 }
 const FONT_KEY = "overbee.fontSize"
 const KEYBAR_KEY = "overbee.keybar"
-const THEME = { background: "#0f1115", foreground: "#d4d7dd", cursor: "#d4d7dd" }
+// The 16 ANSI colors, as emulators name them in a theme
+const ANSI_NAMES = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
+  "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta", "brightCyan", "brightWhite"]
+// One Light's, which read on a light background, with greys for white and
+// bright white so text in them still shows. Dark pages keep each emulator's own.
+const LIGHT_ANSI = ["#383a42", "#e45649", "#50a14f", "#c18401", "#4078f2", "#a626a4", "#0184bc", "#696c77",
+  "#a0a1a7", "#e45649", "#50a14f", "#c18401", "#4078f2", "#a626a4", "#0184bc", "#4f525e"]
 const FONT = '"JetBrainsMono Nerd Font", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace'
 const CLAUDE_MARKS = { busy: "●", waiting: "?", idle: "✓" }
 const CLAUDE_COLORS = { busy: "text-info", waiting: "text-error" }
@@ -33,7 +39,7 @@ export default class extends Controller {
     this.setKeybar(this.keybarPreferred())
 
     const { mount } = await import(this.adapterValue)
-    this.term = await mount(this.screenTarget, { fontSize: this.fontSize, fontFamily: FONT, theme: THEME })
+    this.term = await mount(this.screenTarget, { fontSize: this.fontSize, fontFamily: FONT, theme: this.theme() })
     window.overbeeTerminal = this.term
     this.term.onInput(data => this.input(data))
     this.term.onResize(grid => this.gridChanged(grid))
@@ -60,12 +66,17 @@ export default class extends Controller {
     window.visualViewport?.addEventListener("scroll", this.onViewportChange)
     this.resizeObserver = new ResizeObserver(() => this.refit())
     this.resizeObserver.observe(this.screenTarget)
+    // Following the system's light or dark setting, for emulators that can switch
+    this.colorScheme = matchMedia("(prefers-color-scheme: dark)")
+    this.onColorSchemeChange = () => this.term.setTheme?.(this.theme())
+    this.colorScheme.addEventListener("change", this.onColorSchemeChange)
     if (matchMedia("(pointer: fine)").matches) this.term.focus()
   }
 
   disconnect() {
     this.connection?.close()
     this.resizeObserver?.disconnect()
+    this.colorScheme?.removeEventListener("change", this.onColorSchemeChange)
     window.visualViewport?.removeEventListener("resize", this.onViewportChange)
     window.visualViewport?.removeEventListener("scroll", this.onViewportChange)
   }
@@ -146,6 +157,27 @@ export default class extends Controller {
 
   setKeybar(visible) {
     this.keybarTarget.hidden = !visible
+  }
+
+  // Theme ------------------------------------------------------------------
+
+  // The page's daisyUI theme, as hex colors, which every emulator can parse
+  theme() {
+    const theme = { background: this.color("--color-base-100"), foreground: this.color("--color-base-content") }
+    theme.cursor = theme.foreground
+    if (getComputedStyle(document.documentElement).colorScheme !== "dark") {
+      ANSI_NAMES.forEach((name, index) => theme[name] = LIGHT_ANSI[index])
+      theme.selectionBackground = "#bfceff"
+    }
+    return theme
+  }
+
+  color(property) {
+    const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })
+    context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(property)
+    context.fillRect(0, 0, 1, 1)
+    const [red, green, blue] = context.getImageData(0, 0, 1, 1).data
+    return `#${[red, green, blue].map(value => value.toString(16).padStart(2, "0")).join("")}`
   }
 
   // Layout -----------------------------------------------------------------

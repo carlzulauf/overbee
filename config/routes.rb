@@ -11,6 +11,7 @@ Rails.application.routes.draw do
   root "dashboard#show"
 
   resource :emulator, only: :update
+  resource :theme, only: :update
   get "stats" => "stats#show"
 
   # the host comes from the form, whose CSRF token is tied to this one path

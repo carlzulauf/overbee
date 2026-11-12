@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" <%= tag.attributes(data: { theme: daisy_theme }) %>>
   <head>
     <title><%= content_for(:title) || "Overbee" %></title>
     <%= render "layouts/head" %>
@@ -9,7 +9,7 @@
   </head>
 
   <body class="min-h-screen bg-base-200">
-    <%= render AppHeaderComponent.new(user: current_user, emulator: current_emulator) %>
+    <%= render AppHeaderComponent.new(user: current_user, emulator: current_emulator, theme: current_theme) %>
     <%= render FlashComponent.new(alert: alert, notice: notice) %>
     <main class="mx-auto flex max-w-3xl flex-col gap-6 p-4">
       <%= yield %>

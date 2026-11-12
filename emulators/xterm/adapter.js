@@ -40,5 +40,6 @@ export async function mount(element, { fontSize, fontFamily, theme }) {
     },
     focus() { term.focus() },
     setFontSize(px) { term.options.fontSize = px },
+    setTheme(theme) { term.options.theme = theme },
   }
 }

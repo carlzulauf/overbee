@@ -1,10 +1,11 @@
 @import "tailwindcss";
-@plugin "./daisyui.mjs";
+@plugin "./daisyui.mjs" {
+  themes: emerald --default, abyss --prefersdark;
+}
 
 /* The terminal page's, read by the emulators' adapter.css, and the viewport height the terminal controller keeps */
 :root {
-  --terminal-background: #0f1115;
-  --terminal-foreground: #d4d7dd;
+  --terminal-background: var(--color-base-100);
   --terminal-font: "JetBrainsMono Nerd Font", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
   --terminal-font-size: 12px;
   --viewport-height: 100dvh;

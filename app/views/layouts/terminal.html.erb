@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" class="h-full overflow-hidden overscroll-none">
+<html lang="en" <%= tag.attributes(data: { theme: daisy_theme }) %> class="h-full overflow-hidden overscroll-none">
   <head>
     <title><%= @session %> · <%= @host.name %></title>
     <%= render "layouts/head" %>

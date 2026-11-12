@@ -11,6 +11,8 @@ one with these files to try another:
 - `vendor/`: pinned third-party code
 
 ```js
+// theme: { background, foreground, cursor }, as hex colors, plus the 16 ANSI
+// colors (black … brightWhite) and selectionBackground on a light page
 export async function mount(element, { fontSize, fontFamily, theme }) {
   return {
     write(bytes) {},       // Uint8Array from the PTY
@@ -19,6 +21,7 @@ export async function mount(element, { fontSize, fontFamily, theme }) {
     fit() {},              // recalculates the grid, returning { cols, rows }
     focus() {},
     setFontSize(px) {},
+    setTheme(theme) {},    // optional: recolors a running terminal, as the system goes light or dark
   }
 }
 ```

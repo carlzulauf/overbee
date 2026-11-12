@@ -1,7 +1,21 @@
 import { WTerm } from "wterm"
 
-export async function mount(element, { fontSize }) {
+const ANSI_NAMES = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
+  "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta", "brightCyan", "brightWhite"]
+
+// Its colors are CSS variables, and any the theme leaves out fall back to its own
+function applyTheme(element, theme) {
+  const variables = { "--term-bg": theme.background, "--term-fg": theme.foreground, "--term-cursor": theme.cursor }
+  ANSI_NAMES.forEach((name, index) => variables[`--term-color-${index}`] = theme[name])
+  for (const [name, value] of Object.entries(variables)) {
+    if (value) element.style.setProperty(name, value)
+    else element.style.removeProperty(name)
+  }
+}
+
+export async function mount(element, { fontSize, theme }) {
   element.style.setProperty("--terminal-font-size", `${fontSize}px`)
+  applyTheme(element, theme)
 
   let inputCallback = () => {}
   let resizeCallback = () => {}
@@ -30,5 +44,6 @@ export async function mount(element, { fontSize }) {
       element.style.setProperty("--terminal-font-size", `${px}px`)
       fit()
     },
+    setTheme(theme) { applyTheme(element, theme) },
   }
 }

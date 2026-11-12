@@ -11,8 +11,11 @@
     <div tabindex="0" class="dropdown-content card card-sm z-50 mt-3 w-72 bg-base-100 shadow-md">
       <div class="card-body">
         <h2 class="card-title"><%= @user.display_name %></h2>
+        <p>Theme</p>
+        <%= render PickerComponent.new(url: theme_path, label: "Theme", choices: THEME_CHOICES, current: @theme || "auto") %>
         <p>Terminal emulator</p>
-        <%= render EmulatorSwitcherComponent.new(current: @emulator) %>
+        <%= render PickerComponent.new(url: emulator_path, label: "Terminal emulator",
+              choices: Emulator.choices, current: @emulator.id) %>
         <div class="card-actions mt-2">
           <%= button_to "Sign out", sign_out_path, method: :delete, class: "btn btn-sm" %>
         </div>

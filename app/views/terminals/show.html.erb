@@ -46,7 +46,8 @@
       </div>
     </div>
     <p class="mt-4 mb-2 text-sm opacity-60">Terminal emulator</p>
-    <%= render EmulatorSwitcherComponent.new(current: current_emulator) %>
+    <%= render PickerComponent.new(url: emulator_path, label: "Terminal emulator",
+          choices: Emulator.choices, current: current_emulator.id) %>
     <% sheet.with_actions do %>
       <form method="dialog"><button class="btn btn-primary">Close</button></form>
     <% end %>

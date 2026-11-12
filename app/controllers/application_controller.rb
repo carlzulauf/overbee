@@ -5,7 +5,11 @@ class ApplicationController < ActionController::Base
   before_action :require_sign_in!
   before_action :recheck_if_due!
 
-  helper_method :current_session, :current_user, :signed_in?, :current_emulator
+  helper_method :current_session, :current_user, :signed_in?, :current_emulator, :current_theme, :daisy_theme
+
+  # The daisyUI theme for each choice. Without one, the system's light or dark
+  # setting picks between them, as application.css sets out.
+  THEMES = { "light" => "emerald", "dark" => "abyss" }
 
   private
 
@@ -60,6 +64,15 @@ class ApplicationController < ActionController::Base
   # ?emulator=<id> for this page only, or else this device's choice
   def current_emulator
     @current_emulator ||= Emulator.pick(params[:emulator], cookies[:overbee_emulator])
+  end
+
+  # "light", "dark", or nil to follow the system, as this device chose
+  def current_theme
+    cookies[:overbee_theme].presence_in(THEMES.keys)
+  end
+
+  def daisy_theme
+    THEMES[current_theme]
   end
 
   def log_activity(action, **details)

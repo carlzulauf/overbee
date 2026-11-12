@@ -11,6 +11,11 @@ class Emulator
     end
   end
 
+  # [label, id] pairs, for a picker
+  def self.choices
+    all.map { |emulator| [emulator.label, emulator.id] }
+  end
+
   def self.find(id)
     all.detect { |emulator| emulator.id == id.to_s }
   end

@@ -11,16 +11,23 @@ fighting component defaults. This replaces that with the defaults.
 
 ## Rules
 
-- **Themes:** daisyUI's own `light` and `dark`, picked by the system's color
-  scheme (`@plugin "./daisyui.mjs";` with no options). The terminal page is
-  always `data-theme="dark"`, as it frames a dark terminal.
+- **Themes:** daisyUI's stock `emerald` for light and `abyss` for dark
+  (`themes: emerald --default, abyss --prefersdark`). The account dropdown
+  picks Auto, Light or Dark, kept in the `overbee_theme` cookie; the layouts
+  render a choice as `data-theme`, and Auto leaves it off, so the system's
+  setting decides. The terminal page follows the same choice.
+- **Terminals follow the theme:** the terminal controller passes the theme's
+  base colors to the emulator as hex, plus a light ANSI palette on a light page
+  (One Light's, with readable greys for white). Emulators that implement the
+  optional `setTheme` (xterm.js, wterm) also recolor live when Auto follows the
+  system from light to dark; ghostty-web only takes a theme when it mounts.
 - **No component overrides.** Use a component's documented modifiers
   (`btn-sm`, `btn-ghost`, `badge-soft`, `modal-bottom sm:modal-middle`, …)
   rather than utilities that change its size, colors or borders. Utilities are
   for layout around components: flex, gap, width, max-height.
 - **No custom CSS** beyond the CSS variables the terminal emulators read
-  (`--terminal-*`), and `--viewport-height`, which the terminal controller
-  keeps. Layout that used to be CSS classes is Tailwind utilities in the markup.
+  (`--terminal-*`, the background taken from the theme), and
+  `--viewport-height`, which the terminal controller keeps. Layout that used to be CSS classes is Tailwind utilities in the markup.
 - **Follow the docs' examples:** navbar with an avatar dropdown, `list` with a
   header row, `collapse`, `fieldset` with labels, `hero`, `toast`, `modal` with
   a backdrop that closes it, `join` for a group of buttons.
@@ -43,11 +50,12 @@ fighting component defaults. This replaces that with the defaults.
 | Sign in | `hero` |
 | Dashboard | Per host, a `list` on `bg-base-100` with a header row (`status` dot, host name) and a `list-row` per session (`SessionRowComponent`), with Claude's state as soft `badge`s (`ClaudeSummaryComponent`). Projects go in a `collapse`, refresh settings use `toggle`, `range` and an `input` with an `s` label (`RefreshSettingsComponent`), the loading state uses `skeleton` (`HostSkeletonComponent`), and the new session form is a `fieldset` with labels and a `validator` on the name (`NewSessionFormComponent`) |
 | Terminal | The header has `btn-ghost` icon buttons, a `status` dot and `tabs tabs-box` for windows (`TerminalHeaderComponent`). The key bar is `btn-sm`, with an armed modifier as `btn-primary` (`KeyBarComponent`). Sheets are `modal modal-bottom sm:modal-middle` with a `modal-backdrop` (`SheetComponent`) |
-| Emulator picker | `join` of `btn`s, one form with a submit button per emulator (`EmulatorSwitcherComponent`). This replaced the select and its autosubmit Stimulus controller |
+| Theme and emulator pickers | A `join` of `btn`s in one form, each button submitting its value (`PickerComponent`). This replaced the emulator select and its autosubmit Stimulus controller |
 
 ## JavaScript
 
-- `terminal_controller` sets daisyUI classes: `tab`/`tab-active` and
+- `terminal_controller` builds the emulator's theme from daisyUI's colors, and
+  sets daisyUI classes: `tab`/`tab-active` and
   `text-info`/`text-error` for window tabs, `status-*` for the connection, and
   `btn-primary` for an armed modifier.
 - Sheets that only close use `<form method="dialog">`, so `closeCopy` is gone.
@@ -63,5 +71,5 @@ nothing until it's added to the list.
 ## Out of scope
 
 - `public/*.html` error pages, which don't load the app's CSS.
-- The emulators' own stylesheets, and the terminal's colors and font, which
-  are the emulator's (`THEME` and `FONT` in `terminal_controller.js`).
+- The emulators' own stylesheets, their dark ANSI palettes, and the terminal's
+  font (`FONT` in `terminal_controller.js`).

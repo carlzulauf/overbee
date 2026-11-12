@@ -19,11 +19,11 @@ class KeyBarComponent < ViewComponent::Base
   ]
 
   def call
-    tag.div(class: "key-bar flex flex-none gap-[3px] overflow-x-auto border-t border-base-300 bg-base-200 p-[3px]",
+    tag.div(class: "flex gap-1 overflow-x-auto border-t border-base-300 p-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]",
         data: { terminal_target: "keybar", action: "mousedown->terminal#keepFocus" }) do
       safe_join(KEYS.map do |key|
         tag.button(key.label, type: "button", aria: { label: key.aria }, data: key.data,
-          class: "btn btn-sm h-[38px] min-w-10 flex-[1_0_auto] px-1.5 text-[13px] font-normal")
+          class: "btn btn-sm flex-auto touch-manipulation select-none")
       end)
     end
   end

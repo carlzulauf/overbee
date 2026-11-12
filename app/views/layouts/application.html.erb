@@ -8,10 +8,10 @@
     <%= javascript_importmap_tags %>
   </head>
 
-  <body class="min-h-screen bg-base-100 text-base-content">
+  <body class="min-h-screen bg-base-200">
     <%= render AppHeaderComponent.new(user: current_user, emulator: current_emulator) %>
-    <main class="mx-auto max-w-3xl px-4 py-5">
-      <%= render FlashComponent.new(alert: alert, notice: notice, class: "mb-4") %>
+    <%= render FlashComponent.new(alert: alert, notice: notice) %>
+    <main class="mx-auto flex max-w-3xl flex-col gap-6 p-4">
       <%= yield %>
     </main>
   </body>

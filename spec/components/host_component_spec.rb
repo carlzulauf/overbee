@@ -29,12 +29,12 @@ RSpec.describe HostComponent, type: :component do
     expect(page.at_css("li.list-row").text).to eq("No tmux sessions")
   end
 
-  it "shows an offline host with no list" do
+  it "shows an offline host with no sessions or projects" do
     page = render_inline(described_class.new(status: status(sessions: nil)))
 
     expect(page.text).to include("offline")
     expect(page.at_css(".status")["class"]).to include("status-neutral")
-    expect(page.css("ul")).to be_empty
+    expect(page.css("li.list-row, details")).to be_empty
   end
 
   it "puts launchable projects first, and disables the rest" do

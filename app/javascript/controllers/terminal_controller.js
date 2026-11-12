@@ -12,6 +12,7 @@ const KEYBAR_KEY = "overbee.keybar"
 const THEME = { background: "#0f1115", foreground: "#d4d7dd", cursor: "#d4d7dd" }
 const FONT = '"JetBrainsMono Nerd Font", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace'
 const CLAUDE_MARKS = { busy: "●", waiting: "?", idle: "✓" }
+const CLAUDE_COLORS = { busy: "text-info", waiting: "text-error" }
 const STATUS_COLORS = { connecting: "status-warning", reconnecting: "status-warning", connected: "status-success", closed: "status-error" }
 
 // The page around an emulator. Everything here is shared by all of them, and
@@ -192,10 +193,11 @@ export default class extends Controller {
     this.windowsTarget.replaceChildren(...windows.map(window => {
       const button = document.createElement("button")
       button.type = "button"
-      button.className = window.active ? "tab tab-active" : "tab"
+      button.classList.add("tab")
+      if (window.active) button.classList.add("tab-active")
+      if (CLAUDE_COLORS[window.claude]) button.classList.add(CLAUDE_COLORS[window.claude])
       const mark = CLAUDE_MARKS[window.claude]
       button.textContent = `${window.index}${mark ? ` ${mark}` : ""} ${window.name}`
-      if (window.claude) button.dataset.claude = window.claude
       button.addEventListener("mousedown", event => event.preventDefault())
       button.addEventListener("click", () => this.connection.sendControl({ type: "select_window", index: window.index }))
       return button
@@ -244,10 +246,6 @@ export default class extends Controller {
     this.copyTextTarget.textContent = response.ok ? await response.text() : "Couldn't read the pane."
     this.copyDialogTarget.showModal()
     this.copyTextTarget.scrollTop = this.copyTextTarget.scrollHeight
-  }
-
-  closeCopy() {
-    this.copyDialogTarget.close()
   }
 
   openMenu() {

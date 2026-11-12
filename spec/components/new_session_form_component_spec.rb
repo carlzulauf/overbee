@@ -6,7 +6,7 @@ RSpec.describe NewSessionFormComponent, type: :component do
 
     expect(page.at_css("form")["action"]).to eq("/sessions")
     expect(page.css("select[name=host_name] option").map(&:text)).to eq(%w(local remote))
-    expect(page.at_css("form")["class"]).to include("sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto]")
+    expect(page.css("label").map(&:text)).to eq(%w(Host Name Directory))
   end
 
   it "fixes the host when there's only one" do

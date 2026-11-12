@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="terminal-html">
+<html lang="en" data-theme="dark" class="h-full overflow-hidden overscroll-none">
   <head>
     <title><%= @session %> · <%= @host.name %></title>
     <%= render "layouts/head" %>
@@ -10,7 +10,7 @@
     <%= stylesheet_link_tag current_emulator.stylesheet %>
     <%= javascript_importmap_tags %>
   </head>
-  <body class="terminal-body">
+  <body class="h-full overflow-hidden overscroll-none">
     <%= yield %>
   </body>
 </html>

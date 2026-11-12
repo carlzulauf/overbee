@@ -1,10 +1,9 @@
-<header class="flex flex-none items-center gap-1.5 border-b border-base-300 px-1 py-0.5 text-[13px]">
-  <%= link_to "‹", root_path, class: ICON_BUTTON, aria: { label: "Back to sessions" }, data: { turbo: false } %>
-  <%= render StatusComponent.new(:warning, data: { terminal_target: "status", state: "connecting" }) %>
-  <span class="whitespace-nowrap font-semibold">
-    <%= @session %><% if Host.all.many? %><span class="font-normal text-base-content/50">@<%= @host.name %></span><% end %>
+<header class="flex items-center gap-2 border-b border-base-300 px-1 py-1">
+  <%= link_to "‹", root_path, class: "btn btn-ghost btn-sm btn-square text-lg", aria: { label: "Back to sessions" }, data: { turbo: false } %>
+  <span class="status status-warning" data-terminal-target="status" data-state="connecting"></span>
+  <span class="text-sm font-semibold whitespace-nowrap">
+    <%= @session %><% if Host.all.many? %><span class="font-normal opacity-60">@<%= @host.name %></span><% end %>
   </span>
-  <nav class="window-strip tabs tabs-box tabs-xs min-w-0 flex-1 flex-nowrap overflow-x-auto bg-transparent p-0"
-       data-terminal-target="windows" aria-label="tmux windows"></nav>
-  <button type="button" class="<%= ICON_BUTTON %>" aria-label="Menu" data-action="terminal#openMenu">⋯</button>
+  <nav class="tabs tabs-box tabs-xs min-w-0 flex-1 flex-nowrap overflow-x-auto" data-terminal-target="windows" aria-label="tmux windows"></nav>
+  <button type="button" class="btn btn-ghost btn-sm btn-square text-lg" aria-label="Menu" data-action="terminal#openMenu">⋯</button>
 </header>

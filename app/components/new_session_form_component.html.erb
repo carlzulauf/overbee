@@ -1,15 +1,21 @@
-<section class="card card-border mt-8 border-base-300">
-  <div class="card-body gap-3 p-4">
-    <h2 class="card-title text-base font-medium">New session</h2>
-    <%= form_with url: sessions_path, data: { turbo: false }, class: ["grid gap-3", columns] do |form| %>
-      <% if many_hosts? %>
-        <%= select_tag :host_name, options_for_select(@hosts.map(&:name)), aria: { label: "Host" }, class: "select w-full" %>
-      <% else %>
-        <%= hidden_field_tag :host_name, @hosts.first.name %>
-      <% end %>
-      <%= form.text_field :session_name, placeholder: "name", required: true, pattern: "[A-Za-z0-9_\\-]+", **text_options("Session name") %>
-      <%= form.text_field :directory, placeholder: "directory (optional)", **text_options("Directory") %>
-      <%= form.submit "Create", class: "btn btn-primary" %>
+<%= form_with url: sessions_path, data: { turbo: false } do |form| %>
+  <fieldset class="fieldset rounded-box border border-base-300 bg-base-100 p-4">
+    <legend class="fieldset-legend">New session</legend>
+
+    <% if @hosts.many? %>
+      <%= label_tag :host_name, "Host", class: "label" %>
+      <%= select_tag :host_name, options_for_select(@hosts.map(&:name)), class: "select" %>
+    <% else %>
+      <%= hidden_field_tag :host_name, @hosts.first.name %>
     <% end %>
-  </div>
-</section>
+
+    <%= form.label :session_name, "Name", class: "label" %>
+    <%= form.text_field :session_name, required: true, pattern: "[A-Za-z0-9_\\-]+", autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input validator" %>
+    <p class="validator-hint hidden">Letters, numbers, - and _</p>
+
+    <%= form.label :directory, "Directory", class: "label" %>
+    <%= form.text_field :directory, placeholder: "optional", autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input" %>
+
+    <%= form.submit "Create", class: "btn btn-primary mt-4 w-fit" %>
+  </fieldset>
+<% end %>

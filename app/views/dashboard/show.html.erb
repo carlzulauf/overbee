@@ -1,6 +1,6 @@
-<div class="mb-4 flex items-center justify-end gap-3 border-b border-base-300 pb-3"
+<div class="flex items-center justify-end gap-2"
      data-controller="refresh-all" data-refresh-all-poll-outlet="[data-controller~='poll']" data-action="poll:changed@window->refresh-all#sync">
-  <span class="mr-auto text-sm text-base-content/70">All machines</span>
+  <h1 class="mr-auto text-lg font-semibold">Sessions</h1>
   <%= render RefreshSettingsComponent.new(controller: "refresh-all", name: "all machines") %>
 </div>
 

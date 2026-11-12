@@ -1,8 +1,7 @@
 <div class="group relative" data-controller="poll" data-action="turbo:before-morph-attribute->poll#keepDisclosure">
-  <div class="absolute top-0 right-0 z-10 flex items-center gap-3">
-    <button type="button" data-action="poll#refresh" aria-label="Refresh <%= @host.name %>" title="Refresh"
-            class="btn btn-ghost btn-xs btn-square text-base text-base-content/60 hover:text-primary">
-      <span class="inline-block group-has-[[busy]]:animate-spin">↻</span>
+  <div class="absolute top-2 right-4 z-10 flex items-center gap-2">
+    <button type="button" data-action="poll#refresh" aria-label="Refresh <%= @host.name %>" title="Refresh" class="btn btn-ghost btn-xs btn-circle">
+      <span class="group-has-[[busy]]:loading group-has-[[busy]]:loading-spinner">↻</span>
     </button>
     <%= render RefreshSettingsComponent.new(controller: "poll", name: @host.name) %>
   </div>

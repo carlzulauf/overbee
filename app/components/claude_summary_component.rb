@@ -1,9 +1,9 @@
 # Which of a session's windows have Claude in them, and what it's doing
 class ClaudeSummaryComponent < ViewComponent::Base
   STATES = {
-    "busy" => ["●", "text-info"],
-    "waiting" => ["?", "text-error"],
-    "idle" => ["✓", "text-base-content/60"],
+    "busy" => ["●", "badge-info"],
+    "waiting" => ["?", "badge-error"],
+    "idle" => ["✓", "badge-ghost"],
   }
 
   def initialize(windows:)
@@ -15,9 +15,11 @@ class ClaudeSummaryComponent < ViewComponent::Base
   end
 
   def call
-    safe_join(@windows.map do |window|
-      mark, color = STATES[window.claude]
-      tag.span("#{mark} #{window.name}", class: "mr-2 #{color}")
-    end)
+    tag.div(class: "mt-1 flex flex-wrap gap-1") do
+      safe_join(@windows.map do |window|
+        mark, color = STATES[window.claude]
+        tag.span("#{mark} #{window.name}", class: "badge badge-sm badge-soft #{color}")
+      end)
+    end
   end
 end

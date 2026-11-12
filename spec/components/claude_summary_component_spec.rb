@@ -9,9 +9,9 @@ RSpec.describe ClaudeSummaryComponent, type: :component do
     page = render_inline(described_class.new(windows: [window("busy"), window("", "shell"), window("waiting"), window("idle")]))
 
     expect(page.css("span").map { |span| [span.text, span["class"]] }).to eq([
-      ["● claude", "mr-2 text-info"],
-      ["? claude", "mr-2 text-error"],
-      ["✓ claude", "mr-2 text-base-content/60"],
+      ["● claude", "badge badge-sm badge-soft badge-info"],
+      ["? claude", "badge badge-sm badge-soft badge-error"],
+      ["✓ claude", "badge badge-sm badge-soft badge-ghost"],
     ])
   end
 

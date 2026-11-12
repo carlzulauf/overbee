@@ -3,13 +3,22 @@ class Tmux
   SessionInfo = Data.define(:name, :window_count, :attached, :activity, :created, :path) do
     def attached? = attached > 0
   end
-  WindowInfo = Data.define(:session, :index, :active, :claude, :name) do
-    def as_json(*) = { index:, active:, claude:, name: }
+  # agent is what Claude Code or pi in the window is doing: busy, waiting, idle
+  # or nil, from the @claude and @pi options their hooks set on the window
+  WindowInfo = Data.define(:session, :index, :active, :agent, :name) do
+    def as_json(*) = { index:, active:, agent:, name: }
   end
+  AGENT_STATES = %w[waiting busy idle] # most urgent first
 
   SESSION_FORMAT = "\#{session_name}:\#{session_windows}:\#{session_attached}:\#{session_activity}:\#{session_created}:\#{session_path}"
-  WINDOW_FORMAT = "\#{session_name}:\#{window_index}:\#{window_active}:\#{@claude}:\#{window_name}"
+  WINDOW_FORMAT = "\#{session_name}:\#{window_index}:\#{window_active}:\#{@claude}:\#{@pi}:\#{window_name}"
   NAME = /\A[A-Za-z0-9_-]+\z/
+
+  # The most urgent of the agents' states, so a window with both shows the
+  # one that needs attention
+  def self.agent_state(*states)
+    AGENT_STATES.find { |state| states.include?(state) }
+  end
 
   def initialize(host)
     @host = host
@@ -32,8 +41,8 @@ class Tmux
     result = @host.run("tmux", "list-windows", *args, "-F", WINDOW_FORMAT, timeout: 4)
     return [] unless result.success?
     result.output.lines(chomp: true).map do |line|
-      name, index, active, claude, window = line.split(":", 5)
-      WindowInfo.new(name, index.to_i, active == "1", claude.presence, window)
+      name, index, active, claude, pi, window = line.split(":", 6)
+      WindowInfo.new(name, index.to_i, active == "1", Tmux.agent_state(claude, pi), window)
     end
   end
 

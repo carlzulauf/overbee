@@ -48,6 +48,27 @@ RSpec.describe Tmux do
     expect(tmux.windows("win").detect(&:active).name).to eq("second")
   end
 
+  it "reads what Claude or pi in each window is doing, the most urgent of the two" do
+    tmux.create("agents")
+    host = Host.new(name: "local")
+    %w[claude pi both].each { |name| host.run("tmux", "new-window", "-d", "-t", "=agents:", "-n", name) }
+    set = ->(window, option, state) { host.run("tmux", "set-option", "-w", "-t", "=agents:#{window}", option, state) }
+    set.("claude", "@claude", "busy")
+    set.("pi", "@pi", "idle")
+    set.("both", "@claude", "idle")
+    set.("both", "@pi", "waiting")
+
+    agents = tmux.windows("agents").to_h { |window| [window.name, window.agent] }
+    expect(agents.values_at("claude", "pi", "both")).to eq(%w[busy idle waiting])
+    expect(agents.except("claude", "pi", "both").values).to all(be_nil)
+  end
+
+  it "picks the most urgent agent state" do
+    expect(Tmux.agent_state("idle", "busy")).to eq("busy")
+    expect(Tmux.agent_state("", nil)).to be_nil
+    expect(Tmux.agent_state("bogus", "idle")).to eq("idle")
+  end
+
   it "scrolls with copy mode and captures the pane" do
     tmux.create("cap")
     host = Host.new(name: "local")

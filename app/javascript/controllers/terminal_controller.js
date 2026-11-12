@@ -17,8 +17,8 @@ const ANSI_NAMES = ["black", "red", "green", "yellow", "blue", "magenta", "cyan"
 const LIGHT_ANSI = ["#383a42", "#e45649", "#50a14f", "#c18401", "#4078f2", "#a626a4", "#0184bc", "#696c77",
   "#a0a1a7", "#e45649", "#50a14f", "#c18401", "#4078f2", "#a626a4", "#0184bc", "#4f525e"]
 const FONT = '"JetBrainsMono Nerd Font", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace'
-const CLAUDE_MARKS = { busy: "●", waiting: "?", idle: "✓" }
-const CLAUDE_COLORS = { busy: "text-info", waiting: "text-error" }
+const AGENT_MARKS = { busy: "●", waiting: "?", idle: "✓" }
+const AGENT_COLORS = { busy: "text-info", waiting: "text-error" }
 const STATUS_COLORS = { connecting: "status-warning", reconnecting: "status-warning", connected: "status-success", closed: "status-error" }
 
 // The page around an emulator. Everything here is shared by all of them, and
@@ -227,8 +227,8 @@ export default class extends Controller {
       button.type = "button"
       button.classList.add("tab")
       if (window.active) button.classList.add("tab-active")
-      if (CLAUDE_COLORS[window.claude]) button.classList.add(CLAUDE_COLORS[window.claude])
-      const mark = CLAUDE_MARKS[window.claude]
+      if (AGENT_COLORS[window.agent]) button.classList.add(AGENT_COLORS[window.agent])
+      const mark = AGENT_MARKS[window.agent]
       button.textContent = `${window.index}${mark ? ` ${mark}` : ""} ${window.name}`
       button.addEventListener("mousedown", event => event.preventDefault())
       button.addEventListener("click", () => this.connection.sendControl({ type: "select_window", index: window.index }))

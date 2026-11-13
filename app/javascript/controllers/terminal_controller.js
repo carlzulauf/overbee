@@ -41,7 +41,8 @@ export default class extends Controller {
     document.addEventListener("webkitfullscreenchange", this.onFullscreenChange)
     this.onFullscreenEntry = history.state?.overbeeFullscreen === true
     this.onPopState = event => this.historyPopped(event)
-    window.addEventListener("popstate", this.onPopState, { capture: true })
+    window.addEventListener("popstate", this.onPopState)
+    this.moveTurboPopStateLast()
     this.showFullscreen()
 
     const [{ mount }] = await Promise.all([import(this.adapterValue), this.loadFont()])
@@ -85,7 +86,7 @@ export default class extends Controller {
     this.colorScheme?.removeEventListener("change", this.onColorSchemeChange)
     document.removeEventListener("fullscreenchange", this.onFullscreenChange)
     document.removeEventListener("webkitfullscreenchange", this.onFullscreenChange)
-    window.removeEventListener("popstate", this.onPopState, { capture: true })
+    window.removeEventListener("popstate", this.onPopState)
     window.visualViewport?.removeEventListener("resize", this.onViewportChange)
     window.visualViewport?.removeEventListener("scroll", this.onViewportChange)
   }
@@ -219,8 +220,16 @@ export default class extends Controller {
     }
   }
 
-  // Runs before Turbo's listener, which would otherwise reload this page for
-  // popping back onto it
+  // Turbo would reload this page for popping back onto it, so its listener is
+  // put behind this one, which stops it. Popstate listeners run in the order
+  // they're added, capturing or not, and Turbo's was first.
+  moveTurboPopStateLast() {
+    const listener = window.Turbo?.session?.history?.onPopState
+    if (!listener) return
+    window.removeEventListener("popstate", listener, false)
+    window.addEventListener("popstate", listener, false)
+  }
+
   historyPopped(event) {
     const leaving = this.onFullscreenEntry
     this.onFullscreenEntry = event.state?.overbeeFullscreen === true

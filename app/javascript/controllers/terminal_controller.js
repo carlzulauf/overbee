@@ -24,7 +24,7 @@ const STATUS_COLORS = { connecting: "status-warning", reconnecting: "status-warn
 // only ever talks to one through the adapter's contract.
 export default class extends Controller {
   static targets = ["screen", "status", "windows", "keybar", "paste", "composeDialog", "composeText",
-    "copyDialog", "copyText", "exitDialog", "menu", "ctrl", "alt"]
+    "copyDialog", "copyText", "exitDialog", "menu", "fullscreen", "ctrl", "alt"]
   static values = { adapter: String, socketUrl: String, captureUrl: String, dashboardUrl: String, launch: String, font: String, endedUrl: String }
 
   async connect() {
@@ -36,6 +36,10 @@ export default class extends Controller {
 
     if (!window.isSecureContext) this.pasteTarget.hidden = true
     this.setKeybar(this.keybarPreferred())
+    this.onFullscreenChange = () => this.showFullscreen()
+    document.addEventListener("fullscreenchange", this.onFullscreenChange)
+    document.addEventListener("webkitfullscreenchange", this.onFullscreenChange)
+    this.showFullscreen()
 
     const [{ mount }] = await Promise.all([import(this.adapterValue), this.loadFont()])
     this.term = await mount(this.screenTarget, { fontSize: this.fontSize, fontFamily: this.fontValue, theme: this.theme() })
@@ -76,6 +80,8 @@ export default class extends Controller {
     this.connection?.close()
     this.resizeObserver?.disconnect()
     this.colorScheme?.removeEventListener("change", this.onColorSchemeChange)
+    document.removeEventListener("fullscreenchange", this.onFullscreenChange)
+    document.removeEventListener("webkitfullscreenchange", this.onFullscreenChange)
     window.visualViewport?.removeEventListener("resize", this.onViewportChange)
     window.visualViewport?.removeEventListener("scroll", this.onViewportChange)
   }
@@ -156,6 +162,30 @@ export default class extends Controller {
 
   setKeybar(visible) {
     this.keybarTarget.hidden = !visible
+  }
+
+  // Full screen ------------------------------------------------------------
+
+  // Safari only has the prefixed API, and iPhones have none outside of video,
+  // so the button only shows where it can work
+  fullscreenElement() {
+    return document.fullscreenElement ?? document.webkitFullscreenElement
+  }
+
+  async toggleFullscreen() {
+    this.closeMenu()
+    const page = document.documentElement
+    try {
+      if (this.fullscreenElement()) await (document.exitFullscreen ?? document.webkitExitFullscreen).call(document)
+      else await (page.requestFullscreen ?? page.webkitRequestFullscreen).call(page, { navigationUI: "hide" })
+    } catch (error) {
+      console.warn("full screen unavailable", error)
+    }
+  }
+
+  showFullscreen() {
+    this.fullscreenTarget.hidden = !(document.fullscreenEnabled ?? document.webkitFullscreenEnabled)
+    this.fullscreenTarget.textContent = this.fullscreenElement() ? "Exit full screen" : "Full screen"
   }
 
   // Theme ------------------------------------------------------------------

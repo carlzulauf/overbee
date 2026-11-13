@@ -47,6 +47,7 @@
         <button type="button" class="btn join-item flex-1" aria-label="Smaller text" data-action="terminal#fontStep" data-terminal-step-param="-1">A−</button>
         <button type="button" class="btn join-item flex-1" aria-label="Larger text" data-action="terminal#fontStep" data-terminal-step-param="1">A+</button>
       </div>
+      <button type="button" class="btn" data-terminal-target="fullscreen" data-action="terminal#toggleFullscreen" hidden>Full screen</button>
     </div>
     <p class="mt-4 mb-2 text-sm opacity-60">Terminal emulator</p>
     <%= render PickerComponent.new(url: emulator_path, label: "Terminal emulator",

@@ -73,7 +73,9 @@ RSpec.describe Tmux do
     tmux.create("cap")
     host = Host.new(name: "local")
     host.run("tmux", "send-keys", "-t", "=cap:", "seq 1 200", "Enter")
-    sleep 0.5
+    # the login shell can take a while to start, so wait for seq to finish
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 10
+    sleep 0.3 until tmux.capture("cap").to_s.match?(/^200$/) || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
     expect(tmux.capture("cap")).to include("150")
     tmux.scroll("cap", 5)
     expect(host.run("tmux", "display-message", "-p", "-t", "=cap:", "\#{pane_in_mode}").output.strip).to eq("1")

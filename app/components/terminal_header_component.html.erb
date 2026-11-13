@@ -8,3 +8,8 @@
   <nav class="tabs tabs-box tabs-xs min-w-0 flex-1 flex-nowrap overflow-x-auto" data-terminal-target="windows" aria-label="tmux windows"></nav>
   <button type="button" class="btn btn-ghost btn-sm btn-square text-lg" aria-label="Menu" data-action="terminal#openMenu">⋯</button>
 </header>
+<%# The menu button again, floating while full screen hides the header. The
+    terminal controller fades it in as a pointer comes near. %>
+<button type="button" hidden
+        class="btn btn-circle btn-neutral pointer-events-none fixed top-[calc(env(safe-area-inset-top)+0.5rem)] right-[calc(env(safe-area-inset-right)+0.5rem)] z-20 text-lg opacity-0 shadow-md transition-opacity duration-300"
+        aria-label="Menu" data-terminal-target="floatingMenu" data-action="terminal#openMenu">⋯</button>

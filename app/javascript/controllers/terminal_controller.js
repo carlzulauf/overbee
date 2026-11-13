@@ -24,7 +24,7 @@ const STATUS_COLORS = { connecting: "status-warning", reconnecting: "status-warn
 // only ever talks to one through the adapter's contract.
 export default class extends Controller {
   static targets = ["screen", "status", "windows", "keybar", "paste", "composeDialog", "composeText",
-    "copyDialog", "copyText", "exitDialog", "menu", "fullscreen", "header", "ctrl", "alt"]
+    "copyDialog", "copyText", "exitDialog", "menu", "fullscreen", "header", "floatingMenu", "ctrl", "alt"]
   static values = { adapter: String, socketUrl: String, captureUrl: String, dashboardUrl: String, launch: String, font: String, endedUrl: String }
 
   async connect() {
@@ -43,6 +43,12 @@ export default class extends Controller {
     this.onPopState = event => this.historyPopped(event)
     window.addEventListener("popstate", this.onPopState)
     this.moveTurboPopStateLast()
+    // Captured, so the emulators can't swallow them first
+    this.onPointer = event => this.pointerNear(event)
+    this.onPointerGone = () => this.showFloatingMenu(false)
+    window.addEventListener("pointermove", this.onPointer, { capture: true, passive: true })
+    window.addEventListener("pointerdown", this.onPointer, { capture: true, passive: true })
+    document.documentElement.addEventListener("mouseleave", this.onPointerGone)
     this.showFullscreen()
 
     const [{ mount }] = await Promise.all([import(this.adapterValue), this.loadFont()])
@@ -87,6 +93,10 @@ export default class extends Controller {
     document.removeEventListener("fullscreenchange", this.onFullscreenChange)
     document.removeEventListener("webkitfullscreenchange", this.onFullscreenChange)
     window.removeEventListener("popstate", this.onPopState)
+    window.removeEventListener("pointermove", this.onPointer, { capture: true })
+    window.removeEventListener("pointerdown", this.onPointer, { capture: true })
+    document.documentElement.removeEventListener("mouseleave", this.onPointerGone)
+    clearTimeout(this.floatingMenuTimer)
     window.visualViewport?.removeEventListener("resize", this.onViewportChange)
     window.visualViewport?.removeEventListener("scroll", this.onViewportChange)
   }
@@ -243,6 +253,8 @@ export default class extends Controller {
     this.fullscreenTarget.hidden = !this.fullscreenEnabled()
     this.fullscreenTarget.textContent = fullscreen ? "Exit full screen" : "Full screen"
     this.headerTarget.hidden = fullscreen
+    this.floatingMenuTarget.hidden = !fullscreen
+    this.showFloatingMenu(false)
     if (fullscreen) return
     navigator.keyboard?.unlock?.()
     // Left some other way than Back, so its history entry goes too. Waiting
@@ -250,6 +262,26 @@ export default class extends Controller {
     setTimeout(() => {
       if (this.onFullscreenEntry && !this.fullscreenElement()) history.back()
     }, 250)
+  }
+
+  // Full screen's floating menu button, which shows while a pointer is within
+  // ten lines of it. A touch can't hover, so it fades again after a while.
+  pointerNear(event) {
+    const button = this.floatingMenuTarget
+    if (button.hidden) return
+    const box = button.getBoundingClientRect()
+    const distance = Math.hypot(event.clientX - (box.left + box.width / 2), event.clientY - (box.top + box.height / 2))
+    const reach = 10 * this.screenTarget.clientHeight / this.grid.rows
+    this.showFloatingMenu(distance <= reach)
+    if (distance <= reach && event.pointerType !== "mouse") {
+      this.floatingMenuTimer = setTimeout(() => this.showFloatingMenu(false), 3000)
+    }
+  }
+
+  showFloatingMenu(visible) {
+    clearTimeout(this.floatingMenuTimer)
+    this.floatingMenuTarget.classList.toggle("opacity-0", !visible)
+    this.floatingMenuTarget.classList.toggle("pointer-events-none", !visible)
   }
 
   // Theme ------------------------------------------------------------------

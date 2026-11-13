@@ -5,7 +5,7 @@ class ApplicationController < ActionController::Base
   before_action :require_sign_in!
   before_action :recheck_if_due!
 
-  helper_method :current_session, :current_user, :signed_in?, :current_emulator, :current_theme, :daisy_theme
+  helper_method :current_session, :current_user, :signed_in?, :current_emulator, :current_font, :current_theme, :daisy_theme
 
   # The daisyUI theme for each choice. Without one, the system's light or dark
   # setting picks between them, as application.css sets out.
@@ -64,6 +64,11 @@ class ApplicationController < ActionController::Base
   # ?emulator=<id> for this page only, or else this device's choice
   def current_emulator
     @current_emulator ||= Emulator.pick(params[:emulator], cookies[:overbee_emulator])
+  end
+
+  # This device's terminal font
+  def current_font
+    @current_font ||= TerminalFont.pick(cookies[:overbee_font])
   end
 
   # "light", "dark", or nil to follow the system, as this device chose

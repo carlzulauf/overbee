@@ -3,7 +3,9 @@
      data-terminal-adapter-value="<%= current_emulator.adapter_module %>"
      data-terminal-socket-url-value="<%= host_session_socket_path(@host, @session) %>"
      data-terminal-capture-url-value="<%= host_session_capture_path(@host, @session) %>"
-     data-terminal-launch-value="<%= @launch %>">
+     data-terminal-launch-value="<%= @launch %>"
+     data-terminal-font-value="<%= current_font.stack %>"
+     style="--terminal-font: <%= current_font.stack %>">
   <%= render TerminalHeaderComponent.new(host: @host, session: @session) %>
 
   <%# terminal-screen is what the emulators' stylesheets select %>
@@ -48,6 +50,9 @@
     <p class="mt-4 mb-2 text-sm opacity-60">Terminal emulator</p>
     <%= render PickerComponent.new(url: emulator_path, label: "Terminal emulator",
           choices: Emulator.choices, current: current_emulator.id) %>
+    <p class="mt-4 mb-2 text-sm opacity-60">Font</p>
+    <%= render PickerComponent.new(url: font_path, label: "Font",
+          choices: TerminalFont.choices, current: current_font.id) %>
     <% sheet.with_actions do %>
       <form method="dialog"><button class="btn btn-primary">Close</button></form>
     <% end %>

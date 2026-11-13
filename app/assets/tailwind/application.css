@@ -10,10 +10,38 @@
   --bee-inner: light-dark(var(--color-warning), var(--color-primary-content));
 }
 
-/* The terminal page's, read by the emulators' adapter.css, and the viewport height the terminal controller keeps */
+/* The terminals' fonts, served so every device gets Nerd Font icons. Each is a TerminalFont, and a
+   browser only downloads the one in use. See app/assets/fonts/README.md. */
+@font-face {
+  font-family: "Overbee FiraCode";
+  src: url("FiraCodeNerdFont-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "Overbee FiraCode";
+  src: url("FiraCodeNerdFont-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+@font-face {
+  font-family: "Overbee Ubuntu Mono";
+  src: url("UbuntuMonoNerdFont-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "Overbee Ubuntu Mono";
+  src: url("UbuntuMonoNerdFont-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+
+/* The terminal page's, read by the emulators' adapter.css, and the viewport height the terminal controller keeps.
+   The terminal page sets --terminal-font to the device's choice. */
 :root {
   --terminal-background: var(--color-base-100);
-  --terminal-font: "JetBrainsMono Nerd Font", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  --terminal-font: "Overbee FiraCode", "DejaVu Sans Mono", Menlo, Consolas, monospace;
   --terminal-font-size: 12px;
   --viewport-height: 100dvh;
 }

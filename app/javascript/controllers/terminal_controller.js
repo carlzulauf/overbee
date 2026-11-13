@@ -16,7 +16,6 @@ const ANSI_NAMES = ["black", "red", "green", "yellow", "blue", "magenta", "cyan"
 // bright white so text in them still shows. Dark pages keep each emulator's own.
 const LIGHT_ANSI = ["#383a42", "#e45649", "#50a14f", "#c18401", "#4078f2", "#a626a4", "#0184bc", "#696c77",
   "#a0a1a7", "#e45649", "#50a14f", "#c18401", "#4078f2", "#a626a4", "#0184bc", "#4f525e"]
-const FONT = '"JetBrainsMono Nerd Font", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace'
 const AGENT_MARKS = { busy: "●", waiting: "?", idle: "✓" }
 const AGENT_COLORS = { busy: "text-info", waiting: "text-error" }
 const STATUS_COLORS = { connecting: "status-warning", reconnecting: "status-warning", connected: "status-success", closed: "status-error" }
@@ -26,7 +25,7 @@ const STATUS_COLORS = { connecting: "status-warning", reconnecting: "status-warn
 export default class extends Controller {
   static targets = ["screen", "status", "windows", "keybar", "paste", "composeDialog", "composeText",
     "copyDialog", "copyText", "exitDialog", "exitMessage", "reattach", "menu", "ctrl", "alt"]
-  static values = { adapter: String, socketUrl: String, captureUrl: String, dashboardUrl: String, launch: String }
+  static values = { adapter: String, socketUrl: String, captureUrl: String, dashboardUrl: String, launch: String, font: String }
 
   async connect() {
     this.modifiers = { ctrl: false, alt: false }
@@ -38,8 +37,8 @@ export default class extends Controller {
     if (!window.isSecureContext) this.pasteTarget.hidden = true
     this.setKeybar(this.keybarPreferred())
 
-    const { mount } = await import(this.adapterValue)
-    this.term = await mount(this.screenTarget, { fontSize: this.fontSize, fontFamily: FONT, theme: this.theme() })
+    const [{ mount }] = await Promise.all([import(this.adapterValue), this.loadFont()])
+    this.term = await mount(this.screenTarget, { fontSize: this.fontSize, fontFamily: this.fontValue, theme: this.theme() })
     window.overbeeTerminal = this.term
     this.term.onInput(data => this.input(data))
     this.term.onResize(grid => this.gridChanged(grid))
@@ -200,6 +199,16 @@ export default class extends Controller {
   gridChanged(grid) {
     this.grid = grid
     this.connection?.sendControl({ type: "resize", ...grid })
+  }
+
+  // Canvas emulators measure a cell once, as they open, so the font must be
+  // there first. A font that won't load leaves the fallbacks, not a blank page.
+  async loadFont() {
+    try {
+      await Promise.all(["400", "700"].map(weight => document.fonts.load(`${weight} 16px ${this.fontValue}`, "\uf07b")))
+    } catch (error) {
+      console.warn("terminal font unavailable", error)
+    }
   }
 
   savedFontSize() {

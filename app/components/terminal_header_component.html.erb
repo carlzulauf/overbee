@@ -1,4 +1,5 @@
-<header class="flex items-center gap-2 border-b border-base-300 px-1 py-1">
+<header class="flex items-center gap-2 border-b border-base-300 px-1 py-1 select-none"
+        data-terminal-target="header" data-action="dblclick->terminal#headerDoubleClick">
   <%= link_to "‹", root_path, class: "btn btn-ghost btn-sm btn-square text-lg", aria: { label: "Back to sessions" }, data: { turbo: false } %>
   <span class="status status-warning" data-terminal-target="status" data-state="connecting"></span>
   <span class="text-sm font-semibold whitespace-nowrap">

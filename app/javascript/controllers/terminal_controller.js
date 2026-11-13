@@ -24,7 +24,7 @@ const STATUS_COLORS = { connecting: "status-warning", reconnecting: "status-warn
 // only ever talks to one through the adapter's contract.
 export default class extends Controller {
   static targets = ["screen", "status", "windows", "keybar", "paste", "composeDialog", "composeText",
-    "copyDialog", "copyText", "exitDialog", "menu", "fullscreen", "ctrl", "alt"]
+    "copyDialog", "copyText", "exitDialog", "menu", "fullscreen", "header", "ctrl", "alt"]
   static values = { adapter: String, socketUrl: String, captureUrl: String, dashboardUrl: String, launch: String, font: String, endedUrl: String }
 
   async connect() {
@@ -39,6 +39,9 @@ export default class extends Controller {
     this.onFullscreenChange = () => this.showFullscreen()
     document.addEventListener("fullscreenchange", this.onFullscreenChange)
     document.addEventListener("webkitfullscreenchange", this.onFullscreenChange)
+    this.onFullscreenEntry = history.state?.overbeeFullscreen === true
+    this.onPopState = event => this.historyPopped(event)
+    window.addEventListener("popstate", this.onPopState, { capture: true })
     this.showFullscreen()
 
     const [{ mount }] = await Promise.all([import(this.adapterValue), this.loadFont()])
@@ -82,6 +85,7 @@ export default class extends Controller {
     this.colorScheme?.removeEventListener("change", this.onColorSchemeChange)
     document.removeEventListener("fullscreenchange", this.onFullscreenChange)
     document.removeEventListener("webkitfullscreenchange", this.onFullscreenChange)
+    window.removeEventListener("popstate", this.onPopState, { capture: true })
     window.visualViewport?.removeEventListener("resize", this.onViewportChange)
     window.visualViewport?.removeEventListener("scroll", this.onViewportChange)
   }
@@ -172,20 +176,71 @@ export default class extends Controller {
     return document.fullscreenElement ?? document.webkitFullscreenElement
   }
 
-  async toggleFullscreen() {
+  fullscreenEnabled() {
+    return document.fullscreenEnabled ?? document.webkitFullscreenEnabled ?? false
+  }
+
+  toggleFullscreen() {
     this.closeMenu()
+    if (this.fullscreenElement()) this.exitFullscreen()
+    else this.enterFullscreen()
+  }
+
+  // Double-clicking the header's empty space, not its buttons or tabs
+  headerDoubleClick(event) {
+    if (event.target.closest("a, button") || this.fullscreenElement()) return
+    this.enterFullscreen()
+  }
+
+  // Back leaves full screen rather than the page, so entering it adds a
+  // history entry for Back to pop. Escape goes to the terminal where the
+  // browser can lock it (Chromium), which leaves holding Escape to exit.
+  async enterFullscreen() {
+    if (!this.fullscreenEnabled()) return
     const page = document.documentElement
     try {
-      if (this.fullscreenElement()) await (document.exitFullscreen ?? document.webkitExitFullscreen).call(document)
-      else await (page.requestFullscreen ?? page.webkitRequestFullscreen).call(page, { navigationUI: "hide" })
+      await (page.requestFullscreen ?? page.webkitRequestFullscreen).call(page, { navigationUI: "hide" })
     } catch (error) {
-      console.warn("full screen unavailable", error)
+      return console.warn("full screen unavailable", error)
+    }
+    if (!this.onFullscreenEntry) {
+      history.pushState({ overbeeFullscreen: true }, "")
+      this.onFullscreenEntry = true
+    }
+    navigator.keyboard?.lock?.(["Escape"]).catch(() => {})
+  }
+
+  async exitFullscreen() {
+    if (!this.fullscreenElement()) return
+    try {
+      await (document.exitFullscreen ?? document.webkitExitFullscreen).call(document)
+    } catch (error) {
+      console.warn("couldn't leave full screen", error)
     }
   }
 
+  // Runs before Turbo's listener, which would otherwise reload this page for
+  // popping back onto it
+  historyPopped(event) {
+    const leaving = this.onFullscreenEntry
+    this.onFullscreenEntry = event.state?.overbeeFullscreen === true
+    if (!leaving) return
+    event.stopImmediatePropagation()
+    this.exitFullscreen()
+  }
+
   showFullscreen() {
-    this.fullscreenTarget.hidden = !(document.fullscreenEnabled ?? document.webkitFullscreenEnabled)
-    this.fullscreenTarget.textContent = this.fullscreenElement() ? "Exit full screen" : "Full screen"
+    const fullscreen = Boolean(this.fullscreenElement())
+    this.fullscreenTarget.hidden = !this.fullscreenEnabled()
+    this.fullscreenTarget.textContent = fullscreen ? "Exit full screen" : "Full screen"
+    this.headerTarget.hidden = fullscreen
+    if (fullscreen) return
+    navigator.keyboard?.unlock?.()
+    // Left some other way than Back, so its history entry goes too. Waiting
+    // lets a Back that also left full screen pop it first.
+    setTimeout(() => {
+      if (this.onFullscreenEntry && !this.fullscreenElement()) history.back()
+    }, 250)
   }
 
   // Theme ------------------------------------------------------------------

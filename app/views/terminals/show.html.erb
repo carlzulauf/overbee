@@ -3,6 +3,7 @@
      data-terminal-adapter-value="<%= current_emulator.adapter_module %>"
      data-terminal-socket-url-value="<%= host_session_socket_path(@host, @session) %>"
      data-terminal-capture-url-value="<%= host_session_capture_path(@host, @session) %>"
+     data-terminal-ended-url-value="<%= host_session_path(@host, @session, ended: 1) %>"
      data-terminal-launch-value="<%= @launch %>"
      data-terminal-font-value="<%= current_font.stack %>"
      style="--terminal-font: <%= current_font.stack %>">
@@ -30,10 +31,10 @@
   <% end %>
 
   <%= render SheetComponent.new(data: { terminal_target: "exitDialog" }) do |sheet| %>
-    <p data-terminal-target="exitMessage"></p>
+    <p>Detached from this session.</p>
     <% sheet.with_actions do %>
       <%= link_to "Sessions", root_path, class: "btn", data: { turbo: false } %>
-      <button type="button" class="btn btn-primary" data-terminal-target="reattach" data-action="terminal#reattach">Reattach</button>
+      <button type="button" class="btn btn-primary" data-action="terminal#reattach">Reattach</button>
     <% end %>
   <% end %>
 

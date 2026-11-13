@@ -7,7 +7,9 @@ class TerminalsController < ApplicationController
     @session = params[:name]
     @launch = params[:launch].presence
     unless @launch || @host.tmux.exists?(@session)
-      redirect_to root_url, alert: "#{@session} isn't running on #{@host.name}"
+      # ?ended is the terminal page's own, once its session has closed
+      alert = params[:ended] ? "This session has ended." : "#{@session} isn't running on #{@host.name}"
+      redirect_to root_url, alert: alert
     end
   end
 

@@ -21,10 +21,24 @@ RSpec.describe HostComponent, type: :component do
     row = page.at_css("ul.list li.list-row")
     expect(row.at_css("a")["href"]).to eq("/hosts/local/sessions/work")
     expect(row.text).to include("work", "2 windows · 1 attached", "? claude")
-    kill = row.at_css("form button")
-    expect(kill.text.strip).to be_empty
-    expect(kill.at_css("svg[aria-hidden=true]")).to be_present
-    expect(%w(aria-label title).map { |attribute| kill[attribute] }).to eq(["Kill work"] * 2)
+  end
+
+  it "puts View and Kill, each with an icon, in a menu behind a ⋮ button on each session" do
+    row = render_inline(described_class.new(status: status(sessions: [session]))).at_css("li.list-row")
+
+    toggle = row.at_css("button[popovertarget]")
+    expect(toggle["aria-label"]).to eq("Actions for work")
+    menu = row.at_css("ul.menu[popover]")
+    expect(menu["id"]).to eq(toggle["popovertarget"]).and match(/\A[\w-]+\z/)
+    items = menu.css("li > a, li > button")
+    expect(items.map { |item| item.text.strip }).to eq(%w(View Kill))
+    expect(items.map { |item| item.at_css("svg[aria-hidden=true]") }).to all(be_present)
+    expect(items.first["href"]).to eq("/hosts/local/sessions/work")
+
+    form = row.at_css("form##{items.last["form"]}")
+    expect(form["action"]).to eq("/hosts/local/sessions/work")
+    expect(form.at_css("input[name=_method]")["value"]).to eq("delete")
+    expect(form["data-turbo-confirm"]).to eq("Kill work on local?")
   end
 
   it "says when an online host has no sessions" do

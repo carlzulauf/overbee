@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Robot frog</title>
+  <g stroke="#173F20" stroke-width="14" stroke-linejoin="round" stroke-linecap="round">
+    <!-- antenna -->
+    <path d="M256 150 V88" fill="none"/>
+    <circle cx="256" cy="76" r="22" fill="#FF6B4A"/>
+
+    <!-- feet -->
+    <path d="M86 418 q-30 10 -30 34 h112 q0 -26 -30 -34 z" fill="#2E8540"/>
+    <path d="M426 418 q30 10 30 34 h-112 q0 -26 30 -34 z" fill="#2E8540"/>
+
+    <!-- eye pods -->
+    <circle cx="156" cy="176" r="86" fill="#3FA34D"/>
+    <circle cx="356" cy="176" r="86" fill="#3FA34D"/>
+
+    <!-- head -->
+    <path d="M40 304 C40 206 132 186 256 186 C380 186 472 206 472 304 C472 400 380 442 256 442 C132 442 40 400 40 304 Z" fill="#3FA34D"/>
+  </g>
+
+  <!-- cover the seams where pods meet the head -->
+  <path d="M90 214 C120 196 180 192 256 192 C332 192 392 196 422 214 L420 250 L92 250 Z" fill="#3FA34D"/>
+
+  <!-- jaw plate -->
+  <path d="M96 330 C130 400 382 400 416 330 C410 404 340 424 256 424 C172 424 102 404 96 330 Z" fill="#2E8540"/>
+
+  <!-- head seam and rivets -->
+  <path d="M74 268 C140 248 372 248 438 268" fill="none" stroke="#2E8540" stroke-width="10" stroke-linecap="round"/>
+  <g fill="#173F20">
+    <circle cx="96" cy="306" r="11"/>
+    <circle cx="416" cy="306" r="11"/>
+  </g>
+
+  <!-- mouth -->
+  <path d="M146 328 C200 362 312 362 366 328" fill="none" stroke="#173F20" stroke-width="16" stroke-linecap="round"/>
+
+  <!-- eyes -->
+  <g stroke="#173F20" stroke-width="10">
+    <circle cx="156" cy="172" r="60" fill="#DCE5EA"/>
+    <circle cx="356" cy="172" r="60" fill="#DCE5EA"/>
+  </g>
+  <g fill="#1E2A33">
+    <circle cx="156" cy="172" r="40"/>
+    <circle cx="356" cy="172" r="40"/>
+  </g>
+  <g fill="#37E0FF">
+    <circle cx="156" cy="172" r="20"/>
+    <circle cx="356" cy="172" r="20"/>
+  </g>
+  <g fill="#FFFFFF">
+    <circle cx="140" cy="156" r="9"/>
+    <circle cx="340" cy="156" r="9"/>
+  </g>
+</svg>

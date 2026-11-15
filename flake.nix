@@ -22,10 +22,10 @@
           export PATH="$GEM_HOME/bin:$PATH"
         '';
 
-        # The editor overbee proxies. It's the same store path everywhere, so
-        # an SSH host fetches exactly this from the binary cache, and the
-        # out-link pins it here.
-        editor = pkgs.openvscode-server;
+        # The editor overbee proxies, with its extensions. It's the same store
+        # path everywhere: overbee copies it to an SSH host, and the out-link
+        # pins it here.
+        editor = import ./editor { inherit pkgs; };
         editorEnv = ''
           export OVERBEE_EDITOR="${editor}"
         '';

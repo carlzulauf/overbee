@@ -68,8 +68,8 @@ RSpec.describe Editor do
 
   describe "starting on an SSH host" do
     # The script as the host runs it, here, with a home of its own
-    def run_remote_start(editor)
-      env = { "HOME" => dir, "XDG_RUNTIME_DIR" => File.join(dir, "remote") }
+    def run_remote_start(editor, path: ENV["PATH"])
+      env = { "HOME" => dir, "XDG_RUNTIME_DIR" => File.join(dir, "remote"), "PATH" => path }
       FileUtils.mkdir_p(env["XDG_RUNTIME_DIR"])
       output, = Open3.capture2(env, *editor.remote_start_command)
       output.strip
@@ -88,10 +88,56 @@ RSpec.describe Editor do
       expect(`pgrep -f -- "--socket-path #{socket}"`.split).to eq(server)
     end
 
-    it "says when the package can't be had" do
+    it "says when the host hasn't the package, or nix to copy it there with" do
       stub_const("ENV", ENV.to_h.merge("OVERBEE_EDITOR" => "#{dir}/missing"))
       editor = Editor.new(Host.new(name: name, ssh: "carl@nax"))
-      expect(run_remote_start(editor)).to match(/\Aerror nix (isn't installed there|couldn't fetch)/)
+      bin = File.join(dir, "bin").tap { |bin| FileUtils.mkdir_p(bin) }
+      %w(sh mkdir chmod pgrep).each do |tool|
+        File.symlink(ENV["PATH"].split(":").map { File.join(it, tool) }.find { File.executable?(it) }, File.join(bin, tool))
+      end
+      expect(run_remote_start(editor, path: bin)).to eq("error nix isn't installed there")
+
+      File.write(File.join(bin, "nix-store"), "#!/bin/sh\n").then { File.chmod(0o755, File.join(bin, "nix-store")) }
+      expect(run_remote_start(editor, path: bin)).to eq("missing")
+    end
+  end
+
+  it "copies itself to an SSH host, which fetches what it can from the cache" do
+    editor = Editor.new(Host.new(name: "nax", ssh: "carl@nax"))
+    expect(editor.copy_command).to eq(["nix", "copy", "--no-check-sigs", "--substitute-on-destination", "--to", "ssh-ng://carl@nax", package])
+  end
+
+  it "has settings to start with, the theme aside" do
+    expect(Editor.settings).to include("editor.tabSize" => 2, "[ruby]" => { "editor.formatOnSave" => true, "editor.formatOnType" => true })
+    expect(Editor.settings.keys.grep(/colorTheme/)).to be_empty
+  end
+
+  describe "#stop" do
+    it "stops the server on this machine, and clears away its sockets, older ones too" do
+      editor = Editor.new(Host.new(name: name))
+      editor.status
+      Editor.starts[name].join(10)
+      older = File.join(Editor.socket_dir, "editor-#{name}-0123abcd.sock")
+      other = File.join(Editor.socket_dir, "editor-#{name}-2-0123abcd.sock")
+      [older, other].each { |path| UNIXServer.new(path).close }
+
+      editor.stop
+      expect(editor.running?).to be(false)
+      expect(`pgrep -f -- "--socket-path [^ ]*/editor-#{name}-"`).to be_empty
+      expect(File.exist?(older)).to be(false)
+      expect(File.exist?(other)).to be(true)
+    end
+
+    it "stops an SSH host's server, and the tunnel to it" do
+      editor = Editor.new(Host.new(name: name, ssh: "carl@nax"))
+      allow(editor.host).to receive(:run).and_return(Host::Result.new("", true))
+      tunnel = Process.spawn("sleep", "30")
+      Editor.tunnels[name] = tunnel
+
+      editor.stop
+      expect(editor.host).to have_received(:run).with("pkill", "-f", "--", "--socket-path [^ ]*/editor-#{name}-[0-9a-f]{8}[.]sock")
+      expect(Process.wait2(tunnel).last.termsig).to eq(Signal.list["TERM"])
+      expect(Editor.tunnels[name]).to be_nil
     end
   end
 
@@ -120,6 +166,25 @@ RSpec.describe Editor do
       Editor.starts[name].join(10)
       expect(editor.status).to eq(state: "ready")
       expect(editor.connect).to be_a(UNIXSocket)
+    end
+
+    it "copies the package to an SSH host that hasn't it, then starts it there" do
+      editor = Editor.new(Host.new(name: name, ssh: "carl@nax"))
+      allow(editor.host).to receive(:run).and_return(Host::Result.new("missing\n", true), Host::Result.new("error the editor didn't start\n", true))
+      expect(editor).to receive(:copy_to_host).once.and_return(nil)
+      editor.status
+      Editor.starts[name].join(10)
+      expect(editor.status).to eq(state: "failed", error: "the editor didn't start")
+      expect(editor.host).to have_received(:run).twice
+    end
+
+    it "says why a copy failed" do
+      editor = Editor.new(Host.new(name: name, ssh: "carl@nax"))
+      allow(editor.host).to receive(:run).and_return(Host::Result.new("missing\n", true))
+      allow(editor).to receive(:copy_command).and_return(["sh", "-c", "echo copying; echo 'error: cannot connect to nax' >&2; exit 1"])
+      editor.status
+      Editor.starts[name].join(10)
+      expect(editor.status).to eq(state: "failed", error: "couldn't copy the editor to #{name}: error: cannot connect to nax")
     end
 
     it "reports a failed start once, and tries again after" do

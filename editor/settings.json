@@ -1,0 +1,53 @@
+// The editor's default settings, which overbee gives the workbench as
+// configuration defaults. Settings changed in the editor itself override
+// them. Overbee adds the theme, from its own (EditorsController::THEMES).
+{
+  // Overbee's: open straight to the folder, with no tour and no AI chat
+  // that isn't set up. Extensions are read-only, from the nix store
+  // (editor/default.nix), so there's nothing to update,
+  "workbench.startupEditor": "none",
+  "workbench.tips.enabled": false,
+  "chat.disableAIFeatures": true,
+  "extensions.autoUpdate": false,
+  "extensions.autoCheckUpdates": false,
+  "extensions.ignoreRecommendations": true,
+  // or each load counts as their install, and opens a walkthrough
+  "workbench.welcomePage.walkthroughs.openOnInstall": false,
+
+  // The editor's environment isn't the project's, so ruby-lsp runs ruby
+  // through ruby_lsp_activate (dotbox's fish function), which loads the
+  // project's direnv. In VSCodium, each project opts into this.
+  "rubyLsp.rubyVersionManager": { "identifier": "custom" },
+
+  // From dotbox's home/.config/VSCodium/User/settings.json
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "files.trimFinalNewlines": true,
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
+  "explorer.autoReveal": false,
+  "editor.tabSize": 2,
+  "continue.enableNextEdit": true,
+  "explorer.confirmDelete": false,
+  "git.enableSmartCommit": true,
+  "editor.rulers": [80, 100, 120],
+  "git.confirmSync": false,
+  "files.exclude": {
+    "test/vcr_cassettes": true
+  },
+  "rubyLsp.customRubyCommand": "ruby_lsp_activate",
+  "rewrap.wrappingColumn": 80,
+  "cSpell.checkOnlyEnabledFileTypes": true,
+  "cSpell.enabledFileTypes": {
+    "*": false,
+    "markdown": true,
+    "plaintext": true,
+    "git-commit": true
+  },
+  "cSpell.userWords": [
+    "automations"
+  ],
+  "[ruby]": {
+    "editor.formatOnSave": true,
+    "editor.formatOnType": true
+  }
+}

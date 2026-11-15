@@ -8,20 +8,32 @@ dashboard. `config/hosts.yml` seeds them when the database is created.
 
 ## Editor
 
-A session's menu opens its directory in a browser VS Code, openvscode-server
-from the flake's nixpkgs, which overbee starts and proxies under
-`/editors/<host>`, behind its own sign in. There's one server per machine,
-left running across overbee restarts. A window that loses its connection
-keeps its session on the server for 24 hours, and the server stops itself 5
-minutes after its last window's session has gone. An editor left open past
-that asks to be reloaded, and its reconnecting starts the server again. On an SSH machine, overbee has it fetch
-that same store path from cache.nixos.org with `nix-store --realise` (kept by
-a GC root in `~/.cache/overbee`), starts it on a socket in
-`$XDG_RUNTIME_DIR/overbee`, and reaches it through an `ssh -L` tunnel, so the
-machine only needs nix. The editor takes overbee's light, dark or auto theme
-as its default, and every folder is trusted, without asking. Its own
-settings and extensions are kept in `~/.openvscode-server` on each machine. Webviews, like the Markdown preview,
-need a secure context, which `http://nax:3336` isn't.
+A session's menu opens its directory in a browser VS Code, which overbee
+starts and proxies under `/editors/<host>`, behind its own sign in. It fills
+the page. The buttons beside VS Code's icon, or the `Overbee:` commands
+(Ctrl+Shift+P), go back to the sessions, to the session's terminal, or exit.
+Exiting goes back too, and stops that machine's editor server, along with any
+other editor open on that machine.
+
+The editor is openvscode-server with the extensions of the VSCodium set up in
+dotbox, built by `editor/default.nix` into one read-only store path, and
+the editor's default settings are in `editor/settings.json`, from dotbox's.
+Overbee adds its light, dark or auto theme, and every folder is trusted,
+without asking. ruby-lsp runs ruby through dotbox's `ruby_lsp_activate`,
+which loads the project's direnv.
+
+There's one server per machine, left running across overbee restarts. A
+window that loses its connection keeps its session on the server for 24
+hours, and the server stops itself 5 minutes after its last window's session
+has gone. An editor left open past that asks to be reloaded, and its
+reconnecting starts the server again. On an SSH machine, overbee copies the
+store path there with `nix copy` the first time (the machine fetches what it
+can from cache.nixos.org, and needs to trust the user to add the rest), keeps
+it with a GC root in `~/.cache/overbee`, starts it on a socket in
+`$XDG_RUNTIME_DIR/overbee`, and reaches it through an `ssh -L` tunnel. Its own
+settings and state are kept in `~/.openvscode-server` on each machine.
+Webviews, like the Markdown preview, need a secure context, which
+`http://nax:3336` isn't.
 
 ## Development
 

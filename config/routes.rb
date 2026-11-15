@@ -33,6 +33,7 @@ Rails.application.routes.draw do
     post "projects/:name/launch" => "terminals#launch", as: :launch_host_project
     get "sessions/:name/editor" => "editors#show", as: :host_session_editor
     post "editor" => "editors#start", as: :host_editor
+    delete "editor" => "editors#stop"
   end
 
   # Everything the editor asks its server for, which it takes as its own root

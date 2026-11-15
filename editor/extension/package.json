@@ -1,0 +1,18 @@
+{
+  "name": "overbee",
+  "displayName": "Overbee",
+  "description": "Back to overbee's sessions or the session's terminal, or exit",
+  "publisher": "overbee",
+  "version": "1.0.0",
+  "license": "UNLICENSED",
+  "engines": { "vscode": "^1.90.0" },
+  "main": "./extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      { "command": "overbee.sessions", "title": "Back to Sessions", "category": "Overbee", "icon": "$(arrow-left)" },
+      { "command": "overbee.terminal", "title": "Open the Session's Terminal", "category": "Overbee", "icon": "$(terminal)" },
+      { "command": "overbee.exit", "title": "Exit, Stopping the Editor on This Machine", "category": "Overbee", "icon": "$(sign-out)" }
+    ]
+  }
+}

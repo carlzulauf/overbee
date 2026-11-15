@@ -1,16 +1,6 @@
 # The editor for a tmux session's directory: its page, which waits for the
 # host's editor server to start, and the proxy to that server
 class EditorsController < ApplicationController
-  # Defaults for the editor, which its own settings override. It opens
-  # straight to the folder, with no tour and no AI chat that isn't set up.
-  # Trust is the workbench's own option, rather than a setting, so every
-  # folder is simply trusted, with no prompt and no restricted mode.
-  DEFAULTS = {
-    "workbench.startupEditor" => "none",
-    "workbench.tips.enabled" => false,
-    "chat.disableAIFeatures" => true,
-    "workbench.secondarySideBar.defaultVisibility" => "hidden",
-  }
   # VS Code's own themes for each of overbee's choices. Auto follows the
   # system's light or dark setting, as overbee itself does.
   THEMES = {
@@ -42,6 +32,12 @@ class EditorsController < ApplicationController
     render json: Editor.new(@host).status
   end
 
+  # Exiting the editor stops its server
+  def stop
+    Editor.new(@host).stop
+    head :no_content
+  end
+
   def proxy
     return head(:upgrade_required) if request.headers["Upgrade"].present? && !WebSocket::Driver.websocket?(request.env)
     return head(:forbidden) if needs_same_origin? && !same_origin?
@@ -52,7 +48,11 @@ class EditorsController < ApplicationController
     upstream = editor.connect(check: workbench_page?(editor) || websocket?) || editor.reconnect
     return head(:bad_gateway) unless upstream
 
-    EditorProxy.start(request.env, upstream:, path: request.original_fullpath, workbench: (workbench if workbench_page?(editor)))
+    if workbench_page?(editor)
+      EditorProxy.start(request.env, upstream:, path: request.original_fullpath, workbench:, script: helpers.asset_path("editor_workbench.js"))
+    else
+      EditorProxy.start(request.env, upstream:, path: request.original_fullpath)
+    end
     # Puma has handed over the socket, and ignores whatever's returned
     head :ok
   end
@@ -83,8 +83,16 @@ class EditorsController < ApplicationController
     request.get? && request.original_fullpath.split("?").first.chomp("/") == editor.base_path
   end
 
-  # Options for the workbench, merged into what the server gives it
+  # Options for the workbench, merged into what the server gives it: the
+  # editor's settings, with overbee's theme, as defaults. Trust is the
+  # workbench's own option, rather than a setting, so every folder is simply
+  # trusted, with no prompt and no restricted mode. Overbee's links open
+  # without asking.
   def workbench
-    { "enableWorkspaceTrust" => false, "configurationDefaults" => DEFAULTS.merge(THEMES.fetch(current_theme)) }
+    {
+      "enableWorkspaceTrust" => false,
+      "configurationDefaults" => Editor.settings.merge(THEMES.fetch(current_theme)),
+      "productConfiguration" => { "linkProtectionTrustedDomains" => [Editor::LINKS] },
+    }
   end
 end

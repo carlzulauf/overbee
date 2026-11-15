@@ -6,8 +6,10 @@ require "socket"
 # listens on a socket in a private directory, which overbee connects to. On
 # this machine that's the server's own socket; for an SSH host, it's the near
 # end of an `ssh -L` tunnel to the server's socket over there. The server is
-# the nix store path overbee was built with (OVERBEE_EDITOR), which an SSH
-# host fetches from the binary cache the first time, so it only needs nix.
+# the nix store path overbee was built with (OVERBEE_EDITOR, editor/default.nix,
+# with its extensions), which overbee copies to an SSH host with `nix copy` the
+# first time, the host fetching what it can from the binary cache. So an SSH
+# host only needs nix, trusting its user to add to the store.
 #
 # Servers outlive overbee, so a restart finds them running. Each one stops
 # itself once it's idle: VS Code gives a window that's lost its connection
@@ -15,24 +17,30 @@ require "socket"
 # features and VS Code's own terminals run) until then, and the server exits
 # 5 minutes after its last extension host has gone. An editor left open past
 # that is asked to reload, as it would be after the grace anyway, and its
-# reconnect starts the server again. Starting takes a while, the first fetch
-# on an SSH host most of all, so it happens in a thread the editor page polls.
+# reconnect starts the server again. Starting takes a while, the first copy
+# to an SSH host most of all, so it happens in a thread the editor page polls.
 class Editor
-  # The first fetch of the package over a slow link
+  # The first copy of the package over a slow link
   START_TIMEOUT = 300
   # Servers and tunnels are up in about a second once the package is there
   READY_TIMEOUT = 15
   # How long a window that's lost its connection can come back to its session
   GRACE = 24.hours
+  # The editor's default settings
+  SETTINGS = Rails.root.join("editor/settings.json")
+  # Where overbee's extension sends the editor's page for overbee's own pages,
+  # a domain that's never anyone's (editor/extension/extension.js)
+  LINKS = "https://overbee.invalid"
   SSH_TUNNEL_OPTIONS = %w(
     -N -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=3
     -o ControlMaster=no -o ControlPath=none -o ExitOnForwardFailure=yes -o StreamLocalBindUnlink=yes
   )
 
   # Run on an SSH host as sh -c, with the package, socket name and host name
-  # as $1 to $3, and the server's options after. Errors are printed rather
-  # than exited with, as Host#run doesn't read stderr. On one line, as any
-  # login shell passes it on.
+  # as $1 to $3, and the server's options after. It says "missing" when the
+  # host hasn't the package, for overbee to copy it there and run it again.
+  # Errors are printed rather than exited with, as Host#run doesn't read
+  # stderr. On one line, as any login shell passes it on.
   REMOTE_START = <<~SH.squish
     pkg="$1"; name="$2"; host="$3"; shift 3;
     dir="${XDG_RUNTIME_DIR:-$HOME/.cache}/overbee"; mkdir -p "$dir" "$HOME/.cache/overbee" && chmod 700 "$dir" || exit 1;
@@ -40,9 +48,11 @@ class Editor
     if [ -S "$sock" ] && pgrep -f -- "--socket-path $sock" >/dev/null; then echo "socket $sock"; exit 0; fi;
     if [ ! -x "$pkg/bin/openvscode-server" ]; then
       command -v nix-store >/dev/null || { echo "error nix isn't installed there"; exit 1; };
-      nix-store --realise "$pkg" --add-root "$HOME/.cache/overbee/openvscode-server" >/dev/null 2>&1 || { echo "error nix couldn't fetch $pkg"; exit 1; };
+      echo missing; exit 0;
     fi;
-    pkill -f -- "--socket-path [^ ]*/editor-$host-" ; rm -f "$sock";
+    root="$HOME/.cache/overbee/openvscode-server";
+    [ "$(readlink "$root")" = "$pkg" ] || nix-store --realise "$pkg" --add-root "$root" >/dev/null 2>&1 || true;
+    pkill -f -- "--socket-path [^ ]*/editor-$host-[0-9a-f]{8}[.]sock" ; rm -f "$dir/editor-$host-"????????.sock;
     setsid -f "$pkg/bin/openvscode-server" --socket-path "$sock" "$@" >"$dir/editor-$host.log" 2>&1 </dev/null;
     i=0; while [ ! -S "$sock" ] && [ $i -lt 150 ]; do sleep 0.1; i=$((i+1)); done;
     if [ -S "$sock" ]; then echo "socket $sock"; else echo "error the editor didn't start, see $dir/editor-$host.log"; fi
@@ -56,6 +66,10 @@ class Editor
 
   def self.available?
     package.present?
+  end
+
+  def self.settings
+    JSON.parse(SETTINGS.read, allow_comments: true)
   end
 
   # Start threads and tunnel pids, by host name, as each request has its own Host
@@ -125,6 +139,17 @@ class Editor
     error ? { state: "failed", error: error } : status
   end
 
+  # Stops the host's server now, rather than once it's idle, and the tunnel
+  # to it. Any other editor open on the host is asked to reload, which starts
+  # it again.
+  def stop
+    host.run("pkill", "-f", "--", server_pattern)
+    if (pid = self.class.tunnels.delete(host.name))
+      Process.kill("TERM", pid) rescue nil
+    end
+    remove_sockets
+  end
+
   # For the proxy, when a connection fails: starts the server or tunnel again,
   # and waits a little for it
   def reconnect(timeout: READY_TIMEOUT)
@@ -150,6 +175,13 @@ class Editor
     ["sh", "-c", REMOTE_START, "sh", self.class.package, socket_name, host.name, *server_options]
   end
 
+  # Copies the package to an SSH host, which fetches what's in the binary
+  # cache itself. What's built here isn't signed, which a trusted user's copy
+  # doesn't need.
+  def copy_command
+    ["nix", "copy", "--no-check-sigs", "--substitute-on-destination", "--to", "ssh-ng://#{host.ssh}", self.class.package]
+  end
+
   def tunnel_command(remote_socket)
     ["ssh", *SSH_TUNNEL_OPTIONS, "-L", "#{socket_path}:#{remote_socket}", host.ssh]
   end
@@ -168,8 +200,8 @@ class Editor
 
   def start_local
     # an older package's server, or one that stopped answering
-    host.run("pkill", "-f", "--", "--socket-path [^ ]*/editor-#{host.name.gsub(".", "[.]")}-")
-    FileUtils.rm_f(socket_path)
+    host.run("pkill", "-f", "--", server_pattern)
+    remove_sockets
     log = File.join(self.class.socket_dir, "editor-#{host.name}.log")
     # A scope where configured, so restarting overbee's service leaves it be
     spawn(*host.scoped(*server_command(socket_path)), log: log)
@@ -177,11 +209,44 @@ class Editor
   end
 
   def start_remote
-    result = host.run(*remote_start_command, timeout: START_TIMEOUT)
-    line = result.output.lines.last.to_s.strip
+    line = run_remote_start
+    if line == "missing"
+      error = copy_to_host and return error
+      line = run_remote_start
+    end
     return "couldn't reach #{host.name}" if line.empty?
     return line.delete_prefix("error ") unless line.start_with?("socket ")
     open_tunnel(line.delete_prefix("socket "))
+  end
+
+  # The host's servers, whatever their package or options, by the socket they
+  # were started with
+  def server_pattern
+    "--socket-path [^ ]*/editor-#{host.name.gsub(".", "[.]")}-[0-9a-f]{8}[.]sock"
+  end
+
+  # This one, and any an older package's server left
+  def remove_sockets
+    FileUtils.rm_f(Dir.glob(File.join(self.class.socket_dir, "editor-#{host.name}-????????.sock")))
+  end
+
+  def run_remote_start
+    host.run(*remote_start_command, timeout: START_TIMEOUT).output.lines.last.to_s.strip
+  end
+
+  # The error, or nil once it's there
+  def copy_to_host
+    Tempfile.create("overbee-editor-copy") do |log|
+      env = Host.child_env.merge("NIX_SSHOPTS" => Host::SSH_OPTIONS.join(" "))
+      pid = Process.spawn(env, *copy_command, unsetenv_others: true, pgroup: true, in: File::NULL, out: log.path, err: [:child, :out])
+      copy = Process.detach(pid)
+      unless copy.join(START_TIMEOUT)
+        Process.kill("KILL", -pid) rescue nil
+        return "copying the editor to #{host.name} took too long"
+      end
+      return if copy.value.success?
+      "couldn't copy the editor to #{host.name}: #{File.read(log.path).lines.last.to_s.strip}"
+    end
   end
 
   # The tunnel is overbee's own, and goes when it does. A connection that

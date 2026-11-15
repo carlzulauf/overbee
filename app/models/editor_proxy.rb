@@ -6,7 +6,8 @@
 # closes. Anything else goes as HTTP/1.0, so the server answers without
 # chunking and closes once it's done, and the browser reads to the close.
 # The workbench's own page is the one response read whole first, as it's
-# where its options go, like the theme as a configuration default.
+# where its options go, like the theme as a configuration default, and
+# overbee's script for it.
 class EditorProxy
   CHUNK = 64 * 1024
   # The editor's protocol sends keep-alives every few seconds
@@ -17,12 +18,12 @@ class EditorProxy
   CONFIGURATION = /(<meta id="vscode-workbench-web-configuration" data-settings=")([^"]*)(")/
 
   # Takes over the request's socket. The caller returns right after this.
-  def self.start(env, upstream:, path:, workbench: nil)
-    new(env, upstream:, path:, workbench:).tap(&:start)
+  def self.start(env, upstream:, path:, workbench: nil, script: nil)
+    new(env, upstream:, path:, workbench:, script:).tap(&:start)
   end
 
-  def initialize(env, upstream:, path:, workbench:)
-    @env, @upstream, @path, @workbench = env, upstream, path, workbench
+  def initialize(env, upstream:, path:, workbench:, script:)
+    @env, @upstream, @path, @workbench, @script = env, upstream, path, workbench, script
     @websocket = WebSocket::Driver.websocket?(env)
   end
 
@@ -117,11 +118,12 @@ class EditorProxy
     head, body = response.dup.force_encoding(Encoding::UTF_8).split("\r\n\r\n", 2)
     return response unless body && head.start_with?("HTTP/1.1 200", "HTTP/1.0 200")
     body = body.sub(CONFIGURATION) do
-      settings = JSON.parse(CGI.unescapeHTML($2))
-      defaults = (settings["configurationDefaults"] || {}).merge(@workbench["configurationDefaults"] || {})
-      settings.merge!(@workbench, "configurationDefaults" => defaults)
+      settings = JSON.parse(CGI.unescapeHTML($2)).deep_merge(@workbench)
       "#{$1}#{CGI.escapeHTML(settings.to_json)}#{$3}"
     end
+    # First, so it's in place before the workbench's own scripts. The page's
+    # policy allows scripts from its own origin, which is overbee's.
+    body = body.sub(/<head>/i) { %(#{$&}\n<script src="#{CGI.escapeHTML(@script)}"></script>) } if @script
     head = head.lines.reject { |line| line.match?(/\Acontent-length:/i) }.join.chomp
     "#{head}\r\nContent-Length: #{body.bytesize}\r\n\r\n#{body}"
   rescue JSON::ParserError, ArgumentError

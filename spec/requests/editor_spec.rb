@@ -38,7 +38,10 @@ RSpec.describe "the editor", type: :request do
       expect(editor["data-editor-start-url-value"]).to eq("/hosts/local/editor")
       expect(editor["data-editor-src-value"]).to eq("/editors/local/?folder=%2Fsrc%2Fmy+app")
       expect(page.at_css("iframe[data-editor-target=frame]")["allow"]).to include("clipboard-write")
+      expect(editor["data-editor-sessions-url-value"]).to eq("/")
+      expect(editor["data-editor-terminal-url-value"]).to eq("/hosts/local/sessions/work")
       expect(page.at_css("a[href='/hosts/local/sessions/work']").text).to eq("Terminal")
+      expect(page.at_css("header")).to be_nil
     end
 
     it "sends a session that isn't running back to the list" do
@@ -59,16 +62,25 @@ RSpec.describe "the editor", type: :request do
       expect(response.parsed_body).to eq("state" => "failed", "error" => "nix isn't installed there")
     end
 
+    it "stops the host's editor on exit" do
+      expect_any_instance_of(Editor).to receive(:stop)
+      delete "/hosts/remote/editor"
+      expect(response).to have_http_status(:no_content)
+    end
+
     describe "the proxy" do
       let(:upstream) { instance_double(UNIXSocket) }
 
       before { allow_any_instance_of(Editor).to receive(:connect).and_return(upstream) }
 
-      it "passes the workbench's page on with the theme as defaults" do
+      it "passes the workbench's page on with the editor's settings and the theme as defaults, and overbee's script" do
         cookies[:overbee_theme] = "light"
-        expect(EditorProxy).to receive(:start) do |_env, upstream:, path:, workbench:|
+        expect(EditorProxy).to receive(:start) do |_env, upstream:, path:, workbench:, script:|
           expect(path).to eq("/editors/local/?folder=%2Fsrc")
-          expect(workbench["configurationDefaults"]).to include("workbench.colorTheme" => "Default Light Modern", "workbench.startupEditor" => "none")
+          expect(workbench["configurationDefaults"]).to include("workbench.colorTheme" => "Default Light Modern",
+            "workbench.startupEditor" => "none", "editor.rulers" => [80, 100, 120], "rubyLsp.customRubyCommand" => "ruby_lsp_activate")
+          expect(workbench["productConfiguration"]).to eq("linkProtectionTrustedDomains" => ["https://overbee.invalid"])
+          expect(script).to match(%r{\A/assets/editor_workbench-\h+\.js\z})
         end
         get "/editors/local/?folder=%2Fsrc"
       end
@@ -84,7 +96,7 @@ RSpec.describe "the editor", type: :request do
       end
 
       it "passes anything else on as it is" do
-        expect(EditorProxy).to receive(:start).with(anything, upstream:, path: "/editors/local/static/out/main.js", workbench: nil)
+        expect(EditorProxy).to receive(:start).with(anything, upstream:, path: "/editors/local/static/out/main.js")
         get "/editors/local/static/out/main.js"
       end
 

@@ -12,7 +12,9 @@ RSpec.describe Editor do
       File.write("#{package}/bin/openvscode-server", <<~RUBY)
         #!#{RbConfig.ruby}
         require "socket"
-        server = UNIXServer.new(ARGV[ARGV.index("--socket-path") + 1])
+        socket = ARGV[ARGV.index("--socket-path") + 1]
+        File.write("\#{socket}.args", ARGV.join("\n"))
+        server = UNIXServer.new(socket)
         loop do
           client = server.accept
           client.readpartial(1024)
@@ -42,10 +44,19 @@ RSpec.describe Editor do
     expect(editor.server_command("/s.sock")).to include("--socket-path", "/s.sock", "--server-base-path", "/editors/nax", "--without-connection-token")
   end
 
-  it "names its socket for the host and the package, in a private directory" do
-    editor = Editor.new(Host.new(name: "nax"))
-    expect(editor.socket_path).to eq(File.join(dir, "overbee", "editor-nax-#{File.basename(package)[0, 8]}.sock"))
+  it "stops itself once idle, a day after a window's lost its connection" do
+    options = Editor.new(Host.new(name: "nax")).server_options
+    expect(options).to include("--enable-remote-auto-shutdown")
+    expect(options.each_cons(2)).to include(["--reconnection-grace-time", "86400"])
+  end
+
+  it "names its socket for the host, the package and the options, in a private directory" do
+    socket = Editor.new(Host.new(name: "nax")).socket_path
+    expect(socket).to match(%r{\A#{dir}/overbee/editor-nax-\h{8}\.sock\z})
     expect(File.stat(File.join(dir, "overbee")).mode & 0o777).to eq(0o700)
+
+    stub_const("Editor::GRACE", 1.hour)
+    expect(Editor.new(Host.new(name: "nax")).socket_path).not_to eq(socket)
   end
 
   it "tunnels to an SSH host's socket on a connection of its own" do
@@ -70,6 +81,7 @@ RSpec.describe Editor do
 
       expect(run_remote_start(editor)).to eq("socket #{socket}")
       expect { UNIXSocket.new(socket).close }.not_to raise_error
+      expect(File.read("#{socket}.args").split("\n")).to eq(["--socket-path", socket, *editor.server_options])
       server = `pgrep -f -- "--socket-path #{socket}"`.split
 
       expect(run_remote_start(editor)).to eq("socket #{socket}")

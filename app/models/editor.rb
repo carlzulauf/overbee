@@ -9,35 +9,43 @@ require "socket"
 # the nix store path overbee was built with (OVERBEE_EDITOR), which an SSH
 # host fetches from the binary cache the first time, so it only needs nix.
 #
-# Servers outlive overbee, so a restart finds them running. Starting takes a
-# while, the first fetch on an SSH host most of all, so it happens in a
-# thread that the editor page polls.
+# Servers outlive overbee, so a restart finds them running. Each one stops
+# itself once it's idle: VS Code gives a window that's lost its connection
+# GRACE to come back, keeping its extension host (where search, language
+# features and VS Code's own terminals run) until then, and the server exits
+# 5 minutes after its last extension host has gone. An editor left open past
+# that is asked to reload, as it would be after the grace anyway, and its
+# reconnect starts the server again. Starting takes a while, the first fetch
+# on an SSH host most of all, so it happens in a thread the editor page polls.
 class Editor
   # The first fetch of the package over a slow link
   START_TIMEOUT = 300
   # Servers and tunnels are up in about a second once the package is there
   READY_TIMEOUT = 15
+  # How long a window that's lost its connection can come back to its session
+  GRACE = 24.hours
   SSH_TUNNEL_OPTIONS = %w(
     -N -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=3
     -o ControlMaster=no -o ControlPath=none -o ExitOnForwardFailure=yes -o StreamLocalBindUnlink=yes
   )
 
-  # Run on an SSH host as sh -c, with the package, socket name, base path and
-  # host name as $1 to $4. Errors are printed rather than exited with, as
-  # Host#run doesn't read stderr. On one line, as any login shell passes it on.
+  # Run on an SSH host as sh -c, with the package, socket name and host name
+  # as $1 to $3, and the server's options after. Errors are printed rather
+  # than exited with, as Host#run doesn't read stderr. On one line, as any
+  # login shell passes it on.
   REMOTE_START = <<~SH.squish
+    pkg="$1"; name="$2"; host="$3"; shift 3;
     dir="${XDG_RUNTIME_DIR:-$HOME/.cache}/overbee"; mkdir -p "$dir" "$HOME/.cache/overbee" && chmod 700 "$dir" || exit 1;
-    sock="$dir/$2";
+    sock="$dir/$name";
     if [ -S "$sock" ] && pgrep -f -- "--socket-path $sock" >/dev/null; then echo "socket $sock"; exit 0; fi;
-    if [ ! -x "$1/bin/openvscode-server" ]; then
+    if [ ! -x "$pkg/bin/openvscode-server" ]; then
       command -v nix-store >/dev/null || { echo "error nix isn't installed there"; exit 1; };
-      nix-store --realise "$1" --add-root "$HOME/.cache/overbee/openvscode-server" >/dev/null 2>&1 || { echo "error nix couldn't fetch $1"; exit 1; };
+      nix-store --realise "$pkg" --add-root "$HOME/.cache/overbee/openvscode-server" >/dev/null 2>&1 || { echo "error nix couldn't fetch $pkg"; exit 1; };
     fi;
-    pkill -f -- "--socket-path [^ ]*/editor-$4-" ; rm -f "$sock";
-    setsid -f "$1/bin/openvscode-server" --socket-path "$sock" --server-base-path "$3" --without-connection-token
-      --accept-server-license-terms --telemetry-level off >"$dir/editor-$4.log" 2>&1 </dev/null;
+    pkill -f -- "--socket-path [^ ]*/editor-$host-" ; rm -f "$sock";
+    setsid -f "$pkg/bin/openvscode-server" --socket-path "$sock" "$@" >"$dir/editor-$host.log" 2>&1 </dev/null;
     i=0; while [ ! -S "$sock" ] && [ $i -lt 150 ]; do sleep 0.1; i=$((i+1)); done;
-    if [ -S "$sock" ]; then echo "socket $sock"; else echo "error the editor didn't start, see $dir/editor-$4.log"; fi
+    if [ -S "$sock" ]; then echo "socket $sock"; else echo "error the editor didn't start, see $dir/editor-$host.log"; fi
   SH
 
   attr_reader :host
@@ -66,9 +74,10 @@ class Editor
     "#{base_path}/?#{{ folder: folder }.to_query}"
   end
 
-  # Named for the package, so a new one gets its own server
+  # Named for the package and the options, so a change to either gets a new
+  # server, and the start puts the old one away
   def socket_name
-    "editor-#{host.name}-#{File.basename(self.class.package)[0, 8]}.sock"
+    "editor-#{host.name}-#{Digest::SHA256.hexdigest([self.class.package, *server_options].join(" "))[0, 8]}.sock"
   end
 
   def socket_path
@@ -127,13 +136,18 @@ class Editor
     socket
   end
 
+  # Everything but the socket, which differs on an SSH host
+  def server_options
+    ["--server-base-path", base_path, "--without-connection-token", "--accept-server-license-terms",
+      "--telemetry-level", "off", "--enable-remote-auto-shutdown", "--reconnection-grace-time", GRACE.to_i.to_s]
+  end
+
   def server_command(socket)
-    ["#{self.class.package}/bin/openvscode-server", "--socket-path", socket, "--server-base-path", base_path,
-      "--without-connection-token", "--accept-server-license-terms", "--telemetry-level", "off"]
+    ["#{self.class.package}/bin/openvscode-server", "--socket-path", socket, *server_options]
   end
 
   def remote_start_command
-    ["sh", "-c", REMOTE_START, "sh", self.class.package, socket_name, base_path, host.name]
+    ["sh", "-c", REMOTE_START, "sh", self.class.package, socket_name, host.name, *server_options]
   end
 
   def tunnel_command(remote_socket)

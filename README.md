@@ -11,7 +11,10 @@ dashboard. `config/hosts.yml` seeds them when the database is created.
 A session's menu opens its directory in a browser VS Code, openvscode-server
 from the flake's nixpkgs, which overbee starts and proxies under
 `/editors/<host>`, behind its own sign in. There's one server per machine,
-left running across overbee restarts. On an SSH machine, overbee has it fetch
+left running across overbee restarts. A window that loses its connection
+keeps its session on the server for 24 hours, and the server stops itself 5
+minutes after its last window's session has gone. An editor left open past
+that asks to be reloaded, and its reconnecting starts the server again. On an SSH machine, overbee has it fetch
 that same store path from cache.nixos.org with `nix-store --realise` (kept by
 a GC root in `~/.cache/overbee`), starts it on a socket in
 `$XDG_RUNTIME_DIR/overbee`, and reaches it through an `ssh -L` tunnel, so the

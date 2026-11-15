@@ -16,6 +16,12 @@ const ANSI_NAMES = ["black", "red", "green", "yellow", "blue", "magenta", "cyan"
 // bright white so text in them still shows. Dark pages keep each emulator's own.
 const LIGHT_ANSI = ["#383a42", "#e45649", "#50a14f", "#c18401", "#4078f2", "#a626a4", "#0184bc", "#696c77",
   "#a0a1a7", "#e45649", "#50a14f", "#c18401", "#4078f2", "#a626a4", "#0184bc", "#4f525e"]
+// A classic terminal's, for when the theme's colors are switched off: the dark
+// one terminals had before the themes, and One Light's own
+const CLASSIC = {
+  dark: { background: "#0f1115", foreground: "#d4d7dd" },
+  light: { background: "#fafafa", foreground: "#383a42" },
+}
 const AGENT_MARKS = { busy: "●", waiting: "?", idle: "✓" }
 const AGENT_COLORS = { busy: "text-info", waiting: "text-error" }
 const STATUS_COLORS = { connecting: "status-warning", reconnecting: "status-warning", connected: "status-success", closed: "status-error" }
@@ -25,7 +31,8 @@ const STATUS_COLORS = { connecting: "status-warning", reconnecting: "status-warn
 export default class extends Controller {
   static targets = ["screen", "status", "windows", "keybar", "paste", "composeDialog", "composeText",
     "copyDialog", "copyText", "exitDialog", "menu", "fullscreen", "header", "floatingMenu", "ctrl", "alt"]
-  static values = { adapter: String, socketUrl: String, captureUrl: String, dashboardUrl: String, launch: String, font: String, endedUrl: String }
+  static values = { adapter: String, socketUrl: String, captureUrl: String, dashboardUrl: String, launch: String, font: String, endedUrl: String,
+    themeColors: { type: Boolean, default: true } }
 
   async connect() {
     this.modifiers = { ctrl: false, alt: false }
@@ -52,7 +59,9 @@ export default class extends Controller {
     this.showFullscreen()
 
     const [{ mount }] = await Promise.all([import(this.adapterValue), this.loadFont()])
-    this.term = await mount(this.screenTarget, { fontSize: this.fontSize, fontFamily: this.fontValue, theme: this.theme() })
+    const theme = this.theme()
+    this.applyTheme(theme)
+    this.term = await mount(this.screenTarget, { fontSize: this.fontSize, fontFamily: this.fontValue, theme })
     window.overbeeTerminal = this.term
     this.term.onInput(data => this.input(data))
     this.term.onResize(grid => this.gridChanged(grid))
@@ -81,7 +90,9 @@ export default class extends Controller {
     this.resizeObserver.observe(this.screenTarget)
     // Following the system's light or dark setting, for emulators that can switch
     this.colorScheme = matchMedia("(prefers-color-scheme: dark)")
-    this.onColorSchemeChange = () => this.term.setTheme?.(this.theme())
+    this.onColorSchemeChange = () => {
+      if (this.term.setTheme) this.applyTheme(this.theme())
+    }
     this.colorScheme.addEventListener("change", this.onColorSchemeChange)
     if (matchMedia("(pointer: fine)").matches) this.term.focus()
   }
@@ -286,15 +297,30 @@ export default class extends Controller {
 
   // Theme ------------------------------------------------------------------
 
-  // The page's daisyUI theme, as hex colors, which every emulator can parse
+  // The page's daisyUI theme, or a classic terminal's of the same lightness,
+  // as hex colors, which every emulator can parse
   theme() {
-    const theme = { background: this.color("--color-base-100"), foreground: this.color("--color-base-content") }
+    const dark = getComputedStyle(document.documentElement).colorScheme === "dark"
+    const theme = this.themeColorsValue
+      ? { background: this.color("--color-base-100"), foreground: this.color("--color-base-content") }
+      : { ...CLASSIC[dark ? "dark" : "light"] }
     theme.cursor = theme.foreground
-    if (getComputedStyle(document.documentElement).colorScheme !== "dark") {
+    if (!dark) {
       ANSI_NAMES.forEach((name, index) => theme[name] = LIGHT_ANSI[index])
       theme.selectionBackground = "#bfceff"
     }
     return theme
+  }
+
+  // Colors the emulator, and the margin around its grid to match
+  applyTheme(theme) {
+    this.element.style.setProperty("--terminal-background", theme.background)
+    this.term?.setTheme?.(theme)
+  }
+
+  // The Theme colors switch, which saves as it changes
+  submitForm(event) {
+    event.target.form.requestSubmit()
   }
 
   color(property) {

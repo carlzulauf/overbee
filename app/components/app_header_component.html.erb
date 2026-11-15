@@ -14,7 +14,7 @@
     <div class="card-body">
       <h2 class="card-title"><%= @user.display_name %></h2>
       <p>Theme</p>
-      <%= render PickerComponent.new(url: theme_path, label: "Theme", choices: THEME_CHOICES, current: @theme || "auto") %>
+      <%= render PickerComponent.new(url: theme_path, label: "Theme", choices: ApplicationController::THEME_CHOICES, current: @theme || "auto") %>
       <p>Terminal emulator</p>
       <%= render PickerComponent.new(url: emulator_path, label: "Terminal emulator",
             choices: Emulator.choices, current: @emulator.id) %>

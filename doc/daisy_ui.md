@@ -15,12 +15,17 @@ fighting component defaults. This replaces that with the defaults.
   (`themes: emerald --default, abyss --prefersdark`). The account dropdown
   picks Auto, Light or Dark, kept in the `overbee_theme` cookie; the layouts
   render a choice as `data-theme`, and Auto leaves it off, so the system's
-  setting decides. The terminal page follows the same choice.
+  setting decides. The terminal page follows the same choice, and its menu
+  has the same picker, between the emulator and font pickers.
 - **Terminals follow the theme:** the terminal controller passes the theme's
   base colors to the emulator as hex, plus a light ANSI palette on a light page
   (One Light's, with readable greys for white). Emulators that implement the
   optional `setTheme` (xterm.js, wterm) also recolor live when Auto follows the
   system from light to dark; ghostty-web only takes a theme when it mounts.
+  The menu's Theme colors `toggle`, beside the theme picker and on by default,
+  turns this off per device (the `overbee_theme_colors` cookie): terminals then
+  get a classic terminal's background and foreground instead, the dark one they
+  had before the themes or One Light's, with the same ANSI palettes.
 - **No component overrides.** Use a component's documented modifiers
   (`btn-sm`, `btn-ghost`, `badge-soft`, `modal-bottom sm:modal-middle`, …)
   rather than utilities that change its size, colors or borders. Utilities are

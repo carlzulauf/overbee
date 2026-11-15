@@ -6,6 +6,7 @@
      data-terminal-ended-url-value="<%= host_session_path(@host, @session, ended: 1) %>"
      data-terminal-launch-value="<%= @launch %>"
      data-terminal-font-value="<%= current_font.stack %>"
+     data-terminal-theme-colors-value="<%= theme_colors? %>"
      style="--terminal-font: <%= current_font.stack %>">
   <%= render TerminalHeaderComponent.new(host: @host, session: @session) %>
 
@@ -52,6 +53,18 @@
     <p class="mt-4 mb-2 text-sm opacity-60">Terminal emulator</p>
     <%= render PickerComponent.new(url: emulator_path, label: "Terminal emulator",
           choices: Emulator.choices, current: current_emulator.id) %>
+    <p class="mt-4 mb-2 text-sm opacity-60">Theme</p>
+    <div class="flex flex-wrap items-center gap-4">
+      <%= render PickerComponent.new(url: theme_path, label: "Theme",
+            choices: ApplicationController::THEME_CHOICES, current: current_theme || "auto") %>
+      <%= form_with url: theme_colors_path, method: :patch, data: { turbo: false } do |form| %>
+        <label class="label">
+          <%= form.check_box :id, { checked: theme_colors?, class: "toggle toggle-primary",
+                data: { action: "change->terminal#submitForm" } }, "on", "off" %>
+          Theme colors
+        </label>
+      <% end %>
+    </div>
     <p class="mt-4 mb-2 text-sm opacity-60">Font</p>
     <%= render PickerComponent.new(url: font_path, label: "Font",
           choices: TerminalFont.choices, current: current_font.id) %>

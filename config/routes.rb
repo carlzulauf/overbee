@@ -13,6 +13,7 @@ Rails.application.routes.draw do
   resource :emulator, only: :update
   resource :font, only: :update
   resource :theme, only: :update
+  resource :theme_colors, only: :update
   get "stats" => "stats#show"
 
   # the host comes from the form, whose CSRF token is tied to this one path

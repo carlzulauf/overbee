@@ -5,11 +5,12 @@ class ApplicationController < ActionController::Base
   before_action :require_sign_in!
   before_action :recheck_if_due!
 
-  helper_method :current_session, :current_user, :signed_in?, :current_emulator, :current_font, :current_theme, :daisy_theme
+  helper_method :current_session, :current_user, :signed_in?, :current_emulator, :current_font, :current_theme, :daisy_theme, :theme_colors?
 
   # The daisyUI theme for each choice. Without one, the system's light or dark
   # setting picks between them, as application.css sets out.
   THEMES = { "light" => "emerald", "dark" => "abyss" }
+  THEME_CHOICES = [["Auto", "auto"], ["Light", "light"], ["Dark", "dark"]]
 
   private
 
@@ -78,6 +79,11 @@ class ApplicationController < ActionController::Base
 
   def daisy_theme
     THEMES[current_theme]
+  end
+
+  # Whether terminals take the theme's colors, or a classic terminal's light or dark
+  def theme_colors?
+    cookies[:overbee_theme_colors] != "off"
   end
 
   def log_activity(action, **details)

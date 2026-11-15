@@ -122,6 +122,28 @@ class Host < ApplicationRecord
     Result.new("", false)
   end
 
+  # Where a typed directory is, as an absolute path: ~ and relative paths are
+  # under the home directory here, as they would be in a shell just logged in.
+  # Left as typed when the home directory can't be found.
+  def expand_path(directory)
+    directory = directory.to_s.strip.presence or return
+    return directory if directory.start_with?("/")
+    relative = directory.sub(%r{\A~(?:/+|\z)}, "")
+    return directory unless home
+    relative.empty? ? home : File.join(home, relative)
+  end
+
+  # The home directory on this host, asked of the remote one over SSH
+  def home
+    return @home if defined?(@home)
+    @home = if local?
+      Dir.home
+    else
+      result = run("printenv", "HOME")
+      result.output.strip.presence if result.success?
+    end
+  end
+
   # What a PTY runs to attach to a session
   def attach_command(session)
     interactive("tmux", "-u", "attach", "-t", "=#{session}")

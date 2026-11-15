@@ -52,7 +52,8 @@ class Tmux
 
   def create(session, directory: nil)
     args = ["tmux", "new-session", "-d", "-s", session]
-    args += ["-c", directory] if directory.present?
+    directory = @host.expand_path(directory)
+    args += ["-c", directory] if directory
     @host.run(*@host.scoped(*args), timeout: 10).success?
   end
 

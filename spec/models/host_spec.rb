@@ -23,6 +23,39 @@ RSpec.describe Host do
     expect(Host.new(name: "local").attach_command("a")).to eq(%w(tmux -u attach -t =a))
   end
 
+  describe "#expand_path" do
+    let(:host) { Host.new(name: "local").tap { |host| allow(host).to receive(:home).and_return("/home/carl") } }
+
+    it "puts ~ and relative paths under the home directory" do
+      expect(host.expand_path("~/projects/overbee")).to eq("/home/carl/projects/overbee")
+      expect(host.expand_path("projects/overbee")).to eq("/home/carl/projects/overbee")
+      expect(host.expand_path(" projects/overbee ")).to eq("/home/carl/projects/overbee")
+      expect(host.expand_path("~")).to eq("/home/carl")
+      expect(host.expand_path("~/")).to eq("/home/carl")
+    end
+
+    it "leaves absolute paths alone, and blank ones out" do
+      expect(host.expand_path("/home/carl/projects/overbee")).to eq("/home/carl/projects/overbee")
+      expect(host.expand_path("  ")).to be_nil
+      expect(host.expand_path(nil)).to be_nil
+    end
+
+    it "leaves the path as typed when the home directory isn't known" do
+      allow(host).to receive(:home).and_return(nil)
+      expect(host.expand_path("~/projects")).to eq("~/projects")
+    end
+
+    it "asks a remote host for its home directory, once" do
+      remote = Host.new(name: "remote", ssh: "carl@remote")
+      expect(remote).to receive(:run).with("printenv", "HOME").once.and_return(Host::Result.new("/home/carl\n", true))
+      2.times { expect(remote.expand_path("projects")).to eq("/home/carl/projects") }
+    end
+
+    it "uses this machine's home directory locally" do
+      expect(Host.new(name: "local").home).to eq(Dir.home)
+    end
+  end
+
   describe "#projects" do
     it "never hands a concurrent request an unfinished cache" do
       host = Host.new(name: "local")

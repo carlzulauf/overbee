@@ -15,6 +15,9 @@
           <%= render RefreshSettingsComponent.new(controller: "poll", name: @host.name) %>
         </div>
         <div class="card-actions mt-2">
+          <button type="button" popovertarget="<%= NewSessionFormComponent::ID %>" popovertargetaction="show"
+                  data-controller="new-session-for" data-new-session-for-host-value="<%= @host.name %>"
+                  data-action="new-session-for#pick" class="btn btn-sm btn-primary">New session</button>
           <%= button_to "Disable", host_path(@host), method: :patch, params: { enabled: false }, class: "btn btn-sm" %>
           <%= button_to "Delete", host_path(@host), method: :delete, class: "btn btn-sm btn-error btn-soft",
                 form: { data: { turbo_confirm: "Delete #{@host.name}? Its tmux sessions keep running." } } %>

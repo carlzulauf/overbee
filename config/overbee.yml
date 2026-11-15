@@ -3,6 +3,9 @@
 development:
   urls:
     - <%= ENV.fetch("OVERBEE_URL", "http://localhost:3335") %>
+  # a localhost url is also reached by the machine's dotless name, as with
+  # frix:3335, and underbee on that machine is then signed in to there too
+  machine_names: true
   default_emulator: wterm
   systemd_scope: false
 

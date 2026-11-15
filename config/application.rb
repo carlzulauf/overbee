@@ -23,7 +23,20 @@ module Overbee
   # configured one, so a forged Host header can't choose a callback URL.
   def self.origin_for(request)
     origin = request.base_url
-    OVERBEE[:urls].include?(origin) ? origin : OVERBEE[:urls].first
+    ours?(origin) ? origin : OVERBEE[:urls].first
+  end
+
+  def self.ours?(origin)
+    OVERBEE[:urls].include?(origin) || (OVERBEE[:machine_names] && OVERBEE[:urls].include?(on_localhost(origin)))
+  end
+
+  # The url with a machine's dotless name, like frix or nax, swapped for
+  # localhost, or nil for any other host
+  def self.on_localhost(url)
+    uri = URI(url)
+    return unless uri.host.to_s.match?(/\A[^.]+\z/)
+    uri.host = "localhost"
+    uri.to_s
   end
 
   class Application < Rails::Application

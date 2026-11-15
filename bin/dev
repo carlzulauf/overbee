@@ -13,4 +13,20 @@ export PORT="${PORT:-3335}"
 export RUBY_DEBUG_OPEN="true"
 export RUBY_DEBUG_LAZY="true"
 
+# Pull out `-b`/`--binding` (as with `rails s`) for the web process,
+# passing every other argument through to foreman
+for arg in "$@"; do
+  shift
+  if [ -n "$take_binding" ]; then
+    export BINDING="$arg"
+    take_binding=""
+    continue
+  fi
+  case "$arg" in
+    -b|--binding) take_binding=1 ;;
+    -b=*|--binding=*) export BINDING="${arg#*=}" ;;
+    *) set -- "$@" "$arg" ;;
+  esac
+done
+
 exec foreman start -f Procfile.dev "$@"

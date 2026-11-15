@@ -66,20 +66,25 @@ RSpec.describe "the editor", type: :request do
 
       it "passes the workbench's page on with the theme as defaults" do
         cookies[:overbee_theme] = "light"
-        expect(EditorProxy).to receive(:start) do |_env, upstream:, path:, configuration:|
+        expect(EditorProxy).to receive(:start) do |_env, upstream:, path:, workbench:|
           expect(path).to eq("/editors/local/?folder=%2Fsrc")
-          expect(configuration).to include("workbench.colorTheme" => "Default Light Modern", "workbench.startupEditor" => "none")
+          expect(workbench["configurationDefaults"]).to include("workbench.colorTheme" => "Default Light Modern", "workbench.startupEditor" => "none")
         end
         get "/editors/local/?folder=%2Fsrc"
       end
 
       it "leaves the theme to the system on auto" do
-        expect(EditorProxy).to receive(:start).with(anything, hash_including(configuration: hash_including("window.autoDetectColorScheme" => true)))
+        expect(EditorProxy).to receive(:start).with(anything, hash_including(workbench: hash_including("configurationDefaults" => hash_including("window.autoDetectColorScheme" => true))))
+        get "/editors/local/"
+      end
+
+      it "trusts every folder, without asking" do
+        expect(EditorProxy).to receive(:start).with(anything, hash_including(workbench: hash_including("enableWorkspaceTrust" => false)))
         get "/editors/local/"
       end
 
       it "passes anything else on as it is" do
-        expect(EditorProxy).to receive(:start).with(anything, upstream:, path: "/editors/local/static/out/main.js", configuration: nil)
+        expect(EditorProxy).to receive(:start).with(anything, upstream:, path: "/editors/local/static/out/main.js", workbench: nil)
         get "/editors/local/static/out/main.js"
       end
 

@@ -5,7 +5,7 @@ RSpec.describe Editor do
   let(:dir) { Dir.mktmpdir("editor") }
   # Unique, so the start's pkill can only ever find this spec's servers
   let(:name) { "spec#{SecureRandom.hex(3)}" }
-  # Stands in for openvscode-server: listens where it's told, until killed
+  # Stands in for openvscode-server: answers HTTP where it's told, until killed
   let(:package) do
     File.join(dir, "pkg").tap do |package|
       FileUtils.mkdir_p("#{package}/bin")
@@ -13,7 +13,15 @@ RSpec.describe Editor do
         #!#{RbConfig.ruby}
         require "socket"
         server = UNIXServer.new(ARGV[ARGV.index("--socket-path") + 1])
-        loop { server.accept.close }
+        loop do
+          client = server.accept
+          client.readpartial(1024)
+          client.write("HTTP/1.0 404 Not Found\r\n\r\n")
+        rescue EOFError, SystemCallError
+          nil
+        ensure
+          client&.close
+        end
       RUBY
       File.chmod(0o755, "#{package}/bin/openvscode-server")
     end
@@ -72,6 +80,24 @@ RSpec.describe Editor do
       stub_const("ENV", ENV.to_h.merge("OVERBEE_EDITOR" => "#{dir}/missing"))
       editor = Editor.new(Host.new(name: name, ssh: "carl@nax"))
       expect(run_remote_start(editor)).to match(/\Aerror nix (isn't installed there|couldn't fetch)/)
+    end
+  end
+
+  describe "#running?" do
+    it "isn't, when the socket only accepts, as a tunnel to a server that's gone does" do
+      editor = Editor.new(Host.new(name: name, ssh: "carl@nax"))
+      listener = UNIXServer.new(editor.socket_path)
+      closer = Thread.new { loop { listener.accept.close } }
+      expect(editor.running?).to be(false)
+      expect(editor.connect(check: true)).to be_nil
+      expect(editor.connect).to be_a(UNIXSocket)
+    ensure
+      closer&.kill
+      listener&.close
+    end
+
+    it "isn't, with no socket at all" do
+      expect(Editor.new(Host.new(name: name)).running?).to be(false)
     end
   end
 

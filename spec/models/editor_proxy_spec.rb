@@ -34,14 +34,15 @@ RSpec.describe EditorProxy do
     expect(browser.first.read).to eq("HTTP/1.1 200 OK\r\nContent-Type: text/javascript\r\n\r\nalert(1)")
   end
 
-  it "adds defaults to the workbench's configuration, fixing up its length" do
+  it "adds overbee's options to the workbench's, fixing up its length" do
+    workbench = { "enableWorkspaceTrust" => false, "configurationDefaults" => { "workbench.colorTheme" => "Default Light Modern" } }
     described_class.start(env("/editors/local/", "HTTP_IF_NONE_MATCH" => "abc", "HTTP_ACCEPT_ENCODING" => "gzip"),
-      upstream: server.first, path: "/editors/local/", configuration: { "workbench.colorTheme" => "Default Light Modern" })
+      upstream: server.first, path: "/editors/local/", workbench:)
 
     head = request_received
     expect(head).not_to include("If-None-Match", "Accept-Encoding")
 
-    settings = CGI.escapeHTML({ serverBasePath: "/editors/local", configurationDefaults: { "a" => 1 } }.to_json)
+    settings = CGI.escapeHTML({ serverBasePath: "/editors/local", enableWorkspaceTrust: true, configurationDefaults: { "a" => 1 } }.to_json)
     page = %(<meta id="vscode-workbench-web-configuration" data-settings="#{settings}">\n<p>é</p>)
     server.last.write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: #{page.bytesize}\r\n\r\n#{page}")
     server.last.close
@@ -50,7 +51,7 @@ RSpec.describe EditorProxy do
     head, body = response.split("\r\n\r\n", 2)
     expect(head.lines.grep(/content-length/i)).to eq(["Content-Length: #{body.bytesize}"])
     configuration = JSON.parse(CGI.unescapeHTML(body[/data-settings="([^"]*)"/, 1]))
-    expect(configuration).to eq("serverBasePath" => "/editors/local",
+    expect(configuration).to eq("serverBasePath" => "/editors/local", "enableWorkspaceTrust" => false,
       "configurationDefaults" => { "a" => 1, "workbench.colorTheme" => "Default Light Modern" })
     expect(body).to end_with("<p>é</p>")
   end

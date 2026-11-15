@@ -16,8 +16,8 @@ that same store path from cache.nixos.org with `nix-store --realise` (kept by
 a GC root in `~/.cache/overbee`), starts it on a socket in
 `$XDG_RUNTIME_DIR/overbee`, and reaches it through an `ssh -L` tunnel, so the
 machine only needs nix. The editor takes overbee's light, dark or auto theme
-as its default. Its own settings, extensions and trusted folders are kept in
-`~/.openvscode-server` on each machine. Webviews, like the Markdown preview,
+as its default, and every folder is trusted, without asking. Its own
+settings and extensions are kept in `~/.openvscode-server` on each machine. Webviews, like the Markdown preview,
 need a secure context, which `http://nax:3336` isn't.
 
 ## Development

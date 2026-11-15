@@ -3,6 +3,8 @@
 class EditorsController < ApplicationController
   # Defaults for the editor, which its own settings override. It opens
   # straight to the folder, with no tour and no AI chat that isn't set up.
+  # Trust is the workbench's own option, rather than a setting, so every
+  # folder is simply trusted, with no prompt and no restricted mode.
   DEFAULTS = {
     "workbench.startupEditor" => "none",
     "workbench.tips.enabled" => false,
@@ -45,10 +47,12 @@ class EditorsController < ApplicationController
     return head(:forbidden) if needs_same_origin? && !same_origin?
 
     editor = Editor.new(@host)
-    upstream = editor.connect || editor.reconnect
+    # A page load and the editor's socket check the server's really there, so
+    # an editor whose server has gone starts it again
+    upstream = editor.connect(check: workbench_page?(editor) || websocket?) || editor.reconnect
     return head(:bad_gateway) unless upstream
 
-    EditorProxy.start(request.env, upstream:, path: request.original_fullpath, configuration: (configuration if workbench_page?(editor)))
+    EditorProxy.start(request.env, upstream:, path: request.original_fullpath, workbench: (workbench if workbench_page?(editor)))
     # Puma has handed over the socket, and ignores whatever's returned
     head :ok
   end
@@ -67,7 +71,11 @@ class EditorsController < ApplicationController
 
   # Reading is harmless, but a socket or a write could come from any page
   def needs_same_origin?
-    WebSocket::Driver.websocket?(request.env) || !(request.get? || request.head?)
+    websocket? || !(request.get? || request.head?)
+  end
+
+  def websocket?
+    WebSocket::Driver.websocket?(request.env)
   end
 
   # Routing drops a trailing slash from request.path, so the original is checked
@@ -75,7 +83,8 @@ class EditorsController < ApplicationController
     request.get? && request.original_fullpath.split("?").first.chomp("/") == editor.base_path
   end
 
-  def configuration
-    DEFAULTS.merge(THEMES.fetch(current_theme))
+  # Options for the workbench, merged into what the server gives it
+  def workbench
+    { "enableWorkspaceTrust" => false, "configurationDefaults" => DEFAULTS.merge(THEMES.fetch(current_theme)) }
   end
 end

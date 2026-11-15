@@ -82,17 +82,27 @@ class Editor
     dir
   end
 
-  # A connection to the server, or nil when nothing answers
-  def connect
+  # A connection to the server, or nil when nothing answers. Checking first
+  # costs a round trip, so it's for the requests a broken editor starts with.
+  def connect(check: false)
+    return if check && !running?
     UNIXSocket.new(socket_path)
   rescue SystemCallError
     nil
   end
 
+  # Whether the server answers HTTP. A socket that only accepts isn't enough:
+  # an ssh tunnel's near end does that even once the server it leads to has
+  # gone, and then closes the connection unanswered.
   def running?
     socket = connect or return false
-    socket.close
-    true
+    socket.timeout = READY_TIMEOUT
+    socket.write("HEAD #{base_path}/version HTTP/1.0\r\n\r\n")
+    socket.read(5) == "HTTP/"
+  rescue IOError, SystemCallError
+    false
+  ensure
+    socket&.close
   end
 
   # Where starting has got to, starting it when it isn't running: "ready",
@@ -110,7 +120,7 @@ class Editor
   # and waits a little for it
   def reconnect(timeout: READY_TIMEOUT)
     deadline = Time.current + timeout
-    until (socket = connect) || Time.current > deadline
+    until (socket = connect(check: true)) || Time.current > deadline
       return if status[:state] == "failed"
       sleep 0.25
     end

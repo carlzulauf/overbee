@@ -6,7 +6,7 @@
 # closes. Anything else goes as HTTP/1.0, so the server answers without
 # chunking and closes once it's done, and the browser reads to the close.
 # The workbench's own page is the one response read whole first, as it's
-# where configuration defaults, like the theme, go.
+# where its options go, like the theme as a configuration default.
 class EditorProxy
   CHUNK = 64 * 1024
   # The editor's protocol sends keep-alives every few seconds
@@ -17,12 +17,12 @@ class EditorProxy
   CONFIGURATION = /(<meta id="vscode-workbench-web-configuration" data-settings=")([^"]*)(")/
 
   # Takes over the request's socket. The caller returns right after this.
-  def self.start(env, upstream:, path:, configuration: nil)
-    new(env, upstream:, path:, configuration:).tap(&:start)
+  def self.start(env, upstream:, path:, workbench: nil)
+    new(env, upstream:, path:, workbench:).tap(&:start)
   end
 
-  def initialize(env, upstream:, path:, configuration:)
-    @env, @upstream, @path, @configuration = env, upstream, path, configuration
+  def initialize(env, upstream:, path:, workbench:)
+    @env, @upstream, @path, @workbench = env, upstream, path, workbench
     @websocket = WebSocket::Driver.websocket?(env)
   end
 
@@ -59,7 +59,7 @@ class EditorProxy
     headers.reject! { |name, _| HOP_BY_HOP.include?(name.downcase) }
     headers.merge!("Connection" => "Upgrade", "Upgrade" => @env["HTTP_UPGRADE"]) if @websocket
     # the workbench's page is rewritten, so it has to arrive whole, as text
-    headers.reject! { |name, _| name == "Accept-Encoding" || CONDITIONAL.include?(name.downcase) } if @configuration
+    headers.reject! { |name, _| name == "Accept-Encoding" || CONDITIONAL.include?(name.downcase) } if @workbench
     headers["Cookie"] = cookies if headers.key?("Cookie")
     headers.delete("Cookie") if headers["Cookie"].blank?
     headers["Content-Type"] = @env["CONTENT_TYPE"] if @env["CONTENT_TYPE"].present?
@@ -88,7 +88,7 @@ class EditorProxy
       browser = Thread.new { pump(@client, @upstream) }
       pump(@upstream, @client)
       browser.kill
-    elsif @configuration
+    elsif @workbench
       @client.write(configure(read_all(@upstream)))
     else
       pump(@upstream, @client)
@@ -111,14 +111,15 @@ class EditorProxy
     data
   end
 
-  # Merges the defaults into the workbench's configuration, and fixes up the
-  # length to suit. Any other response passes as it came.
+  # Merges overbee's options into the workbench's, configuration defaults and
+  # all, and fixes up the length to suit. Any other response passes as it came.
   def configure(response)
     head, body = response.dup.force_encoding(Encoding::UTF_8).split("\r\n\r\n", 2)
     return response unless body && head.start_with?("HTTP/1.1 200", "HTTP/1.0 200")
     body = body.sub(CONFIGURATION) do
       settings = JSON.parse(CGI.unescapeHTML($2))
-      settings["configurationDefaults"] = (settings["configurationDefaults"] || {}).merge(@configuration)
+      defaults = (settings["configurationDefaults"] || {}).merge(@workbench["configurationDefaults"] || {})
+      settings.merge!(@workbench, "configurationDefaults" => defaults)
       "#{$1}#{CGI.escapeHTML(settings.to_json)}#{$3}"
     end
     head = head.lines.reject { |line| line.match?(/\Acontent-length:/i) }.join.chomp

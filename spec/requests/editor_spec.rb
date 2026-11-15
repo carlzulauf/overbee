@@ -37,7 +37,7 @@ RSpec.describe "the editor", type: :request do
       editor = page.at_css("[data-controller=editor]")
       expect(editor["data-editor-start-url-value"]).to eq("/hosts/local/editor")
       expect(editor["data-editor-src-value"]).to eq("/editors/local/?folder=%2Fsrc%2Fmy+app")
-      expect(page.at_css("iframe[data-editor-target=frame]")["allow"]).to include("clipboard-write")
+      expect(page.at_css("iframe[data-editor-target=frame]")["allow"]).to include("clipboard-write", "fullscreen")
       expect(editor["data-editor-sessions-url-value"]).to eq("/")
       expect(editor["data-editor-terminal-url-value"]).to eq("/hosts/local/sessions/work")
       expect(page.at_css("a[href='/hosts/local/sessions/work']").text).to eq("Terminal")

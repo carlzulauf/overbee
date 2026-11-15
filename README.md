@@ -12,6 +12,7 @@ A session's menu opens its directory in a browser VS Code, which overbee
 starts and proxies under `/editors/<host>`, behind its own sign in. It fills
 the page. The buttons beside VS Code's icon, or the `Overbee:` commands
 (Ctrl+Shift+P), go back to the sessions, to the session's terminal, or exit.
+Another button, or a double click on the title bar, toggles full screen.
 Exiting goes back too, and stops that machine's editor server, along with any
 other editor open on that machine.
 

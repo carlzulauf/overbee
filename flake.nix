@@ -22,6 +22,14 @@
           export PATH="$GEM_HOME/bin:$PATH"
         '';
 
+        # The editor overbee proxies. It's the same store path everywhere, so
+        # an SSH host fetches exactly this from the binary cache, and the
+        # out-link pins it here.
+        editor = pkgs.openvscode-server;
+        editorEnv = ''
+          export OVERBEE_EDITOR="${editor}"
+        '';
+
         # What the service runs under: the exact ruby the gems were built
         # against, with the libraries they link pinned by the out-link. tmux
         # is deliberately not included, because a client must match the
@@ -30,6 +38,7 @@
           # pins: ${pkgs.sqlite.out} ${pkgs.libyaml.out} ${pkgs.openssl.out} ${pkgs.zlib.out} ${pkgs.libffi.out}
           export PATH="${ruby}/bin:$PATH"
           ${gemEnv}
+          ${editorEnv}
           exec "$@"
         '';
       in {
@@ -48,6 +57,7 @@
 
           shellHook = ''
             ${gemEnv}
+            ${editorEnv}
             # The prebuilt binary the tailwindcss-ruby gem ships won't run on
             # NixOS, so use nixpkgs' instead.
             export TAILWINDCSS_INSTALL_DIR="${pkgs.tailwindcss_4}/bin"

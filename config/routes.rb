@@ -31,5 +31,11 @@ Rails.application.routes.draw do
     get "sessions/:name/socket" => "terminals#socket", as: :host_session_socket
     get "sessions/:name/capture" => "terminals#capture", as: :host_session_capture
     post "projects/:name/launch" => "terminals#launch", as: :launch_host_project
+    get "sessions/:name/editor" => "editors#show", as: :host_session_editor
+    post "editor" => "editors#start", as: :host_editor
   end
+
+  # Everything the editor asks its server for, which it takes as its own root
+  match "editors/:host_name(/*path)" => "editors#proxy", via: :all, format: false,
+    constraints: { host_name: /[^\/]+/, path: /.*/ }, as: :editor_proxy
 end

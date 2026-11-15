@@ -56,6 +56,12 @@ class Tmux
     @host.run(*@host.scoped(*args), timeout: 10).success?
   end
 
+  # The session's directory, where it was started
+  def path(session)
+    result = @host.run("tmux", "display-message", "-p", "-t", "=#{session}:", "\#{session_path}")
+    result.output.strip.presence if result.success?
+  end
+
   def kill(session)
     @host.run("tmux", "kill-session", "-t", "=#{session}").success?
   end

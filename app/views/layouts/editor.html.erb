@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en" <%= tag.attributes(data: { theme: daisy_theme }) %> class="h-full overflow-hidden overscroll-none">
+  <head>
+    <title><%= File.basename(@folder) %> · <%= @host.name %></title>
+    <%= render "layouts/head" %>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+    <%# The editor is a page of its own inside, which Turbo mustn't swap out %>
+    <meta name="turbo-visit-control" content="reload">
+    <%= stylesheet_link_tag :app %>
+    <%= javascript_importmap_tags %>
+  </head>
+  <body class="h-full overflow-hidden overscroll-none">
+    <%= yield %>
+  </body>
+</html>

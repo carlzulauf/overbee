@@ -1,5 +1,5 @@
 # One tmux session in a host's list: a link to its terminal, and a ⋮ menu to
-# view or kill it
+# view it, open its directory in the editor, or kill it
 class SessionRowComponent < ViewComponent::Base
   def initialize(host:, session:, windows:)
     @host, @session, @windows = host, session, windows

@@ -56,7 +56,7 @@ RSpec.describe Host do
     end
   end
 
-  describe "#projects" do
+  describe "#tproj_projects" do
     it "never hands a concurrent request an unfinished cache" do
       host = Host.new(name: "local")
       reading, finish = Queue.new, Queue.new
@@ -66,9 +66,9 @@ RSpec.describe Host do
         Host::Result.new("[]", true)
       end
 
-      first = Thread.new { host.projects }
+      first = Thread.new { host.tproj_projects }
       reading.pop
-      second = Thread.new { host.projects }
+      second = Thread.new { host.tproj_projects }
       reading.pop(timeout: 1)
       2.times { finish << true }
 

@@ -14,7 +14,7 @@ RSpec.describe "the dashboard", type: :request do
   end
 
   before { allow_any_instance_of(Tmux).to receive(:windows).and_return([]) }
-  before { allow_any_instance_of(Host).to receive(:projects).and_return([]) }
+  before { allow_any_instance_of(Host).to receive(:tproj_projects).and_return([]) }
 
   describe "GET /" do
     it "renders a skeleton frame per host without asking any of them for status" do

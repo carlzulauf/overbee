@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_12_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_15_000000) do
   create_table "hosts", force: :cascade do |t|
     t.string "name", null: false
     t.string "ssh"
@@ -18,6 +18,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_000000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["name"], name: "index_hosts_on_name", unique: true
+  end
+
+  create_table "projects", force: :cascade do |t|
+    t.integer "host_id", null: false
+    t.string "key", null: false
+    t.string "directory", null: false
+    t.datetime "accessed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["host_id", "directory"], name: "index_projects_on_host_id_and_directory"
+    t.index ["host_id", "key"], name: "index_projects_on_host_id_and_key", unique: true
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -44,5 +55,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_000000) do
     t.index ["sub"], name: "index_users_on_sub", unique: true
   end
 
+  add_foreign_key "projects", "hosts", on_delete: :cascade
   add_foreign_key "sessions", "users"
 end

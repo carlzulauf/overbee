@@ -26,7 +26,7 @@ class TerminalsController < ApplicationController
   # tproj runs inside the terminal, as it ends by attaching. The terminal page
   # asks for that once, through the ?launch param.
   def launch
-    project = @host.project(params[:name])
+    project = @host.tproj_project(params[:name])
     if project&.launchable?
       log_activity("launch", host: @host.name, project: project.launch_name)
       redirect_to host_session_url(@host, project.session, launch: project.launch_name), status: :see_other
@@ -67,7 +67,7 @@ class TerminalsController < ApplicationController
 
   def socket_command
     if params[:launch].present? && !@host.tmux.exists?(params[:name])
-      return unless @host.project(params[:launch])&.launchable?
+      return unless @host.tproj_project(params[:launch])&.launchable?
       @host.launch_command(params[:launch])
     elsif @host.tmux.exists?(params[:name])
       @host.attach_command(params[:name])

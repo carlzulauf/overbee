@@ -27,7 +27,7 @@ RSpec.describe "launching a tproj project" do
   let(:host) { Host.new(name: "local") }
 
   it "reads the project from tproj" do
-    expect(host.project("smp")).to have_attributes(key: "sample", session: "smp", windows: 2, launchable?: true)
+    expect(host.tproj_project("smp")).to have_attributes(key: "sample", session: "smp", windows: 2, launchable?: true)
   end
 
   it "builds the session and ends up attached to it" do

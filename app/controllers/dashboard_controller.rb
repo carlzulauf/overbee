@@ -19,6 +19,6 @@ class DashboardController < ApplicationController
   def status_for(host)
     sessions = host.tmux.sessions
     return HostStatus.new(host, nil, [], []) if sessions.nil?
-    HostStatus.new(host, sessions, host.tmux.windows.group_by(&:session), host.projects)
+    HostStatus.new(host, sessions, host.tmux.windows.group_by(&:session), host.tproj_projects)
   end
 end

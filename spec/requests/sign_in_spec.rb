@@ -23,7 +23,7 @@ RSpec.describe "signing in", type: :request do
 
   before { allow_any_instance_of(Tmux).to receive(:sessions).and_return([]) }
   before { allow_any_instance_of(Tmux).to receive(:windows).and_return([]) }
-  before { allow_any_instance_of(Host).to receive(:projects).and_return([]) }
+  before { allow_any_instance_of(Host).to receive(:tproj_projects).and_return([]) }
 
   it "sends visitors to sign in" do
     get "/"

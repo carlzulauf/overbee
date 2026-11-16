@@ -44,7 +44,7 @@ RSpec.configure do |config|
   # Every spec sees the same two machines, as config/hosts.yml seeds for test
   config.global_fixtures = :hosts
   # What hosts have answered is kept by name, across requests
-  config.before { Host.projects_cache.clear; Host.offline_until.clear }
+  config.before { Host.tproj_cache.clear; Host.offline_until.clear }
 
   # If you're not using ActiveRecord, or you'd prefer not to run each of your
   # examples within a transaction, remove the following line or assign false

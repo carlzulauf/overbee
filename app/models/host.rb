@@ -26,6 +26,10 @@ class Host < ApplicationRecord
   NAME = /\A[A-Za-z0-9][A-Za-z0-9_.-]*\z/
   SSH = /\A(?:[A-Za-z0-9_][A-Za-z0-9_.-]*@)?[A-Za-z0-9_][A-Za-z0-9_.-]*\z/
 
+  # The projects overbee has touched here. tproj's and tmux's come from
+  # HostProjects, with these.
+  has_many :projects, dependent: :destroy
+
   normalizes :name, with: ->(name) { name.strip }
   normalizes :ssh, with: ->(ssh) { ssh.strip.presence }
 
@@ -84,19 +88,20 @@ class Host < ApplicationRecord
   # simply has no projects. Config rarely changes, and the dashboard refreshes
   # often, so it's asked at most once a minute. Each request loads its own
   # Host, so the answer is kept by name.
-  def projects
-    projects, at = self.class.projects_cache[name]
+  def tproj_projects
+    projects, at = self.class.tproj_cache[name]
     return projects if at&.after?(PROJECTS_TTL.ago)
     # The pair is only stored once there's something for another request to find
-    read_projects.tap { |read| self.class.projects_cache[name] = [read, Time.current] }
+    read_tproj_projects.tap { |read| self.class.tproj_cache[name] = [read, Time.current] }
   end
 
-  def self.projects_cache
-    @projects_cache ||= Concurrent::Map.new
+  def self.tproj_cache
+    @tproj_cache ||= Concurrent::Map.new
   end
 
-  def project(name)
-    projects.detect { |project| project.launch_name == name }
+  # A tproj project by the name it's launched with
+  def tproj_project(name)
+    tproj_projects.detect { |project| project.launch_name == name }
   end
 
   # Runs a command to completion, returning its stdout. stderr is discarded
@@ -182,10 +187,10 @@ class Host < ApplicationRecord
 
   def forget
     self.class.offline_until.delete(name)
-    self.class.projects_cache.delete(name)
+    self.class.tproj_cache.delete(name)
   end
 
-  def read_projects
+  def read_tproj_projects
     result = run("tproj", "--list", "--json", timeout: 5)
     return [] unless result.success?
     JSON.parse(result.output).map { |attributes| TprojProject.new(attributes) }

@@ -6,7 +6,9 @@ main one runs a Ruby script. Forcing the work into readable, linted Ruby makes
 everything the model does easy to read and audit, both while it happens and
 later.
 
-Status: planning. This doc grows as decisions are made.
+Status: built, and about to go to nax. The plan comes first, then "As
+built", with the details and where they differ, then what's left for later
+and the open questions.
 
 ## Core concept
 
@@ -46,8 +48,7 @@ Status: planning. This doc grows as decisions are made.
 - Skills and tools live in overbee's repo. There are no user-level tool
   extensions, since overbee has one user.
 - Model servers are added on a Models page, and their models are disabled
-  until enabled there. A searchable OpenRouter browser comes in a later
-  phase.
+  until enabled there. A searchable OpenRouter browser comes later.
 
 ## Interface
 
@@ -201,9 +202,9 @@ Both are saved on each assistant message, so they show again on reload.
 
 ### Streaming
 
-Overbee doesn't load Action Cable or Active Job today (both are commented out
-in `config/application.rb`). Turbo Streams over Action Cable is the simplest
-way to stream replies:
+Overbee didn't load Action Cable or Active Job before rbbot (both were
+commented out in `config/application.rb`). Turbo Streams over Action Cable is
+the simplest way to stream replies:
 
 - Load Action Cable with the `async` adapter. Overbee runs one Puma process,
   so the in-process adapter is enough, with no Redis or Solid Cable.
@@ -229,21 +230,12 @@ way to stream replies:
 - **Editor**: an rbbot button to the left of the Terminal button in the
   title bar, going to the project page, and an `Overbee: Open the Project's
   rbbot` command to match. The title bar buttons are codicons, and there's no
-  rbbot codicon, so this one's an inline copy of the logo. At 16 pixels the
-  logo's detail will blur, so it may want a simpler, one-color version.
+  rbbot codicon, so this one's an inline copy of the logo, in a simpler,
+  one-color version, since its detail blurs at 16 pixels.
   The editor's page needs to know the project, as it knows the session's
   terminal today, so it's opened per project
   (`hosts/:host_name/projects/:key/editor`) rather than per session.
 - The editor's back arrow still goes to the root.
-
-Built: the terminal finds its project with `HostProjects#for_session` (the
-project with that session, or the tproj project launching it), and its menu's
-links are `TerminalLinksComponent`. The one-color logo is
-`app/assets/images/rbbot-icon.svg`, drawn on a 16-pixel grid, which the
-terminal inlines and `editor_workbench.js` copies. The editor's back button
-and commands now talk about projects (`overbee.projects`, sending
-`projects`); the editor page still takes `sessions` too, from an editor server
-started with the extension from before.
 
 ### Models
 
@@ -264,8 +256,7 @@ servers are added and their models picked for the chat's model picker.
 - **A server** is a name, the base URL of an OpenAI-compatible API (frix's
   Ollama at `http://frix:11434/v1`, DwarfStar, OpenRouter), and an optional
   API key. The key is kept with Active Record encryption (`encrypts
-  :api_key`), whose keys go in overbee's credentials, and is never shown
-  again once saved.
+  :api_key`), and is never shown again once saved.
 - **Adding one** fetches its models from `GET /models`, which every
   OpenAI-compatible server has. A server that can't be reached, or rejects
   the key, isn't saved, and the form says why.
@@ -288,34 +279,7 @@ servers are added and their models picked for the chat's model picker.
 Deleting a server, or disabling a model, doesn't touch its chats. A chat whose
 model is gone keeps its history, and needs another model picked to go on.
 
-As built:
-
-- `ModelServer` (name, base URL, encrypted key, kind) and `LlmModel` (not
-  `Model`, which RubyLLM's Rails generator would make) with `enabled`,
-  `missing`, `context_length` from the server, `context_length_override` set
-  by hand, `max_context_length` and `supports_tools`. `ModelServerClient`
-  fetches the lists. Pages are `/models` and `/models/servers/:id`.
-- **Kind**: Ollama, OpenAI-compatible or OpenRouter, chosen in the form or
-  detected: OpenRouter by its host, Ollama by `/api/version` answering beside
-  the URL. An Ollama URL typed without `/v1` gets it.
-- **Ollama's context length** is `/api/ps`'s for a loaded model, or else a
-  Modelfile's `num_ctx` from `/api/show`. `OLLAMA_CONTEXT_LENGTH` can't be
-  asked for, so with neither it's unknown, shown dimmed as the model's
-  maximum (from `/api/tags`) until it's set by hand or the model is loaded
-  at a refresh. A length once learned is kept after the model unloads.
-- **OpenRouter** lists its models to anyone, so a key is checked against its
-  `/key` endpoint. Its list's `supported_parameters` gives tool support, as
-  `/api/tags`' capabilities do for Ollama; a model without it is badged.
-- Changing a server's URL, key or kind asks it again, and isn't saved unless
-  it answers. Its key can be removed by a checkbox in the edit form.
-- For the chat: `LlmModel.pickable` (enabled and not missing, by server
-  name), `LlmModel.picker_groups` (`{ server => models }`),
-  `#effective_context_length`, `#endpoint` (base URL, key, model id, kind)
-  and `LlmModel.short_tokens(131072)` (`"128k"`). Deleting a server deletes
-  its models, so chats will want to keep their model's name on themselves,
-  or `nullify` their reference.
-
-### OpenRouter (later)
+### OpenRouter (later, not built)
 
 OpenRouter has hundreds of models, each from several providers, which a
 toggle list can't handle well. Its server works like any other at first,
@@ -582,7 +546,67 @@ Extension code runs inside overbee, on nax, as trusted code from the repo.
 Anything it does on a host goes through the context, so it's visible and
 recorded like everything else.
 
-## The engine, as built
+## As built
+
+Everything in the plan above is built, but what's under Later. These are the
+details, and where they differ from the plan.
+
+### Projects and the dashboard
+
+- `Project` (host, key, directory, `accessed_at`) is saved the first time
+  a project is opened; the tproj class is `TprojProject`. `HostProjects`
+  puts a host's tproj projects, tmux sessions and records together, as the
+  plan says, and does the dashboard's listing.
+- Routes are `hosts/:host_name/projects/:key` (the page),
+  `/terminal` and `/editor`. `/terminal` is a GET, since it's a link:
+  it goes to a running session, or launches tproj's in the terminal page as
+  before, through the socket, which checks the origin. For a project that
+  isn't tproj's, it starts a session, but only when the browser says the
+  request came from overbee's own pages (`Sec-Fetch-Site`), and otherwise
+  goes to the project page.
+- On a phone, the project page's Terminal and Editor are icons.
+
+### Links between the terminal, editor and rbbot
+
+The terminal finds its project with `HostProjects#for_session` (the
+project with that session, or the tproj project launching it), and its menu's
+links are `TerminalLinksComponent`. The one-color logo is
+`app/assets/images/rbbot-icon.svg`, drawn on a 16-pixel grid, which the
+terminal inlines and `editor_workbench.js` copies. The editor's back button
+and commands now talk about projects (`overbee.projects`, sending
+`projects`); the editor page still takes `sessions` too, from an editor server
+started with the extension from before.
+
+### Models
+
+- `ModelServer` (name, base URL, encrypted key, kind) and `LlmModel` (not
+  `Model`, which RubyLLM's Rails generator would make) with `enabled`,
+  `missing`, `context_length` from the server, `context_length_override` set
+  by hand, `max_context_length` and `supports_tools`. `ModelServerClient`
+  fetches the lists. Pages are `/models` and `/models/servers/:id`.
+- **Kind**: Ollama, OpenAI-compatible or OpenRouter, chosen in the form or
+  detected: OpenRouter by its host, Ollama by `/api/version` answering beside
+  the URL. An Ollama URL typed without `/v1` gets it.
+- **Ollama's context length** is `/api/ps`'s for a loaded model, or else a
+  Modelfile's `num_ctx` from `/api/show`. `OLLAMA_CONTEXT_LENGTH` can't be
+  asked for, so with neither it's unknown, shown dimmed as the model's
+  maximum (from `/api/tags`) until it's set by hand or the model is loaded
+  at a refresh. A length once learned is kept after the model unloads.
+- **OpenRouter** lists its models to anyone, so a key is checked against its
+  `/key` endpoint. Its list's `supported_parameters` gives tool support, as
+  `/api/tags`' capabilities do for Ollama; a model without it is badged.
+- Changing a server's URL, key or kind asks it again, and isn't saved unless
+  it answers. Its key can be removed by a checkbox in the edit form.
+- For the chat: `LlmModel.pickable` (enabled and not missing, by server
+  name), `LlmModel.picker_groups` (`{ server => models }`),
+  `#effective_context_length`, `#endpoint` (base URL, key, model id, kind)
+  and `LlmModel.short_tokens(131072)` (`"128k"`). Deleting a server deletes
+  its models; a chat keeps its model's name (see The chat).
+- The key's encryption keys derive from `secret_key_base`
+  (`config/initializers/encryption.rb`, as for underbee's tokens), not
+  keys of their own in the credentials.
+
+### The engine
 
 What the chat is built on, all in `lib/rbbot/` but the `Script` model:
 
@@ -644,9 +668,7 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
 - `search_scripts` also takes a script's `id`, to read one whole.
 - `Host#command` (the argv, local or over SSH) is public, for the runner.
 
-## The chat, as built
-
-The backend. The page on it is described in "The chat page, as built".
+### The chat
 
 - **Persisted by hand, not `acts_as_chat`.** RubyLLM's Rails models want
   Active Storage (`has_many_attached`), its own model registry, usage and
@@ -688,8 +710,18 @@ The backend. The page on it is described in "The chat page, as built".
   `waiting`, and the job ends. `Chat#decide!` records Run or Reject, and once
   none is undecided starts another job, which rebuilds the conversation,
   runs the round again to the same questions (linting again, which is
-  cheap), answers them from the records and goes on. A message sent instead
-  rejects what's waiting.
+  cheap), answers them from the records and goes on. A question that comes
+  out otherwise the second time, as an edit's diff does when the file
+  changed meanwhile, is asked again rather than answered. A message sent
+  instead rejects what's waiting.
+- **Concurrency**: `Chat#decide!` and `#resume!` are conditional UPDATEs,
+  so a double click or a second tab can't answer a call twice or start two
+  replies. A job that finds the chat's reply still registered (the one
+  before it, just stopping to wait on me) tries again a second later. A
+  script's output is rendered on the runner's reader thread, inside
+  `with_connection`, so the connection goes back to the pool. The pool is
+  Puma's threads plus 15, since each running reply holds one. SQLite runs
+  in WAL mode with Rails' IMMEDIATE transactions and a 5s busy timeout.
 - **Stop**: `ChatReply` keeps the replies running by chat id, in process.
   `Chat#stop!` cancels the RubyLLM chat and stops the context's script; the
   message keeps what streamed, marked interrupted. A chat waiting on
@@ -709,14 +741,14 @@ The backend. The page on it is described in "The chat page, as built".
   `chats/:chat_id/tool_calls/:id/approve` and `/reject` (with `reason`).
   The views are `chats/_chat`, `_new`, `_sidebar` and `_status`,
   `messages/_message`, and `tool_calls/_tool_call` and `_approval` (see
-  below for the rest).
+  The chat page for the rest).
 - **Tried on frix's Ollama**: qwen3.6:35b and gemma4:12b both counted files
   with a script, read a file and answered correctly, at about 70 and 27
   tokens a second. frix's Ollama loads models with a 262144 context, so the
   small default isn't a problem there, but a model's length is unknown
   until a refresh finds it loaded.
 
-## The chat page, as built
+### The chat page
 
 - **Layout**: `ProjectPageComponent` is a daisyUI drawer, `lg:drawer-open`,
   with `sidebar`, `chat` and `menu` (the chat's ⋮, with Archive) slots. The
@@ -737,13 +769,17 @@ The backend. The page on it is described in "The chat page, as built".
   with GitHub's extensions, raw HTML escaped, links opening a new tab, and
   code blocks highlighted by Rouge, coloured in `application.css` with
   GitHub's light and dark palettes through `light-dark()`, which follows the
-  daisyUI theme's `color-scheme`.
+  daisyUI theme's `color-scheme`. Images are links to them rather than
+  images, so the page never fetches a URL the model wrote, which a model
+  led astray by something it read could fill with what it read.
 - **Tool calls**: a `<details>` each, open while waiting on me. Broadcasts
   replace a message whole, so `chat_controller.js` puts back the tool calls
   I opened or closed. Hidden tool calls are CSS
   (`.chat-panel[data-tools=hidden]`), so broadcasts don't need to know; the
   choice is the `overbee_chat_tools` cookie, set by `ChatToolsController`,
-  as the theme's is.
+  as the theme's is. A reply that only called tools is marked
+  `data-tools-only`, and goes too, thinking and figures with it, unless a
+  call in it waits on me.
 - **Live output**: `ChatReply` passes `Context#on_output`, and broadcasts the
   running `execute_ruby` call (`ToolCall#broadcast_live_output`) with the
   last 64 KB of its output, every half second. Ruby buffers a pipe, so the
@@ -771,6 +807,42 @@ The backend. The page on it is described in "The chat page, as built".
   chats is generating and `? rbbot` while one waits on me
   (`Chat.busy_by_project`, one query per host card).
 
+## Later
+
+- The OpenRouter browser, with providers and prices, and a running cost per
+  chat (see OpenRouter).
+- A sandbox for scripts, with bubblewrap (see Safety).
+- `allowed-tools` letting a skill's scripts skip approval.
+- Trimming or summarizing a long chat's older messages, to stay inside the
+  model's context. Nothing's trimmed yet; a chat that outgrows its context
+  fails, or is cut short by Ollama.
+- A shared library of helpers scripts can `require` (see Search).
+- Putting a `ruby` on a host that has none (see Where scripts run).
+
 ## Open questions
 
-None yet.
+Decisions made along the way, to revisit:
+
+- **The probe's environment is kept for the life of a chat**, so its date,
+  git branch and status are from the first reply. Re-probe each reply, or
+  just put the time in the prompt?
+- **`search_scripts` searches every project's scripts**, not just the
+  chat's, so a model can reuse what worked elsewhere. That also shows a chat
+  scripts, and their output, from other projects and hosts. Scope it to the
+  project, or the host?
+- **Auto is per chat and takes effect at once**, with no confirmation. It
+  could ask, or show more than a toggle when it's on.
+- **Changing a server's URL keeps its key**, which then goes to the new URL.
+  Clear the key when the URL's host changes?
+- **A restart interrupts replies, and leaves waiting chats waiting.** An
+  interrupted reply isn't resumed; I send a message to go on. Resuming
+  would mean running a round again whose script may have half run.
+- **Images in replies are links.** Inline images could come back for
+  `data:` URIs, or behind a click.
+- **The Terminal link** from another site goes to the project page, rather
+  than starting a session. tproj's launch was always safe, as the socket
+  checks the origin.
+- **Tool rounds are capped at 25** and bad calls at 3 in a row, both
+  guesses.
+- **No CSP.** Replies' Markdown is escaped and their links' schemes checked,
+  and that's what stands between a model and the page.

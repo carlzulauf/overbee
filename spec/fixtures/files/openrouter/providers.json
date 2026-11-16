@@ -1,0 +1,111 @@
+{
+ "data": [
+  {
+   "name": "Io Net",
+   "slug": "io-net",
+   "privacy_policy_url": "https://io.net/privacy",
+   "terms_of_service_url": "https://io.net/terms",
+   "status_page_url": "https://status.io.net/",
+   "headquarters": "US",
+   "datacenters": []
+  },
+  {
+   "name": "Mistral",
+   "slug": "mistral",
+   "privacy_policy_url": "https://mistral.ai/terms/#privacy-policy",
+   "terms_of_service_url": "https://mistral.ai/terms/#terms-of-use",
+   "status_page_url": "https://status.mistral.ai/",
+   "headquarters": "FR",
+   "datacenters": null
+  },
+  {
+   "name": "Tencent",
+   "slug": "tencent",
+   "privacy_policy_url": "https://www.tencentcloud.com/en/document/product/1300/78952",
+   "terms_of_service_url": "https://www.tencentcloud.com/en/document/product/301/78869",
+   "status_page_url": "https://status.tencentcloud.com",
+   "headquarters": "CN",
+   "datacenters": [
+    "SG"
+   ]
+  },
+  {
+   "name": "DekaLLM",
+   "slug": "dekallm",
+   "privacy_policy_url": "https://www.cloudeka.id/id/privacy-policy/",
+   "terms_of_service_url": "https://docs.cloudeka.ai/service-portal-ai/end-user-license-agreement",
+   "status_page_url": null,
+   "headquarters": "ID",
+   "datacenters": [
+    "ID"
+   ]
+  },
+  {
+   "name": "Baidu",
+   "slug": "baidu",
+   "privacy_policy_url": "https://intl.cloud.baidu.com/en/doc/Agreements/s/Plr0fi68q-intl-en",
+   "terms_of_service_url": "https://intl.cloud.baidu.com/en/doc/Agreements/s/bmesahnjh-intl-en",
+   "status_page_url": null,
+   "headquarters": "CN",
+   "datacenters": []
+  },
+  {
+   "name": "DeepInfra",
+   "slug": "deepinfra",
+   "privacy_policy_url": "https://deepinfra.com/privacy",
+   "terms_of_service_url": "https://deepinfra.com/terms",
+   "status_page_url": "https://status.deepinfra.com/",
+   "headquarters": "US",
+   "datacenters": null
+  },
+  {
+   "name": "GMICloud",
+   "slug": "gmicloud",
+   "privacy_policy_url": "https://docs.gmicloud.ai/privacy",
+   "terms_of_service_url": "https://www.gmicloud.ai/terms-and-conditions",
+   "status_page_url": null,
+   "headquarters": "US",
+   "datacenters": [
+    "US"
+   ]
+  },
+  {
+   "name": "Parasail",
+   "slug": "parasail",
+   "privacy_policy_url": "https://www.parasail.io/legal/privacy-policy",
+   "terms_of_service_url": "https://parasail.io/legal/terms-of-service",
+   "status_page_url": null,
+   "headquarters": "US",
+   "datacenters": null
+  },
+  {
+   "name": "SiliconFlow",
+   "slug": "siliconflow",
+   "privacy_policy_url": "https://docs.siliconflow.com/en/legals/privacy-policy",
+   "terms_of_service_url": "https://docs.siliconflow.com/en/legals/terms-of-service",
+   "status_page_url": null,
+   "headquarters": "SG",
+   "datacenters": [
+    "US"
+   ]
+  },
+  {
+   "name": "AtlasCloud",
+   "slug": "atlas-cloud",
+   "privacy_policy_url": "https://www.atlascloud.ai/privacy",
+   "terms_of_service_url": null,
+   "status_page_url": null,
+   "headquarters": "US",
+   "datacenters": null
+  },
+  {
+   "name": "DigitalOcean",
+   "slug": "digitalocean",
+   "privacy_policy_url": "https://www.digitalocean.com/legal/privacy-policy",
+   "terms_of_service_url": "https://www.digitalocean.com/legal/terms-of-service-agreement",
+   "status_page_url": null,
+   "headquarters": "US",
+   "datacenters": []
+  }
+ ]
+}

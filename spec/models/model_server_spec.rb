@@ -94,4 +94,102 @@ RSpec.describe ModelServer do
     server = ModelServer.create!(name: "frix", base_url: "http://frix:11434/v1")
     expect { server.destroy }.to change(LlmModel, :count).by(-2)
   end
+
+  describe "OpenRouter" do
+    include ActiveJob::TestHelper
+
+    before { stub_openrouter }
+
+    def openrouter
+      ModelServer.create!(name: "OpenRouter", base_url: "https://openrouter.ai/api/v1", kind: "openrouter", api_key: "or-key")
+    end
+
+    def catalogued
+      openrouter.tap { |server| perform_enqueued_jobs }.reload
+    end
+
+    it "checks its key, and fetches its catalog in a job, rather than listing its models" do
+      server = nil
+      expect { server = openrouter }.to have_enqueued_job(ModelCatalogJob)
+      expect(server.llm_models).to be_empty
+      expect(server.catalog_progress).to eq("Starting")
+
+      perform_enqueued_jobs
+      server.reload
+      expect(server).to have_attributes(catalog_progress: nil, catalog_error: nil, refreshed_at: be_present)
+      expect(server.catalog_models.pluck(:model_id)).to eq(%w(deepseek/deepseek-v3.2 mistralai/mistral-nemo tencent/hy-mt2-7b))
+      expect(server.catalog_providers.find_by(slug: "siliconflow")).to have_attributes(name: "SiliconFlow", headquarters: "SG")
+      expect(server.catalog_endpoints.where(model_id: "deepseek/deepseek-v3.2").count).to eq(6)
+    end
+
+    it "needs a key, and one OpenRouter takes" do
+      server = ModelServer.new(name: "OpenRouter", base_url: "https://openrouter.ai/api/v1", kind: "openrouter")
+      expect(server.save).to be(false)
+      expect(server.errors.full_messages).to eq(["OpenRouter needs an API key"])
+
+      stub_request(:get, "https://openrouter.ai/api/v1/key").with(headers: { "Authorization" => "Bearer bad" }).to_return(status: 401)
+      server.api_key = "bad"
+      expect(server.save).to be(false)
+      expect(server.errors.full_messages).to eq(["openrouter.ai rejected the API key"])
+    end
+
+    it "is named OpenRouter, or OpenRouter 2 when that's taken" do
+      expect(ModelServer.unused_name("OpenRouter")).to eq("OpenRouter")
+      openrouter
+      expect(ModelServer.unused_name("OpenRouter")).to eq("OpenRouter 2")
+    end
+
+    it "pins to each model those of the providers chosen that offer it with tools, skipping what's configured already" do
+      server = catalogued
+      added = server.add_catalog_models(%w(deepseek/deepseek-v3.2 mistralai/mistral-nemo), providers: %w(deepinfra siliconflow baidu))
+
+      expect(added.map { |model| [model.model_id, model.providers] }).to eq([
+        # baidu's DeepSeek doesn't take tools, and only DeepInfra offers Nemo
+        ["deepseek/deepseek-v3.2", %w(deepinfra siliconflow)], ["mistralai/mistral-nemo", %w(deepinfra)],
+      ])
+      expect(added.first).to have_attributes(enabled: true, name: "DeepSeek: DeepSeek V3.2", context_length: 163840, output_price: 0.8)
+      expect(added.first.display_name).to eq("DeepSeek: DeepSeek V3.2 · DeepInfra, SiliconFlow")
+
+      # the same again is skipped, a model with other providers isn't, nor with none
+      expect(server.add_catalog_models(%w(deepseek/deepseek-v3.2), providers: %w(siliconflow deepinfra))).to be_empty
+      expect(server.add_catalog_models(%w(deepseek/deepseek-v3.2), providers: %w(gmicloud)).map(&:providers)).to eq([%w(gmicloud)])
+      expect(server.add_catalog_models(%w(deepseek/deepseek-v3.2)).map(&:providers)).to eq([[]])
+      # a provider that doesn't offer it, or a model that isn't there
+      expect(server.add_catalog_models(%w(tencent/hy-mt2-7b nope/nope), providers: %w(deepinfra))).to be_empty
+      expect(server.reload.model_counts).to eq([4, 4])
+    end
+
+    it "keeps to endpoints that keep no data, when asked" do
+      server = catalogued
+      added = server.add_catalog_models(%w(deepseek/deepseek-v3.2), providers: %w(gmicloud siliconflow), zero_retention: true)
+      expect(added.map { |model| [model.providers, model.zero_retention] }).to eq([[%w(siliconflow), true]])
+      expect(added.first.provider_options).to eq(provider: { only: %w(siliconflow), allow_fallbacks: false, zdr: true })
+      expect(server.add_catalog_models(%w(deepseek/deepseek-v3.2), zero_retention: true).first.provider_options).to eq(provider: { zdr: true })
+    end
+
+    it "brings its configured models up to date when the catalog's fetched again" do
+      server = catalogued
+      pinned = server.add_catalog_models(%w(deepseek/deepseek-v3.2), providers: %w(gmicloud)).first
+      unpinned = server.add_catalog_models(%w(mistralai/mistral-nemo)).first
+      stub_request(:get, "https://openrouter.ai/api/v1/models/deepseek/deepseek-v3.2/endpoints")
+        .to_return(json(data: { id: "deepseek/deepseek-v3.2", endpoints: [] }))
+
+      expect(server.refresh).to be(true)
+      expect(pinned.reload).to be_missing
+      expect(unpinned.reload).to have_attributes(missing: false, context_length: 131072, output_price: 0.03)
+    end
+
+    it "says why the catalog couldn't be fetched" do
+      server = openrouter
+      stub_request(:get, "https://openrouter.ai/api/v1/models").to_return(status: 503, body: "")
+      perform_enqueued_jobs
+      expect(server.reload).to have_attributes(catalog_progress: nil, catalog_error: "https://openrouter.ai/api/v1/models answered 503")
+    end
+
+    it "deletes its catalog with it" do
+      server = catalogued
+      server.destroy!
+      expect([CatalogModel.count, CatalogProvider.count, CatalogEndpoint.count]).to eq([0, 0, 0])
+    end
+  end
 end

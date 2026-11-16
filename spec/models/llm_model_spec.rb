@@ -30,12 +30,37 @@ RSpec.describe LlmModel do
   it "gives a client what it needs to reach the model" do
     model = server("frix", api_key: "secret").llm_models.create!(model_id: "qwen")
 
-    expect(model.endpoint.to_h).to eq(base_url: "http://frix:11434/v1", api_key: "secret", model_id: "qwen", kind: "ollama")
+    expect(model.endpoint.to_h).to eq(base_url: "http://frix:11434/v1", api_key: "secret", model_id: "qwen", kind: "ollama", provider_options: {})
+  end
+
+  describe "on OpenRouter" do
+    let(:openrouter) { server("OpenRouter", kind: "openrouter", base_url: "https://openrouter.ai/api/v1") }
+
+    before do
+      openrouter.catalog_providers.create!(slug: "deepinfra", name: "DeepInfra")
+      openrouter.catalog_providers.create!(slug: "fireworks", name: "Fireworks")
+    end
+
+    it "can be configured more than once, with different providers pinned" do
+      openrouter.llm_models.create!(model_id: "deepseek/deepseek-v4", name: "DeepSeek V4")
+      pinned = openrouter.llm_models.create!(model_id: "deepseek/deepseek-v4", name: "DeepSeek V4", providers: %w(deepinfra fireworks))
+      expect(openrouter.llm_models.build(model_id: "deepseek/deepseek-v4", providers: %w(deepinfra fireworks))).not_to be_valid
+      expect(openrouter.llm_models.build(model_id: "deepseek/deepseek-v4", providers: %w(deepinfra fireworks), zero_retention: true)).to be_valid
+
+      expect(pinned.display_name).to eq("DeepSeek V4 · DeepInfra, Fireworks")
+      expect(pinned.label).to eq("deepseek/deepseek-v4 · deepinfra, fireworks")
+    end
+
+    it "asks OpenRouter for its pinned providers alone" do
+      model = openrouter.llm_models.create!(model_id: "deepseek/deepseek-v4", providers: %w(deepinfra))
+      expect(model.endpoint.provider_options).to eq(provider: { only: %w(deepinfra), allow_fallbacks: false })
+      expect(openrouter.llm_models.build(model_id: "x").endpoint.provider_options).to eq({})
+    end
   end
 
   it "writes token counts short" do
-    expect([262144, 131072, 200000, 400000, 1048576, 4096, 512].map { |count| LlmModel.short_tokens(count) }).to eq(
-      %w(256k 128k 200k 400k 1M 4k 512),
+    expect([262144, 131072, 200000, 400000, 1048576, 4096, 512, 1000000, 2000000, 1050000].map { |count| LlmModel.short_tokens(count) }).to eq(
+      %w(256k 128k 200k 400k 1M 4k 512 1M 2M 1.1M),
     )
   end
 end

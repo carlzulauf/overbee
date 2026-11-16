@@ -1,16 +1,25 @@
 # One of a model server's models. Named so as not to clash with RubyLLM's
 # Model, or the Model its Rails generator makes. Only enabled models that the
 # server still has go in the chat's model picker.
+#
+# An OpenRouter model is one configured from its catalog, with providers
+# pinned to it, or none for any, and maybe only endpoints that keep no data.
+# The same model can be configured more than once, with different ones.
 class LlmModel < ApplicationRecord
   # What a client needs to talk to the model: an OpenAI-compatible base URL,
-  # its key if any, and the model's id there
-  Endpoint = Data.define(:base_url, :api_key, :model_id, :kind)
+  # its key if any, the model's id there, and options for the request's body
+  # (OpenRouter's provider routing)
+  Endpoint = Data.define(:base_url, :api_key, :model_id, :kind, :provider_options)
 
   belongs_to :model_server
   # A chat keeps its model's name, and needs another picked to go on
   has_many :chats, dependent: :nullify
 
-  validates :model_id, presence: true, uniqueness: { scope: :model_server_id }
+  # in one order, so the same providers are the same configuration
+  normalizes :providers, with: ->(slugs) { Array(slugs).compact_blank.uniq.sort }
+
+  validates :model_id, presence: true
+  validate :configured_once
   validates :context_length_override, numericality: { only_integer: true, greater_than: 0, allow_nil: true }
 
   scope :pickable, -> { where(enabled: true, missing: false).joins(:model_server).includes(:model_server).order("model_servers.name", :model_id) }
@@ -23,10 +32,27 @@ class LlmModel < ApplicationRecord
   # A token count as people write it: 262144 is 256k, 200000 200k
   def self.short_tokens(count)
     if count >= 1.megabyte && (count % 1.megabyte).zero? then "#{count / 1.megabyte}M"
+    elsif count >= 1_000_000 then "#{(count / 1_000_000.0).round(1).to_s.delete_suffix(".0")}M"
     elsif count >= 1000 && (count % 1024).zero? then "#{count / 1024}k"
     elsif count >= 1000 then "#{(count / 1000.0).round}k"
     else count.to_s
     end
+  end
+
+  # A price in dollars per million tokens, as OpenRouter writes them: $15,
+  # $0.38, $0.0216
+  def self.short_price(dollars)
+    return if dollars.nil?
+    return "free" if dollars.zero?
+    digits = (dollars >= 1) ? 2 : [2, 2 - Math.log10(dollars).floor].max
+    "$#{format("%.#{digits}f", dollars).sub(/\.?0+\z/, "")}"
+  end
+
+  # Of a catalog model's endpoints, those a configured model may be sent to:
+  # those that take tools, when any do, and keep no data, if asked
+  def self.usable_endpoints(catalog_model, endpoints, zero_retention: false)
+    endpoints = endpoints.select(&:supports_tools) if catalog_model.supports_tools && endpoints.any?(&:supports_tools)
+    zero_retention ? endpoints.select(&:zero_retention) : endpoints
   end
 
   def pickable?
@@ -38,11 +64,65 @@ class LlmModel < ApplicationRecord
     context_length_override || context_length
   end
 
+  # Its name, then its pinned providers': "DeepSeek V3.2 · DeepInfra, Fireworks"
   def display_name
-    name.presence || model_id
+    [name.presence || model_id, *routing_names].join(" · ")
+  end
+
+  # Its id, then its pinned providers' slugs, for a chat to keep
+  def label
+    [model_id, providers.join(", ").presence, ("ZDR" if zero_retention?)].compact.join(" · ")
+  end
+
+  def provider_names
+    providers.map { |slug| model_server.provider_names.fetch(slug, slug) }
+  end
+
+  def pinned?
+    providers.any? || zero_retention?
+  end
+
+  # OpenRouter's provider routing: only the pinned providers, with no
+  # fallback to others, and only endpoints that keep no data, if asked
+  def provider_options
+    return {} unless pinned?
+    routing = providers.any? ? { only: providers, allow_fallbacks: false } : {}
+    routing[:zdr] = true if zero_retention?
+    { provider: routing }
+  end
+
+  # Takes its name, context length and prices from OpenRouter's catalog. A
+  # pinned model's are its providers': the shortest context and the highest
+  # price. It's missing when OpenRouter, or every pinned provider, no
+  # longer has it.
+  def apply_catalog(catalog_model, endpoints)
+    return self.missing = true unless catalog_model
+    used = self.class.usable_endpoints(catalog_model, endpoints.select { |endpoint| endpoint.model_id == model_id }, zero_retention: zero_retention?)
+    used = used.select { |endpoint| providers.include?(endpoint.provider_slug) } if providers.any?
+    self.name = catalog_model.name
+    self.supports_tools = catalog_model.supports_tools
+    self.missing = pinned? && used.empty?
+    source = pinned? ? used : [catalog_model]
+    self.context_length = source.filter_map(&:context_length).min || context_length
+    self.input_price = source.filter_map(&:input_price).max
+    self.output_price = source.filter_map(&:output_price).max
   end
 
   def endpoint
-    Endpoint.new(base_url: model_server.base_url, api_key: model_server.api_key, model_id: model_id, kind: model_server.kind)
+    Endpoint.new(base_url: model_server.base_url, api_key: model_server.api_key, model_id: model_id, kind: model_server.kind,
+      provider_options: provider_options)
+  end
+
+  private
+
+  # A model's configured once with each set of providers. A JSON column
+  # can't be compared in SQL, so they're compared here.
+  def configured_once
+    same = LlmModel.where(model_server_id: model_server_id, model_id: model_id, zero_retention: zero_retention).where.not(id: id)
+    errors.add(:model_id, "is configured with those providers already") if same.any? { |model| model.providers == providers }
+  end
+
+  def routing_names
+    [provider_names.join(", ").presence, ("ZDR" if zero_retention?)].compact
   end
 end

@@ -10,7 +10,41 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_17_000100) do
+  create_table "catalog_endpoints", force: :cascade do |t|
+    t.integer "model_server_id", null: false
+    t.string "model_id", null: false
+    t.string "provider_slug", null: false
+    t.integer "context_length"
+    t.float "input_price"
+    t.float "output_price"
+    t.string "quantization"
+    t.boolean "supports_tools", default: false, null: false
+    t.boolean "zero_retention", default: false, null: false
+    t.index ["model_server_id", "model_id", "provider_slug"], name: "index_catalog_endpoints_uniquely", unique: true
+  end
+
+  create_table "catalog_models", force: :cascade do |t|
+    t.integer "model_server_id", null: false
+    t.string "model_id", null: false
+    t.string "name"
+    t.integer "context_length"
+    t.float "input_price"
+    t.float "output_price"
+    t.boolean "supports_tools", default: false, null: false
+    t.index ["model_server_id", "model_id"], name: "index_catalog_models_on_model_server_id_and_model_id", unique: true
+  end
+
+  create_table "catalog_providers", force: :cascade do |t|
+    t.integer "model_server_id", null: false
+    t.string "slug", null: false
+    t.string "name", null: false
+    t.string "headquarters"
+    t.json "datacenters", default: [], null: false
+    t.string "privacy_policy_url"
+    t.index ["model_server_id", "slug"], name: "index_catalog_providers_on_model_server_id_and_slug", unique: true
+  end
+
   create_table "chats", force: :cascade do |t|
     t.integer "project_id", null: false
     t.integer "llm_model_id"
@@ -51,7 +85,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_000000) do
     t.boolean "supports_tools"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["model_server_id", "model_id"], name: "index_llm_models_on_model_server_id_and_model_id", unique: true
+    t.json "providers", default: [], null: false
+    t.boolean "zero_retention", default: false, null: false
+    t.float "input_price"
+    t.float "output_price"
+    t.index ["model_server_id", "model_id", "providers", "zero_retention"], name: "index_llm_models_uniquely", unique: true
     t.index ["model_server_id"], name: "index_llm_models_on_model_server_id"
   end
 
@@ -83,6 +121,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_000000) do
     t.datetime "refreshed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "catalog_progress"
+    t.string "catalog_error"
     t.index ["name"], name: "index_model_servers_on_name", unique: true
   end
 
@@ -159,6 +199,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_000000) do
     t.index ["sub"], name: "index_users_on_sub", unique: true
   end
 
+  add_foreign_key "catalog_endpoints", "model_servers"
+  add_foreign_key "catalog_models", "model_servers"
+  add_foreign_key "catalog_providers", "model_servers"
   add_foreign_key "chats", "llm_models", on_delete: :nullify
   add_foreign_key "chats", "projects", on_delete: :cascade
   add_foreign_key "llm_models", "model_servers"

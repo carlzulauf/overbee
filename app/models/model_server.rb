@@ -2,10 +2,21 @@
 # DwarfStar, OpenRouter. Its models are listed from the server, and start off
 # disabled, until picked for chats on the Models page. Its kind decides how
 # context lengths are found.
+#
+# OpenRouter is different. Its catalog, of hundreds of models from dozens of
+# providers, is kept apart (catalog_providers, catalog_models and
+# catalog_endpoints), fetched in a ModelCatalogJob, and its llm_models are only
+# the ones configured: a model with, optionally, providers pinned to it.
 class ModelServer < ApplicationRecord
   KINDS = { "ollama" => "Ollama", "openai" => "OpenAI-compatible", "openrouter" => "OpenRouter" }
+  OPENROUTER_URL = "https://openrouter.ai/api/v1"
+  # A catalog refresh that's said nothing for this long was cut short, by a restart
+  CATALOG_STALE = 10.minutes
 
-  has_many :llm_models, -> { order(:missing, :model_id) }, dependent: :destroy, inverse_of: :model_server
+  has_many :llm_models, -> { order(:missing, :model_id, :id) }, dependent: :destroy, inverse_of: :model_server
+  has_many :catalog_providers, -> { order(:name) }, dependent: :delete_all
+  has_many :catalog_models, -> { order(:model_id) }, dependent: :delete_all
+  has_many :catalog_endpoints, dependent: :delete_all
 
   encrypts :api_key
 
@@ -22,21 +33,36 @@ class ModelServer < ApplicationRecord
   validate :fetch_models, if: -> { errors.none? && (new_record? || will_save_change_to_base_url? || will_save_change_to_api_key? || will_save_change_to_kind?) }
 
   after_save :sync_models, if: -> { @listings }
+  after_save_commit :refresh_later, if: -> { @verified }
 
   scope :ordered, -> { order(:name) }
+
+  # "OpenRouter", or "OpenRouter 2" when that's taken
+  def self.unused_name(name)
+    taken = where("lower(name) LIKE ?", "#{sanitize_sql_like(name.downcase)}%").pluck(:name).map(&:downcase)
+    [name].chain((2..).lazy.map { |n| "#{name} #{n}" }).find { |candidate| !taken.include?(candidate.downcase) }
+  end
 
   def kind_name
     KINDS[kind]
   end
 
+  def openrouter?
+    kind == "openrouter"
+  end
+
   def client
-    ModelServerClient.new(base_url: base_url, api_key: api_key, kind: kind)
+    if openrouter? then OpenRouterClient.new(base_url: base_url, api_key: api_key)
+    else ModelServerClient.new(base_url: base_url, api_key: api_key, kind: kind)
+    end
   end
 
   # Fetches the list again, adding new models disabled, marking gone ones
   # missing and those that came back not. Returns false, with the reason in
-  # errors, when the server can't be asked.
+  # errors, when the server can't be asked. OpenRouter's catalog is fetched
+  # in a job instead (see #refresh_later).
   def refresh
+    return refresh_catalog if openrouter?
     @listings = client.models
     sync_models
     true
@@ -52,12 +78,103 @@ class ModelServer < ApplicationRecord
     [present.count(&:enabled?), present.size]
   end
 
+  # Starts fetching OpenRouter's catalog, in a ModelCatalogJob
+  def refresh_later
+    @verified = false
+    update_columns(catalog_progress: "Starting", catalog_error: nil, updated_at: Time.current)
+    broadcast_catalog_status
+    ModelCatalogJob.perform_later(id)
+  end
+
+  def catalog_refreshing?
+    catalog_progress.present? && updated_at > CATALOG_STALE.ago
+  end
+
+  # Fetches OpenRouter's catalog, replacing the one kept, and brings the
+  # configured models up to date with it: a model OpenRouter no longer has,
+  # or none of whose pinned providers still offer it, is marked missing.
+  # Returns false, with the reason in errors and catalog_error, when it
+  # can't be had. Says how far it's got as it goes, to the page.
+  def refresh_catalog
+    catalog = client.catalog { |done, total| catalog_progressed(done, total) }
+    transaction do
+      replace_catalog(catalog)
+      sync_configured_models
+      update_columns(refreshed_at: Time.current, catalog_progress: nil, updated_at: Time.current,
+        catalog_error: ("Couldn't fetch the providers of #{catalog.failures.size} of #{catalog.models.size} models" if catalog.failures.any?))
+    end
+    broadcast_refresh_to self
+    true
+  rescue ModelServerClient::Error => e
+    errors.add(:base, e.message)
+    update_columns(catalog_progress: nil, catalog_error: e.message, updated_at: Time.current)
+    broadcast_catalog_status
+    false
+  end
+
+  # Configures OpenRouter models, enabled, each with those of providers that
+  # offer it pinned (with tools, when it takes them), or none when none are
+  # given. With zero_retention, only endpoints that keep no data count, and
+  # requests ask for them. A model none of the providers offers, or that's
+  # configured that way already, is skipped. Returns the models added.
+  def add_catalog_models(model_ids, providers: [], zero_retention: false)
+    providers = providers.compact_blank.uniq
+    found = catalog_models.where(model_id: model_ids).index_by(&:model_id)
+    endpoints = catalog_endpoints.where(model_id: model_ids).group_by(&:model_id)
+    model_ids.uniq.filter_map do |model_id|
+      next unless (catalog_model = found[model_id])
+      usable = LlmModel.usable_endpoints(catalog_model, endpoints.fetch(model_id, []), zero_retention: zero_retention)
+      pinned = (usable.map(&:provider_slug) & providers).sort
+      next if providers.any? && pinned.empty?
+      next if zero_retention && usable.empty?
+      next if llm_models.any? { |model| model.model_id == model_id && model.providers == pinned && model.zero_retention == zero_retention }
+      llm_models.build(model_id: model_id, providers: pinned, zero_retention: zero_retention, enabled: true)
+        .tap { |model| model.apply_catalog(catalog_model, endpoints.fetch(model_id, [])) }
+        .tap(&:save!)
+    end
+  end
+
+  # The catalog, compactly, for the page to filter: the providers that offer
+  # any model, and the models, each with its endpoints as [provider slug,
+  # context length, input price, output price, takes tools, keeps no data]
+  def catalog_data
+    endpoints = catalog_endpoints.pluck(:model_id, :provider_slug, :context_length, :input_price, :output_price, :supports_tools, :zero_retention)
+      .group_by(&:first)
+    offering = endpoints.values.flatten(1).group_by(&:second)
+    {
+      providers: catalog_providers.select { |provider| offering.key?(provider.slug) }.map do |provider|
+        offers = offering[provider.slug]
+        { slug: provider.slug, name: provider.name, headquarters: provider.headquarters,
+          models: offers.size, zero_retention: offers.count(&:last) }
+      end,
+      models: catalog_models.map do |model|
+        { id: model.model_id, name: model.name, context_length: model.context_length, input_price: model.input_price,
+          output_price: model.output_price, tools: model.supports_tools, endpoints: endpoints.fetch(model.model_id, []).map { |row| row.drop(1) } }
+      end,
+    }
+  end
+
+  # Providers' names by slug, from the catalog
+  def provider_names
+    @provider_names ||= catalog_providers.pluck(:slug, :name).to_h
+  end
+
+  def reload(...)
+    @provider_names = nil
+    super
+  end
+
   private
 
   def fetch_models
     chosen = kind
     detect_kind
-    @listings = client.models
+    if openrouter?
+      return errors.add(:base, "OpenRouter needs an API key") if api_key.blank?
+      @verified = client.verify
+    else
+      @listings = client.models
+    end
   rescue ModelServerClient::Error => e
     # left to be detected again on another try
     self.kind = chosen
@@ -87,5 +204,34 @@ class ModelServer < ApplicationRecord
       update_column(:refreshed_at, Time.current)
     end
     llm_models.reset
+  end
+
+  def catalog_progressed(done, total)
+    # every model would be a write and a broadcast too many
+    return unless done == total || (done % 25).zero?
+    update_columns(catalog_progress: "#{done} of #{total} models' providers", updated_at: Time.current)
+    broadcast_catalog_status
+  end
+
+  def replace_catalog(catalog)
+    [catalog_providers, catalog_models, catalog_endpoints].each(&:delete_all)
+    { CatalogProvider => catalog.providers, CatalogModel => catalog.models, CatalogEndpoint => catalog.endpoints }.each do |model, rows|
+      model.insert_all!(rows.map { |row| row.to_h.merge(model_server_id: id) }) if rows.any?
+    end
+    @provider_names = nil
+  end
+
+  def sync_configured_models
+    found = catalog_models.reload.index_by(&:model_id)
+    endpoints = catalog_endpoints.reload.group_by(&:model_id)
+    llm_models.reload.each do |model|
+      model.apply_catalog(found[model.model_id], endpoints.fetch(model.model_id, []))
+      model.save!
+    end
+  end
+
+  def broadcast_catalog_status
+    broadcast_replace_to self, target: ActionView::RecordIdentifier.dom_id(self, :catalog_status),
+      partial: "model_servers/catalog_status", locals: { server: self }
   end
 end

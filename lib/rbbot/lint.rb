@@ -1,0 +1,111 @@
+require "prism"
+# Loaded here rather than by Bundler: in development, with the first script
+require "standard"
+
+module Rbbot
+  # Checks a model's script before it runs: Prism for its syntax, then
+  # standard with autocorrect. What autocorrect can't fix rejects the script.
+  # Metrics cops, which standard turns off, come back as advice that doesn't.
+  #
+  # RuboCop runs in process, with its config built once, so a script takes
+  # milliseconds rather than RuboCop's boot time.
+  module Lint
+    Offense = Data.define(:cop, :line, :column, :message) do
+      def self.from_h(hash) = new(**hash.symbolize_keys.slice(*members))
+      def to_s = "line #{line}: #{cop}: #{message}"
+    end
+
+    Result = Data.define(:source, :corrected, :syntax_errors, :offenses, :advice, :duration) do
+      def self.from_h(hash)
+        hash = hash.symbolize_keys
+        offenses = ->(list) { Array(list).map { |offense| Offense.from_h(offense) } }
+        new(source: hash[:source], corrected: hash[:corrected], syntax_errors: offenses[hash[:syntax_errors]],
+          offenses: offenses[hash[:offenses]], advice: offenses[hash[:advice]], duration: hash[:duration])
+      end
+
+      def ok? = syntax_errors.empty? && offenses.empty?
+      def changed? = corrected != source
+      def diff = changed? ? Diff.unified(source, corrected, "script.rb") : ""
+
+      # What the model is told when its script is rejected
+      def errors
+        (syntax_errors.map { |error| "line #{error.line}, column #{error.column}: #{error.message}" } + offenses.map(&:to_s))
+      end
+
+      def to_h = super.merge(syntax_errors: syntax_errors.map(&:to_h), offenses: offenses.map(&:to_h), advice: advice.map(&:to_h))
+    end
+
+    # Off in standard, so they're turned on here, as advice only
+    ADVICE = %w[
+      Metrics/AbcSize Metrics/BlockNesting Metrics/ClassLength Metrics/CyclomaticComplexity
+      Metrics/MethodLength Metrics/ModuleLength Metrics/ParameterLists Metrics/PerceivedComplexity
+    ]
+    # RuboCop needs a path for the script, though nothing is read from it
+    PATH = "/rbbot/script.rb"
+
+    # Collects the offenses RuboCop finds, rather than printing them
+    class Collector < RuboCop::Formatter::BaseFormatter
+      attr_reader :offenses
+
+      def file_finished(_file, offenses)
+        @offenses = offenses
+      end
+    end
+
+    LOCK = Mutex.new
+
+    def self.check(source)
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      # Models seldom end a script with a newline, which isn't worth telling
+      # them about every time
+      source = source.to_s.end_with?("\n") ? source.to_s : "#{source}\n"
+      syntax_errors = Prism.parse(source).errors.map do |error|
+        Offense.new(cop: "Syntax", line: error.location.start_line, column: error.location.start_column + 1, message: error.message)
+      end
+      corrected, offenses, advice = syntax_errors.empty? ? standard(source) : [source, [], []]
+      Result.new(source:, corrected:, syntax_errors:, offenses:, advice:,
+        duration: Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
+    end
+
+    # RuboCop's runner and config aren't safe to share between threads
+    def self.standard(source)
+      LOCK.synchronize do
+        options = {stdin: source.dup, autocorrect: true, safe_autocorrect: true, cache: "false", formatters: []}
+        runner = RuboCop::Runner.new(options, config_store)
+        collector = collector_for(runner)
+        runner.run([PATH])
+        remaining = Array(collector.offenses).reject(&:corrected?).map do |offense|
+          Offense.new(cop: offense.cop_name, line: offense.line, column: offense.column + 1, message: offense.message.delete_prefix("#{offense.cop_name}: "))
+        end
+        advice, offenses = remaining.partition { |offense| ADVICE.include?(offense.cop) }
+        [options[:stdin], offenses, advice]
+      end
+    end
+
+    # The runner makes its formatters from options, which only take a class
+    # name, so it's handed the collector directly
+    def self.collector_for(runner)
+      collector = Collector.new(File::NULL, {})
+      set = RuboCop::Formatter::FormatterSet.new
+      set << collector
+      runner.define_singleton_method(:formatter_set) { set }
+      collector
+    end
+
+    def self.config_store
+      @config_store ||= begin
+        store = Standard::BuildsConfig.new.call([], Rails.root.to_s).rubocop_config_store
+        config = store.instance_variable_get(:@options_config)
+        ADVICE.each { |cop| config[cop] = config[cop].to_h.merge("Enabled" => true) }
+        store
+      end
+    end
+
+    # Loads standard and builds its config ahead of the first script, which
+    # otherwise waits on both
+    def self.warm
+      config_store
+      self
+    end
+  end
+end

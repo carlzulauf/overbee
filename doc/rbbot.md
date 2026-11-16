@@ -390,6 +390,21 @@ Gotchas:
   (`on_tool_call`, halting a tool) aren't enough, the fallback is a small
   hand-written client over the chat completions API, which is a few hundred
   lines since every backend shares the shape.
+
+  **Verdict, from RubyLLM 2.2.2: use it.** It has grown what we need. A
+  tool's `ask` pauses its call until a person answers, and the chat is then
+  `waiting?` with the question in `pending_questions`; `answer` and
+  `complete` carry on, running the call again from the top. That's approval
+  without a thread blocked on a click, and the specs drive a chat through
+  approve and reject with `RubyLLM::TestHelper`'s scripted replies.
+  `Chat#cancel` stops a stream or a tool round from another thread (Stop,
+  along with `Rbbot::Context#stop` for the script), `with_tool_options(rounds:)`
+  caps the tool rounds, `step` and `run_tools` advance the loop one move at
+  a time if we ever want to, `ask` takes a block of streamed chunks, and the
+  `acts_as_*` models persist decisions across restarts. Arguments that don't
+  fit a tool come back to the model as an error. So the
+  hand-written client isn't needed. If it ever is, `Rbbot::Tools.functions`
+  and `Rbbot::Tools.call` are the seam it would use.
 - **Prism** (built into Ruby 4) for a fast syntax check with line and column,
   before the linter ever runs.
 - **standard** (and the RuboCop it wraps) for linting, called in process
@@ -559,12 +574,74 @@ A tool declares its name, description and parameters, and implements `call`,
 which gets the arguments and a context: the chat, its host and directory,
 helpers to run Ruby there (`context.run_ruby`, which goes through the same
 lint, approval and recording as `execute_ruby`), and a way to ask for
-approval. If RubyLLM stays, tools are `RubyLLM::Tool` subclasses with the
-context passed in. If not, it's our own small base class with the same shape.
+approval. Tools are our own small base class, `Rbbot::Tool`, so they don't
+depend on the client, and `Rbbot::RubyLlmTool` wraps each as a
+`RubyLLM::Tool` bound to a context.
 
 Extension code runs inside overbee, on nax, as trusted code from the repo.
 Anything it does on a host goes through the context, so it's visible and
 recorded like everything else.
+
+## The engine, as built
+
+What the chat is built on, all in `lib/rbbot/` but the `Script` model:
+
+- **`Rbbot::Lint.check(source)`**: Prism, then standard in process with
+  autocorrect. Returns a `Result` with the corrected source, its diff, the
+  offenses left (which reject the script) and Metrics advice (which
+  doesn't). The config is built once; the first check costs about half a
+  second, and later ones a few milliseconds. A missing final newline is
+  added before linting, so it isn't reported as a correction every time.
+- **`Rbbot::Runner`**: `ruby -C <directory> -e <wrapper>` through `Host`'s
+  argv/SSH path, with `Host.child_env`. The wrapper reads the script from
+  stdin and runs it with `ruby -` in a process group of its own, then waits
+  on stdin. Overbee holds stdin open, so closing it stops the run: over SSH
+  the remote wrapper sees the end of its input and kills the script's
+  group, which killing the local ssh alone wouldn't. Anything left a few
+  seconds later is killed locally. The script's leftover background
+  processes die with it. `start` returns a `Run` that can be `stop`ped from
+  any thread and `wait`ed on, with a timeout (120s by default) and output
+  streamed to a block. Up to 4 MB of each stream is kept.
+- **`Script`**: every script run, or refused, with its status (`running`,
+  `ran`, `timed_out`, `stopped`, `failed`, `rejected` by the linter,
+  `declined` by me), source as written and as run, lint result, output,
+  exit status, duration, model, host name, directory, and `chat_id` and
+  `tool_call_id` columns for the chat's records to associate. `tool` says
+  which tool ran it: `execute_ruby`, or overbee's own Ruby for `read_file`,
+  `edit_file`, `activate_skill` and the probe, which aren't linted.
+  `Script.search(query)` is FTS5 over source and output, ranked by bm25,
+  with a snippet. Each word is matched as a prefix, quoted so FTS5's syntax
+  can't trip on a query. Rails 8.1's schema.rb keeps virtual tables, so
+  there's no `structure.sql`; the index is kept in step by callbacks, since
+  schema.rb can't keep triggers.
+- **`Rbbot::Context`**: host, directory, chat, model, timeout, an approver,
+  and an output callback. `run_ruby(source, tool:, lint:, approve:)` lints,
+  asks for approval, runs and records, returning the `Script`.
+  `request_approval(kind, payload)` asks the approver, a callable taking
+  `(kind, payload, context)` and returning a `Rbbot::Approval`.
+  `Rbbot::Approval::AUTO` is auto-run; `Approval.poll` helps an approver
+  that blocks on a record the GUI sets. Under RubyLLM, `RubyLlmTool` asks
+  through the chat instead, with a question whose fields are `decision`
+  (`run` or `reject`) and an optional `reason`. `stop` kills the running
+  script and refuses more. `environment` and `skills` probe the host once.
+- **`Rbbot::Tool` and `Rbbot::Tools`**: a tool declares `description` and
+  `parameters` (JSON Schema), and implements `call(arguments, context)`,
+  returning the text the model reads; it may override `description`,
+  `parameters` and `available?`, which take the context. `Tools.all` lists
+  `lib/rbbot/tools/*.rb`, `Tools.functions(context)` gives the chat
+  completions schemas, and `Tools.call(name, arguments, context)` runs a
+  call, telling the model about a bad one rather than raising.
+- **`Rbbot::SkillCatalog`** and **`Rbbot::Probe`**: the probe gathers the
+  host's facts and lists its skill scopes in one script, and
+  `Probe.prompt(environment)` writes the system prompt's section. The
+  catalog merges the scopes, keeps diagnostics, and builds what
+  `activate_skill` returns. Which skills a chat has loaded is kept on the
+  context (`activated_skills`), so a chat that outlives one passes them on.
+- `edit_file` reads the file on the host, makes the edit in overbee, asks
+  for approval with the diff, and writes it only if the file hasn't changed
+  since (by its SHA-256). Under RubyLLM's ask, a tool runs again from the
+  top once answered, so the read is recorded twice.
+- `search_scripts` also takes a script's `id`, to read one whole.
 
 ## Open questions
 

@@ -1,0 +1,43 @@
+module Rbbot
+  # The tools in lib/rbbot/tools/, found by listing the directory rather than
+  # by tracking subclasses, which would miss tools development hasn't loaded
+  # yet. Zeitwerk loads each file as it's named, and reloads a changed one.
+  #
+  # A chat offers Tools.functions(context) to the model, and hands each call
+  # it makes to Tools.call, which never raises: a bad call, of a tool that
+  # doesn't exist or with arguments that aren't JSON, is an error the model
+  # reads, so it can try again.
+  module Tools
+    DIRECTORY = Pathname(__dir__).join("tools")
+
+    def self.all
+      DIRECTORY.glob("*.rb").sort.map { |path| "Rbbot::Tools::#{path.basename(".rb").to_s.camelize}".constantize.new }
+    end
+
+    def self.available(context)
+      all.select { |tool| tool.available?(context) }
+    end
+
+    def self.find(name, context)
+      available(context).find { |tool| tool.name == name.to_s }
+    end
+
+    def self.functions(context)
+      available(context).map { |tool| tool.to_function(context) }
+    end
+
+    # Runs a call the model made. arguments is a Hash, or the JSON string the
+    # API returned.
+    def self.call(name, arguments, context)
+      tool = find(name, context) or return "Error: there's no tool named #{name.inspect}. The tools are: #{available(context).map(&:name).join(", ")}."
+      arguments = JSON.parse(arguments.presence || "{}") if arguments.is_a?(String) || arguments.nil?
+      return "Error: the arguments must be a JSON object." unless arguments.is_a?(Hash)
+      arguments = arguments.stringify_keys
+      missing = tool.missing(arguments, context)
+      return "Error: #{name} needs #{missing.to_sentence}." if missing.any?
+      tool.call(arguments, context).to_s
+    rescue JSON::ParserError => e
+      "Error: the arguments aren't valid JSON (#{e.message.truncate(200)})."
+    end
+  end
+end

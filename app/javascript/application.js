@@ -13,7 +13,8 @@ document.addEventListener("turbo:before-stream-render", (event) => {
 
 function stale(stream) {
   const incoming = stream.templateContent.firstElementChild
-  const current = incoming?.id && document.getElementById(incoming.id)
+  // content without an id, like a flash message, is never stale
+  const current = incoming?.id ? document.getElementById(incoming.id) : null
   if (!current?.dataset.version || !incoming.dataset.version) return false
   return Number(incoming.dataset.version) < Number(current.dataset.version)
 }

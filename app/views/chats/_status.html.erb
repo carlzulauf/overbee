@@ -5,6 +5,9 @@
   <% if chat.error.present? %>
     <span class="text-error"><%= chat.error %></span>
   <% end %>
+  <% if chat.busy? %>
+    <%= button_to "Stop", stop_host_project_chat_path(chat.project.host, chat.project, chat), class: "btn btn-xs" %>
+  <% end %>
   <% if last&.stats %>
     <span class="ml-auto <%= "text-warning" if last.context_warning? %>"><%= last.stats %></span>
   <% end %>

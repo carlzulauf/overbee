@@ -1,0 +1,19 @@
+<%# The input, and the chat's model and auto-run %>
+<% project = chat.project %>
+<div class="flex flex-col gap-2 border-t border-base-300 p-3">
+  <%= form_with url: host_project_chat_messages_path(project.host, project, chat), class: "flex gap-2", id: dom_id(chat, :input) do |form| %>
+    <%= form.text_area :content, rows: 2, placeholder: "Message…", class: "textarea flex-1", aria: { label: "Message" }, required: true %>
+    <%= form.submit "Send", class: "btn btn-primary" %>
+  <% end %>
+  <div class="flex flex-wrap items-center gap-2 text-sm">
+    <%= form_with model: chat, url: host_project_chat_path(project.host, project, chat), method: :patch, class: "flex flex-wrap items-center gap-2", id: dom_id(chat, :settings) do |form| %>
+      <% groups = LlmModel.picker_groups.map { |server, models| [server.name, models.map { |model| [model.display_name, model.id] }] } %>
+      <%= form.select :llm_model_id, grouped_options_for_select(groups, chat.usable_model&.id),
+        { include_blank: (chat.usable_model ? false : "#{chat.llm_model_name || "No model"} (can't be used)") },
+        class: "select select-sm", aria: { label: "Model" } %>
+      <label class="label"><%= form.check_box :auto_run, class: "toggle toggle-sm" %> Auto</label>
+      <%= form.submit "Save", class: "btn btn-sm" %>
+    <% end %>
+    <%= button_to "Archive", archive_host_project_chat_path(project.host, project, chat), class: "btn btn-sm btn-ghost", form_class: "ml-auto" %>
+  </div>
+</div>

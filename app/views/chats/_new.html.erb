@@ -1,0 +1,21 @@
+<%# A new chat, which starts with its first message %>
+<% models = LlmModel.picker_groups %>
+<div class="flex flex-1 flex-col justify-end">
+  <% if models.empty? %>
+    <div class="grid flex-1 place-items-center p-4 text-center opacity-60">
+      <p>Enable a model on the <%= link_to "Models", models_path, class: "link" %> page to chat with rbbot.</p>
+    </div>
+  <% else %>
+    <%= form_with url: host_project_chats_path(project.host, project), class: "flex flex-col gap-2 border-t border-base-300 p-3", id: "new_chat" do |form| %>
+      <div class="flex gap-2">
+        <%= form.text_area :content, rows: 2, placeholder: "Ask rbbot about #{project.name}…", class: "textarea flex-1", aria: { label: "Message" }, required: true %>
+        <%= form.submit "Send", class: "btn btn-primary" %>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-sm">
+        <%= form.select :llm_model_id, grouped_options_for_select(models.map { |server, list| [server.name, list.map { |model| [model.display_name, model.id] }] }, Chat.last_model&.id),
+          {}, class: "select select-sm", aria: { label: "Model" } %>
+        <label class="label"><%= form.check_box :auto_run, class: "toggle toggle-sm" %> Auto</label>
+      </div>
+    <% end %>
+  <% end %>
+</div>

@@ -1,0 +1,58 @@
+# rbbot's chats in a project: a new one starts with its first message, and
+# one is shown in the project page's chat slot. The reply runs in a job and
+# reaches the page over Turbo Streams (see ChatReply).
+class ChatsController < ApplicationController
+  include ChatScoped
+
+  before_action :find_chat, except: [:create, :show]
+
+  def show
+    @host = Host.enabled.find_by(name: params[:host_name]) or return head(:not_found)
+    @project = HostProjects.for(@host).find(params[:key]) or
+      return redirect_to(root_url, alert: "There's no project #{params[:key]} on #{@host.name}")
+    @chat = @project.persisted? && @project.chats.find_by(id: params[:id]) or return head(:not_found)
+    @project.touch_access!
+    @app_header = { logo: :rbbot, title: "rbbot" }
+  end
+
+  def create
+    @host = Host.enabled.find_by(name: params[:host_name]) or return head(:not_found)
+    @project = HostProjects.for(@host).find(params[:key]) or return head(:not_found)
+    content = params[:content].to_s.strip
+    return redirect_to(host_project_url(@host, @project), alert: "Write a message first", status: :see_other) if content.empty?
+
+    model = LlmModel.pickable.find_by(id: params[:llm_model_id]) || Chat.last_model
+    return redirect_to(host_project_url(@host, @project), alert: "Enable a model on the Models page first", status: :see_other) unless model
+
+    @project.touch_access!
+    @chat = @project.chats.create!(llm_model: model, auto_run: params[:auto_run] == "1")
+    @chat.ask!(content)
+    log_activity("chat", host: @host.name, project: @project.key, chat: @chat.id, model: model.model_id)
+    redirect_to_chat
+  end
+
+  # The model, which must be one that can be picked, and auto-run
+  def update
+    attributes = params.expect(chat: [:llm_model_id, :auto_run])
+    if attributes.key?(:llm_model_id) && !LlmModel.pickable.exists?(id: attributes[:llm_model_id])
+      return redirect_to_chat(alert: "That model can't be picked")
+    end
+    @chat.update!(attributes)
+    redirect_to_chat
+  end
+
+  def stop
+    @chat.stop!
+    redirect_to_chat
+  end
+
+  def archive
+    @chat.archive!
+    redirect_to host_project_url(@host, @project), status: :see_other
+  end
+
+  def unarchive
+    @chat.unarchive!
+    redirect_to_chat
+  end
+end

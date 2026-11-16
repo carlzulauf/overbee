@@ -1,0 +1,16 @@
+<%# A chat's history, subscribed to its broadcasts, with the input below %>
+<%= turbo_stream_from chat %>
+<div class="flex min-h-0 flex-1 flex-col">
+  <div id="<%= dom_id(chat, :messages) %>" class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+    <%= render partial: "messages/message", collection: chat.messages.includes(:tool_calls), as: :message %>
+  </div>
+  <%= render "chats/status", chat: chat %>
+  <% if chat.archived? %>
+    <div class="flex items-center gap-2 border-t border-base-300 p-3 text-sm">
+      <span class="opacity-60">Archived</span>
+      <%= button_to "Unarchive", unarchive_host_project_chat_path(chat.project.host, chat.project, chat), class: "btn btn-sm" %>
+    </div>
+  <% else %>
+    <%= render "chats/form", chat: chat %>
+  <% end %>
+</div>

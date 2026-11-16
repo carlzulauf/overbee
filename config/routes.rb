@@ -43,6 +43,23 @@ Rails.application.routes.draw do
     get "projects/:key" => "projects#show", as: :host_project
     get "projects/:key/terminal" => "projects#terminal", as: :host_project_terminal
     get "projects/:key/editor" => "editors#show", as: :host_project_editor
+    # rbbot's chats in the project
+    scope "projects/:key", as: :host_project do
+      resources :chats, only: [:create, :show, :update], constraints: { id: /\d+/ } do
+        member do
+          post :stop
+          post :archive
+          post :unarchive
+        end
+        resources :messages, only: :create
+        resources :tool_calls, only: [], constraints: { id: /\d+/ } do
+          member do
+            post :approve
+            post :reject
+          end
+        end
+      end
+    end
     post "editor" => "editors#start", as: :host_editor
     delete "editor" => "editors#stop"
   end

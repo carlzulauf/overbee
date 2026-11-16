@@ -1,0 +1,13 @@
+<%# Run or Reject, with an optional reason for the model %>
+<% chat = tool_call.message.chat %>
+<% if tool_call.decision %>
+  <p class="opacity-60"><%= tool_call.decision == "run" ? "Approved" : "Rejected" %>, waiting for the rest</p>
+<% elsif !chat.archived? %>
+  <div class="approval flex flex-wrap items-center gap-2">
+    <%= button_to "Run", approve_host_project_chat_tool_call_path(chat.project.host, chat.project, chat, tool_call), class: "btn btn-sm btn-primary" %>
+    <%= form_with url: reject_host_project_chat_tool_call_path(chat.project.host, chat.project, chat, tool_call), class: "flex flex-1 gap-2" do |form| %>
+      <%= form.text_field :reason, placeholder: "Why not (optional)", class: "input input-sm flex-1", aria: { label: "Reason" } %>
+      <%= form.submit "Reject", class: "btn btn-sm" %>
+    <% end %>
+  </div>
+<% end %>

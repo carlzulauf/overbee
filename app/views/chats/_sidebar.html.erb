@@ -1,0 +1,19 @@
+<%# The project's chats, active ones first, with their states %>
+<% chats = project.persisted? ? project.chats.recent.to_a : [] %>
+<nav class="hidden w-64 shrink-0 flex-col gap-2 overflow-y-auto rounded-box bg-base-100 p-3 shadow-md lg:flex" id="chats">
+  <%= link_to "New chat", host_project_path(project.host, project), class: "btn btn-sm" %>
+  <% [["Active chats", chats.reject(&:archived?)], ["Archived", chats.select(&:archived?)]].each do |heading, list| %>
+    <% next if list.empty? %>
+    <h2 class="mt-2 text-xs font-semibold opacity-60"><%= heading %></h2>
+    <ul class="menu menu-sm w-full p-0">
+      <% list.each do |chat| %>
+        <li>
+          <%= link_to host_project_chat_path(project.host, project, chat), class: ("menu-active" if chat == local_assigns[:current]), data: { status: chat.status } do %>
+            <span class="truncate"><%= chat.title_or_default %></span>
+            <% if chat.busy? %><span class="badge badge-xs"><%= chat.status %></span><% end %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</nav>

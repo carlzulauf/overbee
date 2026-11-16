@@ -15,5 +15,8 @@
     <% if tool_call.result %>
       <pre class="overflow-x-auto whitespace-pre-wrap opacity-80"><%= tool_call.result %></pre>
     <% end %>
+    <% if tool_call.waiting? %>
+      <%= render "tool_calls/approval", tool_call: tool_call %>
+    <% end %>
   </div>
 </details>

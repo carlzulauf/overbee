@@ -642,6 +642,78 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
   since (by its SHA-256). Under RubyLLM's ask, a tool runs again from the
   top once answered, so the read is recorded twice.
 - `search_scripts` also takes a script's `id`, to read one whole.
+- `Host#command` (the argv, local or over SSH) is public, for the runner.
+
+## The chat, as built
+
+The backend, with a minimal UI of partials for a later pass to build on.
+
+- **Persisted by hand, not `acts_as_chat`.** RubyLLM's Rails models want
+  Active Storage (`has_many_attached`), its own model registry, usage and
+  queued-message tables, and a provider configured globally. Instead, our
+  own records are rebuilt into a plain `RubyLLM::Chat` on each reply.
+- **Records**: `Chat` (project, `llm_model` with `llm_model_name` kept on
+  it, since deleting a server nullifies the reference; `auto_run`,
+  `archived_at`, `status` of idle, generating, waiting, interrupted or
+  failed, with `error`; `activated_skills`; `environment`, the probe's,
+  kept from the first reply; `title` from the first message;
+  `last_message_at`). `Message` (role `user` or `assistant`, content,
+  thinking, token counts, `context_tokens` and `context_length`,
+  `tokens_per_second`, first and last streamed token times, `interrupted`).
+  `ToolCall` (message, the provider's `call_id`, name, arguments, status of
+  pending, running, waiting, done or stopped, `question`, `decision` of run
+  or reject with a `reason`, and `result`). A tool's result is kept on its
+  tool call, not as a message of its own, and the rebuilt conversation gets
+  it from there. Scripts belong to their chat and tool call.
+- **Search**: `Chat.search(project, query)` is FTS5 over message content,
+  archived chats' included, returning messages with a `snippet`, as
+  `Script.search` does. The UI can show both.
+- **The client**: `ChatReply.client(llm_model)` makes a chat in a
+  `RubyLLM.context` of its own, so servers don't share configuration across
+  threads: Ollama through RubyLLM's Ollama provider (Chat Completions at the
+  server's `/v1`), OpenRouter natively, and anything else as OpenAI with
+  `protocol: :chat_completions` and a dummy key if it has none. The system
+  prompt is `ChatReply::INSTRUCTIONS`, the probe's environment, and the
+  skills catalog.
+- **The reply**: `ChatReplyJob` runs `ChatReply`, which streams into a
+  message created at the first chunk, saving and broadcasting it (the whole
+  `messages/_message` partial, replaced) at most every 0.25s, and finishes
+  it from RubyLLM's `after_message`, which also creates its tool calls and
+  records their results. The page subscribes with `turbo_stream_from chat`;
+  `chats/_status` (status, Stop, the last reply's figures) is broadcast
+  too. Tool rounds are capped at 25, and 3 bad tool calls in a row stop the
+  model.
+- **Approval** is RubyLLM's `ask`, through `RubyLlmTool`. When the reply
+  pauses, its calls are saved as waiting with their questions, the chat is
+  `waiting`, and the job ends. `Chat#decide!` records Run or Reject, and once
+  none is undecided starts another job, which rebuilds the conversation,
+  runs the round again to the same questions (linting again, which is
+  cheap), answers them from the records and goes on. A message sent instead
+  rejects what's waiting.
+- **Stop**: `ChatReply` keeps the replies running by chat id, in process.
+  `Chat#stop!` cancels the RubyLLM chat and stops the context's script; the
+  message keeps what streamed, marked interrupted. A chat waiting on
+  approval is stopped by closing its waiting calls.
+- **Restarts**: Puma's `after_booted` (`config/puma.rb`) calls
+  `Chat.interrupt_unfinished!`, so `rails runner` and the console don't.
+  Waiting chats stay waiting.
+- **Token figures**: output tokens from the provider's usage (Ollama's
+  `/v1` streams it), else the chunks counted; the rate from the first chunk
+  to the last; context as prompt (input plus cache) and output, against
+  `effective_context_length` at the time. `Message#stats` writes them as
+  `41 tok/s · 12k / 128k`. A stopped stream has no usage, so only a rate.
+- **Routes**: under `hosts/:host_name/projects/:key`, `chats` (create, with
+  `content`, `llm_model_id` and `auto_run`), `chats/:id` (show, and update
+  of `chat[llm_model_id]` and `chat[auto_run]`), `chats/:id/stop`,
+  `/archive` and `/unarchive`, `chats/:chat_id/messages`, and
+  `chats/:chat_id/tool_calls/:id/approve` and `/reject` (with `reason`).
+  The views are `chats/_chat`, `_form`, `_new`, `_sidebar` and `_status`,
+  `messages/_message`, and `tool_calls/_tool_call` and `_approval`.
+- **Tried on frix's Ollama**: qwen3.6:35b and gemma4:12b both counted files
+  with a script, read a file and answered correctly, at about 70 and 27
+  tokens a second. frix's Ollama loads models with a 262144 context, so the
+  small default isn't a problem there, but a model's length is unknown
+  until a refresh finds it loaded.
 
 ## Open questions
 

@@ -55,6 +55,14 @@ which is encrypted and never shown again. A server is only added once it
 lists its models, all disabled until switched on for the chat's model picker.
 Refresh adds new ones, also disabled, and marks the ones gone as missing.
 
+## rbbot
+
+A project's page starts a chat with rbbot in its directory, with one of the
+enabled models. The model works by writing Ruby, which runs on the project's
+machine once I've approved it (Run, or Reject with a reason), or straight away
+with Auto on. Replies stream in, and go on with the tab closed; Stop ends one,
+and kills a running script. Chats can be archived, and every script is kept.
+
 ## Development
 
 ```sh

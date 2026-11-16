@@ -5,36 +5,49 @@ RSpec.describe HostComponent, type: :component do
   let(:session) { Tmux::SessionInfo.new("work", 2, 1, 5.minutes.ago, 1.day.ago, "/tmp") }
   let(:windows) { { "work" => [Tmux::WindowInfo.new("work", 1, true, "waiting", "claude")] } }
 
-  def project(key, exists: true, distrobox: nil)
-    TprojProject.new("key" => key, "dir" => "/src/#{key}", "exists" => exists, "distrobox" => distrobox)
+  def tproj(key, exists: true, distrobox: nil)
+    TprojProject.new("key" => key, "session" => key, "dir" => "/src/#{key}", "exists" => exists, "distrobox" => distrobox)
   end
 
-  def status(sessions:, windows: {}, projects: [])
-    DashboardController::HostStatus.new(host, sessions, windows, projects)
+  def status(sessions:, windows: {}, tproj: [])
+    projects = sessions && HostProjects.new(host, sessions:, tproj:, records: host.projects.to_a)
+    DashboardController::HostStatus.new(host, projects, windows)
   end
 
-  it "lists an online host's sessions inside its frame, linking each to its terminal" do
-    page = render_inline(described_class.new(status: status(sessions: [session], windows: windows)))
+  def render_status(...)
+    render_inline(described_class.new(status: status(...)))
+  end
+
+  it "lists an active project inside its frame as its session, linking to the project's page" do
+    page = render_status(sessions: [session], windows: windows)
 
     expect(page.at_css("turbo-frame#host_local")["src"]).to be_nil
     expect(page.at_css(".status")["class"]).to include("status-success")
     row = page.at_css("ul.list li.list-row")
-    expect(row.at_css("a")["href"]).to eq("/hosts/local/sessions/work")
+    expect(row.at_css("a")["href"]).to eq("/hosts/local/projects/work")
     expect(row.text).to include("work", "2 windows · 1 attached", "? claude")
   end
 
-  it "puts View and Kill, each with an icon, in a menu behind a ⋮ button on each session" do
-    allow(Editor).to receive(:available?).and_return(false)
-    row = render_inline(described_class.new(status: status(sessions: [session]))).at_css("li.list-row")
+  it "says when an inactive project was last accessed, or that it hasn't been" do
+    host.projects.create!(key: "notes", directory: "/notes", accessed_at: 3.days.ago)
+    rows = render_status(sessions: [], tproj: [tproj("app")]).css("li.list-row")
+
+    expect(rows.map { |row| row.at_css(".font-medium").text }).to eq(%w(notes app))
+    expect(rows.map { |row| row.at_css(".text-xs").text }).to eq(["Accessed 3 days ago", "Not yet accessed"])
+  end
+
+  it "puts View, Terminal, Editor and Kill, each with an icon, in a menu behind a ⋮ button on an active project" do
+    allow(Editor).to receive(:available?).and_return(true)
+    row = render_status(sessions: [session]).at_css("li.list-row")
 
     toggle = row.at_css("button[popovertarget]")
     expect(toggle["aria-label"]).to eq("Actions for work")
     menu = row.at_css("ul.menu[popover]")
     expect(menu["id"]).to eq(toggle["popovertarget"]).and match(/\A[\w-]+\z/)
     items = menu.css("li > a, li > button")
-    expect(items.map { |item| item.text.strip }).to eq(%w(View Kill))
+    expect(items.map { |item| item.text.strip }).to eq(%w(View Terminal Editor Kill))
     expect(items.map { |item| item.at_css("svg[aria-hidden=true]") }).to all(be_present)
-    expect(items.first["href"]).to eq("/hosts/local/sessions/work")
+    expect(items.first(3).map { |item| item["href"] }).to eq(%w(/hosts/local/projects/work /hosts/local/projects/work/terminal /hosts/local/projects/work/editor))
 
     form = row.at_css("form##{items.last["form"]}")
     expect(form["action"]).to eq("/hosts/local/sessions/work")
@@ -42,36 +55,52 @@ RSpec.describe HostComponent, type: :component do
     expect(form["data-turbo-confirm"]).to eq("Kill work on local?")
   end
 
-  it "adds Editor to the menu when there's an editor to open" do
-    allow(Editor).to receive(:available?).and_return(true)
-    menu = render_inline(described_class.new(status: status(sessions: [session]))).at_css("ul.menu[popover]")
+  it "kills the session a tproj project has, by its own name" do
+    page = render_status(sessions: [Tmux::SessionInfo.new("ob", 1, 0, Time.current, Time.current, "/x")],
+      tproj: [TprojProject.new("key" => "overbee", "session" => "ob", "dir" => "/src/overbee", "exists" => true)])
 
-    items = menu.css("li > a, li > button")
-    expect(items.map { |item| item.text.strip }).to eq(%w(View Editor Kill))
-    expect(items[1]["href"]).to eq("/hosts/local/sessions/work/editor")
-    expect(items[1].at_css("svg[aria-hidden=true]")).to be_present
+    expect(page.at_css("li.list-row .font-medium").text).to eq("overbee")
+    expect(page.at_css("li.list-row form")["action"]).to eq("/hosts/local/sessions/ob")
   end
 
-  it "says when an online host has no sessions" do
-    page = render_inline(described_class.new(status: status(sessions: [])))
-    expect(page.at_css("li.list-row").text).to eq("No tmux sessions")
+  it "leaves Kill, and Editor without an editor, off an inactive project" do
+    allow(Editor).to receive(:available?).and_return(false)
+    row = render_status(sessions: [], tproj: [tproj("app")]).at_css("li.list-row")
+
+    expect(row.css("ul.menu li > a, ul.menu li > button").map { |item| item.text.strip }).to eq(%w(View Terminal))
+    expect(row.at_css("form")).to be_nil
   end
 
-  it "shows an offline host with no sessions or projects" do
-    page = render_inline(described_class.new(status: status(sessions: nil)))
+  it "leaves Terminal off a project that can't be launched" do
+    allow(Editor).to receive(:available?).and_return(false)
+    host.projects.create!(key: "box", directory: "/src/box", accessed_at: 1.hour.ago)
+    row = render_status(sessions: [], tproj: [tproj("box", distrobox: "fedora")]).at_css("li.list-row")
+
+    expect(row.css("ul.menu li > a").map { |item| item.text.strip }).to eq(%w(View))
+  end
+
+  it "says when an online host has no projects" do
+    page = render_status(sessions: [])
+    expect(page.at_css("li.list-row").text).to eq("No projects")
+  end
+
+  it "shows an offline host with no projects" do
+    page = render_status(sessions: nil)
 
     expect(page.text).to include("offline")
     expect(page.at_css(".status")["class"]).to include("status-neutral")
     expect(page.css("li.list-row, details")).to be_empty
   end
 
-  it "puts launchable projects first, and disables the rest" do
-    projects = [project("box", distrobox: "fedora"), project("app"), project("gone", exists: false)]
-    page = render_inline(described_class.new(status: status(sessions: [], projects: projects)))
+  it "folds away the inactive projects it doesn't list, launchable first, linking to their pages" do
+    projects = %w(a b c d e f).map { |key| tproj(key) } + [tproj("box", distrobox: "fedora"), tproj("gone", exists: false)]
+    page = render_status(sessions: [], tproj: projects)
 
-    expect(page.at_css("details.collapse summary").text).to eq("Projects (1)")
-    buttons = page.css("details button")
-    expect(buttons.map(&:text)).to eq(%w(app box gone))
-    expect(buttons.map { |button| button.key?("disabled") }).to eq([false, true, true])
+    expect(page.css("li.list-row").size).to eq(5)
+    expect(page.at_css("details.collapse summary").text).to eq("More projects (3)")
+    links = page.css("details a")
+    expect(links.map(&:text).last(2)).to eq(%w(box gone))
+    expect(links.map { |link| link["href"] }).to all(start_with("/hosts/local/projects/"))
+    expect(page.css("li.list-row .font-medium, details a").map(&:text).sort).to eq(%w(a b box c d e f gone))
   end
 end

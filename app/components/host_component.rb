@@ -1,4 +1,5 @@
-# One host's turbo frame on the dashboard: its sessions, and the projects it can launch
+# One host's turbo frame on the dashboard: the projects it lists, and the rest
+# of its inactive ones folded away below
 class HostComponent < ViewComponent::Base
   include Turbo::FramesHelper
 
@@ -7,7 +8,15 @@ class HostComponent < ViewComponent::Base
     @host = status.host
   end
 
-  def projects
-    @status.projects.sort_by { |project| project.launchable? ? 0 : 1 }
+  def listed
+    @listed ||= @status.projects.listed
+  end
+
+  def unlisted
+    @unlisted ||= @status.projects.unlisted
+  end
+
+  def windows(project)
+    @status.windows[project.session.name] if project.active?
   end
 end

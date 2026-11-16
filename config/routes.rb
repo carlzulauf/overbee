@@ -21,8 +21,9 @@ Rails.application.routes.draw do
 
   post "hosts" => "hosts#create", as: :hosts
 
-  # tmux session names can hold anything but : and .
-  scope "hosts/:host_name", constraints: { host_name: /[^\/]+/, name: /[^\/]+/ }, format: false do
+  # tmux session names can hold anything but : and ., and a project is keyed
+  # by its tproj name or its session's
+  scope "hosts/:host_name", constraints: { host_name: /[^\/]+/, name: /[^\/]+/, key: /[^\/]+/ }, format: false do
     get "/" => "dashboard#host", as: :host
     patch "/" => "hosts#update"
     delete "/" => "hosts#destroy"
@@ -30,8 +31,9 @@ Rails.application.routes.draw do
     delete "sessions/:name" => "terminals#destroy"
     get "sessions/:name/socket" => "terminals#socket", as: :host_session_socket
     get "sessions/:name/capture" => "terminals#capture", as: :host_session_capture
-    post "projects/:name/launch" => "terminals#launch", as: :launch_host_project
-    get "sessions/:name/editor" => "editors#show", as: :host_session_editor
+    get "projects/:key" => "projects#show", as: :host_project
+    get "projects/:key/terminal" => "projects#terminal", as: :host_project_terminal
+    get "projects/:key/editor" => "editors#show", as: :host_project_editor
     post "editor" => "editors#start", as: :host_editor
     delete "editor" => "editors#stop"
   end

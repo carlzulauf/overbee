@@ -6,12 +6,21 @@ other tailnet machines, launches `tproj` projects, and signs in through underbee
 Machines are kept in the database, and added, disabled and deleted on the
 dashboard. `config/hosts.yml` seeds them when the database is created.
 
+The dashboard lists each machine's projects. A project is a directory on a
+machine: a `tproj` project, or a tmux session that matches none, named after
+the session. It's active when it has a session. Each machine lists every
+active project, then the inactive ones last opened, then launchable `tproj`
+projects picked at random for the day, up to 5, with the rest folded away
+below. A project opens on its own page, which is rbbot's home, and its menu
+opens its terminal (launching a `tproj` project that isn't running), its
+editor, or kills its session.
+
 ## Editor
 
-A session's menu opens its directory in a browser VS Code, which overbee
+A project's menu opens its directory in a browser VS Code, which overbee
 starts and proxies under `/editors/<host>`, behind its own sign in. It fills
 the page. The buttons beside VS Code's icon, or the `Overbee:` commands
-(Ctrl+Shift+P), go back to the sessions, to the session's terminal, or exit.
+(Ctrl+Shift+P), go back to the dashboard, to the project's terminal, or exit.
 Another button, or a double click on the title bar, toggles full screen.
 Exiting goes back too, and stops that machine's editor server, along with any
 other editor open on that machine.

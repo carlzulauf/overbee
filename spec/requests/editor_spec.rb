@@ -29,9 +29,13 @@ RSpec.describe "the editor", type: :request do
   context "signed in" do
     before { sign_in }
 
-    it "opens on the session's directory, once the host's editor has started" do
-      allow_any_instance_of(Tmux).to receive(:path).with("work").and_return("/src/my app")
-      get "/hosts/local/sessions/work/editor"
+    before do
+      allow_any_instance_of(Tmux).to receive(:sessions).and_return([Tmux::SessionInfo.new("work", 1, 0, Time.current, Time.current, "/src/my app")])
+      allow_any_instance_of(Host).to receive(:tproj_projects).and_return([])
+    end
+
+    it "opens on the project's directory, once the host's editor has started" do
+      get "/hosts/local/projects/work/editor"
 
       page = Nokogiri::HTML(response.body)
       editor = page.at_css("[data-controller=editor]")
@@ -39,20 +43,29 @@ RSpec.describe "the editor", type: :request do
       expect(editor["data-editor-src-value"]).to eq("/editors/local/?folder=%2Fsrc%2Fmy+app")
       expect(page.at_css("iframe[data-editor-target=frame]")["allow"]).to include("clipboard-write", "fullscreen")
       expect(editor["data-editor-sessions-url-value"]).to eq("/")
-      expect(editor["data-editor-terminal-url-value"]).to eq("/hosts/local/sessions/work")
-      expect(page.at_css("a[href='/hosts/local/sessions/work']").text).to eq("Terminal")
+      expect(editor["data-editor-terminal-url-value"]).to eq("/hosts/local/projects/work/terminal")
+      expect(editor["data-editor-project-url-value"]).to eq("/hosts/local/projects/work")
+      expect(page.at_css("a[href='/hosts/local/projects/work/terminal']").text).to eq("Terminal")
       expect(page.at_css("header")).to be_nil
     end
 
-    it "sends a session that isn't running back to the list" do
-      allow_any_instance_of(Tmux).to receive(:path).and_return(nil)
-      get "/hosts/local/sessions/gone/editor"
+    it "opens an inactive tproj project's directory, and counts as an access" do
+      allow_any_instance_of(Host).to receive(:tproj_projects)
+        .and_return([TprojProject.new("key" => "app", "session" => "app", "dir" => "/src/app", "exists" => true)])
+      get "/hosts/local/projects/app/editor"
+
+      expect(Nokogiri::HTML(response.body).at_css("[data-controller=editor]")["data-editor-src-value"]).to eq("/editors/local/?folder=%2Fsrc%2Fapp")
+      expect(hosts(:local).projects.find_by(key: "app").accessed_at).to be_within(1.second).of(Time.current)
+    end
+
+    it "sends a project that isn't there back to the list" do
+      get "/hosts/local/projects/gone/editor"
       expect(response).to redirect_to(root_url)
     end
 
     it "isn't there without the editor package" do
       stub_const("ENV", ENV.to_h.except("OVERBEE_EDITOR"))
-      get "/hosts/local/sessions/work/editor"
+      get "/hosts/local/projects/work/editor"
       expect(response).to have_http_status(:not_found)
     end
 

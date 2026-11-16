@@ -50,7 +50,7 @@ RSpec.describe "the dashboard", type: :request do
 
       frame = Nokogiri::HTML(response.body).at_css("turbo-frame#host_local")
       expect(frame["src"]).to be_nil
-      expect(frame.text).to include("local", "No tmux sessions")
+      expect(frame.text).to include("local", "No projects")
     end
 
     it "shows an unreachable host as offline" do

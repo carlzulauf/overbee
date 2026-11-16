@@ -4,7 +4,7 @@ import { Controller } from "@hotwired/stimulus"
 // and goes back to overbee's pages when the editor asks
 export default class extends Controller {
   static targets = ["status", "starting", "failed", "error", "frame"]
-  static values = { startUrl: String, src: String, sessionsUrl: String, terminalUrl: String }
+  static values = { startUrl: String, src: String, sessionsUrl: String, terminalUrl: String, projectUrl: String }
 
   connect() {
     this.poll()
@@ -49,7 +49,7 @@ export default class extends Controller {
   async go(event) {
     if (event.origin !== location.origin || event.source !== this.frameTarget.contentWindow) return
     const where = event.data?.overbee
-    const url = { sessions: this.sessionsUrlValue, terminal: this.terminalUrlValue, exit: this.sessionsUrlValue }[where]
+    const url = { sessions: this.sessionsUrlValue, terminal: this.terminalUrlValue, project: this.projectUrlValue, exit: this.sessionsUrlValue }[where]
     if (!url) return
     // VS Code asks before closing just after a key, as with ctrl+w, which
     // would be the Enter that ran the command. A frame that's removed isn't

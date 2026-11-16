@@ -23,18 +23,6 @@ class TerminalsController < ApplicationController
     end
   end
 
-  # tproj runs inside the terminal, as it ends by attaching. The terminal page
-  # asks for that once, through the ?launch param.
-  def launch
-    project = @host.tproj_project(params[:name])
-    if project&.launchable?
-      log_activity("launch", host: @host.name, project: project.launch_name)
-      redirect_to host_session_url(@host, project.session, launch: project.launch_name), status: :see_other
-    else
-      redirect_to root_url, alert: "#{params[:name]} can't be launched on #{@host.name}", status: :see_other
-    end
-  end
-
   def destroy
     @host.tmux.kill(params[:name])
     log_activity("kill", host: @host.name, session: params[:name])

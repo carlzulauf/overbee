@@ -1,6 +1,7 @@
 class DashboardController < ApplicationController
-  HostStatus = Data.define(:host, :sessions, :windows, :projects) do
-    def online? = !sessions.nil?
+  # projects is a HostProjects, or nil when the host can't be reached
+  HostStatus = Data.define(:host, :projects, :windows) do
+    def online? = !projects.nil?
   end
 
   def show
@@ -18,7 +19,8 @@ class DashboardController < ApplicationController
 
   def status_for(host)
     sessions = host.tmux.sessions
-    return HostStatus.new(host, nil, [], []) if sessions.nil?
-    HostStatus.new(host, sessions, host.tmux.windows.group_by(&:session), host.tproj_projects)
+    return HostStatus.new(host, nil, {}) if sessions.nil?
+    projects = HostProjects.new(host, sessions:, tproj: host.tproj_projects, records: host.projects.to_a)
+    HostStatus.new(host, projects, host.tmux.windows.group_by(&:session))
   end
 end

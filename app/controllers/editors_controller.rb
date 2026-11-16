@@ -1,4 +1,4 @@
-# The editor for a tmux session's directory: its page, which waits for the
+# The editor for a project's directory: its page, which waits for the
 # host's editor server to start, and the proxy to that server
 class EditorsController < ApplicationController
   # VS Code's own themes for each of overbee's choices. Auto follows the
@@ -17,13 +17,13 @@ class EditorsController < ApplicationController
   layout "editor", only: :show
 
   def show
-    @session = params[:name]
-    @folder = @host.tmux.path(@session)
-    unless @folder
-      redirect_to root_url, alert: "#{@session} isn't running on #{@host.name}"
+    @project = HostProjects.for(@host).find(params[:key])
+    unless @project
+      redirect_to root_url, alert: "There's no project #{params[:key]} on #{@host.name}"
       return
     end
-    log_activity("editor", host: @host.name, session: @session)
+    @project.touch_access!
+    log_activity("editor", host: @host.name, project: @project.key)
     @editor = Editor.new(@host)
   end
 

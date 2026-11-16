@@ -4,14 +4,15 @@
      data-controller="editor"
      data-action="message@window->editor#go"
      data-editor-start-url-value="<%= host_editor_path(@host) %>"
-     data-editor-src-value="<%= @editor.url(@folder) %>"
+     data-editor-src-value="<%= @editor.url(@project.directory) %>"
      data-editor-sessions-url-value="<%= root_path %>"
-     data-editor-terminal-url-value="<%= host_session_path(@host, @session) %>">
+     data-editor-terminal-url-value="<%= host_project_terminal_path(@host, @project) %>"
+     data-editor-project-url-value="<%= host_project_path(@host, @project) %>">
   <div class="grid flex-1 place-items-center p-4 text-center" data-editor-target="status" role="status">
     <div class="flex flex-col items-center gap-3">
-      <p class="text-sm font-semibold" title="<%= @folder %>">
-        <%= @session %><% if Host.enabled.many? %><span class="font-normal opacity-60">@<%= @host.name %></span><% end %>
-        <span class="block font-normal opacity-60"><%= @folder %></span>
+      <p class="text-sm font-semibold" title="<%= @project.directory %>">
+        <%= @project.name %><% if Host.enabled.many? %><span class="font-normal opacity-60">@<%= @host.name %></span><% end %>
+        <span class="block font-normal opacity-60"><%= @project.directory %></span>
       </p>
       <div class="flex flex-col items-center gap-3" data-editor-target="starting">
         <span class="loading loading-spinner loading-lg"></span>
@@ -24,11 +25,11 @@
       </div>
       <div class="flex gap-2">
         <%= link_to "‹ Sessions", root_path, class: "btn btn-ghost btn-sm", data: { turbo: false } %>
-        <%= link_to "Terminal", host_session_path(@host, @session), class: "btn btn-ghost btn-sm", data: { turbo: false } %>
+        <%= link_to "Terminal", host_project_terminal_path(@host, @project), class: "btn btn-ghost btn-sm", data: { turbo: false } %>
       </div>
     </div>
   </div>
 
-  <iframe class="min-h-0 w-full flex-1 border-0" data-editor-target="frame" title="Editor for <%= @session %>"
+  <iframe class="min-h-0 w-full flex-1 border-0" data-editor-target="frame" title="Editor for <%= @project.name %>"
           allow="clipboard-read; clipboard-write; fullscreen" hidden></iframe>
 </div>

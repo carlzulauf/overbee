@@ -7,20 +7,20 @@
       <% unless @status.online? %><span>offline</span><% end %>
     </li>
     <% if @status.online? %>
-      <% @status.sessions.each do |session| %>
-        <%= render SessionRowComponent.new(host: @host, session: session, windows: @status.windows[session.name]) %>
+      <% listed.each do |project| %>
+        <%= render ProjectRowComponent.new(host: @host, project: project, windows: windows(project)) %>
       <% end %>
-      <% if @status.sessions.empty? %><li class="list-row opacity-60">No tmux sessions</li><% end %>
+      <% if listed.empty? %><li class="list-row opacity-60">No projects</li><% end %>
     <% end %>
   </ul>
 
-  <% if @status.online? && @status.projects.any? %>
+  <% if @status.online? && unlisted.any? %>
     <details class="collapse collapse-arrow mt-2 border border-base-300 bg-base-100">
-      <summary class="collapse-title">Projects (<%= @status.projects.count(&:launchable?) %>)</summary>
+      <summary class="collapse-title">More projects (<%= unlisted.size %>)</summary>
       <div class="collapse-content flex flex-wrap gap-2">
-        <% projects.each do |project| %>
-          <%= button_to project.key, launch_host_project_path(@host, project.launch_name), disabled: !project.launchable?,
-                form: { data: { turbo: false } }, title: project.dir, class: "btn btn-sm" %>
+        <% unlisted.each do |project| %>
+          <%= link_to project.name, host_project_path(@host, project), title: project.directory, data: { turbo: false },
+                class: ["btn btn-sm", ("btn-ghost opacity-60" unless project.launchable?)] %>
         <% end %>
       </div>
     </details>

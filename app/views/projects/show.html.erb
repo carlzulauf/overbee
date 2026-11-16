@@ -1,0 +1,4 @@
+<% content_for :title, "#{@project.name} · rbbot" %>
+<% content_for :wide, true %>
+
+<%= render ProjectPageComponent.new(project: @project) %>

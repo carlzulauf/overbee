@@ -29,6 +29,12 @@ class Project < ApplicationRecord
     tproj&.launchable? || false
   end
 
+  # Whether its terminal can be opened: its session's, tproj's once launched,
+  # or for a project that isn't tproj's, a new session of its name
+  def terminal?
+    active? || launchable? || (tproj.nil? && key.match?(Tmux::NAME))
+  end
+
   # The session it has, or would have once it's launched
   def session_name
     session&.name || tproj&.session || key

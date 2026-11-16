@@ -88,7 +88,8 @@ class ChatReply
 
     # A RubyLLM chat with the model, configured for its server alone.
     # Ollama and other OpenAI-compatible servers are spoken to by Chat
-    # Completions, and OpenRouter natively.
+    # Completions, and OpenRouter natively, with its provider routing in the
+    # body for a model with providers pinned.
     def client(llm_model)
       endpoint = llm_model.endpoint
       provider = { "ollama" => :ollama, "openrouter" => :openrouter }.fetch(endpoint.kind, :openai)
@@ -99,6 +100,7 @@ class ChatReply
       end
       context.chat(model: endpoint.model_id, provider: provider, assume_model_exists: true,
         protocol: (:chat_completions if provider == :openai))
+        .with_provider_options(endpoint.provider_options)
     end
   end
 

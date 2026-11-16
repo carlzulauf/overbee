@@ -196,6 +196,6 @@ class Chat < ApplicationRecord
   end
 
   def name_model
-    self.llm_model_name = llm_model&.model_id if llm_model
+    self.llm_model_name = llm_model&.label if llm_model
   end
 end

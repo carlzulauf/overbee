@@ -262,4 +262,20 @@ RSpec.describe ChatReply do
     expect(ChatReply.client(model).provider.api_base).to eq("http://frix:11434/v1")
     expect(RubyLLM.config.openai_api_base).to be_nil
   end
+
+  it "sends OpenRouter's provider routing for a model with providers pinned" do
+    openrouter = ModelServer.new(name: "OpenRouter", base_url: "https://openrouter.ai/api/v1", kind: "openrouter", api_key: "or-key")
+      .tap { |server| server.save!(validate: false) }
+    pinned = openrouter.llm_models.create!(model_id: "deepseek/deepseek-v3.2", providers: %w(deepinfra siliconflow))
+    completion = stub_request(:post, "https://openrouter.ai/api/v1/chat/completions").to_return(
+      status: 200, headers: { "Content-Type" => "application/json" },
+      body: { id: "gen-1", model: "deepseek/deepseek-v3.2", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "Hi" } }],
+              usage: { prompt_tokens: 3, completion_tokens: 1 } }.to_json,
+    )
+
+    expect(ChatReply.client(pinned).ask("Hello").content).to eq("Hi")
+    expect(completion.with { |request|
+      JSON.parse(request.body)["provider"] == { "only" => %w(deepinfra siliconflow), "allow_fallbacks" => false }
+    }).to have_been_requested
+  end
 end

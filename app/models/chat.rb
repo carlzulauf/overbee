@@ -59,6 +59,13 @@ class Chat < ApplicationRecord
   def archived? = archived_at.present?
   def busy? = status.in?(%w(generating waiting))
 
+  # Each of these projects' chats' state, for the dashboard's markers:
+  # waiting if one waits on me, or else generating, by project id
+  def self.busy_by_project(project_ids)
+    active.where(project_id: project_ids, status: %w(generating waiting)).distinct.pluck(:project_id, :status)
+      .group_by(&:first).transform_values { |pairs| pairs.map(&:last).include?("waiting") ? "waiting" : "generating" }
+  end
+
   # The model's last reply with figures, which the chat shows near its input
   def last_reply
     messages.where(role: "assistant").where.not(output_tokens: nil).last

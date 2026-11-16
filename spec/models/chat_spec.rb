@@ -175,4 +175,13 @@ RSpec.describe Chat do
         .with(a_string_including(%(action="prepend")))
     end
   end
+
+  it "says which projects have a chat working, or waiting on me, which wins" do
+    other = hosts(:local).projects.create!(key: "other", directory: "/src/other")
+    new_chat(status: "generating")
+    new_chat(status: "waiting")
+    other.chats.create!(status: "generating")
+    other.chats.create!(status: "idle")
+    expect(Chat.busy_by_project([project.id, other.id])).to eq(project.id => "waiting", other.id => "generating")
+  end
 end

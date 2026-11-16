@@ -767,6 +767,9 @@ The backend. The page on it is described in "The chat page, as built".
   the model replies (`ChatReply#activate_typed_skill`), as an assistant
   message with a done `activate_skill` call, which the model reads as its
   own call. An unknown name is just text.
+- **Dashboard**: a project row is marked `● rbbot` while one of its active
+  chats is generating and `? rbbot` while one waits on me
+  (`Chat.busy_by_project`, one query per host card).
 
 ## Open questions
 

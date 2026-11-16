@@ -28,6 +28,19 @@ RSpec.describe HostComponent, type: :component do
     expect(row.text).to include("work", "2 windows · 1 attached", "? claude")
   end
 
+  it "marks a project while one of its rbbot chats works, or waits on me" do
+    app = host.projects.create!(key: "work", directory: "/tmp")
+    notes = host.projects.create!(key: "notes", directory: "/notes", accessed_at: 1.day.ago)
+    app.chats.create!(status: "generating")
+    app.chats.create!(status: "waiting")
+    notes.chats.create!(status: "generating")
+    notes.chats.create!(status: "waiting", archived_at: Time.current)
+
+    rows = render_status(sessions: [session]).css("li.list-row")
+    marks = rows.to_h { |row| [row.at_css(".font-medium").children.first.text.strip, row.at_css(".font-medium .badge")&.text] }
+    expect(marks).to eq("work" => "? rbbot", "notes" => "● rbbot")
+  end
+
   it "says when an inactive project was last accessed, or that it hasn't been" do
     host.projects.create!(key: "notes", directory: "/notes", accessed_at: 3.days.ago)
     rows = render_status(sessions: [], tproj: [tproj("app")]).css("li.list-row")

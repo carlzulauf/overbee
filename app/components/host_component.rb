@@ -19,4 +19,10 @@ class HostComponent < ViewComponent::Base
   def windows(project)
     @status.windows[project.session.name] if project.active?
   end
+
+  # What rbbot's doing in a listed project, if it's working or waiting on me
+  def chat_state(project)
+    @chat_states ||= Chat.busy_by_project(listed.filter_map(&:id))
+    @chat_states[project.id]
+  end
 end

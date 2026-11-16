@@ -1,0 +1,172 @@
+module Rbbot
+  # Runs a script on a host, in a directory, as a shell there would: `ruby -`
+  # through Host's argv and SSH path, with only Host::INHERITED_ENV of
+  # overbee's environment.
+  #
+  # The script doesn't go to `ruby -` directly. A small wrapper (WRAPPER)
+  # reads it from stdin, hands it to `ruby -` in a process group of its own,
+  # and then waits on stdin. Overbee keeps stdin open until the run ends, so
+  # closing it is how a run is stopped: over SSH, the remote wrapper sees the
+  # end of its input and kills the script's process group, which killing the
+  # local ssh alone wouldn't do. Whatever's still running a few seconds after
+  # that is killed here.
+  #
+  #   run = Rbbot::Runner.new(host, "/home/carl/projects/overbee").start(source) { |stream, text| ... }
+  #   run.stop    # from another thread, say a Stop button's
+  #   run.wait    # => Rbbot::Runner::Result
+  class Runner
+    Result = Data.define(:stdout, :stderr, :exit_status, :duration, :status, :truncated) do
+      def success? = status == :ran && exit_status == 0
+    end
+
+    TIMEOUT = 120
+    # How much of each stream is kept, in bytes. The model sees far less (see
+    # Rbbot.truncate); this just keeps a runaway script from filling memory.
+    KEEP = 4.megabytes
+    # How long a stopped run has to end before it's killed
+    KILL_GRACE = 3
+    # How long output is read after the process ends. A backgrounded SSH
+    # ControlMaster holds stderr open, so the end of it can't be waited for.
+    READ_GRACE = 1
+
+    # Read from stdin by the ruby on the host, so the host needs nothing but
+    # a ruby. Leftover processes the script started are killed with it, since
+    # they'd hold its output open.
+    WRAPPER = <<~RUBY
+      size = Integer($stdin.gets)
+      source = $stdin.read(size)
+      reader, writer = IO.pipe
+      pid = spawn("ruby", "-", in: reader, pgroup: true)
+      reader.close
+      writer.write(source)
+      writer.close
+      kill = -> { Process.kill("KILL", -pid) rescue nil }
+      Thread.new { $stdin.read; kill.call }
+      _, status = Process.wait2(pid)
+      kill.call
+      exit(status.exitstatus || 128 + status.termsig)
+    RUBY
+
+    attr_reader :host, :directory, :timeout
+
+    def initialize(host, directory, timeout: TIMEOUT)
+      @host = host
+      @directory = directory
+      @timeout = timeout
+    end
+
+    # Starts the script, returning a Run. A block gets output as it comes,
+    # as (:stdout or :stderr, text).
+    def start(source, &on_output)
+      Run.new(command, source, timeout:, on_output:).tap(&:start)
+    end
+
+    def run(source, &)
+      start(source, &).wait
+    end
+
+    # Host#run's own argv and SSH path, which Host keeps private
+    def command
+      host.send(:command, "ruby", "-C", directory, "-e", WRAPPER)
+    end
+
+    # One run of a script, which can be waited on or stopped
+    class Run
+      attr_reader :started_at
+
+      def initialize(argv, source, timeout:, on_output: nil)
+        @argv = argv
+        @source = source
+        @timeout = timeout
+        @on_output = on_output
+        @output = {stdout: +"", stderr: +""}
+        @truncated = false
+        @lock = Mutex.new
+      end
+
+      def start
+        @started_at = monotonic
+        child_stdin, @stdin = IO.pipe
+        readers = {stdout: IO.pipe, stderr: IO.pipe}
+        @pid = Process.spawn(Host.child_env, *@argv, in: child_stdin, out: readers[:stdout][1], err: readers[:stderr][1],
+          pgroup: true, unsetenv_others: true)
+        [child_stdin, *readers.values.map(&:last)].each(&:close)
+        @waiter = Process.detach(@pid)
+        @readers = readers.map { |stream, (io, _)| read(stream, io) }
+        write_source
+        self
+      rescue SystemCallError => e
+        @failure = "Couldn't start #{@argv.first}: #{e.message}"
+        self
+      end
+
+      # Waits for the run to end, stopping it at the timeout
+      def wait
+        return failed if @failure
+        stop(:timed_out) unless @waiter.join(@timeout)
+        status = @waiter.value
+        @stdin.close unless @stdin.closed?
+        @readers.each { |reader| reader.join(READ_GRACE) || reader.kill }
+        Result.new(stdout: text(:stdout), stderr: text(:stderr), exit_status: status.exitstatus || (128 + status.termsig.to_i),
+          duration: monotonic - started_at, status: @stopped || :ran, truncated: @truncated)
+      end
+
+      # Ends the run, from any thread. It's killed if it hasn't ended a few
+      # seconds after its input closes.
+      def stop(reason = :stopped)
+        @lock.synchronize do
+          return if @stopped || @failure || !@waiter&.alive?
+          @stopped = reason
+          @stdin.close unless @stdin.closed?
+        end
+        Thread.new do
+          Process.kill("KILL", -@pid) unless @waiter.join(KILL_GRACE)
+        rescue Errno::ESRCH
+        end
+      end
+
+      def stopped? = !!@stopped
+      def running? = !!@waiter&.alive?
+
+      private
+
+      # The size goes first, so the wrapper knows where the script ends while
+      # stdin stays open
+      def write_source
+        @stdin.write("#{@source.bytesize}\n", @source)
+        @stdin.flush
+      rescue Errno::EPIPE, IOError
+        # The command ended before taking it, as when ssh can't connect. Its
+        # stderr says why.
+      end
+
+      def read(stream, io)
+        Thread.new do
+          while (chunk = io.readpartial(16.kilobytes))
+            keep(stream, chunk)
+            @on_output&.call(stream, chunk.dup.force_encoding(Encoding::UTF_8).scrub)
+          end
+        rescue IOError
+        ensure
+          io.close unless io.closed?
+        end
+      end
+
+      def keep(stream, chunk)
+        room = KEEP - @output[stream].bytesize
+        @truncated = true if chunk.bytesize > room
+        @output[stream] << chunk.byteslice(0, room) if room > 0
+      end
+
+      def text(stream)
+        @output[stream].dup.force_encoding(Encoding::UTF_8).scrub
+      end
+
+      def failed
+        Result.new(stdout: "", stderr: @failure, exit_status: nil, duration: 0.0, status: :failed, truncated: false)
+      end
+
+      def monotonic = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    end
+  end
+end

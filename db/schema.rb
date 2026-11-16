@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_16_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_16_000200) do
   create_table "hosts", force: :cascade do |t|
     t.string "name", null: false
     t.string "ssh"
@@ -58,6 +58,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_000100) do
     t.index ["host_id", "key"], name: "index_projects_on_host_id_and_key", unique: true
   end
 
+  create_table "scripts", force: :cascade do |t|
+    t.string "tool", null: false
+    t.string "status", null: false
+    t.text "source", null: false
+    t.text "source_run"
+    t.json "lint"
+    t.text "stdout"
+    t.text "stderr"
+    t.integer "exit_status"
+    t.float "duration"
+    t.text "note"
+    t.string "model"
+    t.string "host_name", null: false
+    t.string "directory", null: false
+    t.integer "chat_id"
+    t.integer "tool_call_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["chat_id"], name: "index_scripts_on_chat_id"
+    t.index ["tool_call_id"], name: "index_scripts_on_tool_call_id"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.integer "user_id", null: false
     t.text "access_token"
@@ -85,4 +107,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_000100) do
   add_foreign_key "llm_models", "model_servers"
   add_foreign_key "projects", "hosts", on_delete: :cascade
   add_foreign_key "sessions", "users"
+
+  # Virtual tables defined in this database.
+  # Note that virtual tables may not work with other database engines. Be careful if changing database.
+  create_virtual_table "scripts_search", "fts5", ["source", "output", "tokenize = 'porter unicode61'"]
 end

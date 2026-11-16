@@ -1,0 +1,101 @@
+module Rbbot
+  # What a tool call works in: the chat's host and directory, the model, and
+  # how scripts are approved. Everything a tool does on a host goes through
+  # #run_ruby, so it's linted (if it's the model's), approved, run, and
+  # recorded as a Script, like the model's own scripts.
+  #
+  # The chat builds one per reply, say, with its own approver (see
+  # Rbbot::Approval). #stop, from another thread, stops the script that's
+  # running and refuses any more.
+  class Context
+    attr_reader :host, :directory, :chat, :model, :timeout
+    attr_accessor :approver, :tool_call_id, :on_output
+
+    def initialize(host:, directory:, chat: nil, model: nil, approver: Approval::AUTO, timeout: Runner::TIMEOUT, on_output: nil)
+      @host = host
+      @directory = directory
+      @chat = chat
+      @model = model
+      @approver = approver
+      @timeout = timeout
+      @on_output = on_output
+      @lock = Mutex.new
+      @activated_skills = Set.new
+    end
+
+    # Lints (unless lint: false), asks for approval (unless approve: false),
+    # runs and records source, returning the saved Script. A rejected or
+    # declined script is recorded too, without running.
+    def run_ruby(source, tool: "execute_ruby", lint: true, approve: true)
+      script = Script.new(tool:, source:, source_run: source, host_name: host.name, directory:, model:,
+        chat_id: chat&.id, tool_call_id:)
+      return refuse(script, "declined", "Stopped") if stopped?
+
+      if lint
+        result = Lint.check(source)
+        script.lint = result.to_h
+        return refuse(script, "rejected") unless result.ok?
+        script.source_run = result.corrected
+      end
+
+      if approve
+        decision = request_approval(:script, source: script.source_run, original: source,
+          diff: result&.diff.to_s, advice: result&.advice.to_a)
+        return refuse(script, "declined", decision.reason) unless decision.approved?
+      end
+
+      run(script)
+    end
+
+    # Asks the approver, unless the chat has been stopped
+    def request_approval(kind, payload)
+      return Approval.reject("Stopped") if stopped?
+      approver.call(kind, payload, self)
+    end
+
+    def stop
+      @lock.synchronize do
+        @stopped = true
+        @run&.stop
+      end
+    end
+
+    def stopped? = !!@stopped
+
+    # The host's environment, probed once (see Rbbot::Probe)
+    def environment
+      @environment ||= Probe.run(self)
+    end
+
+    def skills
+      @skills ||= SkillCatalog.new(environment.fetch("skills", {}))
+    end
+
+    # Skill names activated in this context, which activate_skill doesn't
+    # load twice. A chat that outlives its context passes them on.
+    attr_reader :activated_skills
+
+    private
+
+    # Recorded as running first, so the chat can show it while it runs
+    def run(script)
+      script.update!(status: "running")
+      run = Runner.new(host, directory, timeout:).start(script.source_run, &on_output)
+      @lock.synchronize do
+        @run = run
+        run.stop if stopped?
+      end
+      result = run.wait
+      @lock.synchronize { @run = nil }
+      script.update!(status: result.status.to_s, stdout: result.stdout, stderr: result.stderr,
+        exit_status: result.exit_status, duration: result.duration,
+        note: ("Output was cut short at #{Runner::KEEP.to_fs(:human_size)} a stream" if result.truncated))
+      script
+    end
+
+    def refuse(script, status, note = nil)
+      script.update!(status:, note:)
+      script
+    end
+  end
+end

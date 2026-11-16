@@ -21,6 +21,15 @@ Rails.application.routes.draw do
 
   post "hosts" => "hosts#create", as: :hosts
 
+  # Model servers, and their models picked for rbbot's chats
+  scope "models" do
+    get "/" => "model_servers#index", as: :models
+    resources :model_servers, path: "servers", only: [:show, :create, :update, :destroy] do
+      post :refresh, on: :member
+    end
+    patch ":id" => "llm_models#update", as: :llm_model, constraints: { id: /\d+/ }
+  end
+
   # tmux session names can hold anything but : and ., and a project is keyed
   # by its tproj name or its session's
   scope "hosts/:host_name", constraints: { host_name: /[^\/]+/, name: /[^\/]+/, key: /[^\/]+/ }, format: false do

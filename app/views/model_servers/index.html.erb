@@ -1,0 +1,12 @@
+<% content_for :title, "Models · Overbee" %>
+<% content_for :main_class, "max-w-5xl" %>
+
+<h1 class="text-lg font-semibold">Models</h1>
+<div id="model-alerts" class="empty:hidden"></div>
+
+<div class="grid items-start gap-4 md:grid-cols-[minmax(14rem,1fr)_2fr]">
+  <%= render ModelServerListComponent.new(servers: @servers, current: @server, new_server: @new_server || ModelServer.new) %>
+  <% if @server %>
+    <%= render LlmModelListComponent.new(server: @server, editing: @editing) %>
+  <% end %>
+</div>

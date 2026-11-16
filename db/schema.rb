@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_15_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_16_000100) do
   create_table "hosts", force: :cascade do |t|
     t.string "name", null: false
     t.string "ssh"
@@ -18,6 +18,33 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_000000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["name"], name: "index_hosts_on_name", unique: true
+  end
+
+  create_table "llm_models", force: :cascade do |t|
+    t.integer "model_server_id", null: false
+    t.string "model_id", null: false
+    t.string "name"
+    t.boolean "enabled", default: false, null: false
+    t.boolean "missing", default: false, null: false
+    t.integer "context_length"
+    t.integer "max_context_length"
+    t.integer "context_length_override"
+    t.boolean "supports_tools"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["model_server_id", "model_id"], name: "index_llm_models_on_model_server_id_and_model_id", unique: true
+    t.index ["model_server_id"], name: "index_llm_models_on_model_server_id"
+  end
+
+  create_table "model_servers", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "base_url", null: false
+    t.text "api_key"
+    t.string "kind", null: false
+    t.datetime "refreshed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_model_servers_on_name", unique: true
   end
 
   create_table "projects", force: :cascade do |t|
@@ -55,6 +82,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_000000) do
     t.index ["sub"], name: "index_users_on_sub", unique: true
   end
 
+  add_foreign_key "llm_models", "model_servers"
   add_foreign_key "projects", "hosts", on_delete: :cascade
   add_foreign_key "sessions", "users"
 end

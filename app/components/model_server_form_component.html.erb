@@ -1,0 +1,51 @@
+<% if editing? %>
+  <button type="button" popovertarget="<%= id %>" style="anchor-name: --<%= id %>"
+          aria-label="Edit <%= @server.name_in_database %>" title="Edit" class="btn btn-ghost btn-sm btn-circle">
+    <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M16.86 4.49a2.1 2.1 0 1 1 2.97 2.97L8.5 18.79l-4 1 1-4 11.36-11.3Z"/>
+    </svg>
+  </button>
+<% else %>
+  <button type="button" popovertarget="<%= id %>" style="anchor-name: --<%= id %>" class="btn btn-sm">Add server</button>
+<% end %>
+<%= tag.div popover: "", id: id, style: "position-anchor: --#{id}",
+      class: "dropdown #{editing? ? "dropdown-end" : "dropdown-start"} card card-sm mt-1 w-80 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md",
+      data: ({ controller: "show-popover" } if @open) do %>
+  <div class="card-body">
+    <%= form_with model: @server, url: url, scope: :model_server do |form| %>
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend"><%= editing? ? "Edit #{@server.name_in_database}" : "Add a model server" %></legend>
+
+        <% if @open && @server.errors.any? %>
+          <p role="alert" class="text-error"><%= @server.errors.full_messages.to_sentence %></p>
+        <% end %>
+
+        <%= form.label :name, "Name", class: "label" %>
+        <%= form.text_field :name, required: true, maxlength: 63, autofocus: !editing?,
+              autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input w-full" %>
+
+        <%= form.label :base_url, "Base URL", class: "label" %>
+        <%= form.url_field :base_url, required: true, maxlength: 255, placeholder: "http://frix:11434/v1",
+              autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input w-full" %>
+        <p class="label whitespace-normal">An OpenAI-compatible API, whose models are at /models</p>
+
+        <%= form.label :kind, "Kind", class: "label" %>
+        <%= form.select :kind, KIND_CHOICES, {}, class: "select w-full" %>
+
+        <%= form.label :api_key, "API key", class: "label" %>
+        <%= form.password_field :api_key, value: "", placeholder: key_placeholder, autocomplete: "off", class: "input w-full" %>
+        <% if editing? && @server.api_key_in_database.present? %>
+          <label class="label">
+            <%= check_box_tag "model_server[clear_api_key]", "1", false, class: "checkbox checkbox-sm" %>
+            Remove the key
+          </label>
+        <% end %>
+
+        <div class="card-actions mt-4">
+          <%= form.submit editing? ? "Save" : "Add", class: "btn btn-primary btn-sm" %>
+          <button type="button" class="btn btn-ghost btn-sm" popovertarget="<%= id %>" popovertargetaction="hide">Cancel</button>
+        </div>
+      </fieldset>
+    <% end %>
+  </div>
+<% end %>

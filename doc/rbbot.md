@@ -279,6 +279,33 @@ servers are added and their models picked for the chat's model picker.
 Deleting a server, or disabling a model, doesn't touch its chats. A chat whose
 model is gone keeps its history, and needs another model picked to go on.
 
+As built:
+
+- `ModelServer` (name, base URL, encrypted key, kind) and `LlmModel` (not
+  `Model`, which RubyLLM's Rails generator would make) with `enabled`,
+  `missing`, `context_length` from the server, `context_length_override` set
+  by hand, `max_context_length` and `supports_tools`. `ModelServerClient`
+  fetches the lists. Pages are `/models` and `/models/servers/:id`.
+- **Kind**: Ollama, OpenAI-compatible or OpenRouter, chosen in the form or
+  detected: OpenRouter by its host, Ollama by `/api/version` answering beside
+  the URL. An Ollama URL typed without `/v1` gets it.
+- **Ollama's context length** is `/api/ps`'s for a loaded model, or else a
+  Modelfile's `num_ctx` from `/api/show`. `OLLAMA_CONTEXT_LENGTH` can't be
+  asked for, so with neither it's unknown, shown dimmed as the model's
+  maximum (from `/api/tags`) until it's set by hand or the model is loaded
+  at a refresh. A length once learned is kept after the model unloads.
+- **OpenRouter** lists its models to anyone, so a key is checked against its
+  `/key` endpoint. Its list's `supported_parameters` gives tool support, as
+  `/api/tags`' capabilities do for Ollama; a model without it is badged.
+- Changing a server's URL, key or kind asks it again, and isn't saved unless
+  it answers. Its key can be removed by a checkbox in the edit form.
+- For the chat: `LlmModel.pickable` (enabled and not missing, by server
+  name), `LlmModel.picker_groups` (`{ server => models }`),
+  `#effective_context_length`, `#endpoint` (base URL, key, model id, kind)
+  and `LlmModel.short_tokens(131072)` (`"128k"`). Deleting a server deletes
+  its models, so chats will want to keep their model's name on themselves,
+  or `nullify` their reference.
+
 ### OpenRouter (later)
 
 OpenRouter has hundreds of models, each from several providers, which a

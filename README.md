@@ -45,6 +45,15 @@ settings and state are kept in `~/.openvscode-server` on each machine.
 Webviews, like the Markdown preview, need a secure context, which
 `http://nax:3336` isn't.
 
+## Models
+
+The account menu's **Models** page (`/models`) keeps the model servers rbbot
+will chat through: anything with an OpenAI-compatible API, like an Ollama
+(`http://frix:11434/v1`), DwarfStar or OpenRouter, with an optional API key,
+which is encrypted and never shown again. A server is only added once it
+lists its models, all disabled until switched on for the chat's model picker.
+Refresh adds new ones, also disabled, and marks the ones gone as missing.
+
 ## Development
 
 ```sh

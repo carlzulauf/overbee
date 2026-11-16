@@ -1,0 +1,44 @@
+<%= tag.li id: dom_id(@model), class: ["list-row items-center py-2", ("opacity-60" if @model.missing?)],
+      data: { model_list_target: "row", search: search_text } do %>
+  <%= form_with model: @model, url: llm_model_path(@model), method: :patch, class: "contents" do |form| %>
+    <%= form.check_box :enabled, { class: "toggle toggle-sm toggle-primary", id: dom_id(@model, :enabled),
+          aria: { label: "Use #{@model.display_name} in chats" }, data: { action: "model-list#submit" } }, "1", "0" %>
+  <% end %>
+  <div class="list-col-grow min-w-0">
+    <div class="truncate font-medium"><%= @model.display_name %></div>
+    <div class="flex flex-wrap items-center gap-1 text-xs opacity-60">
+      <% if @model.name.present? %><span class="truncate"><%= @model.model_id %></span><% end %>
+      <% if @model.missing? %><span class="badge badge-xs badge-warning">missing</span><% end %>
+      <% if @model.supports_tools == false %><span class="badge badge-xs">no tools</span><% end %>
+    </div>
+  </div>
+  <button type="button" popovertarget="<%= menu_id %>" style="anchor-name: --<%= menu_id %>" title="<%= length_title %>"
+          aria-label="Context length of <%= @model.display_name %>: <%= length_label %>"
+          class="btn btn-ghost btn-sm tabular-nums <%= "opacity-60" unless @model.effective_context_length %>">
+    <%= length_label %><% if @model.context_length_override %>*<% end %>
+  </button>
+  <div popover id="<%= menu_id %>" style="position-anchor: --<%= menu_id %>"
+       class="dropdown dropdown-end card card-sm mt-1 w-72 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md">
+    <div class="card-body">
+      <%= form_with model: @model, url: llm_model_path(@model), method: :patch do |form| %>
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Context length</legend>
+          <%= form.number_field :context_length_override, min: 1, step: 1, id: "#{menu_id}_length",
+                placeholder: @model.context_length || "tokens", class: "input w-full",
+                aria: { label: "Context length of #{@model.display_name}, in tokens" } %>
+          <p class="label whitespace-normal">
+            <% if @model.context_length %>
+              In tokens. Blank uses the server's, <%= number_with_delimiter(@model.context_length) %>.
+            <% else %>
+              In tokens. The server hasn't said<%= ", and the model takes up to #{number_with_delimiter(@model.max_context_length)}" if @model.max_context_length %>.
+            <% end %>
+          </p>
+          <div class="card-actions mt-2">
+            <%= form.submit "Save", class: "btn btn-primary btn-sm" %>
+            <button type="button" class="btn btn-ghost btn-sm" popovertarget="<%= menu_id %>" popovertargetaction="hide">Cancel</button>
+          </div>
+        </fieldset>
+      <% end %>
+    </div>
+  </div>
+<% end %>

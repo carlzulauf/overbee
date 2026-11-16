@@ -9,9 +9,9 @@
   </head>
 
   <body class="min-h-screen bg-base-200">
-    <%# A page can have rbbot's header, and the width of the window %>
+    <%# A page can have rbbot's header, the width of the window, or a width of its own %>
     <%= render AppHeaderComponent.new(user: current_user, emulator: current_emulator, theme: current_theme, **(@app_header || {})) %>
-    <main class="<%= content_for?(:wide) ? "flex flex-col gap-4 p-4" : "mx-auto flex max-w-3xl flex-col gap-6 p-4" %>">
+    <main class="<%= content_for?(:wide) ? "flex flex-col gap-4 p-4" : "mx-auto flex #{content_for(:main_class) || "max-w-3xl"} flex-col gap-6 p-4" %>">
       <%= render FlashComponent.new(alert: alert, notice: notice) %>
       <%= yield %>
     </main>

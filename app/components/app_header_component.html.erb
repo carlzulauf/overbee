@@ -19,6 +19,7 @@
       <%= render PickerComponent.new(url: emulator_path, label: "Terminal emulator",
             choices: Emulator.choices, current: @emulator.id) %>
       <div class="card-actions mt-2">
+        <%= link_to "Models", models_path, class: "btn btn-sm" %>
         <%= button_to "Sign out", sign_out_path, method: :delete, class: "btn btn-sm" %>
       </div>
     </div>

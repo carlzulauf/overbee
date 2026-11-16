@@ -51,7 +51,8 @@
 .chat-panel:not(:has(.chat-status[data-status="generating"])) .chat-stop {
   display: none;
 }
-.chat-panel[data-tools="hidden"] .tool-call:not([data-status="waiting"]) {
+.chat-panel[data-tools="hidden"] .tool-call:not([data-status="waiting"]),
+.chat-panel[data-tools="hidden"] .message[data-tools-only]:not(:has(.tool-call[data-status="waiting"])) {
   display: none;
 }
 /* A message or tool call a search result opened the chat at */

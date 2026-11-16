@@ -16,7 +16,7 @@ RSpec.describe ProjectPageComponent, type: :component do
 
   it "leaves out Editor without an editor" do
     page = render_inline(described_class.new(project:))
-    expect(page.css("header a").map(&:text)).to eq(%w(Terminal))
+    expect(page.css("header a").map { |link| link.text.strip }).to eq(%w(Terminal))
   end
 
   it "holds a place for the chat, and takes one" do

@@ -18,6 +18,12 @@ class MessageComponent < ViewComponent::Base
     message.content.blank? && message.thinking.blank? && message.tool_calls.empty?
   end
 
+  # The model's, with nothing to read but the tools it called, which goes
+  # when they're hidden, thinking, figures and all, unless one waits on me
+  def tools_only?
+    message.assistant? && message.content.blank? && message.tool_calls.any?
+  end
+
   def footer
     [message.llm_model_name, message.stats, ("interrupted" if message.interrupted?)].compact.join(" · ").presence
   end

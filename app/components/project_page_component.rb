@@ -13,4 +13,10 @@ class ProjectPageComponent < ViewComponent::Base
     @project = project
     @host = project.host
   end
+
+  # A button's icon, shown only on a phone, where its label isn't
+  def icon(path)
+    tag.svg(tag.path(d: path), class: "size-4 sm:hidden", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+      "stroke-width": "1.75", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true")
+  end
 end

@@ -51,7 +51,7 @@ RSpec.describe "a project", type: :request do
         expect(navbar.at_css("a[aria-label=rbbot] svg title").text).to eq("Robot frog")
         expect(navbar.css("a").map { |link| link["href"] }.uniq.first).to eq("/")
         expect(page.at_css("section header h1").text.squish).to eq("overbee@local")
-        expect(page.css("section header a").map { |link| [link.text, link["href"]] })
+        expect(page.css("section header a").map { |link| [link.text.strip, link["href"]] })
           .to eq([["Terminal", "/hosts/local/projects/overbee/terminal"], ["Editor", "/hosts/local/projects/overbee/editor"]])
         expect(page.at_css("#project-chat")).to be_present
       end

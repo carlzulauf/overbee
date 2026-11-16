@@ -1,0 +1,532 @@
+# rbbot
+
+A chat bot in overbee, with chats kept per project, whose model works mostly
+by writing Ruby. The harness gives the model only a few tools, and the
+main one runs a Ruby script. Forcing the work into readable, linted Ruby makes
+everything the model does easy to read and audit, both while it happens and
+later.
+
+Status: planning. This doc grows as decisions are made.
+
+## Core concept
+
+- **Models**: Ollama (local, and remote on the tailnet, like frix's) and
+  OpenRouter at first. In production, nax uses frix's Ollama models, the
+  DeepSeek v4 that DwarfStar serves on frix, and any OpenRouter model.
+- **The main tool, `execute_ruby`**: the model sends a script. The harness
+  checks its syntax, runs standardrb over it with autocorrect, and gives the
+  model an error if anything is left that the linter can't fix. Code that
+  passes is run, and the model gets its output.
+- **Style**: the tool's instructions ask for simple imperative scripts, with
+  methods once a script gets long and classes or structs where they fit.
+  Readability over brevity.
+- **Script search**: every script a model has written is kept and can be
+  searched, by me in the GUI and maybe by models through a tool.
+- **Environment**: the model can learn its hostname, OS, working directory and
+  so on. The basics go in the system prompt, and anything else is a script
+  away.
+- **Skills**: discovered automatically from `~/.agents/skills` and, for
+  skills meant only for rbbot, `lib/rbbot/skills/`, in the Agent Skills
+  format, and loaded on demand.
+- **Tool extensions**: more tools can be added as Ruby files in
+  `lib/rbbot/tools/`, found automatically.
+
+## Decisions
+
+- RubyLLM as the client, with a hand-written client as the fallback.
+- Plain standard, plus Metrics cops as advice that doesn't reject a script.
+- Approval of each script is the default, switchable to auto-run per chat.
+- Tools: `execute_ruby`, `read_file`, `edit_file`, `search_scripts` and
+  `activate_skill`, plus any extensions.
+- Chats are their own page in overbee, opened apart from the terminal and
+  editor, and start in a project's directory on its host (see Interface).
+- Every project used with rbbot is trusted, so project skills load.
+- `.claude/skills/` isn't scanned. Skills that matter are already in
+  `~/.agents/skills`, and symlinked into Claude's directory from there.
+- Skills and tools live in overbee's repo. There are no user-level tool
+  extensions, since overbee has one user.
+- Model servers are added on a Models page, and their models are disabled
+  until enabled there. A searchable OpenRouter browser comes in a later
+  phase.
+
+## Interface
+
+Overbee moves from sessions to projects. The root page lists each machine's
+projects instead of its tmux sessions, and a project has a page of its own,
+which is rbbot's home: its chats, and buttons to its terminal and editor.
+
+### Projects
+
+Today a project is a `Project` read from `tproj --list --json`, and a session
+is whatever tmux has. Both stay, and a project becomes the thing the UI is
+built around:
+
+- **A project is a host and a directory.** tproj names it (`key`) and knows
+  its session. A tmux session that matches no tproj project (one made with
+  New session, say) is a project too, named after its session, with the
+  session's directory.
+- **Sessions and projects are 1:1.** A project's session is the one tproj
+  names for it, or else the session whose start directory is the project's.
+  If two sessions ever share a directory, which shouldn't happen, each is
+  shown as a project of its own.
+- **Active** means it has a tmux session.
+- A new Active Record model records each project overbee has touched: host,
+  directory, key, and `accessed_at`. Its chats belong to it. Opening the
+  project page, its terminal, its editor, or sending a chat message counts as
+  an access. The tproj class is renamed (`TprojProject`, say) so the record
+  can be `Project`.
+
+### Dashboard (root)
+
+Each machine's card lists:
+
+1. Every active project, however many there are.
+2. If that's fewer than 5, then the most recently accessed inactive projects
+   on that machine, by `accessed_at`,
+3. and then random launchable tproj projects, until there are 5.
+
+The random ones are shuffled with a seed of the machine and the day, so the
+list doesn't reshuffle each time the card refreshes (the frame polls and
+morphs).
+
+An active project's row shows what a session row does today: its windows,
+attached clients, last activity and agent states. An inactive one shows when
+it was last accessed, or that it hasn't been.
+
+The collapsed card below holds every inactive project not already listed.
+Its buttons go to the project page, as rows do, rather than launching.
+
+Clicking a row, or View in its ⋮ menu, opens the project page. The menu is:
+
+- **View**: the project page.
+- **Terminal**: the project's session's terminal, which is what clicking a
+  row does today. On an inactive project it launches the tproj project first,
+  as a project button does today.
+- **Editor**: the project's directory in the editor.
+- **Kill**: kills the session, on an active project only.
+
+The machine's menu keeps New session.
+
+### Project page
+
+```
+┌───────────────────────────────────────────────────────────┐
+│ [rbbot logo] rbbot                                   (CZ) │  navbar
+├──────────────┬────────────────────────────────────────────┤
+│ [search    ] │ overbee @nax        [Terminal] [Editor]    │
+│              ├────────────────────────────────────────────┤
+│ Active chats │                                            │
+│ ▸ Lint pipe… │   chat history, or a new chat              │
+│ ▸ Fix the …  │                                            │
+│ ▸ …          │                                            │
+│              │                                            │
+│ [Archive]    │ ┌────────────────────────────────────────┐ │
+│              │ │ message…                         [Send]│ │
+│ [«]          │ └────────────────────────────────────────┘ │
+│              │ [model ▾] [Auto] [Tools]   41 tok/s · 12k/128k │
+└──────────────┴────────────────────────────────────────────┘
+```
+
+- **The navbar** shows the rbbot logo (`app/assets/images/rbbot.svg`) where
+  the bee is, and reads "rbbot". `AppHeaderComponent` takes the logo and
+  title, with the bee and "Overbee" as defaults. Both still link to the root.
+- **The header** has the project's name, `@host` when there are several
+  machines (as the terminal's header does), and buttons to its Terminal and
+  Editor, which work as the dashboard menu's do.
+- **The sidebar**, on the left, has, top to bottom:
+  - **Search** over chat histories, this project's, archived ones included.
+    Results show the chat and a snippet, and open the chat at that message.
+    It's FTS5 over messages, and over scripts and their output, so it
+    overlaps with `search_scripts`.
+  - **Active chats**, most recently active first, each titled by its first
+    message, cut short. A chat waiting on an approval, or still generating,
+    is marked, as the dashboard marks agent states.
+  - **Archive**, a button that lists archived chats in the sidebar's place,
+    with a way back. An archived chat opens read-only, and can be unarchived.
+  - The sidebar can be hidden with a button, and is hidden by default below
+    the `lg` breakpoint, where it opens over the chat instead (daisyUI's
+    `drawer` with `lg:drawer-open`). Whether it's hidden is kept per browser.
+- **The main area** is a new chat by default, or the chosen chat's history.
+  The chosen chat is in the URL
+  (`hosts/:host_name/projects/:key/chats/:id`), so it can be linked and
+  reloaded.
+- A chat stays active until it's archived, from a menu on the chat.
+
+### Chat
+
+In the style of ChatGPT and Open WebUI: history above, input at the bottom.
+
+- **Messages**: mine in bubbles on the right (daisyUI `chat chat-end`),
+  the model's on the left, full width and unboxed, rendered as Markdown. The
+  two are never mistaken for each other.
+- **Tool calls** sit in the model's turn, where they happened, as collapsed
+  blocks: the tool and a one-line summary (for `execute_ruby`, the script's
+  first line, and its exit status and duration). Opened, a block shows the
+  highlighted script, any lint autocorrections as a diff, and the output.
+  `edit_file` shows its diff.
+- **Approval**: a call waiting for approval is open, with Run and Reject
+  buttons (Reject takes an optional reason, which goes to the model). It
+  stays visible even when tool calls are hidden.
+- **Input**: a textarea that grows, Enter to send and Shift+Enter for a new
+  line (on a phone, a Send button). While the model works, Send becomes Stop,
+  which stops the stream or kills the running script.
+- **Near the input**:
+  - **Model**, a picker of the enabled models (see Models), grouped by
+    server, chosen per chat, and changeable mid-chat. A new chat takes the
+    last one used.
+  - **Auto**, a toggle for auto-run, kept on the chat.
+  - **Tools**, a toggle to show or hide tool calls, kept per user, as the
+    theme is.
+  - **Token rate and context**, hidden until the chat has a message (see
+    below).
+
+### Token rate and context
+
+- **Rate**: tokens per second of the model's output, from the first streamed
+  token to the last, so the time to process the prompt doesn't count. It's
+  the last reply's rate, with the average over the chat in its tooltip.
+  Output tokens come from the response's `usage` where the provider gives it
+  (OpenRouter, Ollama), and otherwise from counting streamed chunks. Ollama's
+  native API reports `eval_count` and `eval_duration`, which are exact, if
+  the client ends up using it.
+- **Context**: the last request's prompt tokens plus its reply's tokens,
+  against the model's context length, as `12k / 128k`. The length comes from
+  OpenRouter's model list (`context_length`), or for Ollama from the server's
+  configured length (`/api/ps` for a loaded model, `OLLAMA_CONTEXT_LENGTH`),
+  not the model's maximum from `/api/show`, since Ollama won't use more than
+  it's configured for. A provider's settings can override it. The figure
+  turns warning colored past 80%.
+
+Both are saved on each assistant message, so they show again on reload.
+
+### Streaming
+
+Overbee doesn't load Action Cable or Active Job today (both are commented out
+in `config/application.rb`). Turbo Streams over Action Cable is the simplest
+way to stream replies:
+
+- Load Action Cable with the `async` adapter. Overbee runs one Puma process,
+  so the in-process adapter is enough, with no Redis or Solid Cable.
+- The page subscribes to its chat with `turbo_stream_from`, and the model's
+  reply is broadcast as it arrives, the whole message re-rendered and
+  replaced, throttled to a few times a second, so Markdown is never half
+  parsed in the browser.
+- A reply is generated in a thread of its own, not the request, so closing
+  the tab doesn't stop it, and opening the chat again picks it up. Active Job
+  with its `async` adapter is that thread pool. A restart loses a reply in
+  progress, so on boot, unfinished replies are marked interrupted.
+- The sidebar's and dashboard's markers (generating, waiting) come from the
+  same broadcasts.
+
+### Links between the terminal, editor and rbbot
+
+- **Terminal**: its menu sheet gets **Editor** and **rbbot** buttons, with
+  the editor's code icon (from the session row's menu) and the rbbot logo.
+  They go to the session's project's editor and project page.
+- **Editor**: an rbbot button to the left of the Terminal button in the
+  title bar, going to the project page, and an `Overbee: Open the Project's
+  rbbot` command to match. The title bar buttons are codicons, and there's no
+  rbbot codicon, so this one's an inline copy of the logo. At 16 pixels the
+  logo's detail will blur, so it may want a simpler, one-color version.
+  The editor's page needs to know the project, as it knows the session's
+  terminal today, so it's opened per project
+  (`hosts/:host_name/projects/:key/editor`) rather than per session.
+- The editor's back arrow still goes to the root.
+
+### Models
+
+The account menu gets a **Models** link, to a page (`/models`) where model
+servers are added and their models picked for the chat's model picker.
+
+```
+┌──────────────────────────┬────────────────────────────────┐
+│ Servers                  │ frix ollama        [Refresh]   │
+│ ▸ frix ollama     3 / 12 │ [filter      ]                 │
+│   DwarfStar       1 / 1  │ [x] qwen3-coder:30b    256k    │
+│   OpenRouter     2 / 340 │ [ ] llama3.3:70b       128k    │
+│                          │ [x] gpt-oss:120b       128k    │
+│ [Add server]             │ ...                            │
+└──────────────────────────┴────────────────────────────────┘
+```
+
+- **A server** is a name, the base URL of an OpenAI-compatible API (frix's
+  Ollama at `http://frix:11434/v1`, DwarfStar, OpenRouter), and an optional
+  API key. The key is kept with Active Record encryption (`encrypts
+  :api_key`), whose keys go in overbee's credentials, and is never shown
+  again once saved.
+- **Adding one** fetches its models from `GET /models`, which every
+  OpenAI-compatible server has. A server that can't be reached, or rejects
+  the key, isn't saved, and the form says why.
+- **The left column** lists the servers, each with how many of its models are
+  enabled, out of how many it has. Choosing one shows its models on the
+  right. A server can be edited (name, URL, key) or deleted.
+- **The right column** lists the chosen server's models, each with a toggle
+  that decides whether it's in the model picker, and its context length where
+  known. A filter box narrows the list by name.
+- **New models are disabled.** All of a new server's models start off, and so
+  do models that appear when a server's list is refreshed.
+- **Refresh** fetches the list again. A model the server no longer has is
+  marked missing and taken out of the picker, but kept, since chats refer to
+  it.
+- **Context length**: OpenRouter's list gives it. Ollama's OpenAI-compatible
+  list doesn't, so for an Ollama server it's read from its native API (see
+  Token rate and context). Otherwise it's unknown until set by hand on the
+  model.
+
+Deleting a server, or disabling a model, doesn't touch its chats. A chat whose
+model is gone keeps its history, and needs another model picked to go on.
+
+### OpenRouter (later)
+
+OpenRouter has hundreds of models, each from several providers, which a
+toggle list can't handle well. Its server works like any other at first,
+using the filter box, and a later phase gives it an interface of its own:
+
+- Search, filtered to models that take tools (its model list says which, in
+  `supported_parameters`), and sorted by price, context length or newest.
+- Per model, its providers (from its endpoints API), with their prices,
+  context lengths and quantizations, filtered by provider and by region
+  where OpenRouter gives one, and sorted by cost.
+- Choosing a model and, optionally, its providers. The providers chosen go
+  with each request as OpenRouter's provider routing preferences (an
+  `order` or `only` list, with fallbacks off when they must be used).
+
+Prices shown there are also worth keeping on each message, beside its token
+counts, for a running cost per chat.
+
+## Tools
+
+| Tool | Does |
+| - | - |
+| `execute_ruby` | Lints, then runs a script (see the pipeline below) |
+| `read_file` | Returns a file's lines, numbered, with an optional range |
+| `edit_file` | Replaces an exact string, which must occur once, or creates a file |
+| `search_scripts` | Full-text search over every script models have run |
+| `activate_skill` | Loads a skill's instructions (see Skills) |
+
+`read_file` and `edit_file` act on the chat's host, relative to its
+directory, like `execute_ruby`. They're implemented as Ruby that overbee runs
+there, so they share its transport and logging. An edit goes through the same
+approval as a script, shown as a diff.
+
+Built-in tools are written the same way extensions are (see Tool extensions),
+so there's one tool interface, not two.
+
+## Feasibility
+
+This is practical, and most of it is assembled from parts that already exist.
+Nothing here needs a capability the models or providers don't have.
+
+### Providers
+
+All three backends speak the OpenAI chat completions shape, tool calls
+included: OpenRouter natively, Ollama through `/v1/chat/completions` (and its
+own `/api/chat`), and DwarfStar as another OpenAI-compatible endpoint. So one
+client covers all of them, and a "provider" is a base URL, an optional API key
+and a model name.
+
+Gotchas:
+
+- **Ollama's context window.** Ollama's default context is small, and it
+  silently drops the start of a conversation that outgrows it. A tool-heavy
+  chat outgrows it fast. It has to be raised, with `OLLAMA_CONTEXT_LENGTH` on
+  frix's server, a Modelfile, or `options.num_ctx` on the native API (which the
+  OpenAI-compatible endpoint doesn't take).
+- **Tool calling quality varies.** Large models (DeepSeek, most OpenRouter
+  ones) handle it well. Small local models emit malformed calls, call tools in
+  prose, or loop. The harness has to tolerate a bad call (tell the model and
+  carry on) and cap retries.
+- **Ruby quality varies.** Weaker models will bounce off the linter more. The
+  autocorrect step (below) keeps that to real errors, not style.
+
+### Libraries
+
+- **[RubyLLM](https://rubyllm.com)** (`ruby_llm`) as the client. It supports
+  Ollama, OpenRouter and any OpenAI-compatible base URL, defines tools as
+  classes (`RubyLLM::Tool`), streams, and has Rails integration
+  (`acts_as_chat`, `acts_as_message`, `acts_as_tool_call`) that keeps chats,
+  messages and tool calls in Active Record. That covers the plumbing.
+  The risk: it runs the tool loop for us, and we want a firm grip on that loop
+  (approving scripts, stopping a run, capping retries). If its hooks
+  (`on_tool_call`, halting a tool) aren't enough, the fallback is a small
+  hand-written client over the chat completions API, which is a few hundred
+  lines since every backend shares the shape.
+- **Prism** (built into Ruby 4) for a fast syntax check with line and column,
+  before the linter ever runs.
+- **standard** (and the RuboCop it wraps) for linting, called in process
+  rather than through the CLI, to skip RuboCop's boot time on every script.
+- **SQLite FTS5** (built into SQLite) for searching scripts. No extra service.
+- **Turbo Streams over Action Cable** for the GUI's streamed replies (see
+  Streaming).
+- **Commonmarker** to render the model's Markdown on the server, and
+  **Rouge** to highlight code, Ruby scripts above all.
+
+### The `execute_ruby` pipeline
+
+1. **Parse** with Prism. A syntax error goes straight back to the model with
+   its location.
+2. **Lint and autocorrect** with standard. What's left after autocorrect is an
+   error back to the model, with the cop names, lines and messages.
+3. **Return the corrected code** along with the output, or a note that it
+   changed, so the model sees what actually ran and drifts toward standard's
+   style.
+4. **Run** the corrected script (see "Where scripts run").
+5. **Record** the script (as written and as run), the lint result, stdout,
+   stderr, exit status, duration, model, chat, host and directory.
+
+Standard turns off RuboCop's Metrics cops, so "break it into methods" is a
+prompt instruction, not something it enforces. We could turn on
+`Metrics/MethodLength` and friends as advice that comes back with the output
+but doesn't reject the script.
+
+### Where scripts run
+
+A chat belongs to a host and a directory (see Interface). The script runs
+there, as a shell in that project would: `ruby -` with the script on stdin,
+through `Host`'s existing argv/SSH path, in the chat's directory, with
+`Host::INHERITED_ENV` so none of overbee's own ruby, gems or secrets leak in.
+
+Linting happens in overbee, so hosts only need a `ruby`. If a host has none,
+overbee could put one there the way it does the editor (`nix copy` of a store
+path).
+
+Each run needs a timeout, a cap on how much output goes back to the model
+(with the rest kept for me), and a way for me to stop it.
+
+### Safety
+
+Scripts run as me, unsandboxed, on real machines. Reading them is the point,
+but reading them afterwards doesn't stop one from doing damage. Options, from
+loosest to tightest:
+
+- Run everything, audit after.
+- Approve each script in the GUI before it runs. Readable Ruby is what makes
+  this bearable.
+- Per-chat mode: approve, or auto-run, switched in the GUI.
+- Sandbox with bubblewrap (read-only home, writable project directory).
+
+Approval per chat seems the right default to start with.
+
+Bubblewrap (`bwrap`) is the unprivileged sandbox Flatpak uses. It runs a
+command in new Linux namespaces with a filesystem built from bind mounts, so
+the script sees only what's mounted. It needs no root or daemon, and it isn't
+as strong a wall as a VM. For rbbot it could look like
+`bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --tmpfs ~/.ssh
+--bind $DIR $DIR --chdir $DIR --unshare-all --share-net --die-with-parent ruby -`.
+That makes everything read-only except the project, hides SSH keys, and keeps
+the network (drop `--share-net` to cut it). Each SSH host needs its own
+`bwrap`. Later, maybe.
+
+### Search
+
+Scripts live in the database, with an FTS5 index over their source (and maybe
+their output). The GUI searches across all chats. A `search_scripts` tool lets
+a model find how a similar task was done before and reuse it, which could later
+grow into a shared library of helpers that scripts can `require`.
+
+### Environment discovery
+
+When a chat starts, a probe (itself a Ruby script, run the same way) gathers
+hostname, OS and kernel, Ruby version, working directory, git branch and
+status, and the date, and that goes in the system prompt. It's cheap and saves
+the model a round trip on nearly every chat. Anything else is a script.
+
+## Skills
+
+Skills follow the [Agent Skills](https://agentskills.io) format, the open
+standard that started as Claude Code's skills (Anthropic published it in
+December 2025). Codex, Cursor, Augment and others read it.
+
+### The standard
+
+- [The specification](https://agentskills.io/specification) defines a skill as
+  a directory holding a `SKILL.md`: YAML frontmatter, then Markdown
+  instructions. The frontmatter has `name` (required, 1–64 characters of
+  lowercase letters, digits and single hyphens, matching the directory name),
+  `description` (required, up to 1024 characters, saying what it does and when
+  to use it), and the optional `license`, `compatibility` (environment needs),
+  `metadata` (string to string map) and `allowed-tools` (experimental, tools it
+  may use without asking). The optional directories are `scripts/`,
+  `references/` and `assets/`, and paths inside a skill are relative to its
+  directory.
+- [The client guide](https://agentskills.io/client-implementation/adding-skills-support)
+  says how a harness like rbbot uses them. It loads them by **progressive
+  disclosure**: name and description for every skill at the start, the full
+  `SKILL.md` body when the model activates one, and bundled files only when
+  the instructions call for them.
+- **`.agents` is a skills convention, not a broader standard.** The spec
+  doesn't say where skills live. The guide recommends scanning
+  `<project>/.agents/skills/` and `~/.agents/skills/` alongside a client's own
+  directories (`.claude/skills/` and so on), so skills installed for one client
+  are seen by every client. It defines nothing else under `~/.agents`.
+  `AGENTS.md`, the project-instructions file Codex and others read, is a
+  separate convention, at the project root rather than in `.agents`.
+
+### How rbbot uses them
+
+- **Discovery**, from three scopes, with later ones overriding earlier ones by
+  name (a shadowed skill is logged):
+  1. `lib/rbbot/skills/` in overbee (built in): skills written for rbbot and
+     no other harness, so they can assume its tools and Ruby-only style,
+  2. `~/.agents/skills/` on the chat's host,
+  3. `<project>/.agents/skills/` in the chat's directory. The guide warns
+     that an untrusted repository can inject instructions this way, but every
+     project used with rbbot is trusted, so there's no trust check.
+     Overbee's own `.agents/skills/`, if it ever has one, is for agents
+     working on overbee, and only matters here when a chat's project is
+     overbee.
+
+  `.claude/skills/` isn't scanned.
+
+  `lib/rbbot/skills/` is read from overbee's own checkout, on nax. Skill
+  directories aren't Ruby constants, and a skill's `scripts/` may hold `.rb`
+  files, so it's added to `config.autoload_lib`'s `ignore` list (beside
+  `assets` and `tasks`) to keep Zeitwerk out of it.
+
+  Each scope's directory is scanned for subdirectories with a `SKILL.md`,
+  without following symlinks. The skills in `~/.agents/skills` today each hold
+  a symlink to their own directory, which would loop. The host-side scans are
+  part of the environment probe, so they cost no extra round trip.
+- **Parsing is lenient**, as the guide recommends. A name that doesn't match
+  its directory gets a warning, and a missing description, or YAML that won't
+  parse, skips the skill. Diagnostics show in the GUI.
+- **Catalog**: name and description of each skill, listed in the
+  `activate_skill` tool's description, with the name parameter an enum of the
+  skills that exist. If there are no skills, there's no tool.
+- **Activation**: `activate_skill` returns the body, with frontmatter
+  stripped, wrapped in `<skill_content name="...">`. That comes with the
+  skill's directory and a list (not the contents) of its other files. Typing
+  `/name` in the GUI activates one directly. Skills already loaded aren't
+  loaded twice, and they're kept if older messages are ever trimmed.
+- **Skills meet Ruby-only.** Skills tell the model to run shell commands and
+  their own `scripts/`. In rbbot those become Ruby, `system("git", "status")`
+  or `Open3.capture2e(...)` with argv arrays, which keeps each call readable
+  and auditable. The tool instructions say so.
+- `allowed-tools` is ignored at first. Later it could let a skill's scripts
+  skip approval.
+
+## Tool extensions
+
+A tool is a Ruby class in overbee, one per file, under `lib/rbbot/tools/`, and
+every class there is registered. They're kept out of `app/` because they're
+extensions, not the app's own code. The built-in tools live there too, so
+there's one way to write a tool. `config.autoload_lib` already autoloads
+`lib/`, so `lib/rbbot/tools/read_file.rb` defines `Rbbot::Tools::ReadFile`,
+and in development a new or changed tool is picked up without a restart. The
+registry finds them by listing the directory (not by subclass tracking, which
+misses classes not yet loaded in development).
+
+A tool declares its name, description and parameters, and implements `call`,
+which gets the arguments and a context: the chat, its host and directory,
+helpers to run Ruby there (`context.run_ruby`, which goes through the same
+lint, approval and recording as `execute_ruby`), and a way to ask for
+approval. If RubyLLM stays, tools are `RubyLLM::Tool` subclasses with the
+context passed in. If not, it's our own small base class with the same shape.
+
+Extension code runs inside overbee, on nax, as trusted code from the repo.
+Anything it does on a host goes through the context, so it's visible and
+recorded like everything else.
+
+## Open questions
+
+None yet.

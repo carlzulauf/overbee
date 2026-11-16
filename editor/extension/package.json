@@ -1,17 +1,18 @@
 {
   "name": "overbee",
   "displayName": "Overbee",
-  "description": "Back to overbee's sessions or the session's terminal, or exit",
+  "description": "Back to overbee's projects, on to the project's rbbot or terminal, or exit",
   "publisher": "overbee",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "UNLICENSED",
   "engines": { "vscode": "^1.90.0" },
   "main": "./extension.js",
   "activationEvents": [],
   "contributes": {
     "commands": [
-      { "command": "overbee.sessions", "title": "Back to Sessions", "category": "Overbee", "icon": "$(arrow-left)" },
-      { "command": "overbee.terminal", "title": "Open the Session's Terminal", "category": "Overbee", "icon": "$(terminal)" },
+      { "command": "overbee.projects", "title": "Back to Projects", "category": "Overbee", "icon": "$(arrow-left)" },
+      { "command": "overbee.project", "title": "Open the Project's rbbot", "category": "Overbee" },
+      { "command": "overbee.terminal", "title": "Open the Project's Terminal", "category": "Overbee", "icon": "$(terminal)" },
       { "command": "overbee.exit", "title": "Exit, Stopping the Editor on This Machine", "category": "Overbee", "icon": "$(sign-out)" }
     ]
   }

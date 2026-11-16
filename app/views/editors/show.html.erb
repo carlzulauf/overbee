@@ -5,7 +5,7 @@
      data-action="message@window->editor#go"
      data-editor-start-url-value="<%= host_editor_path(@host) %>"
      data-editor-src-value="<%= @editor.url(@project.directory) %>"
-     data-editor-sessions-url-value="<%= root_path %>"
+     data-editor-projects-url-value="<%= root_path %>"
      data-editor-terminal-url-value="<%= host_project_terminal_path(@host, @project) %>"
      data-editor-project-url-value="<%= host_project_path(@host, @project) %>">
   <div class="grid flex-1 place-items-center p-4 text-center" data-editor-target="status" role="status">
@@ -24,7 +24,8 @@
         <button type="button" class="btn" data-action="editor#retry">Try again</button>
       </div>
       <div class="flex gap-2">
-        <%= link_to "‹ Sessions", root_path, class: "btn btn-ghost btn-sm", data: { turbo: false } %>
+        <%= link_to "‹ Projects", root_path, class: "btn btn-ghost btn-sm", data: { turbo: false } %>
+        <%= link_to "rbbot", host_project_path(@host, @project), class: "btn btn-ghost btn-sm", data: { turbo: false } %>
         <%= link_to "Terminal", host_project_terminal_path(@host, @project), class: "btn btn-ghost btn-sm", data: { turbo: false } %>
       </div>
     </div>

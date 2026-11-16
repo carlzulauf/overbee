@@ -42,10 +42,11 @@ RSpec.describe "the editor", type: :request do
       expect(editor["data-editor-start-url-value"]).to eq("/hosts/local/editor")
       expect(editor["data-editor-src-value"]).to eq("/editors/local/?folder=%2Fsrc%2Fmy+app")
       expect(page.at_css("iframe[data-editor-target=frame]")["allow"]).to include("clipboard-write", "fullscreen")
-      expect(editor["data-editor-sessions-url-value"]).to eq("/")
+      expect(editor["data-editor-projects-url-value"]).to eq("/")
       expect(editor["data-editor-terminal-url-value"]).to eq("/hosts/local/projects/work/terminal")
       expect(editor["data-editor-project-url-value"]).to eq("/hosts/local/projects/work")
-      expect(page.at_css("a[href='/hosts/local/projects/work/terminal']").text).to eq("Terminal")
+      expect(page.css("[role=status] a").map { |link| [link.text, link["href"]] })
+        .to eq([["‹ Projects", "/"], ["rbbot", "/hosts/local/projects/work"], ["Terminal", "/hosts/local/projects/work/terminal"]])
       expect(page.at_css("header")).to be_nil
     end
 

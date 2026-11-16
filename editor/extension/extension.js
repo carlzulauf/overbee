@@ -10,7 +10,8 @@ const go = (where) => () => vscode.env.openExternal(vscode.Uri.parse(LINKS + whe
 
 exports.activate = (context) => {
   context.subscriptions.push(
-    vscode.commands.registerCommand("overbee.sessions", go("sessions")),
+    vscode.commands.registerCommand("overbee.projects", go("projects")),
+    vscode.commands.registerCommand("overbee.project", go("project")),
     vscode.commands.registerCommand("overbee.terminal", go("terminal")),
     vscode.commands.registerCommand("overbee.exit", go("exit")),
   )

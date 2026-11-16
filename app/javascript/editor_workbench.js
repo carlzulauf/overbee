@@ -2,12 +2,14 @@
 // adds it to ahead of VS Code's scripts. It's how the editor gets back to
 // overbee: buttons beside VS Code's icon in the title bar (and one for full
 // screen, as VS Code goes with a double click on its title bar), and the commands
-// of overbee's extension (Overbee: Back to Sessions, Open the Session's
-// Terminal, and Exit), which can only open URLs, and send them to
-// overbee.invalid. Exit goes back too, stopping the host's editor server.
+// of overbee's extension (Overbee: Back to Projects, Open the Project's
+// rbbot, Open the Project's Terminal, and Exit), which can only open URLs,
+// and send them to overbee.invalid. Exit goes back too, stopping the host's
+// editor server.
 //
-// Overbee's page around the editor knows where the session's terminal is,
-// so this asks it to go there. Opened on its own, it can only go back.
+// Overbee's page around the editor knows where the project's page and
+// terminal are, so this asks it to go there. Opened on its own, it can only
+// go back.
 (() => {
   const LINKS = "https://overbee.invalid/"
 
@@ -44,9 +46,19 @@
     else page.documentElement.requestFullscreen().catch(() => {})
   }
 
+  // rbbot's logo in one color (app/assets/images/rbbot-icon.svg), as there's
+  // no codicon for it
+  const RBBOT = `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M6.5 1.5a1.5 1.5 0 1 1 3 0a1.5 1.5 0 1 1 -3 0ZM7 2h2v6H7ZM2.5 3H4.5a1.5 1.5 0 0 1 1.5 1.5V6.5a1.5 1.5 0 0 1 -1.5 1.5H2.5a1.5 1.5 0 0 1 -1.5 -1.5V4.5a1.5 1.5 0 0 1 1.5 -1.5ZM11.5 3H13.5a1.5 1.5 0 0 1 1.5 1.5V6.5a1.5 1.5 0 0 1 -1.5 1.5H11.5a1.5 1.5 0 0 1 -1.5 -1.5V4.5a1.5 1.5 0 0 1 1.5 -1.5ZM2.5 7H13.5a2.5 2.5 0 0 1 2.5 2.5V12.5a2.5 2.5 0 0 1 -2.5 2.5H2.5a2.5 2.5 0 0 1 -2.5 -2.5V9.5a2.5 2.5 0 0 1 2.5 -2.5ZM2 5.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0ZM11 5.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0ZM4.5 10a0.5 0.5 0 0 0 -0.5 0.5V11.5a0.5 0.5 0 0 0 0.5 0.5H11.5a0.5 0.5 0 0 0 0.5 -0.5V10.5a0.5 0.5 0 0 0 -0.5 -0.5Z"/></svg>`
+
+  // A codicon's name, or an icon's markup
   const button = (icon, title, action) => {
     const link = document.createElement("a")
-    link.className = `overbee-link codicon codicon-${icon}`
+    if (icon.startsWith("<")) {
+      link.className = "overbee-link"
+      link.innerHTML = icon
+    } else {
+      link.className = `overbee-link codicon codicon-${icon}`
+    }
     link.href = "#"
     link.role = "button"
     link.title = title
@@ -96,8 +108,9 @@
     const icon = document.querySelector(".part.titlebar .titlebar-left .window-appicon")
     if (!icon || icon.parentElement.querySelector(".overbee-link")) return
     icon.after(
-      button("arrow-left", "Back to sessions", () => go("sessions")),
-      button("terminal", "The session's terminal", () => go("terminal")),
+      button("arrow-left", "Back to projects", () => go("projects")),
+      button(RBBOT, "The project's rbbot", () => go("project")),
+      button("terminal", "The project's terminal", () => go("terminal")),
       button("sign-out", "Exit, stopping the editor on this machine", () => go("exit")),
       fullScreenButton,
     )

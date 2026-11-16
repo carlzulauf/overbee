@@ -4,7 +4,7 @@ import { Controller } from "@hotwired/stimulus"
 // and goes back to overbee's pages when the editor asks
 export default class extends Controller {
   static targets = ["status", "starting", "failed", "error", "frame"]
-  static values = { startUrl: String, src: String, sessionsUrl: String, terminalUrl: String, projectUrl: String }
+  static values = { startUrl: String, src: String, projectsUrl: String, terminalUrl: String, projectUrl: String }
 
   connect() {
     this.poll()
@@ -45,11 +45,18 @@ export default class extends Controller {
   }
 
   // From editor_workbench.js, in the editor's page. Exit goes back to the
-  // sessions, stopping the host's editor server on the way.
+  // projects, stopping the host's editor server on the way. An editor server
+  // started with the extension from before projects says sessions instead.
   async go(event) {
     if (event.origin !== location.origin || event.source !== this.frameTarget.contentWindow) return
     const where = event.data?.overbee
-    const url = { sessions: this.sessionsUrlValue, terminal: this.terminalUrlValue, project: this.projectUrlValue, exit: this.sessionsUrlValue }[where]
+    const url = {
+      projects: this.projectsUrlValue,
+      sessions: this.projectsUrlValue,
+      project: this.projectUrlValue,
+      terminal: this.terminalUrlValue,
+      exit: this.projectsUrlValue,
+    }[where]
     if (!url) return
     // VS Code asks before closing just after a key, as with ctrl+w, which
     // would be the Enter that ran the command. A frame that's removed isn't

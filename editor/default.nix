@@ -22,7 +22,8 @@ let
     }
   ) (lib.importJSON ./open-vsx.json);
 
-  # Overbee's commands, back to the sessions and to the session's terminal
+  # Overbee's commands, back to the projects and on to the project's rbbot
+  # and terminal
   overbee = vscode-utils.buildVscodeExtension {
     pname = "overbee";
     version = (lib.importJSON ./extension/package.json).version;

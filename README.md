@@ -13,17 +13,18 @@ active project, then the inactive ones last opened, then launchable `tproj`
 projects picked at random for the day, up to 5, with the rest folded away
 below. A project opens on its own page, which is rbbot's home, and its menu
 opens its terminal (launching a `tproj` project that isn't running), its
-editor, or kills its session.
+editor, or kills its session. The terminal's menu goes on to its project's
+editor and rbbot.
 
 ## Editor
 
 A project's menu opens its directory in a browser VS Code, which overbee
 starts and proxies under `/editors/<host>`, behind its own sign in. It fills
 the page. The buttons beside VS Code's icon, or the `Overbee:` commands
-(Ctrl+Shift+P), go back to the dashboard, to the project's terminal, or exit.
-Another button, or a double click on the title bar, toggles full screen.
-Exiting goes back too, and stops that machine's editor server, along with any
-other editor open on that machine.
+(Ctrl+Shift+P), go back to the dashboard, to the project's rbbot or terminal,
+or exit. Another button, or a double click on the title bar, toggles full
+screen. Exiting goes back too, and stops that machine's editor server, along
+with any other editor open on that machine.
 
 The editor is openvscode-server with the extensions of the VSCodium set up in
 dotbox, built by `editor/default.nix` into one read-only store path, and

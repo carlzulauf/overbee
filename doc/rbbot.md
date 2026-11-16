@@ -236,6 +236,15 @@ way to stream replies:
   (`hosts/:host_name/projects/:key/editor`) rather than per session.
 - The editor's back arrow still goes to the root.
 
+Built: the terminal finds its project with `HostProjects#for_session` (the
+project with that session, or the tproj project launching it), and its menu's
+links are `TerminalLinksComponent`. The one-color logo is
+`app/assets/images/rbbot-icon.svg`, drawn on a 16-pixel grid, which the
+terminal inlines and `editor_workbench.js` copies. The editor's back button
+and commands now talk about projects (`overbee.projects`, sending
+`projects`); the editor page still takes `sessions` too, from an editor server
+started with the extension from before.
+
 ### Models
 
 The account menu gets a **Models** link, to a page (`/models`) where model

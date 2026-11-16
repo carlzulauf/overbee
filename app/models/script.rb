@@ -11,6 +11,9 @@ class Script < ApplicationRecord
   # Snippet markers, as Markdown bold, which the model reads as it is
   MARK = ["**", "**"]
 
+  belongs_to :chat, optional: true
+  belongs_to :tool_call, optional: true
+
   validates :tool, :source, :host_name, :directory, presence: true
   validates :status, inclusion: {in: STATUSES}
 

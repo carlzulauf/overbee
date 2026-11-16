@@ -1,0 +1,103 @@
+# A chat with rbbot, in a project: its messages, the tools the model called
+# in them, and the scripts those ran. Its status:
+#
+# - idle: nothing's happening, and a message can be sent
+# - generating: a reply is streaming, or its tools are running
+# - waiting: a tool call waits on my approval (see ToolCall)
+# - interrupted: overbee restarted, or Stop was pressed, during a reply
+# - failed: the model couldn't be asked, and error says why
+#
+# The model is chosen per chat. Its name is kept on the chat too, since
+# deleting a server deletes its models, which leaves llm_model nil.
+class Chat < ApplicationRecord
+  STATUSES = %w(idle generating waiting interrupted failed)
+  TITLE_LENGTH = 80
+
+  belongs_to :project
+  belongs_to :llm_model, optional: true
+  has_many :messages, -> { order(:id) }, dependent: :destroy, inverse_of: :chat
+  has_many :tool_calls, through: :messages
+  has_many :scripts, -> { order(:id) }, dependent: :nullify
+
+  validates :status, inclusion: { in: STATUSES }
+
+  before_save :name_model, if: :llm_model_id_changed?
+
+  scope :active, -> { where(archived_at: nil) }
+  scope :archived, -> { where.not(archived_at: nil) }
+  scope :recent, -> { order(Arel.sql("coalesce(chats.last_message_at, chats.created_at) DESC"), id: :desc) }
+
+  # Messages of a project's chats matching query, archived chats' included,
+  # best first, each with a snippet of where it matched, as Script.search
+  # matches: every word as a prefix, quoted past FTS5's own syntax.
+  def self.search(project, query, mark: Message::MARK, words: 16)
+    match = Script.fts_query(query) or return Message.none
+    snippet = sanitize_sql_array([ "snippet(messages_search, 0, ?, ?, '…', ?)", *mark, words ])
+    Message.select("messages.*", "#{snippet} AS snippet", "bm25(messages_search) AS rank")
+      .joins("JOIN messages_search ON messages_search.rowid = messages.id")
+      .joins(:chat).where(chats: { project_id: project.id })
+      .where("messages_search MATCH ?", match)
+      .includes(:chat)
+      .reorder(Arel.sql("bm25(messages_search)"))
+  end
+
+  # A model's replies stop with overbee. On boot, a reply that was going is
+  # marked interrupted, and so are its message and any script it was running.
+  def self.interrupt_unfinished!
+    where(status: "generating").find_each { |chat| chat.interrupt!("overbee restarted before it finished.") }
+    Script.where(status: "running").update_all(status: "stopped", note: "overbee restarted while it ran", updated_at: Time.current)
+  end
+
+  # What a new chat starts with: the last chat's model, if it can still be
+  # picked, or else the first that can
+  def self.last_model
+    where.not(llm_model_id: nil).order(updated_at: :desc).first&.usable_model || LlmModel.pickable.first
+  end
+
+  def archived? = archived_at.present?
+  def busy? = status.in?(%w(generating waiting))
+
+  # The tool calls waiting on my approval
+  def waiting_tool_calls
+    tool_calls.where(status: "waiting")
+  end
+
+  # The chat's model, if it can still be used
+  def usable_model
+    llm_model if llm_model&.pickable?
+  end
+
+  def title_or_default
+    title.presence || "New chat"
+  end
+
+  # The reply stopped part way: its last message was cut short, unless it
+  # had finished and asked for tools that had all run
+  def interrupt!(note = "Interrupted before it finished.")
+    transaction do
+      last = messages.last
+      if last&.role == "assistant" && (last.tool_calls.none? || last.tool_calls.any?(&:open?))
+        last.update!(interrupted: true)
+      end
+      close_open_tool_calls(note)
+      update!(status: "interrupted")
+    end
+  end
+
+  def archive! = update!(archived_at: Time.current)
+  def unarchive! = update!(archived_at: nil)
+
+  # Gives every tool call that hasn't finished a result, so the
+  # conversation can go on
+  def close_open_tool_calls(result, statuses: ToolCall::OPEN)
+    tool_calls.where(status: statuses).find_each do |tool_call|
+      tool_call.update!(status: "stopped", result: result)
+    end
+  end
+
+  private
+
+  def name_model
+    self.llm_model_name = llm_model&.model_id if llm_model
+  end
+end

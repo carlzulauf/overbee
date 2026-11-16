@@ -7,6 +7,8 @@ class LlmModel < ApplicationRecord
   Endpoint = Data.define(:base_url, :api_key, :model_id, :kind)
 
   belongs_to :model_server
+  # A chat keeps its model's name, and needs another picked to go on
+  has_many :chats, dependent: :nullify
 
   validates :model_id, presence: true, uniqueness: { scope: :model_server_id }
   validates :context_length_override, numericality: { only_integer: true, greater_than: 0, allow_nil: true }

@@ -10,7 +10,26 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_16_000200) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_17_000000) do
+  create_table "chats", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.integer "llm_model_id"
+    t.string "llm_model_name"
+    t.string "title"
+    t.string "status", default: "idle", null: false
+    t.text "error"
+    t.boolean "auto_run", default: false, null: false
+    t.json "activated_skills", default: [], null: false
+    t.json "environment"
+    t.datetime "last_message_at"
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["llm_model_id"], name: "index_chats_on_llm_model_id"
+    t.index ["project_id", "archived_at", "last_message_at"], name: "index_chats_on_project_id_and_archived_at_and_last_message_at"
+    t.index ["project_id"], name: "index_chats_on_project_id"
+  end
+
   create_table "hosts", force: :cascade do |t|
     t.string "name", null: false
     t.string "ssh"
@@ -34,6 +53,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_000200) do
     t.datetime "updated_at", null: false
     t.index ["model_server_id", "model_id"], name: "index_llm_models_on_model_server_id_and_model_id", unique: true
     t.index ["model_server_id"], name: "index_llm_models_on_model_server_id"
+  end
+
+  create_table "messages", force: :cascade do |t|
+    t.integer "chat_id", null: false
+    t.string "role", null: false
+    t.text "content", default: "", null: false
+    t.text "thinking"
+    t.string "llm_model_name"
+    t.integer "input_tokens"
+    t.integer "output_tokens"
+    t.integer "cached_tokens"
+    t.integer "context_tokens"
+    t.integer "context_length"
+    t.float "tokens_per_second"
+    t.datetime "first_token_at"
+    t.datetime "last_token_at"
+    t.boolean "interrupted", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["chat_id"], name: "index_messages_on_chat_id"
   end
 
   create_table "model_servers", force: :cascade do |t|
@@ -93,6 +132,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_000200) do
     t.index ["user_id"], name: "index_sessions_on_user_id"
   end
 
+  create_table "tool_calls", force: :cascade do |t|
+    t.integer "message_id", null: false
+    t.string "call_id", null: false
+    t.string "name", null: false
+    t.json "arguments", default: {}, null: false
+    t.string "status", default: "pending", null: false
+    t.string "decision"
+    t.text "reason"
+    t.text "question"
+    t.text "result"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["message_id", "call_id"], name: "index_tool_calls_on_message_id_and_call_id", unique: true
+    t.index ["message_id"], name: "index_tool_calls_on_message_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "sub", null: false
     t.string "name"
@@ -104,11 +159,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_000200) do
     t.index ["sub"], name: "index_users_on_sub", unique: true
   end
 
+  add_foreign_key "chats", "llm_models", on_delete: :nullify
+  add_foreign_key "chats", "projects", on_delete: :cascade
   add_foreign_key "llm_models", "model_servers"
+  add_foreign_key "messages", "chats", on_delete: :cascade
   add_foreign_key "projects", "hosts", on_delete: :cascade
   add_foreign_key "sessions", "users"
+  add_foreign_key "tool_calls", "messages", on_delete: :cascade
 
   # Virtual tables defined in this database.
   # Note that virtual tables may not work with other database engines. Be careful if changing database.
+  create_virtual_table "messages_search", "fts5", ["content", "tokenize = 'porter unicode61'"]
   create_virtual_table "scripts_search", "fts5", ["source", "output", "tokenize = 'porter unicode61'"]
 end

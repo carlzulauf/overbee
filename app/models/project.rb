@@ -8,6 +8,7 @@
 # when it has them, which aren't saved.
 class Project < ApplicationRecord
   belongs_to :host
+  has_many :chats, dependent: :destroy
 
   attr_accessor :session, :tproj
 

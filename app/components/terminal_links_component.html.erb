@@ -1,0 +1,12 @@
+<% if Editor.available? %>
+  <%= link_to host_project_editor_path(@host, @project), class: "btn", data: { turbo: false } do %>
+    <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5"/>
+    </svg>
+    Editor
+  <% end %>
+<% end %>
+<%= link_to host_project_path(@host, @project), class: "btn", data: { turbo: false } do %>
+  <%= ICON %>
+  rbbot
+<% end %>

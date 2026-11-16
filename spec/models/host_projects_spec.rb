@@ -100,6 +100,21 @@ RSpec.describe HostProjects do
     end
   end
 
+  describe "#for_session" do
+    it "finds the project with the session, whatever its key" do
+      found = projects(sessions: [session("ob"), session("notes")], tproj: [tproj("overbee", session: "ob")])
+
+      expect(found.for_session("ob").key).to eq("overbee")
+      expect(found.for_session("notes").key).to eq("notes")
+      expect(found.for_session("gone")).to be_nil
+    end
+
+    it "or the tproj project that would launch it" do
+      found = projects(tproj: [tproj("app", session: "app-main")])
+      expect(found.for_session("app-main").key).to eq("app")
+    end
+  end
+
   describe "#listed" do
     let(:many) { %w(a b c d e f g h).map { |key| tproj(key) } }
 

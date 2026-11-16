@@ -10,7 +10,10 @@ class TerminalsController < ApplicationController
       # ?ended is the terminal page's own, once its session has closed
       alert = params[:ended] ? "This session has ended." : "#{@session} isn't running on #{@host.name}"
       redirect_to root_url, alert: alert
+      return
     end
+    # For the menu's ways to its editor and rbbot
+    @project = HostProjects.for(@host).for_session(@session)
   end
 
   def create

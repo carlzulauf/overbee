@@ -39,6 +39,13 @@ class HostProjects
     @all.detect { |project| project.key == key }
   end
 
+  # The project a tmux session's terminal is for: the one with that session,
+  # or else the tproj project that's launching it
+  def for_session(name)
+    @all.detect { |project| project.session&.name == name } ||
+      @all.detect { |project| !project.active? && project.tproj&.session == name }
+  end
+
   # Most recently active first, as tmux's sessions are
   def active
     @all.select(&:active?).sort_by { |project| -project.session.activity.to_i }

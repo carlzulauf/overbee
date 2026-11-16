@@ -26,7 +26,11 @@ RSpec.describe "the terminal's theme colors", type: :request do
     page.at_css("form[action='/theme_colors'] input[type=checkbox]")
   end
 
-  before { allow_any_instance_of(Tmux).to receive(:exists?).and_return(true) }
+  before do
+    allow_any_instance_of(Tmux).to receive(:exists?).and_return(true)
+    allow_any_instance_of(Tmux).to receive(:sessions).and_return([])
+    allow_any_instance_of(Host).to receive(:tproj_projects).and_return([])
+  end
 
   it "starts on, beside the menu's theme picker" do
     sign_in

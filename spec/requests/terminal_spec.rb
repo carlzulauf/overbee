@@ -20,7 +20,11 @@ RSpec.describe "the terminal page", type: :request do
     Nokogiri::HTML(response.body).at_css("[role=alert] span")&.text
   end
 
-  before { sign_in }
+  before do
+    sign_in
+    allow_any_instance_of(Tmux).to receive(:sessions).and_return([])
+    allow_any_instance_of(Host).to receive(:tproj_projects).and_return([])
+  end
 
   it "sends an ended session back to the list, saying so" do
     allow_any_instance_of(Tmux).to receive(:exists?).and_return(false)
@@ -36,6 +40,33 @@ RSpec.describe "the terminal page", type: :request do
     allow_any_instance_of(Tmux).to receive(:exists?).and_return(true)
     get "/hosts/local/sessions/work?ended=1"
     expect(response).to have_http_status(:ok)
+  end
+
+  describe "the menu's ways to the session's project" do
+    def menu_links(path)
+      get path
+      Nokogiri::HTML(response.body).css("[data-terminal-target=menu] a.btn").map { |link| [link.text.squish, link["href"]] }
+    end
+
+    before do
+      stub_const("ENV", ENV.to_h.merge("OVERBEE_EDITOR" => "/nix/store/abcdefgh12-openvscode-server-1.0"))
+      allow_any_instance_of(Tmux).to receive(:exists?) { |_tmux, name| name == "ob" }
+      allow_any_instance_of(Tmux).to receive(:sessions).and_return([Tmux::SessionInfo.new("ob", 1, 0, Time.current, Time.current, "/src/overbee")])
+      allow_any_instance_of(Host).to receive(:tproj_projects).and_return([
+        TprojProject.new("key" => "overbee", "session" => "ob", "dir" => "/src/overbee", "exists" => true),
+        TprojProject.new("key" => "app", "session" => "app-main", "dir" => "/src/app", "exists" => true),
+      ])
+    end
+
+    it "goes to the editor and rbbot of the project the session is" do
+      expect(menu_links("/hosts/local/sessions/ob"))
+        .to eq([["Editor", "/hosts/local/projects/overbee/editor"], ["rbbot", "/hosts/local/projects/overbee"]])
+    end
+
+    it "or of the tproj project it's launching" do
+      expect(menu_links("/hosts/local/sessions/app-main?launch=app"))
+        .to eq([["Editor", "/hosts/local/projects/app/editor"], ["rbbot", "/hosts/local/projects/app"]])
+    end
   end
 
   it "knows where to go when its session ends" do

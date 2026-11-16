@@ -41,6 +41,7 @@
 
   <%= render SheetComponent.new(data: { terminal_target: "menu" }) do |sheet| %>
     <div class="grid grid-cols-2 gap-2">
+      <%= render TerminalLinksComponent.new(host: @host, project: @project) %>
       <button type="button" class="btn" data-action="terminal#openCompose terminal#closeMenu">Compose</button>
       <button type="button" class="btn" data-action="terminal#openCopy terminal#closeMenu">Copy text</button>
       <button type="button" class="btn" data-action="terminal#toggleKeybar">Key bar</button>

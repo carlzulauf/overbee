@@ -102,6 +102,14 @@ RSpec.describe "a project", type: :request do
         expect(response).to redirect_to("http://www.example.com/hosts/local/sessions/notes")
       end
 
+      it "doesn't start a session for a link on another site" do
+        hosts(:local).projects.create!(key: "notes", directory: "/notes")
+        expect_any_instance_of(Tmux).not_to receive(:create)
+
+        get "/hosts/local/projects/notes/terminal", headers: { "Sec-Fetch-Site" => "same-site" }
+        expect(response).to redirect_to("http://www.example.com/hosts/local/projects/notes")
+      end
+
       it "says when a project can't be launched" do
         get "/hosts/local/projects/box/terminal"
         expect(response).to redirect_to(root_url)

@@ -30,6 +30,8 @@ class ChatReply
   # How often a running script's output is broadcast, and how much of it
   OUTPUT_INTERVAL = 0.5
   OUTPUT_TAIL = 64.kilobytes
+  # What I type to activate a skill directly: /name, and anything after it
+  SKILL_COMMAND = /\A\/([a-z0-9]+(?:-[a-z0-9]+)*)(?=\s|\z)/
 
   INSTRUCTIONS = <<~TEXT
     You are rbbot, an assistant that works on a computer by writing Ruby. You work
@@ -125,6 +127,7 @@ class ChatReply
     model = chat.usable_model or return fail!("The chat's model, #{chat.llm_model_name || "none"}, can't be used. Pick another.")
     build_context(model)
     return interrupt! if @stopped
+    activate_typed_skill
     @llm = build_client(model)
     return interrupt! if @stopped
     finish(converse)
@@ -278,6 +281,22 @@ class ChatReply
       context_length: chat.llm_model&.effective_context_length,
       tokens_per_second: (output / streamed if output && streamed && streamed > 0 && chunks > 1)
     }
+  end
+
+  # A message of mine that starts with /name activates that skill before
+  # the model replies, as if the model had called activate_skill, so the
+  # chat shows it as a tool call and the model reads it as one
+  def activate_typed_skill
+    last = chat.messages.last
+    return unless last&.user?
+    name = last.content[SKILL_COMMAND, 1]
+    return unless name && @context.skills[name]
+    result = Rbbot::Tools.call("activate_skill", { "name" => name }, @context)
+    message = chat.messages.create!(role: "assistant", content: "", llm_model_name: chat.llm_model_name)
+    message.tool_calls.create!(call_id: "call_#{SecureRandom.alphanumeric(12)}", name: "activate_skill",
+      arguments: { "name" => name }, status: "done", result: result)
+    chat.update!(activated_skills: @context.activated_skills.to_a)
+    message.broadcast_append
   end
 
   def running(llm_call)

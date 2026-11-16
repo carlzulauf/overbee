@@ -1,0 +1,6 @@
+<%# Shows or hides tool calls, on this page at once, and on others by its cookie %>
+<%= form_with url: chat_tools_path, method: :patch, class: "contents", data: { controller: "auto-submit", action: "change->auto-submit#submit" } do |form| %>
+  <label class="label gap-1 text-xs" title="Show the tools the model calls">
+    <%= form.check_box :id, { checked: chat_tools?, class: "toggle toggle-xs", data: { action: "change->chat#toggleTools" } }, "shown", "hidden" %> Tools
+  </label>
+<% end %>

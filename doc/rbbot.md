@@ -646,7 +646,7 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
 
 ## The chat, as built
 
-The backend, with a minimal UI of partials for a later pass to build on.
+The backend. The page on it is described in "The chat page, as built".
 
 - **Persisted by hand, not `acts_as_chat`.** RubyLLM's Rails models want
   Active Storage (`has_many_attached`), its own model registry, usage and
@@ -707,13 +707,66 @@ The backend, with a minimal UI of partials for a later pass to build on.
   of `chat[llm_model_id]` and `chat[auto_run]`), `chats/:id/stop`,
   `/archive` and `/unarchive`, `chats/:chat_id/messages`, and
   `chats/:chat_id/tool_calls/:id/approve` and `/reject` (with `reason`).
-  The views are `chats/_chat`, `_form`, `_new`, `_sidebar` and `_status`,
-  `messages/_message`, and `tool_calls/_tool_call` and `_approval`.
+  The views are `chats/_chat`, `_new`, `_sidebar` and `_status`,
+  `messages/_message`, and `tool_calls/_tool_call` and `_approval` (see
+  below for the rest).
 - **Tried on frix's Ollama**: qwen3.6:35b and gemma4:12b both counted files
   with a script, read a file and answered correctly, at about 70 and 27
   tokens a second. frix's Ollama loads models with a 262144 context, so the
   small default isn't a problem there, but a model's length is unknown
   until a refresh finds it loaded.
+
+## The chat page, as built
+
+- **Layout**: `ProjectPageComponent` is a daisyUI drawer, `lg:drawer-open`,
+  with `sidebar`, `chat` and `menu` (the chat's ⋮, with Archive) slots. The
+  header's button opens the drawer below `lg`, and from `lg` up docks or
+  hides it; hidden is kept in `localStorage` (`sidebar_controller.js`).
+- **Sidebar** (`chats/_sidebar`): search, New chat, and a `chat_list` turbo
+  frame holding `chats/_list`: the active chats, the archive
+  (`chats?archived=1`) or search results (`chats?q=`), from
+  `ChatsController#index`. Its entries (`chats/_item`) are kept up to date
+  by broadcasts to `[project, :chats]` from `Chat#broadcast_item`: moved to
+  the top on a new message, replaced on a new status or title, removed when
+  archived. `ChatSearch` merges `Chat.search` and `Script.search` (scoped
+  to the project's chats) by bm25, and each result opens its chat at
+  `#message_N` or `#tool_call_N`, which `chat_controller.js` scrolls to,
+  opens and outlines.
+- **Messages**: `MessageComponent` and `ToolCallComponent`, which the
+  partials render. The model's Markdown is `Markdown.to_html`: Commonmarker
+  with GitHub's extensions, raw HTML escaped, links opening a new tab, and
+  code blocks highlighted by Rouge, coloured in `application.css` with
+  GitHub's light and dark palettes through `light-dark()`, which follows the
+  daisyUI theme's `color-scheme`.
+- **Tool calls**: a `<details>` each, open while waiting on me. Broadcasts
+  replace a message whole, so `chat_controller.js` puts back the tool calls
+  I opened or closed. Hidden tool calls are CSS
+  (`.chat-panel[data-tools=hidden]`), so broadcasts don't need to know; the
+  choice is the `overbee_chat_tools` cookie, set by `ChatToolsController`,
+  as the theme's is.
+- **Live output**: `ChatReply` passes `Context#on_output`, and broadcasts the
+  running `execute_ruby` call (`ToolCall#broadcast_live_output`) with the
+  last 64 KB of its output, every half second. Ruby buffers a pipe, so the
+  runner's wrapper requires a file from a private temporary directory that
+  syncs `$stdout` and `$stderr`, which keeps the script's line numbers.
+- **Out of order broadcasts**: Action Cable's async adapter delivers on a
+  thread pool, so broadcasts can arrive out of order (a reply's last
+  streamed state after its final one, say). Each broadcast element carries
+  `data-version` (`ApplicationRecord#broadcast_version`, its `updated_at` in
+  microseconds, or a message's latest with its tool calls'), and
+  `application.js` drops a stream render older than what's on the page.
+- **Input**: `chats/_composer`, with `composer_controller.js` (grows, Enter
+  sends, Shift+Enter or a touch screen's Enter is a new line). Send and Stop
+  are both there, and CSS shows Stop while `chats/_status` says
+  `generating`. Forms the page sends with Turbo (a message, approve, reject,
+  stop, the model and Auto) get an empty Turbo Stream back
+  (`ChatScoped#done`), since the broadcasts bring the change, so a draft
+  isn't lost. A page that subscribes while the model's working fetches the
+  chat once, in case it missed a broadcast.
+- **`/name`**: a message starting with a skill's name activates it before
+  the model replies (`ChatReply#activate_typed_skill`), as an assistant
+  message with a done `activate_skill` call, which the model reads as its
+  own call. An unknown name is just text.
 
 ## Open questions
 

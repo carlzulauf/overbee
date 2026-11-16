@@ -1,21 +1,29 @@
-<%# A new chat, which starts with its first message %>
+<%# A new chat, which starts with its first message, on the last chat's model %>
 <% models = LlmModel.picker_groups %>
-<div class="flex flex-1 flex-col justify-end">
-  <% if models.empty? %>
-    <div class="grid flex-1 place-items-center p-4 text-center opacity-60">
-      <p>Enable a model on the <%= link_to "Models", models_path, class: "link" %> page to chat with rbbot.</p>
+<% if models.empty? %>
+  <div class="grid flex-1 place-items-center p-4 text-center opacity-60">
+    <p>Enable a model on the <%= link_to "Models", models_path, class: "link" %> page to chat with rbbot.</p>
+  </div>
+<% else %>
+  <div class="chat-panel flex min-h-0 flex-1 flex-col" data-controller="chat" data-tools="<%= chat_tools? ? "shown" : "hidden" %>">
+    <div class="grid flex-1 place-items-center p-4 text-center">
+      <div class="flex flex-col items-center gap-2">
+        <%= image_tag "rbbot.svg", alt: "", class: "size-12 opacity-80" %>
+        <p class="text-lg font-semibold">What should rbbot do in <%= project.name %>?</p>
+        <p class="max-w-md text-sm opacity-60">It works by writing Ruby, run in <%= project.directory %> on <%= project.host.name %>, and asks before each script unless Auto is on. Type /name to load a skill.</p>
+      </div>
     </div>
-  <% else %>
-    <%= form_with url: host_project_chats_path(project.host, project), class: "flex flex-col gap-2 border-t border-base-300 p-3", id: "new_chat" do |form| %>
-      <div class="flex gap-2">
-        <%= form.text_area :content, rows: 2, placeholder: "Ask rbbot about #{project.name}…", class: "textarea flex-1", aria: { label: "Message" }, required: true %>
-        <%= form.submit "Send", class: "btn btn-primary" %>
+    <div class="mx-auto flex w-full max-w-4xl flex-col gap-2 px-3 pb-3 sm:px-4">
+      <%= render "chats/composer", url: host_project_chats_path(project.host, project), id: "new_chat", placeholder: "Ask rbbot about #{project.name}…" %>
+      <%# The model and Auto are the form's, by their form attribute %>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <%= select_tag :llm_model_id, grouped_options_for_select(models.map { |server, list| [server.name, list.map { |model| [model.display_name, model.id] }] }, Chat.last_model&.id),
+              form: "new_chat", class: "select select-xs w-auto max-w-56", aria: { label: "Model" }, title: "Model" %>
+        <label class="label gap-1 text-xs" title="Run scripts and edits without asking">
+          <%= hidden_field_tag :auto_run, "0", form: "new_chat", id: nil %><%= check_box_tag :auto_run, "1", false, form: "new_chat", class: "toggle toggle-xs" %> Auto
+        </label>
+        <%= render "chats/tools_toggle" %>
       </div>
-      <div class="flex flex-wrap items-center gap-2 text-sm">
-        <%= form.select :llm_model_id, grouped_options_for_select(models.map { |server, list| [server.name, list.map { |model| [model.display_name, model.id] }] }, Chat.last_model&.id),
-          {}, class: "select select-sm", aria: { label: "Model" } %>
-        <label class="label"><%= form.check_box :auto_run, class: "toggle toggle-sm" %> Auto</label>
-      </div>
-    <% end %>
-  <% end %>
-</div>
+    </div>
+  </div>
+<% end %>

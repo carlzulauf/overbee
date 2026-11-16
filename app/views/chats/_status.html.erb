@@ -1,14 +1,20 @@
-<%# What the chat's doing, with Stop while it works, and the last reply's figures %>
-<% last = chat.messages.where(role: "assistant").where.not(output_tokens: nil).last %>
-<div id="<%= dom_id(chat, :status) %>" class="chat-status flex flex-wrap items-center gap-2 px-4 py-1 text-xs" data-status="<%= chat.status %>">
-  <span class="opacity-60"><%= { "generating" => "Working…", "waiting" => "Waiting for your approval", "interrupted" => "Interrupted", "failed" => "Failed" }[chat.status] %></span>
-  <% if chat.error.present? %>
-    <span class="text-error"><%= chat.error %></span>
-  <% end %>
-  <% if chat.busy? %>
-    <%= button_to "Stop", stop_host_project_chat_path(chat.project.host, chat.project, chat), class: "btn btn-xs" %>
+<%# What the chat's doing, and the last reply's figures, once there's one: its rate (the chat's average in the tooltip)
+    and the context it took, warning colored past 80% %>
+<% last = chat.last_reply %>
+<div id="<%= dom_id(chat, :status) %>" class="chat-status flex max-w-full flex-1 flex-wrap items-center gap-x-2 gap-y-1" data-status="<%= chat.status %>" data-version="<%= chat.broadcast_version %>">
+  <% if chat.status == "generating" %>
+    <span class="flex items-center gap-1 whitespace-nowrap opacity-70"><span class="loading loading-dots loading-xs"></span> Working</span>
+  <% elsif chat.status == "waiting" %>
+    <span class="badge badge-sm badge-warning whitespace-nowrap">Waiting for your approval</span>
+  <% elsif chat.status == "interrupted" %>
+    <span class="opacity-60">Interrupted</span>
+  <% elsif chat.status == "failed" %>
+    <span class="min-w-0 truncate text-error" title="<%= chat.error %>">Failed<%= ": #{chat.error}" if chat.error.present? %></span>
   <% end %>
   <% if last&.stats %>
-    <span class="ml-auto <%= "text-warning" if last.context_warning? %>"><%= last.stats %></span>
+    <% average = chat.average_rate %>
+    <% rate = "#{last.tokens_per_second.round} tok/s" if last.tokens_per_second %>
+    <% context = [last.context_tokens, last.context_length].compact.map { |count| LlmModel.short_tokens(count) }.join(" / ") if last.context_tokens %>
+    <span class="chat-stats tooltip tooltip-left ml-auto shrink-0 tabular-nums" data-tip="<%= "Average #{average.round} tok/s over the chat" if average %>"><% if rate %><span class="opacity-70"><%= rate %></span><% end %><%= tag.span(" · ", class: "opacity-70") if rate && context %><% if context %><span class="<%= last.context_warning? ? "text-warning font-semibold" : "opacity-70" %>" title="Context: the last request and its reply, of the model's length"><%= context %></span><% end %></span>
   <% end %>
 </div>

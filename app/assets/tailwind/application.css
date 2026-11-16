@@ -46,6 +46,26 @@
   --viewport-height: 100dvh;
 }
 
+/* rbbot's chats. Send becomes Stop while the model works, and tool calls can be hidden, all but those waiting on me. */
+.chat-panel:has(.chat-status[data-status="generating"]) .chat-send,
+.chat-panel:not(:has(.chat-status[data-status="generating"])) .chat-stop {
+  display: none;
+}
+.chat-panel[data-tools="hidden"] .tool-call:not([data-status="waiting"]) {
+  display: none;
+}
+/* A message or tool call a search result opened the chat at */
+.message.highlighted, .tool-call.highlighted {
+  border-radius: var(--radius-box);
+  outline: 2px solid var(--color-warning);
+  outline-offset: 4px;
+}
+.search-snippet mark {
+  background: color-mix(in oklch, var(--color-warning) 40%, transparent);
+  color: inherit;
+  border-radius: 2px;
+}
+
 /* rbbot's tool calls, whose summary is their own */
 .tool-call > summary::-webkit-details-marker {
   display: none;

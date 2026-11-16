@@ -1,0 +1,4 @@
+<%# The enabled models, grouped by server %>
+<% groups = LlmModel.picker_groups.map { |server, models| [server.name, models.map { |model| [model.display_name, model.id] }] } %>
+<%= form.select :llm_model_id, grouped_options_for_select(groups, selected), { include_blank: local_assigns.fetch(:blank, false) },
+      class: "select select-xs w-auto max-w-56", aria: { label: "Model" }, title: "Model" %>

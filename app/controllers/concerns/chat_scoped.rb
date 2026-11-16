@@ -18,4 +18,14 @@ module ChatScoped
   def redirect_to_chat(**options)
     redirect_to chat_url_for, status: :see_other, **options
   end
+
+  # A form the chat page sent with Turbo, whose result reaches the page by
+  # the chat's broadcasts, gets nothing back, so the page and what's being
+  # typed in it stay as they are. Without Turbo, it's the chat again.
+  def done
+    respond_to do |format|
+      format.turbo_stream { render turbo_stream: "" }
+      format.html { redirect_to_chat }
+    end
+  end
 end

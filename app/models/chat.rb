@@ -23,6 +23,7 @@ class Chat < ApplicationRecord
   validates :status, inclusion: { in: STATUSES }
 
   before_save :name_model, if: :llm_model_id_changed?
+  after_update_commit :broadcast_item
 
   scope :active, -> { where(archived_at: nil) }
   scope :archived, -> { where.not(archived_at: nil) }
@@ -57,6 +58,16 @@ class Chat < ApplicationRecord
 
   def archived? = archived_at.present?
   def busy? = status.in?(%w(generating waiting))
+
+  # The model's last reply with figures, which the chat shows near its input
+  def last_reply
+    messages.where(role: "assistant").where.not(output_tokens: nil).last
+  end
+
+  # The model's rate over the chat, in tokens a second
+  def average_rate
+    messages.where(role: "assistant").average(:tokens_per_second)&.to_f
+  end
 
   # The tool calls waiting on my approval
   def waiting_tool_calls
@@ -151,6 +162,21 @@ class Chat < ApplicationRecord
   end
 
   private
+
+  # Its entry in the project page's sidebar: moved to the top of the active
+  # chats when it's started or had a message, taken out when it's archived,
+  # and otherwise replaced, for its title and state
+  def broadcast_item
+    stream = [ project, :chats ]
+    item = ActionView::RecordIdentifier.dom_id(self, :item)
+    if saved_change_to_archived_at? && archived?
+      broadcast_remove_to stream, target: item
+    elsif saved_change_to_archived_at? || saved_change_to_last_message_at?
+      broadcast_prepend_to stream, target: ActionView::RecordIdentifier.dom_id(project, :active_chats), partial: "chats/item", locals: { chat: self }
+    elsif saved_change_to_status? || saved_change_to_title?
+      broadcast_replace_to stream, target: item, partial: "chats/item", locals: { chat: self }
+    end
+  end
 
   def name_model
     self.llm_model_name = llm_model&.model_id if llm_model

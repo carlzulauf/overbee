@@ -1,0 +1,18 @@
+<%# The chat's ⋮ menu, in the project page's header %>
+<% project = chat.project %>
+<button type="button" popovertarget="chat-menu" style="anchor-name: --chat-menu" aria-label="Chat actions" title="Chat actions"
+        class="btn btn-ghost btn-sm btn-square text-lg">⋮</button>
+<ul popover id="chat-menu" style="position-anchor: --chat-menu"
+    class="dropdown dropdown-end menu mt-1 w-40 rounded-box border border-base-300 bg-base-100 shadow-md">
+  <li><%= link_to "New chat", host_project_path(project.host, project) %></li>
+  <li>
+    <% if chat.archived? %>
+      <button type="submit" form="chat-archive">Unarchive</button>
+    <% else %>
+      <button type="submit" form="chat-archive">Archive</button>
+    <% end %>
+  </li>
+</ul>
+<%# Outside the menu, whose items daisyUI styles only as its li's direct children %>
+<%= form_with url: (chat.archived? ? unarchive_host_project_chat_path(project.host, project, chat) : archive_host_project_chat_path(project.host, project, chat)),
+      id: "chat-archive", class: "hidden" do %><% end %>

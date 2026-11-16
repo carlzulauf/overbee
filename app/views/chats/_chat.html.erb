@@ -1,16 +1,36 @@
-<%# A chat's history, subscribed to its broadcasts, with the input below %>
-<%= turbo_stream_from chat %>
-<div class="flex min-h-0 flex-1 flex-col">
-  <div id="<%= dom_id(chat, :messages) %>" class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-    <%= render partial: "messages/message", collection: chat.messages.includes(:tool_calls), as: :message %>
-  </div>
-  <%= render "chats/status", chat: chat %>
-  <% if chat.archived? %>
-    <div class="flex items-center gap-2 border-t border-base-300 p-3 text-sm">
-      <span class="opacity-60">Archived</span>
-      <%= button_to "Unarchive", unarchive_host_project_chat_path(chat.project.host, chat.project, chat), class: "btn btn-sm" %>
+<%# A chat's history, subscribed to its broadcasts, with the input and its controls below %>
+<% project = chat.project %>
+<div class="chat-panel flex min-h-0 flex-1 flex-col" data-controller="chat" data-tools="<%= chat_tools? ? "shown" : "hidden" %>">
+  <%= turbo_stream_from chat %>
+  <div class="min-h-0 flex-1 overflow-y-auto" data-chat-target="scroller" data-action="scroll->chat#scrolled">
+    <div id="<%= dom_id(chat, :messages) %>" class="mx-auto flex w-full max-w-4xl flex-col gap-5 p-4" data-chat-target="messages"
+         data-action="toggle->chat#remember:capture">
+      <%= render partial: "messages/message", collection: chat.messages.includes(tool_calls: :scripts), as: :message %>
     </div>
-  <% else %>
-    <%= render "chats/form", chat: chat %>
-  <% end %>
+  </div>
+  <div class="mx-auto flex w-full max-w-4xl flex-col gap-2 px-3 pb-3 sm:px-4">
+    <% if chat.archived? %>
+      <div class="flex flex-wrap items-center gap-3 rounded-box border border-base-300 bg-base-200 p-3 text-sm">
+        <span class="flex-1 opacity-70">This chat is archived, so it's read-only.</span>
+        <%= button_to "Unarchive", unarchive_host_project_chat_path(project.host, project, chat), class: "btn btn-sm" %>
+      </div>
+    <% else %>
+      <%= render "chats/composer", url: host_project_chat_messages_path(project.host, project, chat), id: dom_id(chat, :input),
+            placeholder: "Message rbbot…", chat: chat %>
+    <% end %>
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+      <% unless chat.archived? %>
+        <%= form_with model: chat, url: host_project_chat_path(project.host, project, chat), method: :patch, id: dom_id(chat, :settings),
+              class: "contents", data: { controller: "auto-submit", action: "change->auto-submit#submit" } do |form| %>
+          <%= render "chats/model_select", form: form, selected: chat.usable_model&.id,
+                blank: (chat.usable_model ? false : "#{chat.llm_model_name || "No model"} (can't be used)") %>
+          <label class="label gap-1 text-xs" title="Run scripts and edits without asking">
+            <%= form.check_box :auto_run, class: "toggle toggle-xs" %> Auto
+          </label>
+        <% end %>
+      <% end %>
+      <%= render "chats/tools_toggle" %>
+      <%= render "chats/status", chat: chat %>
+    </div>
+  </div>
 </div>

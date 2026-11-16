@@ -1,11 +1,18 @@
-<%# Fills the window below the navbar, less main's padding %>
-<div class="flex h-[calc(100dvh-6rem)] min-h-80 gap-4">
-  <% if sidebar? %>
-    <%= sidebar %>
-  <% end %>
+<%# Fills the window below the navbar, less main's padding. The sidebar is a drawer: beside the chat from lg up, unless
+    it's been hidden, and over it below lg, until it's opened. %>
+<div class="drawer h-[calc(100dvh-6rem)] min-h-80 <%= "lg:drawer-open" if sidebar? %>"
+     <% if sidebar? %>data-controller="sidebar" data-sidebar-docked-class="lg:drawer-open"<% end %>>
+  <input id="chats-drawer" type="checkbox" class="drawer-toggle" aria-label="Show chats" <% if sidebar? %>data-sidebar-target="toggle"<% end %>>
 
-  <section class="flex min-w-0 flex-1 flex-col rounded-box bg-base-100 shadow-md">
+  <section class="drawer-content flex min-h-0 min-w-0 flex-col rounded-box bg-base-100 shadow-md">
     <header class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-base-300 p-3">
+      <% if sidebar? %>
+        <button type="button" class="btn btn-ghost btn-sm btn-square" data-action="sidebar#toggle" aria-label="Show or hide chats" title="Chats">
+          <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3.75 5.25h16.5v13.5H3.75zM9 5.25v13.5"/>
+          </svg>
+        </button>
+      <% end %>
       <span class="status <%= @project.active? ? "status-success" : "status-neutral" %>"
             title="<%= @project.active? ? "Running" : "Not running" %>"></span>
       <div class="min-w-0 flex-1">
@@ -14,13 +21,14 @@
         </h1>
         <p class="truncate text-xs opacity-60" title="<%= @project.directory %>"><%= @project.directory %></p>
       </div>
-      <div class="flex gap-2">
+      <div class="flex items-center gap-2">
         <% if @project.terminal? %>
           <%= link_to "Terminal", host_project_terminal_path(@host, @project), class: "btn btn-sm", data: { turbo: false } %>
         <% end %>
         <% if Editor.available? %>
           <%= link_to "Editor", host_project_editor_path(@host, @project), class: "btn btn-sm", data: { turbo: false } %>
         <% end %>
+        <%= menu if menu? %>
       </div>
     </header>
 
@@ -34,4 +42,11 @@
       <% end %>
     </div>
   </section>
+
+  <% if sidebar? %>
+    <div class="drawer-side z-20 lg:z-auto lg:h-full lg:pr-4">
+      <label for="chats-drawer" aria-label="Close chats" class="drawer-overlay"></label>
+      <%= sidebar %>
+    </div>
+  <% end %>
 </div>

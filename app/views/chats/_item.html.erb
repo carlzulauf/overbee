@@ -1,0 +1,11 @@
+<%# A chat in the sidebar, marked while the model works on it or waits on me, as it's broadcast %>
+<li id="<%= dom_id(chat, :item) %>" data-sidebar-target="item" data-chat-id="<%= chat.id %>" data-status="<%= chat.status %>" data-version="<%= chat.broadcast_version %>">
+  <%= link_to host_project_chat_path(chat.project.host, chat.project, chat), data: { turbo_frame: "_top" }, title: chat.title_or_default,
+      class: ("menu-active" if chat == local_assigns[:current]) do %>
+    <span class="min-w-0 flex-1 truncate"><%= chat.title_or_default.truncate(60) %></span>
+    <% if chat.status == "generating" %><span class="loading loading-dots loading-xs shrink-0 text-info" aria-label="Working"></span>
+    <% elsif chat.status == "waiting" %><span class="badge badge-xs badge-warning shrink-0" title="Waiting for your approval">?</span>
+    <% elsif chat.status == "failed" %><span class="status status-error shrink-0" title="Failed"></span>
+    <% end %>
+  <% end %>
+</li>

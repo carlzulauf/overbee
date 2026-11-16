@@ -4,7 +4,20 @@
 class ChatsController < ApplicationController
   include ChatScoped
 
-  before_action :find_chat, except: [:create, :show]
+  before_action :find_chat, except: [:index, :create, :show]
+
+  # The sidebar's list, in its frame: the active chats, the archived ones
+  # (archived=1), or what a search (q) finds
+  def index
+    @host = Host.enabled.find_by(name: params[:host_name]) or return head(:not_found)
+    @project = @host.projects.find_by(key: params[:key]) || @host.projects.build(key: params[:key])
+    @query = params[:q].to_s.strip
+    @view = if @query.present? then :search
+    elsif params[:archived].present? then :archived
+    else :active
+    end
+    @results = ChatSearch.new(@project, @query).results if @view == :search
+  end
 
   def show
     @host = Host.enabled.find_by(name: params[:host_name]) or return head(:not_found)
@@ -38,12 +51,12 @@ class ChatsController < ApplicationController
       return redirect_to_chat(alert: "That model can't be picked")
     end
     @chat.update!(attributes)
-    redirect_to_chat
+    done
   end
 
   def stop
     @chat.stop!
-    redirect_to_chat
+    done
   end
 
   def archive

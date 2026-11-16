@@ -154,4 +154,25 @@ RSpec.describe Chat do
       expect(Chat.search(project, " ")).to be_empty
     end
   end
+
+  describe "its entry in the sidebar" do
+    let(:stream) { "#{project.to_gid_param}:chats" }
+
+    it "moves to the top of the active chats when it has a message, and is replaced as its state changes" do
+      chat = new_chat
+      expect { chat.ask!("Hi") }.to have_broadcasted_to(stream)
+        .with(a_string_including(%(action="prepend" target="active_chats_project_#{project.id}"), %(id="item_chat_#{chat.id}"), "Hi"))
+      expect { chat.update!(status: "waiting") }.to have_broadcasted_to(stream)
+        .with(a_string_including(%(action="replace" target="item_chat_#{chat.id}"), %(data-status="waiting")))
+      expect { chat.update!(auto_run: true) }.not_to have_broadcasted_to(stream)
+    end
+
+    it "leaves the active chats when archived, and comes back when unarchived" do
+      chat = new_chat(title: "Hi")
+      expect { chat.archive! }.to have_broadcasted_to(stream)
+        .with(a_string_including(%(action="remove" target="item_chat_#{chat.id}")))
+      expect { chat.unarchive! }.to have_broadcasted_to(stream)
+        .with(a_string_including(%(action="prepend")))
+    end
+  end
 end

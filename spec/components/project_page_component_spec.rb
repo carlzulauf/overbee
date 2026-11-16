@@ -29,4 +29,22 @@ RSpec.describe ProjectPageComponent, type: :component do
     expect(page.at_css("#project-chat").text.strip).to eq("the chat")
     expect(page.text).to include("the chats")
   end
+
+  it "puts the sidebar in a drawer, beside the chat from lg up, with a button to show or hide it" do
+    page = render_inline(described_class.new(project:)) { |component| component.with_sidebar { "the chats" } }
+    drawer = page.at_css(".drawer")
+    expect(drawer["class"]).to include("lg:drawer-open")
+    expect(drawer["data-controller"]).to eq("sidebar")
+    expect(drawer.at_css(".drawer-side").text).to include("the chats")
+    expect(page.at_css("header button[data-action='sidebar#toggle']")).to be_present
+
+    page = render_inline(described_class.new(project:))
+    expect(page.at_css(".drawer")["class"]).not_to include("lg:drawer-open")
+    expect(page.at_css("header button")).to be_nil
+  end
+
+  it "takes the chat's menu at the end of its header" do
+    page = render_inline(described_class.new(project:)) { |component| component.with_menu { "the menu" } }
+    expect(page.at_css("header").text).to include("the menu")
+  end
 end

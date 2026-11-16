@@ -43,7 +43,9 @@ RSpec.describe "rbbot's chats", type: :request do
       get base
       form = page.at_css("form#new_chat")
       expect(form["action"]).to eq("#{base}/chats")
-      expect(form.css("select option").map(&:text)).to eq(["qwen3:30b"])
+      expect(form.at_css("textarea[name=content]")).to be_present
+      expect(page.css("select[form=new_chat] optgroup[label=frix] option").map(&:text)).to eq(["qwen3:30b"])
+      expect(page.at_css("input[type=checkbox][name=auto_run][form=new_chat]")).to be_present
     end
 
     it "sends to the Models page when there's no model to pick" do
@@ -80,6 +82,94 @@ RSpec.describe "rbbot's chats", type: :request do
       expect(page.at_css("#status_chat_#{chat.id}").text).to include("20 tok/s · 300 / 32k")
       expect(page.at_css("#chats .menu-active").text).to include("Hi there")
       expect(page.at_css("form[action='#{base}/chats/#{chat.id}/messages'] textarea")).to be_present
+      expect(page.at_css(".chat-stop")["form"]).to eq("stop_chat_#{chat.id}")
+      expect(page.at_css("form#stop_chat_#{chat.id}")["action"]).to eq("#{base}/chats/#{chat.id}/stop")
+      expect(page.at_css("#chat-menu")).to be_present
+    end
+
+    it "renders the model's Markdown, and leaves mine as I typed it" do
+      chat.messages.create!(role: "user", content: "**not bold** <b>hi</b>")
+      chat.messages.create!(role: "assistant", content: "**bold**\n\n```ruby\nputs 1\n```\n\n<script>alert(1)</script>")
+      get "#{base}/chats/#{chat.id}"
+
+      mine, theirs = page.css(".message")
+      expect(mine.at_css(".chat-end .chat-bubble").text).to eq("**not bold** <b>hi</b>")
+      expect(theirs.at_css(".markdown strong").text).to eq("bold")
+      expect(theirs.at_css(".markdown pre.highlight .nb").text).to eq("puts")
+      expect(theirs.at_css("script")).to be_nil
+    end
+
+    it "hides the token figures until there's a reply with them" do
+      get "#{base}/chats/#{chat.id}"
+      expect(page.at_css("#status_chat_#{chat.id} .chat-stats")).to be_nil
+    end
+
+    it "marks the context past 80% of the model's, with the chat's average rate in the tooltip" do
+      chat.messages.create!(role: "assistant", content: "A", output_tokens: 5, tokens_per_second: 10)
+      chat.messages.create!(role: "assistant", content: "B", output_tokens: 5, tokens_per_second: 30, context_tokens: 30000, context_length: 32768)
+      get "#{base}/chats/#{chat.id}"
+      stats = page.at_css("#status_chat_#{chat.id} .chat-stats")
+      expect(stats.text).to eq("30 tok/s · 30k / 32k")
+      expect(stats["data-tip"]).to eq("Average 20 tok/s over the chat")
+      expect(stats.at_css(".text-warning").text).to eq("30k / 32k")
+    end
+
+    it "shows tool calls, or hides them as I chose" do
+      get "#{base}/chats/#{chat.id}"
+      expect(page.at_css(".chat-panel")["data-tools"]).to eq("shown")
+      patch "/chat_tools", params: { id: "hidden" }, headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      get "#{base}/chats/#{chat.id}"
+      expect(page.at_css(".chat-panel")["data-tools"]).to eq("hidden")
+      expect(page.at_css("input[type=checkbox][name=id]")["checked"]).to be_nil
+      patch "/chat_tools", params: { id: "shown" }
+      get "#{base}/chats/#{chat.id}"
+      expect(page.at_css(".chat-panel")["data-tools"]).to eq("shown")
+    end
+
+    describe "the sidebar's list" do
+      let!(:active) { project.chats.create!(llm_model: model, title: "Tidy the models", last_message_at: 1.hour.ago) }
+      let!(:busy) { project.chats.create!(llm_model: model, title: "Count the files", status: "waiting", last_message_at: 1.minute.ago) }
+      let!(:archived) { project.chats.create!(llm_model: model, title: "Old news", archived_at: 1.day.ago) }
+
+      def titles = page.css("li[data-chat-id] a").map { |link| link.text.squish }
+
+      it "lists the active chats, most recently active first, marked while busy, with the archive below" do
+        get "#{base}/chats"
+        expect(page.at_css("turbo-frame#chat_list")).to be_present
+        expect(titles).to eq(["Count the files ?", "Tidy the models"])
+        expect(page.at_css("a[href='#{base}/chats?archived=1']").text.squish).to eq("Archive 1")
+
+        get base
+        expect(page.at_css("#chats turbo-cable-stream-source")).to be_present
+        expect(titles).to eq(["Count the files ?", "Tidy the models"])
+      end
+
+      it "lists the archived chats, with a way back" do
+        get "#{base}/chats", params: { archived: 1 }
+        expect(titles).to eq(["Old news"])
+        expect(page.at_css("a[href='#{base}/chats']")).to be_present
+      end
+
+      it "searches the chats' messages and scripts, opening a chat at what matched" do
+        message = archived.messages.create!(role: "assistant", content: "The gemfile pins rails")
+        call = active.messages.create!(role: "assistant").tool_calls.create!(call_id: "c1", name: "execute_ruby", arguments: {}, status: "done")
+        Script.create!(chat: active, tool_call: call, tool: "execute_ruby", source: "puts File.read('Gemfile')", host_name: "local", directory: "/src/app", status: "ran")
+
+        get "#{base}/chats", params: { q: "gemfile" }
+        links = page.css("turbo-frame#chat_list li a")
+        expect(links.map { |link| link["href"] }).to contain_exactly(
+          "#{base}/chats/#{archived.id}#message_#{message.id}", "#{base}/chats/#{active.id}#tool_call_#{call.id}")
+        expect(links.map { |link| link["data-turbo-frame"] }.uniq).to eq(["_top"])
+        expect(page.css("mark").map(&:text).map(&:downcase)).to eq(["gemfile", "gemfile"])
+      end
+
+      it "finds nothing in another project's chats" do
+        hosts(:local).projects.create!(key: "other", directory: "/src/other").chats.create!.messages.create!(role: "user", content: "gemfile")
+        get "#{base}/chats", params: { q: "gemfile" }
+        expect(page.css("turbo-frame#chat_list li a")).to be_empty
+        expect(page.text).to include("Nothing matches")
+      end
     end
 
     it "doesn't show another project's chat" do
@@ -94,6 +184,12 @@ RSpec.describe "rbbot's chats", type: :request do
       expect(response).to redirect_to("#{base}/chats/#{chat.id}")
       expect(chat.messages.last.content).to eq("And then?")
       expect(project.reload.accessed_at).to be_within(1.second).of(Time.current)
+
+      # From the page, by Turbo, which hears of it by broadcast
+      chat.reload.update!(status: "idle")
+      post "#{base}/chats/#{chat.id}/messages", params: { content: "And now?" }, headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      expect(response.body).to be_empty
     end
 
     it "won't send while a reply is generating, or to an archived chat" do
@@ -115,7 +211,8 @@ RSpec.describe "rbbot's chats", type: :request do
         approval = page.at_css("#tool_call_#{call.id} .approval")
         expect(approval.css("form").map { |form| form["action"] })
           .to eq(["#{base}/chats/#{chat.id}/tool_calls/#{call.id}/approve", "#{base}/chats/#{chat.id}/tool_calls/#{call.id}/reject"])
-        expect(page.at_css("#status_chat_#{chat.id} form")["action"]).to eq("#{base}/chats/#{chat.id}/stop")
+        expect(page.at_css("#tool_call_#{call.id}").key?("open")).to be(true)
+        expect(page.at_css("#status_chat_#{chat.id}").text).to include("Waiting for your approval")
       end
 
       it "runs it once approved" do
@@ -152,7 +249,7 @@ RSpec.describe "rbbot's chats", type: :request do
 
       get "#{base}/chats/#{chat.id}"
       expect(page.at_css("form[action$='/messages']")).to be_nil
-      expect(page.at_css("form[action$='/unarchive']")).to be_present
+      expect(page.css("form[action$='/unarchive']").size).to eq(2)
 
       post "#{base}/chats/#{chat.id}/unarchive"
       expect(chat.reload).not_to be_archived

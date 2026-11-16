@@ -1,0 +1,37 @@
+<%# The sidebar's list: the active chats, the archived ones, or what a search found %>
+<% chats = project.persisted? ? project.chats : Chat.none %>
+<% if view == :active %>
+  <h2 class="px-2 text-xs font-semibold opacity-60">Active chats</h2>
+  <ul id="<%= dom_id(project, :active_chats) %>" class="menu menu-sm w-full flex-1 flex-nowrap overflow-y-auto p-0">
+    <%= render partial: "chats/item", collection: chats.active.recent, as: :chat, locals: { current: local_assigns[:current] } %>
+    <li class="hidden px-2 py-1 text-sm opacity-60 only:block">No chats yet</li>
+  </ul>
+  <%= link_to host_project_chats_path(project.host, project, archived: 1), class: "btn btn-sm btn-ghost justify-start" do %>
+    <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z"/></svg>
+    Archive
+    <% if (count = chats.archived.count) > 0 %><span class="badge badge-sm badge-ghost"><%= count %></span><% end %>
+  <% end %>
+<% elsif view == :archived %>
+  <%= render "chats/back", project: project, title: "Archive" %>
+  <ul class="menu menu-sm w-full flex-1 flex-nowrap overflow-y-auto p-0">
+    <%= render partial: "chats/item", collection: chats.archived.order(archived_at: :desc), as: :chat %>
+    <li class="hidden px-2 py-1 text-sm opacity-60 only:block">Nothing's archived</li>
+  </ul>
+<% elsif view == :search %>
+  <%= render "chats/back", project: project, title: "Search" %>
+  <ul class="menu menu-sm w-full flex-1 flex-nowrap overflow-y-auto p-0">
+    <% results.each do |result| %>
+      <li>
+        <%= link_to host_project_chat_path(project.host, project, result.chat, anchor: result.anchor), data: { turbo_frame: "_top" }, class: "flex min-w-0 flex-col items-stretch gap-0.5" do %>
+          <span class="flex w-full items-center gap-1 text-xs font-semibold">
+            <span class="truncate"><%= result.chat.title_or_default %></span>
+            <% if result.chat.archived? %><span class="badge badge-xs badge-ghost">archived</span><% end %>
+            <% if result.kind == :script %><span class="badge badge-xs badge-ghost">script</span><% end %>
+          </span>
+          <span class="search-snippet line-clamp-3 text-xs opacity-80 <%= "font-mono" if result.kind == :script %>"><%= result.snippet_html %></span>
+        <% end %>
+      </li>
+    <% end %>
+    <li class="hidden px-2 py-1 text-sm opacity-60 only:block"><%= query.present? ? "Nothing matches" : "Type to search" %></li>
+  </ul>
+<% end %>

@@ -90,6 +90,39 @@ RSpec.describe ChatReply do
     expect(chat.tool_calls.sole.script.stdout).to eq("first\nsecond\n")
   end
 
+  describe "a skill typed as /name" do
+    let(:skill) { File.join(directory, "skills", "tidy") }
+    let(:environment) do
+      super().merge("skills" => { "user" => [{ "dir" => skill, "frontmatter" => "name: tidy\ndescription: Tidies things" }], "project" => [] })
+    end
+
+    before do
+      FileUtils.mkdir_p(skill)
+      File.write(File.join(skill, "SKILL.md"), "---\nname: tidy\ndescription: Tidies things\n---\nPut everything away.\n")
+    end
+
+    it "is activated before the model replies, as a call of activate_skill" do
+      stub_replies "Tidied."
+      llm = nil
+      allow(ChatReply).to receive(:client).and_wrap_original { |original, *args| llm = original.call(*args) }
+      ask("/tidy the desk")
+
+      activated, answer = chat.messages.where(role: "assistant").to_a
+      call = activated.tool_calls.sole
+      expect(call).to have_attributes(name: "activate_skill", arguments: { "name" => "tidy" }, status: "done")
+      expect(call.result).to include(%(<skill_content name="tidy">), "Put everything away.")
+      expect(chat.activated_skills).to eq(["tidy"])
+      expect(answer.content).to eq("Tidied.")
+      expect(llm.messages.map(&:role)).to eq(%i[system user assistant tool assistant])
+    end
+
+    it "is just a message when there's no such skill" do
+      stub_replies "Hm?"
+      ask("/nope what")
+      expect(chat.tool_calls).to be_empty
+    end
+  end
+
   describe "approval" do
     it "waits on me for a script, then runs it once I approve" do
       stub_replies tool_call(:execute_ruby, code: "puts 'approved'"), "Done."

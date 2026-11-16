@@ -61,7 +61,11 @@ A project's page starts a chat with rbbot in its directory, with one of the
 enabled models. The model works by writing Ruby, which runs on the project's
 machine once I've approved it (Run, or Reject with a reason), or straight away
 with Auto on. Replies stream in, and go on with the tab closed; Stop ends one,
-and kills a running script. Chats can be archived, and every script is kept.
+and kills a running script. Each tool call is a block in the reply, with the
+script, the linter's corrections and the output, which streams while it runs;
+the Tools toggle hides them, all but those waiting on me. Typing `/name` loads
+a skill. The sidebar searches the project's chats and their scripts, and lists
+the active chats and the archive. Every script is kept.
 
 ## Development
 

@@ -12,6 +12,6 @@ class MessagesController < ApplicationController
     return redirect_to_chat(alert: "Pick another model for this chat") unless @chat.usable_model
 
     @chat.ask!(content)
-    redirect_to_chat
+    done
   end
 end

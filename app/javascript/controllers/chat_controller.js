@@ -1,0 +1,85 @@
+import { Controller } from "@hotwired/stimulus"
+
+// A chat's history. It stays scrolled to the bottom as the reply streams in,
+// unless I've scrolled up, and opens at a message when the URL names one
+// (as a search result does). Broadcasts replace a message whole, so tool
+// calls I've opened or closed are put back as I left them. Once the page is
+// subscribed to the chat, anything broadcast before that is fetched.
+export default class extends Controller {
+  static targets = ["scroller", "messages"]
+
+  connect() {
+    this.disclosures = new Map()
+    this.pinned = true
+    if (this.hasMessagesTarget) {
+      this.observer = new MutationObserver(() => this.changed())
+      this.observer.observe(this.messagesTarget, { childList: true, subtree: true })
+      this.sourceObserver = new MutationObserver(() => this.subscribed())
+      this.sourceObserver.observe(this.element, { attributes: true, subtree: true, attributeFilter: ["connected"] })
+    }
+    if (!this.showTarget()) this.scrollToEnd()
+  }
+
+  disconnect() {
+    this.observer?.disconnect()
+    this.sourceObserver?.disconnect()
+  }
+
+  scrolled() {
+    const scroller = this.scrollerTarget
+    this.pinned = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80
+  }
+
+  changed() {
+    for (const [id, open] of this.disclosures) {
+      const details = document.getElementById(id)
+      if (details && details.open !== open) details.open = open
+    }
+    for (const output of this.element.querySelectorAll(".tool-output[data-live]")) output.scrollTop = output.scrollHeight
+    if (this.pinned) this.scrollToEnd()
+  }
+
+  scrollToEnd() {
+    if (this.hasScrollerTarget) this.scrollerTarget.scrollTop = this.scrollerTarget.scrollHeight
+  }
+
+  // A tool call opened or closed, by me or by the page
+  remember(event) {
+    const details = event.target
+    if (details.classList?.contains("tool-call") && details.id) this.disclosures.set(details.id, details.open)
+  }
+
+  toggleTools(event) {
+    this.element.dataset.tools = event.target.checked ? "shown" : "hidden"
+  }
+
+  // The message or tool call in the URL's fragment, opened and marked
+  showTarget() {
+    const id = decodeURIComponent(window.location.hash.slice(1))
+    const target = id && document.getElementById(id)
+    if (!target || !this.element.contains(target)) return false
+    target.closest("details")?.setAttribute("open", "")
+    if (target.tagName === "DETAILS") target.open = true
+    target.classList.add("highlighted")
+    this.pinned = false
+    requestAnimationFrame(() => target.scrollIntoView({ block: "center" }))
+    return true
+  }
+
+  // The chat as it is now, in case a broadcast came before the page could
+  // hear it, while the model was working
+  async subscribed() {
+    const source = this.element.querySelector("turbo-cable-stream-source[connected]")
+    if (!source || this.resynced) return
+    this.resynced = true
+    if (this.element.querySelector(".chat-status")?.dataset.status !== "generating") return
+    const response = await fetch(window.location.href, { headers: { Accept: "text/html" } })
+    if (!response.ok) return
+    const page = new DOMParser().parseFromString(await response.text(), "text/html")
+    const messages = page.getElementById(this.messagesTarget.id)
+    if (messages) this.messagesTarget.innerHTML = messages.innerHTML
+    const status = this.element.querySelector(".chat-status")
+    const freshStatus = status && page.getElementById(status.id)
+    if (freshStatus) status.replaceWith(freshStatus)
+  }
+}

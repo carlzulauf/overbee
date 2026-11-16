@@ -24,7 +24,7 @@ class ToolCallsController < ApplicationController
     return redirect_to_chat(alert: "This chat is archived") if @chat.archived?
     if @chat.decide!(@tool_call, decision, reason)
       log_activity(decision == "run" ? "approve" : "reject", chat: @chat.id, tool: @tool_call.name)
-      redirect_to_chat
+      done
     else
       redirect_to_chat(alert: "That's been answered already")
     end

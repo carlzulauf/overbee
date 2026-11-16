@@ -14,6 +14,7 @@ Rails.application.routes.draw do
   resource :font, only: :update
   resource :theme, only: :update
   resource :theme_colors, only: :update
+  resource :chat_tools, only: :update
   get "stats" => "stats#show"
 
   # the host comes from the form, whose CSRF token is tied to this one path
@@ -45,7 +46,7 @@ Rails.application.routes.draw do
     get "projects/:key/editor" => "editors#show", as: :host_project_editor
     # rbbot's chats in the project
     scope "projects/:key", as: :host_project do
-      resources :chats, only: [:create, :show, :update], constraints: { id: /\d+/ } do
+      resources :chats, only: [:index, :create, :show, :update], constraints: { id: /\d+/ } do
         member do
           post :stop
           post :archive

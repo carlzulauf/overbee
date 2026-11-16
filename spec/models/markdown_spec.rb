@@ -19,6 +19,15 @@ RSpec.describe Markdown do
     expect(fragment.at_css("a")["href"]).to be_blank
   end
 
+  it "links to images rather than loading them" do
+    fragment = Nokogiri::HTML5.fragment(described_class.to_html("![a cat](https://example.com/cat.png?q=secret) ![](javascript:x)"))
+    expect(fragment.css("img")).to be_empty
+    expect(fragment.css("a").map(&:to_h)).to eq([
+      { "href" => "https://example.com/cat.png?q=secret", "target" => "_blank", "rel" => "noopener noreferrer" },
+    ])
+    expect(fragment.text.strip).to eq("a cat image")
+  end
+
   it "opens links in a new tab" do
     link = Nokogiri::HTML5.fragment(described_class.to_html("https://example.com")).at_css("a")
     expect(link.to_h).to include("href" => "https://example.com", "target" => "_blank", "rel" => "noopener noreferrer")

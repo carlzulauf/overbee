@@ -6,7 +6,10 @@
 #
 default: &default
   adapter: sqlite3
-  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  # Puma's threads, and more besides: each rbbot reply holds one for as long
+  # as it runs, in Active Job's thread pool, Action Cable's workers take one to
+  # sign a cable in, and a script's output is rendered on its reader thread
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 }.to_i + 15 %>
   timeout: 5000
 
 development:

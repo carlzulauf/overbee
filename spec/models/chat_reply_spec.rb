@@ -154,6 +154,33 @@ RSpec.describe ChatReply do
       expect(last_reply.content).to eq("OK, I won't.")
     end
 
+    it "asks again about an edit whose diff changed after I approved it" do
+      path = File.join(directory, "notes.txt")
+      File.write(path, "one\n")
+      stub_replies tool_call(:edit_file, path: "notes.txt", old_string: "one", new_string: "two"), "Edited."
+      ask("Edit it")
+      call = chat.tool_calls.sole
+      expect(call.question).to include("+two")
+
+      File.write(path, "one\nmore\n")
+      chat.decide!(call, "run")
+      reply
+
+      expect(chat.status).to eq("waiting")
+      expect(call.reload).to have_attributes(status: "waiting", decision: nil)
+      expect(call.question).to include("+two", " more")
+      expect(File.read(path)).to eq("one\nmore\n")
+    end
+
+    it "tries again shortly while the reply before it is still going" do
+      chat.update!(status: "generating")
+      other = ChatReply.new(chat)
+      ChatReply.register(other) do
+        expect { ChatReply.new(Chat.find(chat.id)).run }.to have_enqueued_job(ChatReplyJob).with(chat.id)
+      end
+      expect(chat.messages).to be_empty
+    end
+
     it "goes on with the conversation after a round of tools" do
       chat.update!(auto_run: true)
       stub_replies tool_call(:execute_ruby, code: "puts 1"), "One.", "Still here."

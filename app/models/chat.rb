@@ -107,17 +107,23 @@ class Chat < ApplicationRecord
   end
 
   # Records my decision on a tool call that waits for it, and carries the
-  # reply on once nothing else waits
+  # reply on once nothing else waits. Each is a single UPDATE on what's in
+  # the database, so a second click, or a second tab, can't answer a call
+  # twice or start a second reply.
   def decide!(tool_call, decision, reason = nil)
-    return false unless tool_call.status == "waiting" && tool_call.decision.nil?
-    tool_call.update!(decision: decision, reason: reason.presence)
-    tool_call.message.broadcast_replace
+    decided = ToolCall.where(id: tool_call.id, status: "waiting", decision: nil)
+      .update_all(decision: decision, reason: reason.presence, updated_at: Time.current)
+    return false if decided.zero?
+    tool_call.reload.message.broadcast_replace
     resume! if waiting_tool_calls.where(decision: nil).none?
     true
   end
 
   def resume!
-    update!(status: "generating", error: nil)
+    resumed = Chat.where(id: id, status: "waiting").update_all(status: "generating", error: nil, updated_at: Time.current)
+    return if resumed.zero?
+    reload
+    replace_item
     broadcast_status
     ChatReplyJob.perform_later(id)
   end
@@ -181,8 +187,12 @@ class Chat < ApplicationRecord
     elsif saved_change_to_archived_at? || saved_change_to_last_message_at?
       broadcast_prepend_to stream, target: ActionView::RecordIdentifier.dom_id(project, :active_chats), partial: "chats/item", locals: { chat: self }
     elsif saved_change_to_status? || saved_change_to_title?
-      broadcast_replace_to stream, target: item, partial: "chats/item", locals: { chat: self }
+      replace_item
     end
+  end
+
+  def replace_item
+    broadcast_replace_to [ project, :chats ], target: ActionView::RecordIdentifier.dom_id(self, :item), partial: "chats/item", locals: { chat: self }
   end
 
   def name_model

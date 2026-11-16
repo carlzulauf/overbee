@@ -30,6 +30,8 @@ class ChatReply
   # How often a running script's output is broadcast, and how much of it
   OUTPUT_INTERVAL = 0.5
   OUTPUT_TAIL = 64.kilobytes
+  # How long a reply waits for the one before it to end, in seconds
+  RETRY = 1
   # What I type to activate a skill directly: /name, and anything after it
   SKILL_COMMAND = /\A\/([a-z0-9]+(?:-[a-z0-9]+)*)(?=\s|\z)/
 
@@ -107,11 +109,16 @@ class ChatReply
     @output_lock = Mutex.new
   end
 
-  # Unless the chat's stopped meanwhile, or another reply is running
+  # Unless the chat's stopped meanwhile. While another reply is still
+  # running, as one that's just stopped to wait on me may be for a moment
+  # after I answer, it's tried again shortly, and goes if the chat's still
+  # generating then.
   def run
     return unless chat.status == "generating"
-    started = self.class.register(self) { reply }
-    Rails.logger.info "[rbbot] chat #{chat.id} already has a reply running" unless started
+    started = self.class.register(self) { reply if chat.reload.status == "generating" }
+    return if started
+    Rails.logger.info "[rbbot] chat #{chat.id} already has a reply running; trying again in #{RETRY}s"
+    ChatReplyJob.set(wait: RETRY).perform_later(chat.id)
   end
 
   # From another thread
@@ -151,6 +158,11 @@ class ChatReply
     while @llm.waiting?
       questions = @llm.pending_questions
       calls = questions.map { |question| record_for(question.tool_call) or raise "No record of the tool call #{question.tool_call.id}" }
+      # What I approved is what runs: an edit whose diff came out otherwise
+      # this time, as the file changed meanwhile, is asked about again
+      questions.zip(calls).each do |question, call|
+        call.update!(decision: nil, reason: nil) if call.decision && call.question != question.message
+      end
       if calls.any? { |call| call.decision.nil? }
         questions.zip(calls).each { |question, call| call.update!(status: "waiting", question: question.message) }
         calls.map(&:message).uniq.each(&:broadcast_replace)
@@ -317,7 +329,11 @@ class ChatReply
       now = Time.current
       return if now - live[:at] < OUTPUT_INTERVAL
       live[:at] = now
-      live[:call].broadcast_live_output(live[:text].last(OUTPUT_TAIL))
+      # On the runner's reader thread, which gives back the connection
+      # rendering takes once it's done
+      ActiveRecord::Base.connection_pool.with_connection do
+        live[:call].broadcast_live_output(live[:text].last(OUTPUT_TAIL))
+      end
     end
   end
 

@@ -69,6 +69,21 @@ RSpec.describe Chat do
       expect(chat.decide!(first, "reject")).to be(false)
       expect(first.reload.decision).to eq("run")
     end
+
+    it "takes the first answer only, even from a copy loaded before it" do
+      stale = ToolCall.find(second.id)
+      chat.decide!(first, "run")
+      chat.decide!(second, "run")
+      expect { expect(Chat.find(chat.id).decide!(stale, "reject")).to be(false) }.not_to have_enqueued_job(ChatReplyJob)
+      expect(second.reload.decision).to eq("run")
+    end
+
+    it "starts one reply, however many times it's resumed" do
+      chat.decide!(first, "run")
+      stale = Chat.find(chat.id)
+      expect { chat.decide!(second, "run") }.to have_enqueued_job(ChatReplyJob).exactly(:once)
+      expect { stale.resume! }.not_to have_enqueued_job(ChatReplyJob)
+    end
   end
 
   it "stops waiting on an approval when stopped" do

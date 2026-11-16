@@ -1,5 +1,5 @@
 # A project configured for tproj on some host, as `tproj --list --json` gives it
-class Project
+class TprojProject
   attr_reader :key, :abbr, :dir, :session, :windows
 
   def initialize(attributes)

@@ -188,7 +188,7 @@ class Host < ApplicationRecord
   def read_projects
     result = run("tproj", "--list", "--json", timeout: 5)
     return [] unless result.success?
-    JSON.parse(result.output).map { |attributes| Project.new(attributes) }
+    JSON.parse(result.output).map { |attributes| TprojProject.new(attributes) }
   rescue JSON::ParserError
     []
   end

@@ -6,7 +6,7 @@ RSpec.describe HostComponent, type: :component do
   let(:windows) { { "work" => [Tmux::WindowInfo.new("work", 1, true, "waiting", "claude")] } }
 
   def project(key, exists: true, distrobox: nil)
-    Project.new("key" => key, "dir" => "/src/#{key}", "exists" => exists, "distrobox" => distrobox)
+    TprojProject.new("key" => key, "dir" => "/src/#{key}", "exists" => exists, "distrobox" => distrobox)
   end
 
   def status(sessions:, windows: {}, projects: [])

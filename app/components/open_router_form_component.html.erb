@@ -1,0 +1,31 @@
+<button type="button" popovertarget="<%= id %>" style="anchor-name: --<%= id %>" class="btn btn-sm">Add OpenRouter</button>
+<%= tag.div popover: "", id: id, style: "position-anchor: --#{id}",
+      class: "dropdown dropdown-start card card-sm mt-1 w-80 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md",
+      data: ({ controller: "show-popover" } if @open) do %>
+  <div class="card-body">
+    <%= form_with model: @server, url: model_servers_path, scope: :model_server do |form| %>
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend">Add OpenRouter</legend>
+
+        <% if @open && @server.errors.any? %>
+          <p role="alert" class="text-error"><%= @server.errors.full_messages.to_sentence %></p>
+        <% end %>
+
+        <%= form.hidden_field :kind, value: "openrouter", id: "#{id}_kind" %>
+        <%= form.label :api_key, "API key", class: "label", for: "#{id}_api_key" %>
+        <%= form.password_field :api_key, value: "", required: true, autofocus: true, autocomplete: "off", id: "#{id}_api_key",
+              placeholder: "sk-or-…", class: "input w-full" %>
+        <p class="label whitespace-normal">From openrouter.ai/settings/keys. It's checked with OpenRouter before it's saved.</p>
+
+        <%= form.label :base_url, "Base URL", class: "label", for: "#{id}_base_url" %>
+        <%= form.url_field :base_url, required: true, maxlength: 255, id: "#{id}_base_url",
+              autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input w-full" %>
+
+        <div class="card-actions mt-4">
+          <%= form.submit "Add", class: "btn btn-primary btn-sm" %>
+          <button type="button" class="btn btn-ghost btn-sm" popovertarget="<%= id %>" popovertargetaction="hide">Cancel</button>
+        </div>
+      </fieldset>
+    <% end %>
+  </div>
+<% end %>

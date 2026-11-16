@@ -1,0 +1,95 @@
+<%= tag.div class: "border-t border-base-200", data: { controller: "openrouter-catalog", openrouter_catalog_url_value: catalog_model_server_path(@server) } do %>
+  <div class="grid gap-4 p-4 lg:grid-cols-2">
+    <section class="flex min-w-0 flex-col gap-2" aria-labelledby="allowed-providers">
+      <div class="flex items-center gap-2">
+        <h3 id="allowed-providers" class="mr-auto text-sm font-semibold">Allowed providers</h3>
+        <span class="text-xs tabular-nums opacity-60" data-openrouter-catalog-target="providerCount"></span>
+        <button type="button" class="btn btn-ghost btn-xs" data-action="openrouter-catalog#selectShownProviders" title="Choose every provider shown">All shown</button>
+        <button type="button" class="btn btn-ghost btn-xs" data-action="openrouter-catalog#clearProviders">Clear</button>
+      </div>
+      <p class="text-xs opacity-60">None chosen allows any. Those chosen are pinned to each model they offer.</p>
+      <div class="flex flex-wrap gap-2">
+        <label class="input input-sm min-w-32 flex-1">
+          <svg aria-hidden="true" class="size-4 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" placeholder="Name" aria-label="Filter providers by name" autocapitalize="off" autocorrect="off" spellcheck="false"
+                 data-openrouter-catalog-target="providerName" data-action="input->openrouter-catalog#update">
+        </label>
+        <select class="select select-sm w-auto" aria-label="Headquarters" title="Where the provider's headquartered"
+                data-openrouter-catalog-target="headquarters" data-action="openrouter-catalog#update">
+          <option value="">Anywhere</option>
+        </select>
+        <select class="select select-sm w-auto" aria-label="Data retention" title="Zero retention: only endpoints that keep no prompts or replies, which the models added then ask for"
+                data-openrouter-catalog-target="retention" data-action="openrouter-catalog#update">
+          <option value="">Any retention</option>
+          <option value="zero">Zero retention</option>
+        </select>
+      </div>
+      <ul class="list max-h-[28rem] overflow-y-auto rounded-box border border-base-200" data-openrouter-catalog-target="providerList" aria-label="Providers">
+        <li class="p-3 text-sm opacity-60">Loading…</li>
+      </ul>
+    </section>
+
+    <section class="flex min-w-0 flex-col gap-2" aria-labelledby="allowed-models">
+      <div class="flex items-center gap-2">
+        <h3 id="allowed-models" class="mr-auto text-sm font-semibold">Allowed models</h3>
+        <span class="text-xs tabular-nums opacity-60" data-openrouter-catalog-target="modelCount"></span>
+        <button type="button" class="btn btn-ghost btn-xs" data-action="openrouter-catalog#clearModels">Clear</button>
+      </div>
+      <label class="flex items-center gap-2 text-xs opacity-80">
+        <input type="checkbox" class="checkbox checkbox-xs" checked data-openrouter-catalog-target="toolsOnly" data-action="openrouter-catalog#update">
+        Only models that take tools, which rbbot needs
+      </label>
+      <div class="flex flex-wrap gap-2">
+        <label class="input input-sm min-w-32 flex-1">
+          <svg aria-hidden="true" class="size-4 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" placeholder="Name" aria-label="Filter models by name" autocapitalize="off" autocorrect="off" spellcheck="false"
+                 data-openrouter-catalog-target="modelName" data-action="input->openrouter-catalog#update">
+        </label>
+        <%= select_tag :min_context, options_for_select(CONTEXT_CHOICES), class: "select select-sm w-auto", id: nil, aria: { label: "Minimum context length" },
+              data: { openrouter_catalog_target: "minContext", action: "openrouter-catalog#update" } %>
+        <select class="select select-sm w-auto" aria-label="Order" data-openrouter-catalog-target="sort" data-action="openrouter-catalog#update">
+          <option value="name">By name</option>
+          <option value="price">By output price</option>
+        </select>
+      </div>
+      <ul class="list max-h-[28rem] overflow-y-auto rounded-box border border-base-200" data-openrouter-catalog-target="modelList" aria-label="Models">
+        <li class="p-3 text-sm opacity-60">Loading…</li>
+      </ul>
+    </section>
+  </div>
+
+  <%= form_with url: model_server_llm_models_path(@server), method: :post,
+        class: "flex flex-wrap items-center gap-2 border-t border-base-200 px-4 py-3",
+        data: { openrouter_catalog_target: "form", action: "submit->openrouter-catalog#fill turbo:submit-end->openrouter-catalog#added" } do %>
+    <p class="mr-auto min-w-0 text-sm" data-openrouter-catalog-target="summary">Choose models to add.</p>
+    <div class="contents" data-openrouter-catalog-target="fields"></div>
+    <button type="submit" class="btn btn-primary btn-sm" disabled data-openrouter-catalog-target="add">Add</button>
+  <% end %>
+
+  <template data-openrouter-catalog-target="providerTemplate">
+    <li class="list-row items-center gap-2 px-3 py-1.5">
+      <label class="contents cursor-pointer">
+        <input type="checkbox" class="checkbox checkbox-sm checkbox-primary" data-action="openrouter-catalog#toggleProvider">
+        <div class="list-col-grow min-w-0">
+          <div class="truncate text-sm font-medium" data-field="name"></div>
+          <div class="truncate text-xs opacity-60" data-field="detail"></div>
+        </div>
+      </label>
+    </li>
+  </template>
+  <template data-openrouter-catalog-target="modelTemplate">
+    <li class="list-row items-center gap-2 px-3 py-1.5">
+      <label class="contents cursor-pointer">
+        <input type="checkbox" class="checkbox checkbox-sm checkbox-primary" data-action="openrouter-catalog#toggleModel">
+        <div class="list-col-grow min-w-0">
+          <div class="truncate text-sm font-medium" data-field="name"></div>
+          <div class="truncate text-xs opacity-60" data-field="detail"></div>
+        </div>
+        <div class="text-right text-xs tabular-nums">
+          <div data-field="context" title="Context length"></div>
+          <div class="opacity-60" data-field="price" title="Output price, per million tokens"></div>
+        </div>
+      </label>
+    </li>
+  </template>
+<% end %>

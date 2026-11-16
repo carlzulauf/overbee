@@ -4,7 +4,7 @@
       <h2 id="model-server-name" class="truncate font-semibold"><%= @server.name_in_database %></h2>
       <p class="truncate text-xs opacity-60" title="<%= refreshed %>"><%= @server.kind_name %> · <%= @server.base_url_in_database %></p>
     </div>
-    <%= button_to refresh_model_server_path(@server), aria: { label: "Refresh #{@server.name_in_database}" }, title: "Fetch the model list again",
+    <%= button_to refresh_model_server_path(@server), aria: { label: "Refresh #{@server.name_in_database}" }, title: (@server.openrouter? ? "Fetch the catalog again" : "Fetch the model list again"),
           class: "btn btn-ghost btn-sm", form: { data: { turbo_submits_with: "Refreshing…" } } do %>
       ↻ Refresh
     <% end %>
@@ -17,6 +17,12 @@
       </svg>
     <% end %>
   </div>
+  <% if @server.openrouter? %>
+    <%= helpers.turbo_stream_from @server %>
+    <%= render "model_servers/catalog_status", server: @server %>
+    <%= render ConfiguredModelsComponent.new(server: @server) %>
+    <%= render ModelCatalogComponent.new(server: @server) %>
+  <% else %>
   <div class="px-4">
     <label class="input input-sm w-full">
       <svg aria-hidden="true" class="size-4 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -33,5 +39,6 @@
     <p class="hidden p-4 opacity-60" data-model-list-target="empty">No models match.</p>
   <% else %>
     <p class="p-4 opacity-60">The server lists no models.</p>
+  <% end %>
   <% end %>
 </section>

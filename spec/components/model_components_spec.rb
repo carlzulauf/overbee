@@ -67,9 +67,10 @@ RSpec.describe "the Models page's components", type: :component do
     it "adds a server, its kind detected unless chosen" do
       page = render_inline(ModelServerFormComponent.new(server: ModelServer.new))
 
-      expect(page.at_css("button[popovertarget=new-model-server]").text).to eq("Add server")
+      expect(page.at_css("button[popovertarget=new-model-server]").text).to eq("Add Ollama/OpenAI")
       form = page.at_css("[popover]#new-model-server form[action='/models/servers']")
-      expect(form.css("select option").map(&:text)).to eq(["Detect", "Ollama", "OpenAI-compatible", "OpenRouter"])
+      # OpenRouter has a form of its own
+      expect(form.css("select option").map(&:text)).to eq(["Detect", "Ollama", "OpenAI-compatible"])
       expect(form.at_css("input[type=password]")["placeholder"]).to eq("optional")
       expect(form.css("input[type=checkbox]")).to be_empty
     end
@@ -108,12 +109,66 @@ RSpec.describe "the Models page's components", type: :component do
       expect(links.map { |link| link["href"] }).to eq(["/models/servers/#{other.id}", "/models/servers/#{server.id}"])
       expect(page.css("a.menu-active").map(&:text)).to eq([links.last.text])
       expect(page.at_css("button[popovertarget=new-model-server]")).to be_present
+      expect(page.at_css("button[popovertarget=new-openrouter-server]").text).to eq("Add OpenRouter")
+    end
+
+    it "counts an OpenRouter server's configured models" do
+      openrouter = ModelServer.new(name: "OpenRouter", base_url: "https://openrouter.ai/api/v1", kind: "openrouter").tap { |s| s.save!(validate: false) }
+      openrouter.llm_models.create!(model_id: "a/b", enabled: true)
+      openrouter.llm_models.create!(model_id: "a/b", enabled: true, providers: %w(deepinfra))
+      page = render_inline(ModelServerListComponent.new(servers: [openrouter], current: nil))
+      expect(page.at_css("ul.menu a").css("span").map(&:text)).to eq(["OpenRouter", "OpenRouter", "2"])
     end
 
     it "says there are none yet" do
       page = render_inline(ModelServerListComponent.new(servers: ModelServer.none, current: nil))
       expect(page.text).to include("None yet")
       expect(page.css("ul")).to be_empty
+    end
+  end
+
+  describe "OpenRouter" do
+    let(:openrouter) do
+      ModelServer.new(name: "OpenRouter", base_url: "https://openrouter.ai/api/v1", kind: "openrouter", api_key: "secret", refreshed_at: 1.hour.ago)
+        .tap { |server| server.save!(validate: false) }
+    end
+
+    before do
+      openrouter.catalog_providers.create!(slug: "deepinfra", name: "DeepInfra")
+      openrouter.catalog_models.create!(model_id: "deepseek/deepseek-v3.2", name: "DeepSeek V3.2")
+      openrouter.catalog_endpoints.create!(model_id: "deepseek/deepseek-v3.2", provider_slug: "deepinfra")
+    end
+
+    it "asks only for a key, with the URL filled in" do
+      page = render_inline(OpenRouterFormComponent.new(server: ModelServer.new(kind: "openrouter", base_url: ModelServer::OPENROUTER_URL)))
+      form = page.at_css("[popover]#new-openrouter-server form[action='/models/servers']")
+      expect(form.at_css("input[type=hidden][name='model_server[kind]']")["value"]).to eq("openrouter")
+      expect(form.at_css("input[type=password]")).to have_attributes(to_h: include("required" => "required", "value" => ""))
+      expect(form.at_css("input[type=url]")["value"]).to eq("https://openrouter.ai/api/v1")
+    end
+
+    it "shows the configured models, with their providers, and the catalog to configure more from" do
+      openrouter.llm_models.create!(model_id: "deepseek/deepseek-v3.2", name: "DeepSeek V3.2", enabled: true, providers: %w(deepinfra), context_length: 163840, output_price: 0.38)
+      openrouter.llm_models.create!(model_id: "deepseek/deepseek-v3.2", name: "DeepSeek V3.2", enabled: true, zero_retention: true, missing: true)
+      page = render_inline(LlmModelListComponent.new(server: openrouter))
+
+      rows = page.css("#configured_model_server_#{openrouter.id} li")
+      expect(rows.map { |row| row.css(".badge").map(&:text) }).to eq([%w(DeepInfra), %w(any\ provider ZDR missing)])
+      expect(rows.first.text.squish).to include("160k", "$0.38/M out")
+      expect(rows.first.at_css("form[action='/models/#{rows.first["id"][/\d+/]}'] input[name=_method]")["value"]).to eq("delete")
+      catalog = page.at_css("[data-controller=openrouter-catalog]")
+      expect(catalog["data-openrouter-catalog-url-value"]).to eq("/models/servers/#{openrouter.id}/catalog")
+      expect(catalog.at_css("form[action='/models/servers/#{openrouter.id}/models'] button[type=submit]").text).to eq("Add")
+      expect(page.text.squish).to include("1 model from 1 provider, fetched about 1 hour ago")
+      expect(page.css("[data-model-list-target=filter]")).to be_empty
+      expect(page.to_html).not_to include("secret")
+    end
+
+    it "shows a catalog being fetched, or cut short" do
+      openrouter.update_columns(catalog_progress: "25 of 469 models' providers", updated_at: Time.current)
+      expect(render_inline(LlmModelListComponent.new(server: openrouter)).text.squish).to include("Fetching the catalog: 25 of 469 models' providers…")
+      openrouter.update_columns(updated_at: 1.hour.ago)
+      expect(render_inline(LlmModelListComponent.new(server: openrouter)).text.squish).to include("cut short")
     end
   end
 end

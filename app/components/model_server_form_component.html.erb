@@ -6,7 +6,7 @@
     </svg>
   </button>
 <% else %>
-  <button type="button" popovertarget="<%= id %>" style="anchor-name: --<%= id %>" class="btn btn-sm">Add server</button>
+  <button type="button" popovertarget="<%= id %>" style="anchor-name: --<%= id %>" class="btn btn-sm">Add Ollama/OpenAI</button>
 <% end %>
 <%= tag.div popover: "", id: id, style: "position-anchor: --#{id}",
       class: "dropdown #{editing? ? "dropdown-end" : "dropdown-start"} card card-sm mt-1 w-80 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md",
@@ -14,7 +14,7 @@
   <div class="card-body">
     <%= form_with model: @server, url: url, scope: :model_server do |form| %>
       <fieldset class="fieldset">
-        <legend class="fieldset-legend"><%= editing? ? "Edit #{@server.name_in_database}" : "Add a model server" %></legend>
+        <legend class="fieldset-legend"><%= editing? ? "Edit #{@server.name_in_database}" : "Add an Ollama or OpenAI-compatible server" %></legend>
 
         <% if @open && @server.errors.any? %>
           <p role="alert" class="text-error"><%= @server.errors.full_messages.to_sentence %></p>
@@ -29,8 +29,10 @@
               autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input w-full" %>
         <p class="label whitespace-normal">An OpenAI-compatible API, whose models are at /models</p>
 
-        <%= form.label :kind, "Kind", class: "label" %>
-        <%= form.select :kind, KIND_CHOICES, {}, class: "select w-full" %>
+        <% if kind_choice? %>
+          <%= form.label :kind, "Kind", class: "label" %>
+          <%= form.select :kind, KIND_CHOICES, {}, class: "select w-full" %>
+        <% end %>
 
         <%= form.label :api_key, "API key", class: "label" %>
         <%= form.password_field :api_key, value: "", placeholder: key_placeholder, autocomplete: "off", class: "input w-full" %>

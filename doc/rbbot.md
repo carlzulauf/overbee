@@ -279,20 +279,69 @@ servers are added and their models picked for the chat's model picker.
 Deleting a server, or disabling a model, doesn't touch its chats. A chat whose
 model is gone keeps its history, and needs another model picked to go on.
 
-### OpenRouter (later, not built)
+### OpenRouter
 
 OpenRouter has hundreds of models, each from several providers, which a
-toggle list can't handle well. Its server works like any other at first,
-using the filter box, and a later phase gives it an interface of its own:
+toggle list can't handle well, so it has a flow of its own. The left column
+has two buttons: **Add Ollama/OpenAI** (the form above) and **Add
+OpenRouter**, which asks only for the API key, with the URL filled in as
+`https://openrouter.ai/api/v1` (editable). The key is checked against its
+`/key` endpoint, the server's named OpenRouter (or OpenRouter 2, and so on),
+and its catalog is fetched in the background.
 
-- Search, filtered to models that take tools (its model list says which, in
-  `supported_parameters`), and sorted by price, context length or newest.
-- Per model, its providers (from its endpoints API), with their prices,
-  context lengths and quantizations, filtered by provider and by region
-  where OpenRouter gives one, and sorted by cost.
-- Choosing a model and, optionally, its providers. The providers chosen go
-  with each request as OpenRouter's provider routing preferences (an
-  `order` or `only` list, with fallbacks off when they must be used).
+```
+┌────────────────────┬──────────────────────────────────────────────────────┐
+│ Servers            │ OpenRouter                       [Refresh] [✎] [🗑] │
+│ ▸ OpenRouter     2 │ 469 models from 85 providers, fetched 2 minutes ago  │
+│   frix       3 / 8 │ Configured models                                    │
+│                    │  DeepSeek V4.1 Flash  DeepInfra Together  1M $1.2 ✕ │
+│ [Add Ollama/OpenAI]│  DeepSeek V4.1 Flash  Together            1M $1.2 ✕ │
+│ [Add OpenRouter]   │ Allowed providers       │ Allowed models             │
+│                    │ [name][country][retain] │ [x] tools only             │
+│                    │ [x] DeepInfra  US       │ [name][context][order]     │
+│                    │ [ ] Together   US       │ [ ] Qwen3 32B   40k $0.28  │
+│                    │ ...                     │ ...                        │
+│                    │ 1 model, pinned to DeepInfra…                 [Add]  │
+└────────────────────┴──────────────────────────────────────────────────────┘
+```
+
+- **The catalog** comes from OpenRouter's documented API, none of which
+  needs a key: `GET /providers` (names, slugs, headquarters), `GET /models`
+  (prices, context lengths, `supported_parameters`), `GET
+  /models/:id/endpoints` per model (each provider's price, context length,
+  quantization and tool support) and `GET /endpoints/zdr` (the endpoints
+  that keep no data). The endpoints take a request per model, about 470,
+  asked eight at a time (about 6 seconds), so the catalog is kept in the
+  database per server and refreshed by a `ModelCatalogJob`, with its
+  progress shown and the page reloaded when it's done.
+- **A provider's endpoints for a model are taken together**: its slug in
+  `only` may use any of them (quantizations, regions), so the shortest
+  context, the highest price, and those that take tools when any do. A
+  service tier's endpoints (priority, flex) are left out, since the slug
+  alone doesn't use them.
+- **Allowed Providers** lists the providers that offer any model, filtered by
+  headquarters, data retention (any, or zero: only endpoints that keep no
+  data) and name. Those chosen stay listed whatever the filters, and **All
+  shown** chooses every one the filters show. None chosen allows any.
+- **Allowed Models** lists the models that take tools (a checkbox shows the
+  rest), filtered by name and minimum context length, and ordered by name or
+  output price. Choosing providers narrows it at once to the models at least
+  one of them offers (with tools), and its context and price become theirs:
+  the shortest context, and the range of their prices, ordered by the lowest.
+  The page fetches the catalog as JSON and filters it in a Stimulus
+  controller, so choices survive the filters.
+- **Add** configures each chosen model, enabled, with those of the chosen
+  providers that offer it pinned, skipping one configured that way already,
+  then clears the choices. With zero retention chosen, only endpoints that
+  keep no data count, and the model asks for them (`zdr: true`).
+- **Configured models** are listed above, each with its pinned providers,
+  context length and output price, and a button to remove it. The same model
+  can be configured more than once, with different providers. In the picker
+  it's its name and providers: "DeepSeek V4.1 Flash · DeepInfra, Together".
+- **Requests** for a pinned model carry OpenRouter's provider routing:
+  `provider: { only: [slugs], allow_fallbacks: false }`, and `zdr: true` for
+  zero retention. A provider outside `only` gets a 404, "No allowed providers
+  are available for the selected model".
 
 Prices shown there are also worth keeping on each message, beside its token
 counts, for a running cost per chat.
@@ -595,6 +644,30 @@ started with the extension from before.
 - **OpenRouter** lists its models to anyone, so a key is checked against its
   `/key` endpoint. Its list's `supported_parameters` gives tool support, as
   `/api/tags`' capabilities do for Ollama; a model without it is badged.
+- **OpenRouter's catalog** is `CatalogProvider`, `CatalogModel` and
+  `CatalogEndpoint` (one per model and provider), replaced whole by
+  `ModelServer#refresh_catalog`, which `ModelCatalogJob` runs
+  (`#refresh_later` starts it, on adding the server, changing its URL or key,
+  and Refresh). `OpenRouterClient` (a `ModelServerClient`) fetches it.
+  Progress is in `catalog_progress`, broadcast to the page, which a refresh
+  broadcast reloads at the end; one silent for 10 minutes was cut short by a
+  restart. A model whose endpoints can't be had is left without providers,
+  and `catalog_error` says how many.
+- **An OpenRouter model** is an `LlmModel` with `providers` (slugs, sorted)
+  and `zero_retention`, unique per server with its model id; only configured
+  ones are kept (the migration deleted an OpenRouter server's disabled ones).
+  `ModelServer#add_catalog_models(ids, providers:, zero_retention:)` adds
+  them, and `LlmModel#apply_catalog` takes its name, the shortest context
+  and the highest prices (`input_price`, `output_price`, dollars per million
+  tokens) of its pinned providers, or the model's own unpinned. A refresh
+  marks it missing when OpenRouter, or every pinned provider, no longer has
+  it. Removing one deletes it, and its chats keep `llm_model_name`, which is
+  now `LlmModel#label` (its id and pinned slugs).
+- **Routing**: `LlmModel#provider_options` is OpenRouter's `provider` body,
+  in `Endpoint#provider_options`, which `ChatReply.client` passes to
+  RubyLLM's `with_provider_options`. Pages: `GET
+  /models/servers/:id/catalog` (JSON, with an ETag), `POST
+  /models/servers/:id/models` and `DELETE /models/:id`.
 - Changing a server's URL, key or kind asks it again, and isn't saved unless
   it answers. Its key can be removed by a checkbox in the edit form.
 - For the chat: `LlmModel.pickable` (enabled and not missing, by server
@@ -809,8 +882,8 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
 
 ## Later
 
-- The OpenRouter browser, with providers and prices, and a running cost per
-  chat (see OpenRouter).
+- A running cost per chat, from the prices OpenRouter's catalog gives (see
+  OpenRouter).
 - A sandbox for scripts, with bubblewrap (see Safety).
 - `allowed-tools` letting a skill's scripts skip approval.
 - Trimming or summarizing a long chat's older messages, to stay inside the
@@ -844,5 +917,12 @@ Decisions made along the way, to revisit:
   checks the origin.
 - **Tool rounds are capped at 25** and bad calls at 3 in a row, both
   guesses.
+- **A pinned OpenRouter model shows its providers' highest price**, and its
+  shortest context. OpenRouter picks among them by its own routing, so
+  either end may be what's paid. Show the range?
+- **Zero retention is chosen as a provider filter**, and also sent with the
+  models added then. It could be a checkbox of its own beside Add.
+- **OpenRouter's catalog is replaced whole on each refresh**, about 470
+  requests. Nothing refreshes it on a schedule.
 - **No CSP.** Replies' Markdown is escaped and their links' schemes checked,
   and that's what stands between a model and the page.

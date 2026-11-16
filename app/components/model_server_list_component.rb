@@ -1,5 +1,6 @@
 # The Models page's left column: every model server, with the chosen one
-# marked, and the button that adds one
+# marked, and the buttons that add one: Ollama or another OpenAI-compatible
+# server, or OpenRouter, whose form asks only for its key
 class ModelServerListComponent < ViewComponent::Base
   def initialize(servers:, current:, new_server: ModelServer.new)
     @servers, @current, @new_server = servers, current, new_server
@@ -10,12 +11,26 @@ class ModelServerListComponent < ViewComponent::Base
       safe_join([
         tag.h2("Servers", class: "menu-title"),
         servers,
-        tag.div(class: "p-2") { render ModelServerFormComponent.new(server: @new_server, open: @new_server.errors.any?) },
+        tag.div(class: "flex flex-wrap gap-2 p-2") do
+          safe_join([
+            render(ModelServerFormComponent.new(server: generic_server, open: generic_server.errors.any?)),
+            render(OpenRouterFormComponent.new(server: openrouter_server, open: openrouter_server.errors.any?)),
+          ])
+        end,
       ])
     end
   end
 
   private
+
+  # A form sent back with errors is the one that opens again
+  def generic_server
+    @new_server.openrouter? ? ModelServer.new : @new_server
+  end
+
+  def openrouter_server
+    @new_server.openrouter? ? @new_server : ModelServer.new(kind: "openrouter", base_url: ModelServer::OPENROUTER_URL)
+  end
 
   def servers
     if @servers.none?

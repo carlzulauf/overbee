@@ -1,0 +1,19 @@
+<%# An OpenRouter server's catalog: how far a refresh has got, as the job broadcasts it, or when it was fetched %>
+<div id="<%= dom_id(server, :catalog_status) %>" class="px-4 pb-2 text-xs" role="status">
+  <% if server.catalog_refreshing? %>
+    <span class="loading loading-spinner loading-xs align-middle"></span>
+    <span class="opacity-80">Fetching the catalog: <%= server.catalog_progress %>…</span>
+  <% elsif server.catalog_progress.present? %>
+    <span class="text-warning">Fetching the catalog was cut short. Refresh to try again.</span>
+  <% elsif server.refreshed_at.nil? %>
+    <span class="opacity-60">No catalog yet. Refresh to fetch it.</span>
+  <% else %>
+    <span class="opacity-60" title="<%= l(server.refreshed_at, format: :long) %>">
+      <%= pluralize(server.catalog_models.size, "model") %> from <%= pluralize(server.catalog_endpoints.distinct.count(:provider_slug), "provider") %>,
+      fetched <%= time_ago_in_words(server.refreshed_at) %> ago
+    </span>
+  <% end %>
+  <% if server.catalog_error.present? && !server.catalog_refreshing? %>
+    <span class="block text-warning"><%= server.catalog_error %></span>
+  <% end %>
+</div>

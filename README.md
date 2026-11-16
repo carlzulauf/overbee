@@ -49,11 +49,21 @@ Webviews, like the Markdown preview, need a secure context, which
 ## Models
 
 The account menu's **Models** page (`/models`) keeps the model servers rbbot
-chats through: anything with an OpenAI-compatible API, like an Ollama
-(`http://frix:11434/v1`), DwarfStar or OpenRouter, with an optional API key,
-which is encrypted and never shown again. A server is only added once it
-lists its models, all disabled until switched on for the chat's model picker.
-Refresh adds new ones, also disabled, and marks the ones gone as missing.
+chats through. **Add Ollama/OpenAI** takes anything with an OpenAI-compatible
+API, like an Ollama (`http://frix:11434/v1`) or DwarfStar, with an optional
+API key, which is encrypted and never shown again. A server is only added
+once it lists its models, all disabled until switched on for the chat's model
+picker. Refresh adds new ones, also disabled, and marks the ones gone as
+missing.
+
+**Add OpenRouter** asks only for an API key. Its catalog of models and
+providers is fetched in the background, and its page lists Allowed Providers
+(filtered by headquarters, data retention and name) beside Allowed Models
+(filtered by name and context length, ordered by name or output price).
+Choosing providers narrows the models to those they offer, and Add configures
+the chosen models with those providers pinned, so OpenRouter sends requests
+for them to those providers alone. A model can be configured more than once,
+with different providers.
 
 ## rbbot
 

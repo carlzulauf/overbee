@@ -27,8 +27,12 @@ Rails.application.routes.draw do
     get "/" => "model_servers#index", as: :models
     resources :model_servers, path: "servers", only: [:show, :create, :update, :destroy] do
       post :refresh, on: :member
+      # OpenRouter's catalog, for its page to filter, and the models configured from it
+      get :catalog, on: :member
+      post "models" => "llm_models#create", as: :llm_models
     end
     patch ":id" => "llm_models#update", as: :llm_model, constraints: { id: /\d+/ }
+    delete ":id" => "llm_models#destroy", constraints: { id: /\d+/ }
   end
 
   # tmux session names can hold anything but : and ., and a project is keyed

@@ -165,4 +165,92 @@ RSpec.describe "the Models page", type: :request do
     patch "/models/999", params: { llm_model: { enabled: "1" } }
     expect(response).to have_http_status(:not_found)
   end
+
+  describe "OpenRouter" do
+    include ActiveJob::TestHelper
+
+    before { stub_openrouter }
+
+    def add_openrouter
+      post "/models/servers", params: { model_server: { kind: "openrouter", api_key: "or-key", base_url: "https://openrouter.ai/api/v1" } }
+      ModelServer.find_by!(kind: "openrouter")
+    end
+
+    it "is added by its own form, asking only for the key" do
+      get "/models"
+      form = page.at_css("[popover]#new-openrouter-server form[action='/models/servers']")
+      expect(form.css("input:not([type=hidden]):not([type=submit])").map { |input| input["name"] }).to eq(["model_server[api_key]", "model_server[base_url]"])
+      expect(form.at_css("input[type=url]")["value"]).to eq("https://openrouter.ai/api/v1")
+      expect(page.at_css("button[popovertarget=new-model-server]").text).to eq("Add Ollama/OpenAI")
+
+      server = nil
+      expect { server = add_openrouter }.to have_enqueued_job(ModelCatalogJob)
+      expect(server.name).to eq("OpenRouter")
+      follow_redirect!
+      expect(page.text).to include("Added OpenRouter. Fetching its catalog")
+      expect(page.at_css("#catalog_status_model_server_#{server.id}").text.squish).to include("Fetching the catalog: Starting")
+      expect(page.at_css("turbo-cable-stream-source")).to be_present
+    end
+
+    it "reopens its form with why the key wasn't taken" do
+      stub_request(:get, "https://openrouter.ai/api/v1/key").with(headers: { "Authorization" => "Bearer bad" }).to_return(status: 401)
+      post "/models/servers", params: { model_server: { kind: "openrouter", api_key: "bad", base_url: "https://openrouter.ai/api/v1" } }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(page.at_css("[popover]#new-openrouter-server[data-controller=show-popover] [role=alert]").text).to eq("openrouter.ai rejected the API key")
+      expect(page.at_css("[popover]#new-model-server[data-controller]")).to be_nil
+    end
+
+    it "gives its page the catalog, as JSON" do
+      server = add_openrouter
+      perform_enqueued_jobs
+      follow_redirect!
+
+      get "/models/servers/#{server.id}/catalog"
+      catalog = response.parsed_body
+      expect(catalog["providers"].map { |provider| provider["slug"] }).to include("deepinfra", "siliconflow")
+      expect(catalog["providers"].find { |provider| provider["slug"] == "deepinfra" }).to eq(
+        "slug" => "deepinfra", "name" => "DeepInfra", "headquarters" => "US", "models" => 2, "zero_retention" => 2,
+      )
+      deepseek = catalog["models"].find { |model| model["id"] == "deepseek/deepseek-v3.2" }
+      expect(deepseek).to include("name" => "DeepSeek: DeepSeek V3.2", "context_length" => 163840, "tools" => true)
+      expect(deepseek["endpoints"]).to include(["siliconflow", 163840, 0.259, 0.8, true, true])
+
+      get "/models/servers/#{server.id}/catalog", headers: { "If-None-Match" => response.headers["ETag"] }
+      expect(response).to have_http_status(:not_modified)
+    end
+
+    it "configures models with providers pinned, and removes them" do
+      server = add_openrouter
+      perform_enqueued_jobs
+
+      post "/models/servers/#{server.id}/models", params: { model_ids: %w(deepseek/deepseek-v3.2 mistralai/mistral-nemo), providers: %w(siliconflow gmicloud) }, as: :turbo_stream
+      expect(server.llm_models.reload.map { |model| [model.model_id, model.providers, model.enabled?] }).to eq([["deepseek/deepseek-v3.2", %w(gmicloud siliconflow), true]])
+      expect(page.css("turbo-stream").map { |stream| [stream["action"], stream["target"]] }).to eq([
+        ["replace", "configured_model_server_#{server.id}"], ["replace", "item_model_server_#{server.id}"], ["update", "model-alerts"],
+      ])
+      expect(page.at_css("turbo-stream[target=model-alerts]").text).to include("Added 1 model, skipped 1")
+      row = page.at_css("turbo-stream[target=configured_model_server_#{server.id}] li")
+      expect(row.css(".badge").map(&:text)).to eq(%w(GMICloud SiliconFlow))
+      expect(row.text.squish).to include("DeepSeek: DeepSeek V3.2", "160k", "$0.8/M out")
+
+      post "/models/servers/#{server.id}/models", params: { model_ids: %w(deepseek/deepseek-v3.2), providers: %w(deepinfra) }, as: :turbo_stream
+      expect(LlmModel.pickable.map(&:display_name)).to eq(["DeepSeek: DeepSeek V3.2 · GMICloud, SiliconFlow", "DeepSeek: DeepSeek V3.2 · DeepInfra"])
+
+      model = server.llm_models.find_by!(providers: %w(deepinfra))
+      chat = hosts(:local).projects.create!(key: "p", directory: "/tmp/p").chats.create!(llm_model: model)
+      expect(chat.llm_model_name).to eq("deepseek/deepseek-v3.2 · deepinfra")
+      delete "/models/#{model.id}", as: :turbo_stream
+      expect(page.at_css("turbo-stream[target=model-alerts]").text).to include("Removed DeepSeek: DeepSeek V3.2 · DeepInfra")
+      expect(server.llm_models.count).to eq(1)
+      expect(chat.reload).to have_attributes(llm_model: nil, llm_model_name: "deepseek/deepseek-v3.2 · deepinfra")
+    end
+
+    it "refreshes its catalog in a job" do
+      server = add_openrouter
+      perform_enqueued_jobs
+      expect { post "/models/servers/#{server.id}/refresh" }.to have_enqueued_job(ModelCatalogJob).with(server.id)
+      follow_redirect!
+      expect(page.text).to include("Fetching OpenRouter's catalog")
+    end
+  end
 end

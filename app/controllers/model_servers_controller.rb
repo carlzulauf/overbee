@@ -1,6 +1,7 @@
 # The Models page: model servers on the left, the chosen one's models on the
 # right. Adding a server, or changing its URL or key, asks it for its models,
-# and it isn't saved unless it answers.
+# and it isn't saved unless it answers. An OpenRouter server's catalog is
+# fetched in a job, and given to its page as JSON to filter.
 class ModelServersController < ApplicationController
   before_action :find_server, except: [:index, :create]
 
@@ -15,9 +16,14 @@ class ModelServersController < ApplicationController
 
   def create
     @new_server = ModelServer.new(server_params)
+    # OpenRouter's form asks only for the key
+    @new_server.name = ModelServer.unused_name("OpenRouter") if @new_server.openrouter? && @new_server.name.blank?
     if @new_server.save
       log_activity("add model server", server: @new_server.name, url: @new_server.base_url)
-      redirect_to @new_server, notice: "Added #{@new_server.name}, with #{helpers.pluralize(@new_server.llm_models.size, "model")}, all disabled", status: :see_other
+      notice = if @new_server.openrouter? then "Added #{@new_server.name}. Fetching its catalog of models and providers…"
+      else "Added #{@new_server.name}, with #{helpers.pluralize(@new_server.llm_models.size, "model")}, all disabled"
+      end
+      redirect_to @new_server, notice: notice, status: :see_other
     else
       @server = ModelServer.ordered.first
       flash.now[:alert] = "Couldn't add #{@new_server.name.presence || "a server"}: #{@new_server.errors.full_messages.to_sentence}"
@@ -41,11 +47,21 @@ class ModelServersController < ApplicationController
   end
 
   def refresh
-    if @server.refresh
+    if @server.openrouter?
+      @server.refresh_later
+      redirect_to @server, notice: "Fetching #{@server.name}'s catalog…", status: :see_other
+    elsif @server.refresh
       redirect_to @server, notice: "Refreshed #{@server.name}", status: :see_other
     else
       redirect_to @server, alert: "Couldn't refresh #{@server.name}: #{@server.errors.full_messages.to_sentence}", status: :see_other
     end
+  end
+
+  # The catalog, compactly, for the page's openrouter controller to filter
+  def catalog
+    return head(:not_found) unless @server.openrouter?
+    expires_now
+    render json: @server.catalog_data if stale?(etag: [@server.refreshed_at, @server.catalog_models.count], last_modified: @server.refreshed_at)
   end
 
   def destroy

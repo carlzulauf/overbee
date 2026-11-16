@@ -1,5 +1,6 @@
 # The Models page's right column: the chosen server, with buttons to refresh,
-# edit and delete it, and its models, narrowed by a filter box
+# edit and delete it, and its models, narrowed by a filter box. For
+# OpenRouter, the models configured, and its catalog to configure more from.
 class LlmModelListComponent < ViewComponent::Base
   def initialize(server:, editing: false)
     @server, @editing = server, editing

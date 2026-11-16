@@ -1,8 +1,11 @@
-# A button opening a popover with the form that adds a model server, or edits
-# one. A saved key is never shown: left blank, it's kept. A form sent back
-# with errors opens itself again, with what was typed and why it failed.
+# A button opening a popover with the form that adds an Ollama or other
+# OpenAI-compatible server, or edits any server. A saved key is never shown:
+# left blank, it's kept. A form sent back with errors opens itself again,
+# with what was typed and why it failed. OpenRouter is added by its own form
+# (OpenRouterFormComponent), though a URL of its is still detected, and an
+# OpenRouter server's kind can't be changed.
 class ModelServerFormComponent < ViewComponent::Base
-  KIND_CHOICES = [["Detect", ""], *ModelServer::KINDS.invert]
+  KIND_CHOICES = [["Detect", ""], *ModelServer::KINDS.except("openrouter").invert]
 
   def initialize(server:, open: false)
     @server, @open = server, open
@@ -14,6 +17,10 @@ class ModelServerFormComponent < ViewComponent::Base
 
   def editing?
     @server.persisted?
+  end
+
+  def kind_choice?
+    !@server.openrouter? || !editing?
   end
 
   def url

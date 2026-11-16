@@ -1,0 +1,34 @@
+<div id="<%= dom_id(@server, :configured) %>" class="border-t border-base-200">
+  <h3 class="px-4 pt-3 text-sm font-semibold">Configured models</h3>
+  <% if models.any? %>
+    <ul class="list">
+      <% models.each do |model| %>
+        <%= tag.li id: dom_id(model, :configured), class: ["list-row items-center py-2", ("opacity-60" if model.missing?)] do %>
+          <div class="list-col-grow min-w-0">
+            <div class="truncate font-medium"><%= model.name.presence || model.model_id %></div>
+            <div class="flex flex-wrap items-center gap-1 text-xs">
+              <span class="truncate opacity-60"><%= model.model_id %></span>
+              <% if model.providers.any? %>
+                <% model.provider_names.each do |name| %><span class="badge badge-xs badge-primary badge-soft"><%= name %></span><% end %>
+              <% else %>
+                <span class="badge badge-xs badge-ghost" title="OpenRouter picks the provider">any provider</span>
+              <% end %>
+              <% if model.zero_retention? %><span class="badge badge-xs badge-success badge-soft" title="Only endpoints that keep no data">ZDR</span><% end %>
+              <% if model.missing? %><span class="badge badge-xs badge-warning">missing</span><% end %>
+            </div>
+          </div>
+          <div class="text-right text-xs tabular-nums">
+            <div title="Context length"><%= model.effective_context_length ? LlmModel.short_tokens(model.effective_context_length) : "—" %></div>
+            <div class="opacity-60" title="<%= price_title(model) %>"><%= price(model) %></div>
+          </div>
+          <%= button_to llm_model_path(model), method: :delete, aria: { label: "Remove #{model.display_name}" }, title: "Remove",
+                class: "btn btn-ghost btn-sm btn-circle" do %>
+            <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          <% end %>
+        <% end %>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="px-4 pb-3 pt-1 text-sm opacity-60">None yet. Choose models below, and providers to pin to them if you like, then Add.</p>
+  <% end %>
+</div>

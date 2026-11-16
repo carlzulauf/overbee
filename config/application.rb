@@ -3,7 +3,7 @@ require_relative "boot"
 require "rails"
 # Pick the frameworks you want:
 require "active_model/railtie"
-# require "active_job/railtie"
+require "active_job/railtie"
 require "active_record/railtie"
 # require "active_storage/engine"
 require "action_controller/railtie"
@@ -11,7 +11,7 @@ require "action_controller/railtie"
 # require "action_mailbox/engine"
 # require "action_text/engine"
 require "action_view/railtie"
-# require "action_cable/engine"
+require "action_cable/engine"
 # require "rails/test_unit/railtie"
 
 # Require the gems listed in Gemfile, including any gems
@@ -24,6 +24,16 @@ module Overbee
   def self.origin_for(request)
     origin = request.base_url
     ours?(origin) ? origin : OVERBEE[:urls].first
+  end
+
+  # Whether a request comes from a page of the host it was sent to. Host is the
+  # raw header, as seen on both of overbee's URLs, so no configuration is needed.
+  def self.same_origin?(request)
+    origin = URI(request.origin.to_s)
+    expected = (origin.port == origin.default_port) ? origin.host : "#{origin.host}:#{origin.port}"
+    origin.host.present? && expected == request.get_header("HTTP_HOST")
+  rescue URI::InvalidURIError
+    false
   end
 
   def self.ours?(origin)
@@ -46,7 +56,7 @@ module Overbee
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    config.autoload_lib(ignore: %w[assets tasks])
+    config.autoload_lib(ignore: %w[assets tasks rbbot/skills])
 
     # Configuration for the application, engines, and railties goes here.
     #
@@ -58,6 +68,14 @@ module Overbee
 
     # Each terminal emulator is one self-contained directory. See emulators/.
     config.assets.paths << Rails.root.join("emulators")
+
+    # rbbot's replies run in a thread pool of the one Puma process, and reach
+    # the page over Action Cable's in-process adapter (see config/cable.yml).
+    config.active_job.queue_adapter = :async
+
+    # The connection checks the origin itself, as controllers do, since the
+    # request's host and protocol aren't what the browser saw behind a proxy.
+    config.action_cable.disable_request_forgery_protection = true
 
     # Don't generate system test files.
     config.generators.system_tests = nil

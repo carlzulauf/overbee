@@ -1,0 +1,9 @@
+# Overbee runs one Puma process, so the in-process adapter is enough.
+development:
+  adapter: async
+
+test:
+  adapter: test
+
+production:
+  adapter: async

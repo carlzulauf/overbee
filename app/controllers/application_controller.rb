@@ -89,14 +89,9 @@ class ApplicationController < ActionController::Base
   # Rails' CSRF protection doesn't cover a raw socket, or the editor's own
   # requests, and browsers attach the cookie whichever page makes them.
   # Without this, a page on any other *.mrks.io app could open a shell with my
-  # session. Host is the raw header, as seen on both of overbee's URLs, so no
-  # configuration is needed.
+  # session.
   def same_origin?
-    origin = URI(request.origin.to_s)
-    expected = origin.port == origin.default_port ? origin.host : "#{origin.host}:#{origin.port}"
-    origin.host.present? && expected == request.get_header("HTTP_HOST")
-  rescue URI::InvalidURIError
-    false
+    Overbee.same_origin?(request)
   end
 
   def log_activity(action, **details)

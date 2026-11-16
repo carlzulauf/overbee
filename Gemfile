@@ -27,6 +27,13 @@ gem "omniauth-rails_csrf_protection"
 # Framing for the terminal WebSocket, which runs on a hijacked Puma socket
 gem "websocket-driver"
 
+# rbbot: talks to the models, lints their Ruby in process, and renders their
+# Markdown with highlighted code
+gem "ruby_llm"
+gem "standard", require: false
+gem "commonmarker"
+gem "rouge"
+
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem "tzinfo-data", platforms: %i[ windows jruby ]
 

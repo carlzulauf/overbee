@@ -207,6 +207,9 @@ way to stream replies:
 
 - Load Action Cable with the `async` adapter. Overbee runs one Puma process,
   so the in-process adapter is enough, with no Redis or Solid Cable.
+  `ApplicationCable::Connection` takes the user from the session cookie, as
+  controllers do, and checks the origin with `Overbee.same_origin?` in place
+  of Action Cable's own check, which a proxy's host and protocol would fool.
 - The page subscribes to its chat with `turbo_stream_from`, and the model's
   reply is broadcast as it arrives, the whole message re-rendered and
   replaced, throttled to a few times a second, so Markdown is never half

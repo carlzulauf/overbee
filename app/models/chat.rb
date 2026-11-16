@@ -1,5 +1,6 @@
 # A chat with rbbot, in a project: its messages, the tools the model called
-# in them, and the scripts those ran. Its status:
+# in them, and the scripts those ran. The model's reply runs in a
+# ChatReplyJob (see ChatReply), which keeps status up to date:
 #
 # - idle: nothing's happening, and a message can be sent
 # - generating: a reply is streaming, or its tools are running
@@ -71,6 +72,55 @@ class Chat < ApplicationRecord
     title.presence || "New chat"
   end
 
+  # Adds my message and starts the model's reply. Tool calls still waiting
+  # on an approval are rejected, since I've said something else instead.
+  def ask!(content)
+    message = transaction do
+      close_open_tool_calls("I sent a message instead of answering.")
+      self.title ||= content.squish.truncate(TITLE_LENGTH)
+      update!(status: "generating", error: nil, last_message_at: Time.current)
+      messages.create!(role: "user", content: content)
+    end
+    project.touch_access!
+    message.broadcast_append
+    broadcast_status
+    ChatReplyJob.perform_later(id)
+    message
+  end
+
+  # Records my decision on a tool call that waits for it, and carries the
+  # reply on once nothing else waits
+  def decide!(tool_call, decision, reason = nil)
+    return false unless tool_call.status == "waiting" && tool_call.decision.nil?
+    tool_call.update!(decision: decision, reason: reason.presence)
+    tool_call.message.broadcast_replace
+    resume! if waiting_tool_calls.where(decision: nil).none?
+    true
+  end
+
+  def resume!
+    update!(status: "generating", error: nil)
+    broadcast_status
+    ChatReplyJob.perform_later(id)
+  end
+
+  # Stops the reply that's running, or one waiting on an approval, or one
+  # whose job never started
+  def stop!
+    return if ChatReply.stop(id)
+    case status
+    when "waiting"
+      transaction do
+        close_open_tool_calls("Stopped before it ran.")
+        update!(status: "idle")
+      end
+    when "generating" then interrupt!("Stopped.")
+    else return
+    end
+    messages.last&.broadcast_replace
+    broadcast_status
+  end
+
   # The reply stopped part way: its last message was cut short, unless it
   # had finished and asked for tools that had all run
   def interrupt!(note = "Interrupted before it finished.")
@@ -93,6 +143,11 @@ class Chat < ApplicationRecord
     tool_calls.where(status: statuses).find_each do |tool_call|
       tool_call.update!(status: "stopped", result: result)
     end
+  end
+
+  # Its status, approvals and token figures, on its page
+  def broadcast_status
+    broadcast_replace_to self, target: ActionView::RecordIdentifier.dom_id(self, :status), partial: "chats/status", locals: { chat: self }
   end
 
   private

@@ -37,3 +37,9 @@ plugin :tmp_restart
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.
 pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
+
+# rbbot's replies run in this process, and stop with it. Once it's up again,
+# any that were going are marked interrupted.
+after_booted do
+  Rails.application.executor.wrap { Chat.interrupt_unfinished! }
+end

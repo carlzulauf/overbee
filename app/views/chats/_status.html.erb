@@ -1,0 +1,11 @@
+<%# What the chat's doing, with Stop while it works, and the last reply's figures %>
+<% last = chat.messages.where(role: "assistant").where.not(output_tokens: nil).last %>
+<div id="<%= dom_id(chat, :status) %>" class="chat-status flex flex-wrap items-center gap-2 px-4 py-1 text-xs" data-status="<%= chat.status %>">
+  <span class="opacity-60"><%= { "generating" => "Working…", "waiting" => "Waiting for your approval", "interrupted" => "Interrupted", "failed" => "Failed" }[chat.status] %></span>
+  <% if chat.error.present? %>
+    <span class="text-error"><%= chat.error %></span>
+  <% end %>
+  <% if last&.stats %>
+    <span class="ml-auto <%= "text-warning" if last.context_warning? %>"><%= last.stats %></span>
+  <% end %>
+</div>

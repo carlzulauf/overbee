@@ -65,9 +65,9 @@ module Rbbot
       start(source, &).wait
     end
 
-    # Host#run's own argv and SSH path, which Host keeps private
+    # Host#run's own argv and SSH path
     def command
-      host.send(:command, "ruby", "-C", directory, "-e", WRAPPER)
+      host.command("ruby", "-C", directory, "-e", WRAPPER)
     end
 
     # One run of a script, which can be waited on or stopped

@@ -62,10 +62,13 @@ module Rbbot
 
     def stopped? = !!@stopped
 
-    # The host's environment, probed once (see Rbbot::Probe)
+    # The host's environment, probed once (see Rbbot::Probe). A chat keeps
+    # it, and hands it to the next context.
     def environment
       @environment ||= Probe.run(self)
     end
+
+    attr_writer :environment
 
     def skills
       @skills ||= SkillCatalog.new(environment.fetch("skills", {}))

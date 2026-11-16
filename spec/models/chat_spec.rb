@@ -24,6 +24,67 @@ RSpec.describe Chat do
     expect(chat.reload.usable_model).to be_nil
   end
 
+  describe "#ask!" do
+    it "adds my message, is titled by the first, and starts the reply" do
+      chat = new_chat
+      message = nil
+      expect { message = chat.ask!("  How many\nRuby files are there?  " + "x" * 100) }.to have_enqueued_job(ChatReplyJob).with(chat.id)
+
+      expect(message).to have_attributes(role: "user", chat: chat)
+      expect(chat.reload).to have_attributes(status: "generating", last_message_at: be_present)
+      expect(chat.title).to start_with("How many Ruby files are there? xxx")
+      expect(chat.title.length).to eq(Chat::TITLE_LENGTH)
+      expect(project.reload.accessed_at).to be_within(1.second).of(Time.current)
+
+      chat.ask!("Another")
+      expect(chat.reload.title).to start_with("How many")
+    end
+
+    it "rejects tool calls still waiting on me, so the conversation can go on" do
+      chat = new_chat(status: "waiting")
+      reply = chat.messages.create!(role: "assistant")
+      call = reply.tool_calls.create!(call_id: "call_1", name: "execute_ruby", arguments: { code: "puts 1" }, status: "waiting")
+
+      chat.ask!("Never mind")
+      expect(call.reload).to have_attributes(status: "stopped", result: "I sent a message instead of answering.")
+    end
+  end
+
+  describe "#decide!" do
+    let(:chat) { new_chat(status: "waiting") }
+    let(:reply) { chat.messages.create!(role: "assistant") }
+    let!(:first) { reply.tool_calls.create!(call_id: "call_1", name: "execute_ruby", status: "waiting") }
+    let!(:second) { reply.tool_calls.create!(call_id: "call_2", name: "execute_ruby", status: "waiting") }
+
+    it "carries the reply on once nothing else waits on me" do
+      expect { chat.decide!(first, "run") }.not_to have_enqueued_job(ChatReplyJob)
+      expect(first.reload.decision).to eq("run")
+      expect { chat.decide!(second, "reject", "Not that") }.to have_enqueued_job(ChatReplyJob).with(chat.id)
+      expect(second.reload).to have_attributes(decision: "reject", reason: "Not that")
+      expect(chat.reload.status).to eq("generating")
+    end
+
+    it "takes the first answer only" do
+      chat.decide!(first, "run")
+      expect(chat.decide!(first, "reject")).to be(false)
+      expect(first.reload.decision).to eq("run")
+    end
+  end
+
+  it "stops waiting on an approval when stopped" do
+    chat = new_chat(status: "waiting")
+    call = chat.messages.create!(role: "assistant").tool_calls.create!(call_id: "c", name: "execute_ruby", status: "waiting")
+    chat.stop!
+    expect(chat.reload.status).to eq("idle")
+    expect(call.reload).to have_attributes(status: "stopped", result: "Stopped before it ran.")
+  end
+
+  it "stops a reply whose job never started" do
+    chat = new_chat(status: "generating")
+    chat.stop!
+    expect(chat.reload.status).to eq("interrupted")
+  end
+
   it "archives and unarchives" do
     chat = new_chat
     chat.archive!

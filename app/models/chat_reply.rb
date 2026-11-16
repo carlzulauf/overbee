@@ -1,0 +1,330 @@
+# The model's reply to a chat, run by ChatReplyJob in a thread of its own:
+# it streams the reply into Message records, broadcasting each as it grows,
+# runs the tools the model calls through a Rbbot::Context, and goes on until
+# the model answers, or a tool call waits on my approval.
+#
+# The conversation is rebuilt from the chat's records each time, as a plain
+# RubyLLM::Chat, rather than kept by RubyLLM's acts_as_chat, which wants
+# Active Storage, its own model registry and usage tables, and a provider
+# configured globally. Each chat gets a RubyLLM.context of its own with its
+# server's base URL and key, so chats on different servers don't share
+# configuration across threads.
+#
+# Approval goes through RubyLLM's Tool#ask (see Rbbot::RubyLlmTool): when
+# the chat isn't on auto-run, a call that needs approval pauses, is saved
+# as waiting with its question, and the job ends. Once I've answered every
+# waiting call, Chat#decide! starts another job, which rebuilds the
+# conversation, runs the round again to the same questions, answers them
+# from the records, and carries on.
+#
+# Replies in progress are kept by chat id, in process, since overbee runs
+# one Puma, so Stop (ChatReply.stop) can cancel the stream and stop the
+# script that's running.
+class ChatReply
+  # Tool rounds in one go, before the model is stopped
+  ROUNDS = 25
+  # Bad tool calls in a row, before the model is stopped
+  BAD_CALLS = 3
+  # How often a streaming message is saved and broadcast, in seconds
+  BROADCAST_INTERVAL = 0.25
+
+  INSTRUCTIONS = <<~TEXT
+    You are rbbot, an assistant that works on a computer by writing Ruby. You work
+    in a project: a directory on a host, described below.
+
+    ## How you work
+
+    - Do things with the execute_ruby tool: a Ruby script that runs on the host, in
+      the project's directory. Use it to read and search files, run commands, and
+      check and change the system. Don't guess what a script would tell you: run it.
+    - Write plain, readable Ruby, top to bottom. Someone reads every script, often
+      before it runs, so readability matters more than brevity. Once a script gets
+      long, break it into methods.
+    - Run commands from Ruby with `system` or `Open3` and an argv array, never a
+      shell string or backticks. When a skill or instructions say to run a shell
+      command, do it that way.
+    - Use read_file to read a file and edit_file to change one, which shows me the
+      change as a diff. search_scripts finds scripts run before, to reuse.
+    - A script or an edit may need my approval first. If I reject it, I may say why:
+      take that into account rather than trying the same thing again.
+    - Keep replies short and to the point, in Markdown. Show code only when it helps.
+  TEXT
+
+  class TooManyBadCalls < StandardError; end
+
+  @running = {}
+  @lock = Mutex.new
+
+  class << self
+    # Stops the reply running for a chat id, if there is one
+    def stop(chat_id)
+      reply = @lock.synchronize { @running[chat_id] }
+      reply&.stop
+      !!reply
+    end
+
+    def running?(chat_id)
+      @lock.synchronize { @running.key?(chat_id) }
+    end
+
+    # Runs the block as the chat's one reply, or not at all if it has one
+    def register(reply)
+      @lock.synchronize do
+        return false if @running.key?(reply.chat.id)
+        @running[reply.chat.id] = reply
+      end
+      yield
+      true
+    ensure
+      @lock.synchronize { @running.delete(reply.chat.id) if @running[reply.chat.id].equal?(reply) }
+    end
+
+    # A RubyLLM chat with the model, configured for its server alone.
+    # Ollama and other OpenAI-compatible servers are spoken to by Chat
+    # Completions, and OpenRouter natively.
+    def client(llm_model)
+      endpoint = llm_model.endpoint
+      provider = { "ollama" => :ollama, "openrouter" => :openrouter }.fetch(endpoint.kind, :openai)
+      context = RubyLLM.context do |config|
+        config.public_send(:"#{provider}_api_base=", endpoint.base_url)
+        # OpenAI's client won't go without a key, which a local server doesn't need
+        config.public_send(:"#{provider}_api_key=", endpoint.api_key || ("none" if provider == :openai))
+      end
+      context.chat(model: endpoint.model_id, provider: provider, assume_model_exists: true,
+        protocol: (:chat_completions if provider == :openai))
+    end
+  end
+
+  attr_reader :chat
+
+  def initialize(chat)
+    @chat = chat
+  end
+
+  # Unless the chat's stopped meanwhile, or another reply is running
+  def run
+    return unless chat.status == "generating"
+    started = self.class.register(self) { reply }
+    Rails.logger.info "[rbbot] chat #{chat.id} already has a reply running" unless started
+  end
+
+  # From another thread
+  def stop
+    @stopped = true
+    @llm&.cancel
+    @context&.stop
+  end
+
+  private
+
+  def reply
+    model = chat.usable_model or return fail!("The chat's model, #{chat.llm_model_name || "none"}, can't be used. Pick another.")
+    build_context(model)
+    return interrupt! if @stopped
+    @llm = build_client(model)
+    return interrupt! if @stopped
+    finish(converse)
+  rescue RubyLLM::CancelledError
+    @failure ? fail!(@failure) : interrupt!
+  rescue RubyLLM::ToolRoundLimitError
+    fail!("The model ran #{ROUNDS} rounds of tools without answering, so it was stopped. Send a message to go on.")
+  rescue RubyLLM::Error => e
+    Rails.logger.warn "[rbbot] chat #{chat.id}'s model failed: #{e.class}: #{e.message}"
+    fail!(e.message.presence || e.class.name)
+  rescue => e
+    Rails.logger.error "[rbbot] chat #{chat.id}'s reply failed: #{e.class}: #{e.message}\n#{e.backtrace&.first(10)&.join("\n")}"
+    fail!(e.message.presence || e.class.name)
+  end
+
+  # Runs the conversation until the model answers, or a call waits on me
+  # with no decision yet. A call I've decided on asks again when its round
+  # runs again, and is answered from its record.
+  def converse
+    @llm.complete { |chunk| stream(chunk) }
+    while @llm.waiting?
+      questions = @llm.pending_questions
+      calls = questions.map { |question| record_for(question.tool_call) or raise "No record of the tool call #{question.tool_call.id}" }
+      if calls.any? { |call| call.decision.nil? }
+        questions.zip(calls).each { |question, call| call.update!(status: "waiting", question: question.message) }
+        calls.map(&:message).uniq.each(&:broadcast_replace)
+        return "waiting"
+      end
+      questions.zip(calls).each do |question, call|
+        @llm.answer(question, { "decision" => call.decision, "reason" => call.reason }.compact)
+      end
+      @llm.complete { |chunk| stream(chunk) }
+    end
+    "idle"
+  end
+
+  def build_context(model)
+    approver = chat.auto_run? ? Rbbot::Approval::AUTO : ->(*) { raise "RubyLlmTool asks through the chat" }
+    @context = Rbbot::Context.new(host: chat.project.host, directory: chat.project.directory, chat: chat, model: model.model_id, approver: approver)
+    @context.activated_skills.merge(chat.activated_skills)
+    if chat.environment
+      @context.environment = chat.environment
+    else
+      chat.update!(environment: @context.environment)
+    end
+  end
+
+  def build_client(model)
+    self.class.client(model)
+      .with_instructions(instructions)
+      .with_tools(*Rbbot::RubyLlmTool.for(@context))
+      .with_tool_options(rounds: ROUNDS)
+      .tap { |llm| rebuild(llm) }
+      .after_message { |message| saved(message) }
+      .before_tool_call { |call| running(call) }
+  end
+
+  def instructions
+    [ INSTRUCTIONS, Rbbot::Probe.prompt(@context.environment), skills ].compact.join("\n")
+  end
+
+  def skills
+    skills = @context.skills.skills
+    return if skills.empty?
+    "## Skills\n\nLoad one with activate_skill when a task matches it:\n\n" +
+      skills.map { |skill| "- #{skill.name}: #{skill.description}" }.join("\n")
+  end
+
+  # The chat's messages, as RubyLLM takes them, keeping which record is
+  # which of its tool calls, whose ids RubyLLM may give new ones. A call
+  # without a result is left open only in the last message, where a round
+  # is waiting to go on.
+  def rebuild(llm)
+    @records = {}
+    messages = chat.messages.includes(:tool_calls).to_a
+    messages.each do |message|
+      next if message.assistant? && message.content.blank? && message.tool_calls.empty?
+      calls = message.tool_calls.to_a
+      if message != messages.last
+        calls.select(&:open?).each { |call| call.update!(status: "stopped", result: "The tool call didn't finish.") }
+      end
+      first, *results = message.to_llm
+      added = llm.add_message(first)
+      added.tool_calls.values.zip(calls).each { |llm_call, call| @records[llm_call.id] = call }
+      results.each do |result|
+        call = calls.find { |candidate| candidate.call_id == result.tool_call_id }
+        id = @records.key(call) || result.tool_call_id
+        llm.add_message(role: :tool, content: result.content, tool_call_id: id)
+      end
+    end
+  end
+
+  def record_for(llm_call)
+    @records[llm_call.id]
+  end
+
+  # A chunk of the reply being streamed, into a message created by the first
+  def stream(chunk)
+    now = Time.current
+    @draft ||= chat.messages.create!(role: "assistant", llm_model_name: @llm.model.id, first_token_at: now).tap do |draft|
+      @chunks = 0
+      @content = +""
+      @thinking = +""
+      @broadcast_at = now
+      draft.broadcast_append
+    end
+    @chunks += 1
+    @content << chunk.content if chunk.content.is_a?(String)
+    @thinking << chunk.thinking.text if chunk.thinking&.text
+    @draft.last_token_at = now
+    return if now - @broadcast_at < BROADCAST_INTERVAL
+    @broadcast_at = now
+    @draft.update!(content: @content, thinking: @thinking.presence)
+    @draft.broadcast_replace
+  end
+
+  # Each message RubyLLM adds: the model's, or a tool's result
+  def saved(llm_message)
+    case llm_message.role
+    when :assistant then finish_message(llm_message)
+    when :tool then tool_result(llm_message)
+    end
+  end
+
+  def finish_message(llm_message)
+    streamed = !!@draft
+    message = @draft || chat.messages.build(role: "assistant", llm_model_name: @llm.model.id)
+    chunks = streamed ? @chunks : 0
+    @draft = nil
+    message.assign_attributes(content: llm_message.content.to_s, interrupted: llm_message.cancelled?)
+    message.thinking = llm_message.thinking.text if llm_message.thinking&.text.present?
+    message.assign_attributes(token_stats(llm_message.tokens, chunks, message))
+    message.save!
+    llm_message.tool_calls.each_value do |llm_call|
+      @records[llm_call.id] = message.tool_calls.create!(call_id: llm_call.id, name: llm_call.name, arguments: llm_call.arguments || {})
+    end
+    chat.update!(last_message_at: Time.current)
+    streamed ? message.broadcast_replace : message.broadcast_append
+  end
+
+  # Output tokens from the provider, or else the chunks streamed; the rate
+  # from the first token to the last; the context as the prompt and reply
+  def token_stats(tokens, chunks, message)
+    output = tokens.output || chunks.nonzero?
+    prompt = [ tokens.input, tokens.cache_read, tokens.cache_write ].compact.sum if tokens.input
+    streamed = message.last_token_at && message.first_token_at && (message.last_token_at - message.first_token_at)
+    {
+      input_tokens: prompt, output_tokens: output, cached_tokens: tokens.cache_read,
+      context_tokens: (prompt + output.to_i if prompt),
+      context_length: chat.llm_model&.effective_context_length,
+      tokens_per_second: (output / streamed if output && streamed && streamed > 0 && chunks > 1)
+    }
+  end
+
+  def running(llm_call)
+    call = record_for(llm_call) or return
+    @context.tool_call_id = call.id
+    call.update!(status: "running")
+    call.message.broadcast_replace
+  end
+
+  def tool_result(llm_message)
+    @context.tool_call_id = nil
+    call = @records[llm_message.tool_call_id] or return
+    call.update!(status: "done", result: llm_message.content.to_s)
+    chat.update!(activated_skills: @context.activated_skills.to_a)
+    call.message.broadcast_replace
+    count_bad_call(call.result)
+  end
+
+  # A call of a tool that isn't there, or with arguments that don't fit,
+  # comes back to the model as an error, which it can try again after. A
+  # model that keeps doing it is stopped.
+  def count_bad_call(result)
+    bad = result.start_with?("Error:") || result.match?(/\A\{"error":/)
+    @bad_calls = bad ? @bad_calls.to_i + 1 : 0
+    return if @bad_calls < BAD_CALLS
+    @failure = "The model made #{BAD_CALLS} bad tool calls in a row, so it was stopped."
+    @llm.cancel
+  end
+
+  def finish(status)
+    chat.update!(status: status, error: nil)
+    chat.broadcast_status
+  end
+
+  def interrupt!
+    finish_draft
+    chat.interrupt!("Stopped.")
+    chat.broadcast_status
+  end
+
+  def fail!(error)
+    finish_draft
+    chat.close_open_tool_calls("The reply failed before it ran.", statuses: %w(pending running))
+    chat.update!(status: "failed", error: error)
+    chat.broadcast_status
+  end
+
+  # A message cut short, whose stream RubyLLM didn't keep
+  def finish_draft
+    return unless @draft
+    @draft.update!(content: @content, thinking: @thinking.presence, interrupted: true)
+    @draft.broadcast_replace
+    @draft = nil
+  end
+end

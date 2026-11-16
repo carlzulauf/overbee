@@ -163,6 +163,11 @@ class Host < ApplicationRecord
     local? && OVERBEE[:systemd_scope] ? ["systemd-run", "--user", "--scope", "--quiet", *argv] : argv
   end
 
+  # The argv that runs a command on this host: as it is here, or over SSH
+  def command(*argv)
+    local? ? argv : ["ssh", *SSH_OPTIONS, ssh, "--", Shellwords.join(argv)]
+  end
+
   # The environment for everything overbee starts
   def self.child_env
     ENV.to_h.slice(*INHERITED_ENV).merge(
@@ -196,10 +201,6 @@ class Host < ApplicationRecord
     JSON.parse(result.output).map { |attributes| TprojProject.new(attributes) }
   rescue JSON::ParserError
     []
-  end
-
-  def command(*argv)
-    local? ? argv : ["ssh", *SSH_OPTIONS, ssh, "--", Shellwords.join(argv)]
   end
 
   def interactive(*argv)

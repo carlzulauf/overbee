@@ -81,6 +81,15 @@ RSpec.describe ChatReply do
     expect(answer.content).to eq("There's 1 file.")
   end
 
+  it "broadcasts a running script's output as it comes" do
+    stub_const("ChatReply::OUTPUT_INTERVAL", 0.05)
+    chat.update!(auto_run: true)
+    stub_replies tool_call(:execute_ruby, code: "puts 'first'\nsleep 0.5\nputs 'second'\nsleep 0.5\n"), "Done."
+    chat.ask!("Go")
+    expect { reply }.to have_broadcasted_to(chat.to_gid_param).with(a_string_including("Output so far", "first")).at_least(:once)
+    expect(chat.tool_calls.sole.script.stdout).to eq("first\nsecond\n")
+  end
+
   describe "approval" do
     it "waits on me for a script, then runs it once I approve" do
       stub_replies tool_call(:execute_ruby, code: "puts 'approved'"), "Done."

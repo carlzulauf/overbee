@@ -23,4 +23,17 @@ class ToolCall < ApplicationRecord
 
   def open? = status.in?(OPEN)
   def waiting? = status == "waiting"
+  def running? = status == "running"
+
+  # The script it ran, for execute_ruby: the last, since a call that waited
+  # on approval runs again from the top once answered
+  def script
+    scripts.select { |script| script.tool == name }.last
+  end
+
+  # Itself while its script runs, with the output so far, which isn't saved
+  # until the script ends
+  def broadcast_live_output(output)
+    broadcast_replace_to message.chat, target: self, partial: "tool_calls/tool_call", locals: { tool_call: self, live_output: output }
+  end
 end

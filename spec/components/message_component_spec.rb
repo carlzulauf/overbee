@@ -1,0 +1,33 @@
+require "rails_helper"
+
+RSpec.describe MessageComponent, type: :component do
+  let(:chat) { hosts(:local).projects.create!(key: "app", directory: "/src/app").chats.create! }
+
+  it "puts mine in a bubble on the right, as typed" do
+    page = render_inline(described_class.new(message: chat.messages.create!(role: "user", content: "# not a heading")))
+    expect(page.at_css(".message")["data-role"]).to eq("user")
+    expect(page.at_css(".chat.chat-end .chat-bubble").text).to eq("# not a heading")
+  end
+
+  it "renders the model's as Markdown, full width, with its thinking, tool calls and figures" do
+    message = chat.messages.create!(role: "assistant", content: "# Done", thinking: "Hmm", llm_model_name: "qwen3:30b",
+      tokens_per_second: 41, context_tokens: 12000, context_length: 131072, output_tokens: 10)
+    message.tool_calls.create!(call_id: "c1", name: "read_file", arguments: { "path" => "a.rb" }, status: "done")
+    page = render_inline(described_class.new(message:))
+
+    expect(page.at_css(".chat")).to be_nil
+    expect(page.at_css("details.thinking").text).to include("Hmm")
+    expect(page.at_css(".markdown h1").text).to eq("Done")
+    expect(page.at_css("details.tool-call")).to be_present
+    expect(page.at_css("p.text-xs").text).to eq("qwen3:30b · 41 tok/s · 12k / 128k")
+    expect(page.at_css(".message")["data-version"].to_i).to eq(message.reload.broadcast_version)
+  end
+
+  it "shows a reply that's just started as dots, and an interrupted one as such" do
+    message = chat.messages.create!(role: "assistant", llm_model_name: "qwen3:30b")
+    expect(render_inline(described_class.new(message:)).at_css(".loading")).to be_present
+
+    message.update!(content: "Half", interrupted: true)
+    expect(render_inline(described_class.new(message:)).at_css("p.text-xs").text).to eq("qwen3:30b · interrupted")
+  end
+end

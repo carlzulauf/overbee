@@ -31,12 +31,19 @@ module Rbbot
 
     # Read from stdin by the ruby on the host, so the host needs nothing but
     # a ruby. Leftover processes the script started are killed with it, since
-    # they'd hold its output open.
+    # they'd hold its output open. The script's output isn't buffered, so it
+    # streams to the chat as it's written: a file in a private temporary
+    # directory, required first, syncs it, which leaves the script's own
+    # line numbers alone.
     WRAPPER = <<~RUBY
+      require "tmpdir"
       size = Integer($stdin.gets)
       source = $stdin.read(size)
+      dir = Dir.mktmpdir("rbbot")
+      sync = File.join(dir, "sync.rb")
+      File.write(sync, "$stdout.sync = true\n$stderr.sync = true\n")
       reader, writer = IO.pipe
-      pid = spawn("ruby", "-", in: reader, pgroup: true)
+      pid = spawn("ruby", "-r", sync, "-", in: reader, pgroup: true)
       reader.close
       writer.write(source)
       writer.close
@@ -44,6 +51,7 @@ module Rbbot
       Thread.new { $stdin.read; kill.call }
       _, status = Process.wait2(pid)
       kill.call
+      FileUtils.remove_entry(dir) rescue nil
       exit(status.exitstatus || 128 + status.termsig)
     RUBY
 

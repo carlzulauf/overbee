@@ -52,6 +52,11 @@ class Message < ApplicationRecord
       tool_calls.select(&:result).map { |call| RubyLLM::Message.new(role: :tool, content: call.result, tool_call_id: call.call_id) }
   end
 
+  # Its tool calls change without it, and are rendered with it
+  def broadcast_version
+    [ super, *tool_calls.map(&:broadcast_version) ].compact.max
+  end
+
   def broadcast_append
     broadcast_append_to chat, target: ActionView::RecordIdentifier.dom_id(chat, :messages), partial: "messages/message", locals: { message: self }
   end

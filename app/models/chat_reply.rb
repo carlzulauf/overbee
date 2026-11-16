@@ -27,6 +27,9 @@ class ChatReply
   BAD_CALLS = 3
   # How often a streaming message is saved and broadcast, in seconds
   BROADCAST_INTERVAL = 0.25
+  # How often a running script's output is broadcast, and how much of it
+  OUTPUT_INTERVAL = 0.5
+  OUTPUT_TAIL = 64.kilobytes
 
   INSTRUCTIONS = <<~TEXT
     You are rbbot, an assistant that works on a computer by writing Ruby. You work
@@ -99,6 +102,7 @@ class ChatReply
 
   def initialize(chat)
     @chat = chat
+    @output_lock = Mutex.new
   end
 
   # Unless the chat's stopped meanwhile, or another reply is running
@@ -159,7 +163,8 @@ class ChatReply
 
   def build_context(model)
     approver = chat.auto_run? ? Rbbot::Approval::AUTO : ->(*) { raise "RubyLlmTool asks through the chat" }
-    @context = Rbbot::Context.new(host: chat.project.host, directory: chat.project.directory, chat: chat, model: model.model_id, approver: approver)
+    @context = Rbbot::Context.new(host: chat.project.host, directory: chat.project.directory, chat: chat, model: model.model_id, approver: approver,
+      on_output: ->(_stream, text) { output(text) })
     @context.activated_skills.merge(chat.activated_skills)
     if chat.environment
       @context.environment = chat.environment
@@ -279,13 +284,30 @@ class ChatReply
     call = record_for(llm_call) or return
     @context.tool_call_id = call.id
     call.update!(status: "running")
+    @output_lock.synchronize { @live = ({ call: call, text: +"", at: Time.current } if call.name == "execute_ruby") }
     call.message.broadcast_replace
+  end
+
+  # A running script's output, from the runner's threads, broadcast with
+  # its tool call a couple of times a second, the last of it at most
+  def output(text)
+    @output_lock.synchronize do
+      live = @live or return
+      live[:text] << text
+      live[:text] = live[:text].last(OUTPUT_TAIL) if live[:text].bytesize > OUTPUT_TAIL * 2
+      now = Time.current
+      return if now - live[:at] < OUTPUT_INTERVAL
+      live[:at] = now
+      live[:call].broadcast_live_output(live[:text].last(OUTPUT_TAIL))
+    end
   end
 
   def tool_result(llm_message)
     @context.tool_call_id = nil
+    @output_lock.synchronize { @live = nil }
     call = @records[llm_message.tool_call_id] or return
     call.update!(status: "done", result: llm_message.content.to_s)
+    call.scripts.reset
     chat.update!(activated_skills: @context.activated_skills.to_a)
     call.message.broadcast_replace
     count_bad_call(call.result)

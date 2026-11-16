@@ -45,3 +45,78 @@
   --terminal-font-size: 12px;
   --viewport-height: 100dvh;
 }
+
+/* rbbot's tool calls, whose summary is their own */
+.tool-call > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A tool call's output, in a box of its own that scrolls */
+.tool-output {
+  max-height: 20rem;
+  overflow: auto;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-field);
+  background: var(--color-base-100);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The model's Markdown, rendered by Markdown.to_html */
+.markdown {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  > * + * { margin-top: 0.75em; }
+  h1, h2, h3, h4, h5, h6 { font-weight: 600; line-height: 1.3; margin-top: 1.25em; }
+  h1 { font-size: 1.375em; }
+  h2 { font-size: 1.2em; }
+  h3 { font-size: 1.075em; }
+  > :first-child { margin-top: 0; }
+  ul { list-style: disc; padding-left: 1.5em; }
+  ol { list-style: decimal; padding-left: 1.5em; }
+  li + li, li > ul, li > ol { margin-top: 0.25em; }
+  a { color: var(--color-primary); text-decoration: underline; text-underline-offset: 2px; }
+  blockquote { border-left: 3px solid var(--color-base-300); padding-left: 0.75em; opacity: 0.85; }
+  hr { border-color: var(--color-base-300); }
+  table { border-collapse: collapse; font-size: 0.875em; display: block; overflow-x: auto; }
+  th, td { border: 1px solid var(--color-base-300); padding: 0.25em 0.6em; text-align: left; }
+  th { background: var(--color-base-200); font-weight: 600; }
+  :not(pre) > code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.85em;
+    padding: 0.1em 0.35em;
+    border-radius: 0.3em;
+    background: var(--color-base-200);
+  }
+  input[type="checkbox"] { margin-right: 0.35em; vertical-align: middle; }
+}
+
+/* Code highlighted by Rouge, in GitHub's light and dark colours, which follow the theme's color-scheme */
+pre.highlight {
+  overflow-x: auto;
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--radius-field);
+  background: var(--color-base-200);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  .tool-call & { background: var(--color-base-100); max-height: 28rem; }
+  .c, .ch, .cd, .cm, .cpf, .c1, .cs { color: light-dark(#6e7781, #8b949e); font-style: italic; }
+  .cp { color: light-dark(#cf222e, #ff7b72); }
+  .k, .kd, .kn, .kp, .kr, .kt, .kv { color: light-dark(#cf222e, #ff7b72); }
+  .kc, .l, .ld, .m, .mb, .mf, .mh, .mi, .il, .mo, .mx, .sb, .bp, .ne, .nl, .py, .nv, .vc, .vg, .vi, .vm, .o, .ow { color: light-dark(#0550ae, #79c0ff); }
+  .nb, .nc, .no, .nn { color: light-dark(#953800, #ffa657); }
+  .nf, .fm { color: light-dark(#6639ba, #d2a8ff); }
+  .s, .sa, .sc, .dl, .sd, .s2, .se, .sh, .sx, .s1, .ss, .sr { color: light-dark(#0a3069, #a5d6ff); }
+  .ss { color: light-dark(#0550ae, #79c0ff); }
+  .na, .nt { color: light-dark(#116329, #7ee787); }
+  .err { color: light-dark(#82071e, #ffa198); }
+  .gd { color: light-dark(#82071e, #ffdcd7); background-color: light-dark(#ffebe9, #67060c); }
+  .gi { color: light-dark(#116329, #aff5b4); background-color: light-dark(#dafbe1, #033a16); }
+  .gh, .gu { color: light-dark(#0550ae, #79c0ff); font-weight: bold; }
+  .ge { font-style: italic; }
+  .gs { font-weight: bold; }
+}

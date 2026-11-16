@@ -1,0 +1,27 @@
+<div id="<%= dom_id(message) %>" class="message scroll-mt-4" data-role="<%= message.role %>" data-version="<%= message.broadcast_version %>">
+  <% if message.user? %>
+    <div class="chat chat-end">
+      <div class="chat-bubble max-w-[85%] whitespace-pre-wrap break-words"><%= message.content %></div>
+    </div>
+  <% else %>
+    <div class="flex flex-col gap-2">
+      <% if message.thinking.present? %>
+        <details class="thinking text-sm">
+          <summary class="w-fit cursor-pointer text-xs opacity-60">Thinking</summary>
+          <div class="mt-1 whitespace-pre-wrap border-l-2 border-base-300 pl-3 text-xs opacity-70"><%= message.thinking %></div>
+        </details>
+      <% end %>
+      <% if message.content.present? %>
+        <div class="markdown"><%= content_html %></div>
+      <% elsif empty? %>
+        <span class="loading loading-dots loading-sm opacity-60" aria-label="Replying"></span>
+      <% end %>
+      <% message.tool_calls.each do |tool_call| %>
+        <%= render ToolCallComponent.new(tool_call: tool_call) %>
+      <% end %>
+      <% if footer? %>
+        <p class="text-xs opacity-50"><%= footer %></p>
+      <% end %>
+    </div>
+  <% end %>
+</div>

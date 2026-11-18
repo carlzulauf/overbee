@@ -27,6 +27,9 @@ require 'view_component/test_helpers'
 #
 # Rails.root.glob('spec/support/**/*.rb').sort_by(&:to_s).each { |f| require f }
 
+# Scripts load a test extension, which needs no gems, rather than rbbot's own
+Rbbot::Extensions.directory = Rails.root.join("spec/fixtures/rbbot/ext")
+
 # Ensures that the test database schema matches the current schema file.
 # If there are pending migrations it will invoke `db:test:prepare` to
 # recreate the test database by loading the schema.

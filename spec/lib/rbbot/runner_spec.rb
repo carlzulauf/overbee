@@ -29,6 +29,11 @@ RSpec.describe Rbbot::Runner do
     expect(runner.run(%(puts DATA.read\n__END__\nhello\n)).stdout).to eq("hello\n")
   end
 
+  it "requires a prelude before the script, leaving its line numbers alone" do
+    result = runner.run(%(puts greeting\nputs __LINE__\n), prelude: %(def greeting = "hi"\n))
+    expect(result.stdout).to eq("hi\n2\n")
+  end
+
   it "kills a script at its timeout, with the processes it started" do
     result = described_class.new(host, Dir.home, timeout: 0.5).run(%(puts 1\n$stdout.flush\nsystem("sleep", "30")\n))
     expect(result.status).to eq(:timed_out)

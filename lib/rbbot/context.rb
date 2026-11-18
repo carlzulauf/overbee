@@ -25,8 +25,10 @@ module Rbbot
 
     # Lints (unless lint: false), asks for approval (unless approve: false),
     # runs and records source, returning the saved Script. A rejected or
-    # declined script is recorded too, without running.
-    def run_ruby(source, tool: "execute_ruby", lint: true, approve: true)
+    # declined script is recorded too, without running. rbbot's extensions
+    # (see Rbbot::Extensions) are loaded before it when extensions is true,
+    # as they are for the model's scripts, the ones that are linted.
+    def run_ruby(source, tool: "execute_ruby", lint: true, approve: true, extensions: lint)
       script = Script.new(tool:, source:, source_run: source, host_name: host.name, directory:, model:,
         chat_id: chat&.id, tool_call_id:)
       return refuse(script, "declined", "Stopped") if stopped?
@@ -44,7 +46,7 @@ module Rbbot
         return refuse(script, "declined", decision.reason) unless decision.approved?
       end
 
-      run(script)
+      run(script, prelude: (Extensions.prelude if extensions))
     end
 
     # Asks the approver, unless the chat has been stopped
@@ -81,9 +83,9 @@ module Rbbot
     private
 
     # Recorded as running first, so the chat can show it while it runs
-    def run(script)
+    def run(script, prelude: nil)
       script.update!(status: "running")
-      run = Runner.new(host, directory, timeout:).start(script.source_run, &on_output)
+      run = Runner.new(host, directory, timeout:).start(script.source_run, prelude:, &on_output)
       @lock.synchronize do
         @run = run
         run.stop if stopped?

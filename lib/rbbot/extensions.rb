@@ -1,0 +1,156 @@
+module Rbbot
+  # Ruby loaded before every script a model runs with execute_ruby, so
+  # scripts can use what it adds without requiring anything: a gem, helper
+  # methods, classes. Each extension is a file in lib/rbbot/ext/, found by
+  # listing the directory, and is run on the chat's host, by the host's ruby,
+  # not in overbee. See doc/rbbot_extending.md.
+  #
+  # Comments at the top of the file tell overbee what the extension needs and
+  # what to tell the model:
+  #
+  #   # rbbot-gem: faraday ~> 2.15
+  #   # rbbot-doc: `Faraday` is loaded on first use, for HTTP requests, such
+  #   #   as `Faraday.get(url).body`.
+  #   autoload :Faraday, "faraday"
+  #
+  # A `rbbot-doc:` line, and the comment lines indented under it, is one line
+  # of execute_ruby's description. A `rbbot-gem:` line is a gem, with
+  # optional version requirements split by commas, which the environment
+  # probe installs on the host when it's missing there (into GEM_DIR, kept
+  # apart from the host's own gems), and which is activated before the
+  # extension runs.
+  #
+  # The extensions go to the host as one file, PRELUDE, which ruby requires
+  # before the script (see Rbbot::Runner), so the script's own line numbers
+  # don't change. An extension that raises LoadError, as when its gem isn't
+  # there, is skipped with a warning on stderr, and one that doesn't parse is
+  # left out with a warning in the log, so neither stops scripts running.
+  module Extensions
+    Extension = Data.define(:name, :path, :source, :docs, :gems)
+
+    mattr_accessor :directory, default: Pathname(__dir__).join("ext")
+
+    DIRECTIVE = /\A#\s*rbbot-(doc|gem):\s*(.*?)\s*\z/
+    CONTINUATION = /\A#\s{2,}(\S.*?)\s*\z/
+
+    # Ruby, run on the host, that puts rbbot's own gem directory, one per
+    # Ruby version, ahead of the host's gem paths, in this process only:
+    # programs the script starts see the host's gems as they were.
+    GEM_DIR = <<~'RUBY'
+      rbbot_gems = File.join(Dir.home, ".cache", "overbee", "rbbot", "gems", "#{RUBY_ENGINE}-#{RbConfig::CONFIG["ruby_version"]}")
+      Gem.paths = {"GEM_HOME" => Gem.dir, "GEM_PATH" => [rbbot_gems, *Gem.path].uniq.join(File::PATH_SEPARATOR)}
+    RUBY
+
+    # Ruby that installs gems on the host, into rbbot's gem directory: the
+    # data is the "gems", as [name, requirements] pairs. It prints the gems
+    # it installed as JSON, and fails if any couldn't be. That directory is
+    # made GEM_HOME, rather than passed as install_dir, which would ignore
+    # the host's own gems and install fresh copies of its default gems too,
+    # building the native ones.
+    INSTALL = GEM_DIR + <<~RUBY
+      require "json"
+      require "rubygems/dependency_installer"
+
+      Gem::DefaultUserInteraction.ui = Gem::SilentUI.new
+      Gem.paths = {"GEM_HOME" => rbbot_gems, "GEM_PATH" => Gem.path.join(File::PATH_SEPARATOR)}
+      installed = []
+      failed = {}
+      JSON.parse(DATA.read).fetch("gems").each do |name, requirements|
+        installer = Gem::DependencyInstaller.new(document: [])
+        installer.install(name, Gem::Requirement.new(*requirements))
+        installed.concat(installer.installed_gems.map(&:full_name))
+      rescue => e
+        failed[name] = e.message
+      end
+      puts JSON.generate(installed: installed, failed: failed)
+      exit(failed.empty?)
+    RUBY
+
+    # Ruby that lists which of the gems, as [name, requirements] pairs, the
+    # host doesn't have, for the probe
+    MISSING = GEM_DIR + <<~RUBY
+      def missing_gems(gems)
+        gems.reject { |name, requirements| Gem::Specification.find_all_by_name(name, *requirements).any? }
+      end
+    RUBY
+
+    def self.all
+      directory.glob("*.rb").sort.filter_map { |path| parse(path) }
+    end
+
+    # Lines for execute_ruby's description
+    def self.docs(extensions = all) = extensions.flat_map(&:docs)
+
+    # [name, requirements] for each gem, as the probe and installer take them
+    def self.gems(extensions = all) = extensions.flat_map(&:gems).uniq
+
+    # The file ruby requires before a model's script, or nil when there are
+    # no extensions
+    def self.prelude(extensions = all)
+      return if extensions.empty?
+      header = "# rbbot's extensions, from overbee's lib/rbbot/ext/, loaded before the script\n\n#{GEM_DIR}"
+      [header, *extensions.map { |extension| section(extension) }].join("\n")
+    end
+
+    # Installs missing gems on the context's host, returning what the probe
+    # keeps: {"installed" => [...]}, or with "error" when it couldn't
+    def self.install(context, gems)
+      script = context.run_ruby(Rbbot.with_data(INSTALL, gems:), tool: "install_gems", lint: false, approve: false)
+      result = JSON.parse(script.stdout.to_s.lines.last.presence || "{}")
+      return {"installed" => result["installed"].to_a} if script.success?
+      failed = result["failed"].to_h.map { |name, message| "#{name}: #{message}" }
+      {"installed" => result["installed"].to_a, "error" => failed.join("; ").presence || script.stderr.presence&.strip || script.status}
+    rescue JSON::ParserError
+      {"installed" => [], "error" => script.stderr.presence&.strip || "the installer's output wasn't JSON"}
+    end
+
+    def self.parse(path)
+      source = path.read
+      docs, gems = directives(source)
+      extension = Extension.new(name: path.basename(".rb").to_s, path:, source:, docs:, gems:)
+      return extension if Prism.parse(section(extension)).success?
+      Rails.logger.warn "[rbbot] the extension in #{path} doesn't parse, so it was left out"
+      nil
+    end
+
+    # The rbbot-doc and rbbot-gem comments in the file's leading comments
+    def self.directives(source)
+      docs = []
+      gems = []
+      current = nil
+      source.each_line(chomp: true) do |line|
+        break unless line.start_with?("#") || line.blank?
+        if (match = DIRECTIVE.match(line))
+          current = match[1]
+          (current == "doc") ? docs << match[2] : gems << gem(match[2])
+        elsif current == "doc" && (match = CONTINUATION.match(line))
+          docs.last << " " << match[1]
+        else
+          current = nil
+        end
+      end
+      [docs.compact_blank, gems.compact]
+    end
+
+    def self.gem(text)
+      name, requirements = text.split(/\s+/, 2)
+      [name, requirements.to_s.split(",").map(&:strip).compact_blank] if name.present?
+    end
+
+    # An extension as it goes in the prelude: its gems activated, and then
+    # its source, with a LoadError from either a warning
+    def self.section(extension)
+      activations = extension.gems.map { |name, requirements| "gem #{[name, *requirements].map(&:inspect).join(", ")}\n" }
+      <<~RUBY
+        # #{extension.name}.rb
+        begin
+        #{activations.join}#{extension.source.chomp}
+        rescue LoadError => e
+          warn #{"rbbot: the #{extension.name} extension wasn't loaded: ".inspect} + e.message
+        end
+      RUBY
+    end
+
+    private_class_method :parse, :directives, :gem, :section
+  end
+end

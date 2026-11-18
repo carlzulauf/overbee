@@ -34,16 +34,23 @@ module Rbbot
     # they'd hold its output open. The script's output isn't buffered, so it
     # streams to the chat as it's written: a file in a private temporary
     # directory, required first, syncs it, which leaves the script's own
-    # line numbers alone.
+    # line numbers alone. A prelude (rbbot's extensions, see
+    # Rbbot::Extensions) is required after it, from a file of its own there.
     WRAPPER = <<~RUBY
       require "tmpdir"
-      size = Integer($stdin.gets)
+      size, prelude_size = $stdin.gets.split.map { |number| Integer(number) }
       source = $stdin.read(size)
+      prelude = $stdin.read(prelude_size.to_i).to_s
       dir = Dir.mktmpdir("rbbot")
       sync = File.join(dir, "sync.rb")
       File.write(sync, "$stdout.sync = true\n$stderr.sync = true\n")
+      requires = ["-r", sync]
+      unless prelude.empty?
+        File.write(File.join(dir, "prelude.rb"), prelude)
+        requires.push("-r", File.join(dir, "prelude.rb"))
+      end
       reader, writer = IO.pipe
-      pid = spawn("ruby", "-r", sync, "-", in: reader, pgroup: true)
+      pid = spawn("ruby", *requires, "-", in: reader, pgroup: true)
       reader.close
       writer.write(source)
       writer.close
@@ -64,13 +71,14 @@ module Rbbot
     end
 
     # Starts the script, returning a Run. A block gets output as it comes,
-    # as (:stdout or :stderr, text).
-    def start(source, &on_output)
-      Run.new(command, source, timeout:, on_output:).tap(&:start)
+    # as (:stdout or :stderr, text). A prelude is Ruby required before the
+    # script, in its process.
+    def start(source, prelude: nil, &on_output)
+      Run.new(command, source, prelude:, timeout:, on_output:).tap(&:start)
     end
 
-    def run(source, &)
-      start(source, &).wait
+    def run(source, prelude: nil, &)
+      start(source, prelude:, &).wait
     end
 
     # Host#run's own argv and SSH path
@@ -82,9 +90,10 @@ module Rbbot
     class Run
       attr_reader :started_at
 
-      def initialize(argv, source, timeout:, on_output: nil)
+      def initialize(argv, source, timeout:, prelude: nil, on_output: nil)
         @argv = argv
         @source = source
+        @prelude = prelude.to_s
         @timeout = timeout
         @on_output = on_output
         @output = {stdout: +"", stderr: +""}
@@ -138,10 +147,10 @@ module Rbbot
 
       private
 
-      # The size goes first, so the wrapper knows where the script ends while
-      # stdin stays open
+      # The sizes go first, so the wrapper knows where the script and its
+      # prelude end while stdin stays open
       def write_source
-        @stdin.write("#{@source.bytesize}\n", @source)
+        @stdin.write("#{@source.bytesize} #{@prelude.bytesize}\n", @source, @prelude)
         @stdin.flush
       rescue Errno::EPIPE, IOError
         # The command ended before taking it, as when ssh can't connect. Its

@@ -23,6 +23,7 @@ RSpec.describe Rbbot::Tools do
       function = described_class.functions(context).find { |tool| tool[:function][:name] == "execute_ruby" }
       expect(function[:type]).to eq("function")
       expect(function[:function][:description]).to include("argv array")
+      expect(function[:function][:description]).to end_with("These are loaded before every script, without a require:\n- `greet(name)` says hello.")
       expect(function[:function][:parameters]).to eq("type" => "object", "properties" => {"code" => {"type" => "string", "description" => "The Ruby script"}}, "required" => ["code"])
     end
 

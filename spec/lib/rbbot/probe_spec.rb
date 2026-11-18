@@ -12,6 +12,22 @@ RSpec.describe Rbbot::Probe do
     expect(Script.last).to have_attributes(tool: "probe", status: "ran")
   end
 
+  it "installs the gems rbbot's extensions need that the host hasn't got" do
+    gems = [["rbbot-no-such-gem", [">= 1"]], ["json", []]]
+    allow(Rbbot::Extensions).to receive(:gems).and_return(gems)
+    allow(Rbbot::Extensions).to receive(:install).and_return("installed" => [], "error" => "rbbot-no-such-gem: not found")
+    environment = described_class.run(context)
+    expect(environment["missing_gems"]).to eq([["rbbot-no-such-gem", [">= 1"]]])
+    expect(Rbbot::Extensions).to have_received(:install).with(context, [["rbbot-no-such-gem", [">= 1"]]])
+    expect(described_class.prompt(environment)).to include("- rbbot's extensions are missing gems that couldn't be installed here (rbbot-no-such-gem), so what they add may not work: rbbot-no-such-gem: not found")
+  end
+
+  it "installs nothing when the host has every gem" do
+    allow(Rbbot::Extensions).to receive(:install)
+    expect(described_class.run(context)).to include("missing_gems" => [])
+    expect(Rbbot::Extensions).not_to have_received(:install)
+  end
+
   it "says so when it can't run" do
     context = Rbbot::Context.new(host: hosts(:local), directory: "/nonexistent/rbbot")
     expect(described_class.run(context)).to include("error" => a_string_including("/nonexistent/rbbot"), "skills" => {})

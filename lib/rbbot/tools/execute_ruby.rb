@@ -20,6 +20,13 @@ module Rbbot
       TEXT
       parameters properties: {code: {type: "string", description: "The Ruby script"}}, required: %w[code]
 
+      # With a line for each thing rbbot's extensions add to scripts
+      def description(_context = nil)
+        docs = Extensions.docs
+        return super if docs.empty?
+        "#{super}\n\nThese are loaded before every script, without a require:\n#{docs.map { |doc| "- #{doc}" }.join("\n")}"
+      end
+
       def call(arguments, context)
         report(context.run_ruby(arguments["code"], tool: name))
       end

@@ -2,9 +2,10 @@ module Rbbot
   # What a chat's host is like, asked when the chat starts, for the system
   # prompt: a Ruby script run there like any other, so it's recorded too. It
   # also lists the host's skills (see Rbbot::SkillCatalog), which saves a
-  # round trip.
+  # round trip, and the gems rbbot's extensions need that the host hasn't got
+  # (see Rbbot::Extensions), which are installed then.
   module Probe
-    SCRIPT = SkillCatalog::SCAN + <<~'RUBY'
+    SCRIPT = SkillCatalog::SCAN + Extensions::MISSING + <<~'RUBY'
       require "etc"
       require "json"
       require "open3"
@@ -25,6 +26,7 @@ module Rbbot
         nil
       end
 
+      data = JSON.parse(DATA.read)
       uname = Etc.uname
       branch = git("rev-parse", "--abbrev-ref", "HEAD")
       status = git("status", "--short") if branch
@@ -42,16 +44,21 @@ module Rbbot
         skills: {
           user: list_skills(File.join(Dir.home, ".agents", "skills")),
           project: list_skills(File.join(Dir.pwd, ".agents", "skills"))
-        }
+        },
+        missing_gems: missing_gems(data.fetch("gems"))
       )
     RUBY
 
     # The environment as a Hash with string keys, or one with "error" when
-    # the probe couldn't run, which a chat can go on without
+    # the probe couldn't run, which a chat can go on without. Missing gems
+    # are installed, and what came of that is its "gems".
     def self.run(context)
-      script = context.run_ruby(SCRIPT, tool: "probe", lint: false, approve: false)
+      script = context.run_ruby(Rbbot.with_data(SCRIPT, gems: Extensions.gems), tool: "probe", lint: false, approve: false)
       return {"error" => script.stderr.presence&.strip || script.status, "skills" => {}} unless script.success?
-      JSON.parse(script.stdout)
+      environment = JSON.parse(script.stdout)
+      missing = environment["missing_gems"].to_a
+      environment["gems"] = Extensions.install(context, missing) if missing.any?
+      environment
     rescue JSON::ParserError => e
       {"error" => "The probe's output wasn't JSON: #{e.message}", "skills" => {}}
     end
@@ -68,7 +75,13 @@ module Rbbot
         "- Time: #{environment["time"]}"
       ]
       lines << git(environment["git"]) if environment["git"]
+      lines << gems(environment) if environment.dig("gems", "error")
       "## Environment\n\n#{lines.join("\n")}"
+    end
+
+    def self.gems(environment)
+      names = environment["missing_gems"].to_a.map(&:first).to_sentence
+      "- rbbot's extensions are missing gems that couldn't be installed here (#{names}), so what they add may not work: #{environment["gems"]["error"].to_s.truncate(500)}"
     end
 
     def self.git(git)

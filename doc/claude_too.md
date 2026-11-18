@@ -6,13 +6,17 @@ nothing else, and works the way rbbot's other models do. Connectors, such
 as Atlassian's for Jira, come as rbbot tools (see `mcp_connectors.md`), so
 Claude gets them the same way.
 
-Status: being built, on branch `claude-too`.
+Status: built, on branch `claude-too`. Step 5, setting it up on nax, is
+mine to do by hand (see Steps). The plan comes first, then "As built", with
+the details and where they differ, then the questions that came up and how
+they were decided.
 
 ## Progress
 
 Decided before starting: the spikes and fixtures use the personal login
-with Sonnet; no `--effort` and no API-equivalent cost yet (both stay open
-questions); step 5, on nax, is mine to do by hand.
+with Sonnet, and step 5, on nax, is mine to do by hand. Effort and the
+API-equivalent cost were left out at first, and added once the open
+questions were answered (see Decided).
 
 - [x] 0. Spikes, and fixtures recorded from real runs
 - [x] 1. The server: the `claude` kind, `config_dir`, `auth status`, models, the Models page
@@ -20,8 +24,9 @@ questions); step 5, on nax, is mine to do by hand.
 - [x] 2b. `ClaudeCli`, `ClaudeReply` on auto-run, recording, figures, caps, the init check, the fake `claude`
 - [x] 3. Approval, Stop and restarts
 - [x] 4. Sessions and switching, `/name`, usage limits
-- [ ] Docs: this plan's findings, and `doc/rbbot.md`'s "As built"
-- [ ] 5. nax (by hand): `claude-code` in its packages, the two logins, a smoke test on each
+- [x] Docs: this plan's findings, and `doc/rbbot.md`'s "As built"
+- [x] Effort, picked per chat beside the model, and each reply's API-equivalent cost kept
+- [ ] 5. nax (by hand): `claude-code` in its packages, the two logins, a smoke test on each (see Steps)
 
 ## Why the CLI
 
@@ -67,7 +72,8 @@ What isn't spelled out is a harness that replaces Claude Code's whole system
 prompt and tool set. That's what this is, and Anthropic says it may enforce
 without notice, so the risk is low but not zero. The Team plan falls under
 the Commercial Terms, and whether my work seat may be used on personal
-projects is my employer's question, not Anthropic's.
+projects is my employer's question, not Anthropic's, and my employer says
+it may be used for anything.
 
 ### What's been tried
 
@@ -234,7 +240,8 @@ Models page beside Ollama and OpenRouter.
   Ollama model's learned length does, since a plan may give a model less
   than the API does.
 - **No prices.** The `result`'s `total_cost_usd` is what the API would
-  charge, not what I pay, so it's ignored for now (see Open questions).
+  charge, not what I pay. It's kept per reply, to see what the subscription
+  saves, but not shown (see Cost).
 
 ### Running `claude`
 
@@ -245,6 +252,7 @@ claude -p
   --input-format stream-json --output-format stream-json --verbose
   --include-partial-messages
   --model claude-opus-5-5
+  --effort <the chat's>
   --system-prompt <ChatReply#instructions>
   --tools ""
   --mcp-config <json> --strict-mcp-config
@@ -284,6 +292,8 @@ claude -p
   overbee's environment (`SECRET_KEY_BASE`, the master key) never reach it.
 - **Thinking** is asked for with `--thinking-display summarized`, a flag
   `--help` doesn't list. Without it, thinking blocks come with no text.
+- **Effort** is the chat's, picked beside the model, medium unless I change
+  it: `low`, `medium`, `high`, `xhigh` or `max`.
 - **The MCP server's entry** in `--mcp-config` has `"timeout": 86400000`, a
   day, which raises both of Claude Code's limits on a call (see Approval).
 - **The working directory** is a directory per chat, empty, at
@@ -294,8 +304,11 @@ claude -p
   (`<config dir>/projects/<the path, as a slug>/<session>.jsonl`), and
   `--resume` looks there. It's outside the app's directory so a deploy
   can't move it.
-- **The binary** is `claude` on `PATH`, or `config.x.claude_path`. Each
-  reply records the `claude_code_version` from init in the log.
+- **The binary** is `claude` on `PATH`, or `config.x.claude_path`, at
+  whatever version nixpkgs has, as on my other machines: it isn't pinned.
+  Each reply records the `claude_code_version` from init in the log, and
+  the init check and the fake's argument checks catch a change in flags or
+  tools.
 
 ### rbbot's tools over MCP
 
@@ -481,42 +494,285 @@ reset. The chat's status line adds them for a Claude chat, as
 page shows them. A `status` of `rejected` fails the reply with when the
 window resets.
 
+## As built
+
+Everything in the plan above is built, but step 5. These are the details,
+and where they differ from the plan.
+
+### The server
+
+- **`base_url` is nullable now**, since a Claude server has none; its
+  validation skips this kind. `config_dir` is kept as typed, `~` and all,
+  and has to start at `/` or `~`. `ClaudeCli.config_path` expands it when
+  `claude` is run.
+- **The account** is kept in an `account` JSON column: `auth status`'s
+  `loggedIn`, `subscriptionType`, `email`, `orgName` and `loginExpiresAt`.
+  It's kept signed out too, so the page can say so. Each `result`'s
+  `credential_expires_at` updates `loginExpiresAt`.
+- **`auth status` exits 1 signed out**, but still answers with its JSON, so
+  the answer counts, not the exit code. It's given 15 seconds, in a process
+  group of its own, which is killed if it doesn't answer.
+- **The login command** is shown with the directory expanded and
+  shell-escaped (`CLAUDE_CONFIG_DIR=/home/me/.config/claude-personal claude
+  auth login`), since fish wouldn't expand a `~` after the `=`. It says
+  which machine to run it on, and links to the dashboard for a terminal.
+- **"Add Claude"** is a button of its own beside the other two, opening a
+  form that asks for a name and the config directory
+  (`ClaudeServerFormComponent`). The other form's kinds leave Claude out. A
+  server that isn't signed in isn't saved, and the form comes back with the
+  command. Renaming one doesn't ask `claude`; changing its directory does.
+- **Its page** is `ClaudeAccountComponent`, in place of the filter box: the
+  plan, email, organization and when the login expires, a warning when it
+  has, and the usage limits. Refresh asks `auth status` again.
+- **Its models** are both at 1,000,000 tokens in `ClaudeCli::MODELS`. A
+  length learned from a reply stays over the constant's at a refresh.
+- `ModelServer#client` and `LlmModel#endpoint` raise for a Claude server,
+  so nothing tries it over HTTP.
+
+### rbbot's tools over MCP
+
+- **The socket's directory** is `$XDG_RUNTIME_DIR/overbee`, or
+  `<tmp>/overbee-<uid>` without it. A directory looser than 0700 is
+  tightened, and one that's a symlink or not mine, as could be planted in
+  `/tmp`, is refused.
+- **A connection at a time**, and another once it closes, since Claude Code
+  starts the bridge again if it exits mid-session.
+- **Each request checks out a database connection** with `with_connection`,
+  and gives it back, rather than wrapping itself in Rails' executor. The
+  reply's job thread holds the executor, and with it the load interlock,
+  for the whole reply. Taking a share of the interlock on the MCP thread
+  would, in development, wait behind a pending reload, which waits for the
+  reply, which waits on the MCP answer: a deadlock.
+- **Calls go to a handler** given to the server (`call:`), which is
+  `ClaudeReply#call_tool`; on its own the server calls `Tools.call`. A
+  handler that raises is an `Error:` the model reads, not the end of the
+  server. `ping` is answered, and `initialize` gives back the protocol
+  version asked for. `Rbbot::Tool#to_mcp` is a tool in `tools/list`'s shape.
+
+### The reply
+
+- **The caps are counted where they're seen**, not both in
+  `Rbbot::McpServer`: rounds as the stream's read (an API message with a
+  `tool_use` is a round), and bad calls in the MCP handler, from what the
+  tool returned.
+- **Claude Code's own error**, such as "Not logged in", comes as an
+  `assistant` event with `error`. It becomes the chat's error, not a
+  message. An `authentication_failed` refreshes the server, and the error
+  ends with the login command.
+- **The init check** also fails when one of rbbot's tools is missing. Init's
+  `claude_code_version` is logged.
+- **A message is finished at `message_stop`**, as well as at the next
+  `message_start` and the `result`. Text after a tool call starts a new
+  paragraph.
+- **The rate is timed from `message_start`**, the API stream's first event,
+  rather than the first text. Claude Code passes a short message's text on
+  in a burst, which would make the rate a nonsense.
+- **The two threads share only ids.** The reader saves each `tool_use` as a
+  pending `ToolCall`, and registers its id under the `toolu_…` id. The MCP
+  thread's `tools/call` waits on a `ConditionVariable`, up to 10 seconds,
+  for its `tool_use` to be read, since Claude Code may send it before the
+  reader gets there. One never read is answered with an error and not run.
+  Each thread looks its records up for itself.
+- **A result Claude Code gave itself**, for a call it refused, cut short
+  ("Connection closed") or gave up waiting on, is taken from the `user`
+  event: done if the call never ran, stopped if it did.
+- **The system prompt is passed in argv**, with `--system-prompt`. Linux
+  limits one argument to 128 KB. `--system-prompt-file` exists if the
+  prompt ever gets near that.
+- **`claude` runs in a process group of its own**, with only the
+  environment `ClaudeCli.reply_env` gives it. Its stdin is closed as soon
+  as my message is written, and it exits at the turn's end. A signal is
+  TERM to the group, and KILL 3 seconds later.
+
+### Approval, Stop and restarts
+
+- **The approver gives its database connection back** while it waits, and
+  each poll (every half second) checks one out for its query. That's
+  `ClaudeReply#ask_approval`, on the MCP thread, inside the call's
+  `tools/call`. `Chat#await_approval!` sets the chat waiting, and
+  `#answered!` back to generating once nothing else waits.
+- **`decide!` branches on `ChatReply.awaits_decisions?(id)`**, not
+  `running?`: true only for a running reply that waits in its thread.
+- **Message's and Script's search-index callbacks use `with_connection`.**
+  They used `connection`, which leased a connection to the thread for good,
+  so a reply's threads held one each for as long as they lived, a reply
+  waiting on me for hours included.
+- **The pools**: Active Job's async pool is `RAILS_MAX_THREADS + 5`, since a
+  waiting Claude reply keeps its job thread. The database pool is
+  `RAILS_MAX_THREADS * 4 + 20`: Puma's threads, five for Action Cable's
+  workers, and three for each job thread, since a reply has up to three
+  threads that query (its own, a Claude reply's MCP server's, and the one a
+  script's output is rendered on). Each gives its connection back after a
+  query, so the pool is room for every thread at once, not connections
+  held.
+- **A message instead**: `Chat#ask!` closes the waiting call with "I sent a
+  message instead of answering." and starts a job, which waits while the
+  old reply is still registered. The old reply's poll sees the call
+  closed and answers the MCP call with the rejection. It stops `claude` as
+  soon as that result is in the stream, and so in the session, before the
+  model can go on, and ends quietly, leaving the chat's status alone. Its
+  `stop` says no, so Stop goes to the next reply, which resumes the
+  session.
+- **Stop only signals**, since stdin was closed after my message. A waiting
+  call is answered "Stopped".
+- **Restarts**: waiting Claude chats are interrupted ("overbee restarted
+  before it was answered."), and waiting RubyLLM chats stay waiting, since
+  their reply is run again once I answer. `claude` has its own process
+  group, so a signal to overbee's doesn't reach it. Under systemd it goes
+  with the service's cgroup (`KillMode`); anywhere else it dies on its
+  broken pipes the next time it, or its bridge, writes.
+
+### Sessions
+
+- **A third column, `claude_session_message_id`**: the last message the
+  session has seen, my message, the skill it activated, or the reply's last.
+  A session is resumed only with all three columns set and the same server.
+  Deleting the server nullifies it, so the chat starts a new session.
+- **It's saved at init, as each message starts, and at the end**, so a
+  restart mid-reply doesn't lose the session or what it has seen.
+- **A resumed session gets what it missed**: the messages after
+  `claude_session_message_id` and before mine, as `<conversation_since>`,
+  after a line saying it's from another model.
+- **A resume that fails** with "No conversation found" (a `result` with no
+  init), though the file check found the file, falls back to a new session
+  with the chat's history, and is logged.
+- **The session file** is
+  `<config dir>/projects/<slug>/<session id>.jsonl`. The slug is Claude
+  Code 2.1's rule, read from its code: every character but a letter or
+  digit becomes `-`, and a slug longer than 200 is cut there, with `-` and
+  a hash of the path (JavaScript's string hash, in base 36) after it. The
+  working directory's symlinks are resolved first, as the system gives
+  `claude` its directory.
+- **The blocks** (`ClaudeHistory`): a lead sentence, then each message as
+  `<message role="…">` (with `interrupted="true"` when it was), and each
+  tool call as `<tool_call name="…">` holding `<arguments>` (JSON) and
+  `<result>`. Long arguments or results keep 2,000 characters at each end,
+  saying how many were cut. Thinking is left out, as RubyLLM leaves it out.
+
+### `/name`
+
+The skill's `<skill_content>` goes in my message, after `I activated the
+<name> skill for this message, which gave:`, so the model doesn't activate
+it again. The order is what the session missed, then the skill, then my
+message.
+
+### Usage limits
+
+- **Stored** in `usage_limits` as `status` (`allowed`, `allowed_warning` or
+  `rejected`), `window` (the one the status is of), `resets_at`, and
+  `windows`, each of `unifiedWindows` by name as `used` (0 to 1),
+  `resets_at` and `status`, with times as ISO 8601. `usage_limits_at` is
+  when.
+- **The status line** shows `Session N% · Week N%` (`five_hour` and
+  `seven_day`), each warning colored past 80%, with when it resets in its
+  tooltip.
+- **The server's page** shows each window as a progress bar, with when it
+  resets, updated live as replies report them.
+- **`rejected`** stops `claude` and fails the reply, saying which window and
+  when it resets, in local time: "Claude's five-hour limit has been
+  reached. It resets at 3:40 PM, in about 2 hours: send a message then to
+  go on."
+
+### Effort
+
+- **`chats.effort`**, a string, `medium` unless I pick another, from
+  `ClaudeCli::EFFORTS` (`low`, `medium`, `high`, `xhigh`, `max`, what
+  `--effort` takes). `claude` only warns of a value it doesn't know, and
+  goes on with its default, so a chat can't keep one that isn't in the list.
+- **It's given on every run** as `--effort`, a resume included, so changing
+  it mid-chat changes the next reply.
+- **The picker** is a select beside the model, on a new chat and a chat's
+  page, shown only while the model picked is a Claude one: a Claude model's
+  option is marked `data-claude` (`LlmModel.picker_options`), and a small
+  Stimulus controller (`effort`) hides the select for the others. Other
+  models don't use it.
+
+### Cost
+
+- **`messages.api_cost_usd`**, on a reply's last message: what the reply
+  would have cost on the API, in US dollars. It isn't shown anywhere yet;
+  it's there for what the subscription saves.
+- **`total_cost_usd` is the session's so far**, across resumes and models,
+  as `modelUsage` is (the resume fixture's is the sum of both runs'). So
+  the chat keeps its session's in `claude_session_cost_usd`, and a reply's
+  cost is what that grew by. A new session starts it again.
+- **A run that never reaches its `result`**, killed or superseded, leaves
+  its cost to the next reply's. A `result` that never asked the model, such
+  as signed out, says 0, which is left out.
+
+### Tried by hand
+
+On frix, with the real `claude`, the personal login, Sonnet, and Opus once:
+
+- A tool call on auto-run.
+- Approval, with one call run and one rejected.
+- A session resumed from Sonnet to Opus, which remembered an earlier
+  message.
+- The usage windows, recorded and shown.
+- `--effort` at `medium` and `max` on Sonnet in print mode, and a bad value,
+  which `claude` warns of and ignores.
+
 ## Changes, by file
 
 | Where | What |
 | - | - |
-| `db/migrate/` | `model_servers.config_dir`, `usage_limits`, `usage_limits_at`; `chats.claude_session_id`, `claude_model_server_id` |
-| `app/models/model_server.rb` | The `claude` kind; validation by `ClaudeCli.auth_status`; models from `ClaudeCli::MODELS` |
-| `app/models/claude_cli.rb` | New: the command, environment, working directory, spawning, `auth_status`, `MODELS` |
-| `app/models/claude_reply.rb` | New: the reply, recording, sessions, approval, stop |
-| `app/models/chat_reply.rb` | `instructions` and the shared helpers made available to a subclass |
+| `db/migrate/…_add_claude_to_model_servers.rb` | `model_servers.config_dir`, `account`, `usage_limits`, `usage_limits_at`; `base_url` nullable |
+| `db/migrate/…_add_claude_sessions_to_chats.rb` | `chats.claude_session_id`, `claude_model_server_id` (nullified when the server's deleted), `claude_session_message_id` |
+| `db/migrate/…_add_effort_to_chats.rb` | `chats.effort`, `medium` by default |
+| `db/migrate/…_add_api_cost_to_messages.rb` | `messages.api_cost_usd`, `chats.claude_session_cost_usd` |
+| `app/models/model_server.rb` | The `claude` kind; `config_dir`; sign-in check and Refresh by `ClaudeCli.auth_status`; `account`, `login_command`, `address`; models from `ClaudeCli::MODELS`; `usage_windows`, `note_usage_limits` |
+| `app/models/claude_cli.rb` | New: `MODELS`, `EFFORTS`, the command and environment, the MCP config, the chat's directory, the session file's path, `usage_limits`, `start`, `auth_status` |
+| `app/models/claude_reply.rb` | New: the reply, recording, the checks, caps, sessions, approval, stop, cost |
+| `app/models/claude_history.rb` | New: `<previous_conversation>` and `<conversation_since>` |
+| `app/models/chat_reply.rb` | Shared helpers for a subclass (drafts, calls, results, `halt`, `approver`); `stop` says whether it stopped; `awaits_decisions?`; one registry for both kinds |
 | `app/jobs/chat_reply_job.rb` | Picks `ClaudeReply` for a Claude model |
-| `app/models/chat.rb` | `decide!`'s branch; `interrupt_unfinished!` for waiting Claude chats |
-| `lib/rbbot/mcp_server.rb` | New: MCP over the socket, onto `Rbbot::Tools` |
+| `app/models/chat.rb` | `claude?`, `claude_model_server`, `effort`; `decide!`'s branch, `await_approval!`, `answered!`; `interrupt_unfinished!` for waiting Claude chats |
+| `app/models/message.rb`, `app/models/script.rb` | Search-index callbacks with `with_connection` |
+| `app/models/llm_model.rb`, `app/models/tool_call.rb` | No `endpoint` for a Claude model; `picker_options`, marking Claude's; `ToolCall#pending?` |
+| `lib/rbbot/mcp_server.rb` | New: MCP over the socket, onto a handler or `Rbbot::Tools` |
+| `lib/rbbot/tool.rb` | `to_mcp` |
+| `lib/rbbot/tools/edit_file.rb`, `execute_ruby.rb` | A rejection's reason ending in a full stop doesn't get a second |
 | `bin/rbbot-mcp-bridge` | New: stdio to the socket |
-| `app/views/model_servers/`, `app/components/` | The Claude server's form and page; the status line's limits |
+| `app/components/claude_*_component` | New: the Claude server's form, its account and limits, the login command |
+| `app/components/llm_model_list_component`, `model_server_list_component.rb`, `model_server_form_component.rb` | Add Claude, and a Claude server's page |
+| `app/controllers/model_servers_controller.rb`, `config/locales/en.yml` | `config_dir`, and the server's address in the log |
+| `app/views/chats/_status.html.erb` | The usage windows |
+| `app/views/chats/_model_select.html.erb`, `_new.html.erb`, `_chat.html.erb`, `app/controllers/chats_controller.rb`, `app/javascript/controllers/effort_controller.js` | The effort, beside the model, for a Claude model |
 | `config/application.rb`, `config/database.yml` | Room in the job and database pools for waiting replies |
-| `doc/rbbot.md` | Core concept's models, and an "As built" section once built |
+| `config/environments/test.rb` | The fake `claude`, and the chats' directory under `tmp/` |
+| `spec/support/bin/claude`, `spec/support/claude_stubs.rb`, `spec/fixtures/files/claude/` | The fake, its helpers, and the recorded streams |
+| `doc/rbbot.md` | Core concept's models, and a Claude part in "As built" |
 
 ## Testing
 
 - **A fake `claude`**: `spec/support/bin/claude`, a Ruby script that
   `ClaudeCli` runs in place of the real one (`config.x.claude_path`). It
-  checks its arguments, replays a recorded stream from a fixture, and where
-  the fixture has a tool call, starts the MCP server from `--mcp-config` and
-  calls the tool, as Claude Code would, writing the result into the stream.
-  So the specs drive the real bridge, socket and `Rbbot::McpServer`.
+  checks its arguments and environment, replays a recorded stream from a
+  fixture, and where the fixture has a tool call, starts the MCP server
+  from `--mcp-config` and calls the tool, as Claude Code would, writing the
+  result into the stream. So the specs drive the real bridge, socket and
+  `Rbbot::McpServer`. It keeps session files as the real one does, and
+  answers `auth status`. A `fake.json` in the config directory picks the
+  stream and changes it: more rounds, other arguments, a refused call, an
+  extra tool, an API key, an early exit, a hang, an abandoned call, the
+  rate limits, a lost session.
 - **Fixtures** are streams recorded from real runs, with ids and the
-  account scrubbed: a plain answer, a tool call, two in parallel, a bad
-  call, an error `result`, and a `rate_limit_event`.
+  account scrubbed: a plain answer, thinking, a tool call, two in parallel,
+  a bad call, a JSON-RPC error, an error `result`, an expired login, a call
+  killed midway, and a resume on another model. `*.mcp.jsonl` beside some
+  is the MCP traffic Claude Code sent.
 - **Specs**: the recording (messages, tool calls, figures), approval (Run,
-  Reject, a message instead, Stop while waiting), the caps, the checks (an
-  extra tool at init or later, an API key), sessions (resume, a new
-  account, a `<previous_conversation>`), switching to and from an
-  OpenRouter model, and `/name`.
+  Reject, parallel calls, a message instead, Stop while waiting, Claude
+  Code giving up), the caps, the checks (an extra tool at init or later, an
+  API key), failing (signed out, an early exit, no `claude`), sessions
+  (resume, a new account, a gone file, a lost session, a deleted server,
+  `<previous_conversation>` and `<conversation_since>`), switching to and
+  from an OpenRouter model, `/name`, usage limits, the bridge, the MCP
+  server, `ClaudeCli`, restarts, and the Models page.
 - **By hand**, on nax, on both accounts: a chat with Opus and one with
   Sonnet, one that edits a file with approval, one switched from Sonnet to
-  an OpenRouter model and back, and Stop while a script runs.
+  an OpenRouter model and back, Stop while a script runs, and the effort
+  select showing for a Claude model and not for the others.
 
 ## Steps
 
@@ -543,8 +799,22 @@ window resets.
    recording, figures, caps, the init check, and the fake `claude`.
 3. **Approval, Stop and restarts.**
 4. **Sessions and switching**, `/name`, and usage limits.
-5. **nax**: `claude-code` in its packages, the two logins, a smoke test on
-   each, and `doc/rbbot.md` brought up to date.
+5. **nax**, by hand:
+   - `claude-code` in nax's packages, on the service's `PATH`.
+   - `ruby` on the service's `PATH` too, since the bridge runs as `ruby
+     bin/rbbot-mcp-bridge`, and `claude` gets overbee's `PATH`.
+   - `XDG_RUNTIME_DIR` set for the service, or the sockets go to the
+     fallback, `<tmp>/overbee-<uid>`.
+   - The two logins, in a terminal on nax:
+     `CLAUDE_CONFIG_DIR=$HOME/.config/claude-personal claude auth login`,
+     and the same with `claude-work`. (`$HOME`, since fish doesn't expand
+     `~` after the `=`.)
+   - Both servers added on the Models page with Add Claude, and their
+     models enabled.
+   - A smoke test on each account: the by-hand list under Testing.
+   - The service's `KillMode` takes `claude` down on a restart: restart
+     while a Claude chat waits on me, then check `pgrep -a claude` finds
+     nothing.
 
 ## Claude's connectors, for later
 
@@ -577,24 +847,35 @@ connectors' prefixes in place of the init check, connector calls recorded
 from the stream alone, written as text for other models, and a way to wait
 for the connectors before my message goes in.
 
-## Open questions
+## Decided
 
-- **Effort.** `--effort` takes low to max, and Claude Code's default isn't
-  the API's. Configure a Claude model with an effort, more than once as an
-  OpenRouter model is with providers ("Opus 5.5 · high"), or pick it per
-  chat beside the model?
-- **The API-equivalent cost** in each `result` is what the reply would
-  have cost on the API. Worth keeping per message, to see what the
-  subscription saves, and for the running cost per chat under Later?
-- **Asking one at a time.** Parallel calls are approved one after another.
-  If that's tedious, the server could take a round's calls together, by
-  holding the first until the `assistant` event's other `tool_use` blocks
-  have arrived, and ask about them all at once.
-- **Claude Code's version** is whatever nixpkgs has. The init check and the
-  fake's argument checks catch a change in flags or tools. Pin it, or
-  follow nixpkgs?
+The questions the build left open, and what I decided:
+
+- **Effort**: medium by default, picked per chat beside the model (see
+  Effort, under As built). Not part of the model's configuration, as an
+  OpenRouter model's providers are.
+- **The API-equivalent cost**: kept per reply, so what the subscription
+  saves can be answered later, but not shown anywhere yet (see Cost).
+- **Asking one at a time**: parallel calls are approved one after another,
+  which is fine for now. If it gets tedious, the server could hold the
+  first call until the `assistant` event's other `tool_use` blocks have
+  arrived, and ask about them all at once.
+- **Claude Code's version**: follow nixpkgs, unpinned, so it stays in step
+  with what my other machines have.
 - **Where `claude` runs**: always nax. If a chat's host ever needs its own
   `claude`, the bridge's socket would have to become TCP over the tailnet,
   and the tools would still run through overbee.
-- **The work account** on a personal project is my employer's call. The
-  plan only makes it possible.
+- **The work account**: my employer allows it for personal use, so it can
+  be used for anything. The personal account is a safety valve, and keeps a
+  few things apart.
+- **The context Claude Code adds** that nothing turns off (the line before
+  the prompt, the environment block, the model's name, the date, and a
+  reminder with the account's email): lived with, unless the model behaves
+  oddly because of it.
+- **Deferred tools**, which init's list doesn't show (the placeholder, and
+  `advisor`, which its variable turns off): left until one's a problem. If
+  one is, the session file records the tools sent with the first request,
+  which a check could read.
+- **The system prompt as an argument**: kept. Linux limits one to 128 KB,
+  and a prompt that big would mean something's gone badly wrong;
+  `--system-prompt-file` is the way out if it ever comes to that.

@@ -15,6 +15,9 @@ and the open questions.
 - **Models**: Ollama (local, and remote on the tailnet, like frix's) and
   OpenRouter at first. In production, nax uses frix's Ollama models, the
   DeepSeek v4 that DwarfStar serves on frix, and any OpenRouter model.
+  Since then, a Claude subscription is a kind of server too, whose Opus and
+  Sonnet are reached through Claude Code's `claude` rather than an API (see
+  [claude_too.md](claude_too.md)).
 - **The main tool, `execute_ruby`**: the model sends a script. The harness
   checks its syntax, runs standardrb over it with autocorrect, and gives the
   model an error if anything is left that the linter can't fix. Code that
@@ -642,7 +645,9 @@ started with the extension from before.
   fetches the lists. Pages are `/models` and `/models/servers/:id`.
 - **Kind**: Ollama, OpenAI-compatible or OpenRouter, chosen in the form or
   detected: OpenRouter by its host, Ollama by `/api/version` answering beside
-  the URL. An Ollama URL typed without `/v1` gets it.
+  the URL. An Ollama URL typed without `/v1` gets it. A Claude subscription
+  is a fourth kind, added by a form of its own, with a config directory in
+  place of the URL and key, so `base_url` can be empty (see Claude).
 - **Ollama's context length** is `/api/ps`'s for a loaded model, or else a
   Modelfile's `num_ctx` from `/api/show`. `OLLAMA_CONTEXT_LENGTH` can't be
   asked for, so with neither it's unknown, shown dimmed as the model's
@@ -763,7 +768,8 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
 - **Persisted by hand, not `acts_as_chat`.** RubyLLM's Rails models want
   Active Storage (`has_many_attached`), its own model registry, usage and
   queued-message tables, and a provider configured globally. Instead, our
-  own records are rebuilt into a plain `RubyLLM::Chat` on each reply.
+  own records are rebuilt into a plain `RubyLLM::Chat` on each reply, but a
+  Claude chat's, which Claude Code's session holds (see Claude).
 - **Records**: `Chat` (project, `llm_model` with `llm_model_name` kept on
   it, since deleting a server nullifies the reference; `auto_run`,
   `archived_at`, `status` of idle, generating, waiting, interrupted or
@@ -787,11 +793,12 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
   `protocol: :chat_completions` and a dummy key if it has none. The system
   prompt is `ChatReply::INSTRUCTIONS`, the probe's environment, and the
   skills catalog.
-- **The reply**: `ChatReplyJob` runs `ChatReply`, which streams into a
-  message created at the first chunk, saving and broadcasting it (the whole
-  `messages/_message` partial, replaced) at most every 0.25s, and finishes
-  it from RubyLLM's `after_message`, which also creates its tool calls and
-  records their results. The page subscribes with `turbo_stream_from chat`;
+- **The reply**: `ChatReplyJob` runs `ChatReply` (or `ClaudeReply` for a
+  Claude model; see Claude), which streams into a message created at the
+  first chunk, saving and broadcasting it (the whole `messages/_message`
+  partial, replaced) at most every 0.25s, and finishes it from RubyLLM's
+  `after_message`, which also creates its tool calls and records their
+  results. The page subscribes with `turbo_stream_from chat`;
   `chats/_status` (status, Stop, the last reply's figures) is broadcast
   too. Tool rounds are capped at 25, and 3 bad tool calls in a row stop the
   model.
@@ -803,22 +810,29 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
   cheap), answers them from the records and goes on. A question that comes
   out otherwise the second time, as an edit's diff does when the file
   changed meanwhile, is asked again rather than answered. A message sent
-  instead rejects what's waiting.
+  instead rejects what's waiting. A Claude chat's reply doesn't end to
+  wait: it waits in its thread, inside the MCP call, and `decide!` only
+  tells it to go on (`ChatReply.awaits_decisions?`).
 - **Concurrency**: `Chat#decide!` and `#resume!` are conditional UPDATEs,
   so a double click or a second tab can't answer a call twice or start two
   replies. A job that finds the chat's reply still registered (the one
   before it, just stopping to wait on me) tries again a second later. A
   script's output is rendered on the runner's reader thread, inside
-  `with_connection`, so the connection goes back to the pool. The pool is
-  Puma's threads plus 15, since each running reply holds one. SQLite runs
-  in WAL mode with Rails' IMMEDIATE transactions and a 5s busy timeout.
+  `with_connection`, so the connection goes back to the pool, and so are
+  Message's and Script's search-index callbacks. Active Job's async pool
+  is `RAILS_MAX_THREADS + 5`, and the database pool
+  `RAILS_MAX_THREADS * 4 + 20`, for a Claude reply waiting on me (see
+  Claude). SQLite runs in WAL mode with Rails' IMMEDIATE transactions and a
+  5s busy timeout.
 - **Stop**: `ChatReply` keeps the replies running by chat id, in process.
   `Chat#stop!` cancels the RubyLLM chat and stops the context's script; the
   message keeps what streamed, marked interrupted. A chat waiting on
-  approval is stopped by closing its waiting calls.
+  approval is stopped by closing its waiting calls. A Claude chat's Stop
+  signals `claude` instead.
 - **Restarts**: Puma's `after_booted` (`config/puma.rb`) calls
   `Chat.interrupt_unfinished!`, so `rails runner` and the console don't.
-  Waiting chats stay waiting.
+  Waiting chats stay waiting, but a Claude chat's, whose reply waited in a
+  thread that's gone.
 - **Token figures**: output tokens from the provider's usage (Ollama's
   `/v1` streams it), else the chunks counted; the rate from the first chunk
   to the last; context as prompt (input plus cache) and output, against
@@ -892,10 +906,39 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
 - **`/name`**: a message starting with a skill's name activates it before
   the model replies (`ChatReply#activate_typed_skill`), as an assistant
   message with a done `activate_skill` call, which the model reads as its
-  own call. An unknown name is just text.
+  own call. An unknown name is just text. A Claude chat's session can't be
+  given a call the model didn't make, so the skill goes in my message
+  instead, and the page shows the same call.
 - **Dashboard**: a project row is marked `● rbbot` while one of its active
   chats is generating and `? rbbot` while one waits on me
   (`Chat.busy_by_project`, one query per host card).
+
+### Claude
+
+Claude's models, on my own subscriptions, reached through Claude Code's
+`claude -p` with rbbot's tools served over MCP, are in
+[claude_too.md](claude_too.md), with their own "As built". What changed
+here for them:
+
+- **A Claude server** is a config directory signed in with `claude auth
+  login`, checked with `claude auth status`, with Opus and Sonnet as its
+  models, and its account and usage limits on its page.
+- **`ClaudeReply < ChatReply`** replies for a Claude model, rather than
+  RubyLLM. Claude Code runs the loop, and keeps the conversation in its
+  session, which the chat keeps and the next reply resumes. The stream is
+  recorded as the same `Message` and `ToolCall` records, with rbbot's tool
+  names, so a chat can move between Claude and other models.
+- **`Rbbot::McpServer`** and `bin/rbbot-mcp-bridge` give `claude` rbbot's
+  tools, through the same `Rbbot::Tools.call` and `Rbbot::Context`.
+- **Effort**: a Claude chat picks one beside the model (`chats.effort`,
+  medium unless I change it), shown only while the model's a Claude one.
+- **The API-equivalent cost** of each Claude reply is kept on its last
+  message (`api_cost_usd`), for what the subscription saves, and not shown.
+- **Approval waits in the reply's thread**, inside the MCP call, where
+  RubyLLM's ends and is run again. So a waiting Claude reply holds a job
+  thread, which is why the pools grew, and a restart interrupts it.
+- **Compaction**: Claude Code compacts a long session by itself, so a
+  Claude chat doesn't fail when it outgrows its context.
 
 ## Later
 
@@ -905,7 +948,8 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
 - `allowed-tools` letting a skill's scripts skip approval.
 - Trimming or summarizing a long chat's older messages, to stay inside the
   model's context. Nothing's trimmed yet; a chat that outgrows its context
-  fails, or is cut short by Ollama.
+  fails, or is cut short by Ollama. A Claude chat is compacted by Claude
+  Code instead (see Claude).
 - A shared library of helpers scripts can `require` (see Search). Ruby
   extensions are the start of one, loaded into every script rather than
   required, and written by hand rather than gathered from scripts.
@@ -926,9 +970,10 @@ Decisions made along the way, to revisit:
   could ask, or show more than a toggle when it's on.
 - **Changing a server's URL keeps its key**, which then goes to the new URL.
   Clear the key when the URL's host changes?
-- **A restart interrupts replies, and leaves waiting chats waiting.** An
-  interrupted reply isn't resumed; I send a message to go on. Resuming
-  would mean running a round again whose script may have half run.
+- **A restart interrupts replies, and leaves waiting chats waiting**, but
+  a Claude chat's, which is interrupted. An interrupted reply isn't
+  resumed; I send a message to go on. Resuming would mean running a round
+  again whose script may have half run.
 - **Images in replies are links.** Inline images could come back for
   `data:` URIs, or behind a click.
 - **The Terminal link** from another site goes to the project page, rather

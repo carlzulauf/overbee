@@ -3,9 +3,15 @@
 class HostComponent < ViewComponent::Base
   include Turbo::FramesHelper
 
-  def initialize(status:)
+  def initialize(status:, project_action: ProjectAction::DEFAULT)
     @status = status
     @host = status.host
+    @project_action = project_action
+  end
+
+  # Where clicking a project goes, as this device chose
+  def project_path(project)
+    ProjectAction.path(@host, project, @project_action)
   end
 
   def listed

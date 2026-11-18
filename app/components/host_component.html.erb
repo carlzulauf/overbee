@@ -8,7 +8,7 @@
     </li>
     <% if @status.online? %>
       <% listed.each do |project| %>
-        <%= render ProjectRowComponent.new(host: @host, project: project, windows: windows(project), chat_state: chat_state(project)) %>
+        <%= render ProjectRowComponent.new(host: @host, project: project, windows: windows(project), chat_state: chat_state(project), project_action: @project_action) %>
       <% end %>
       <% if listed.empty? %><li class="list-row opacity-60">No projects</li><% end %>
     <% end %>
@@ -19,7 +19,7 @@
       <summary class="collapse-title">More projects (<%= unlisted.size %>)</summary>
       <div class="collapse-content flex flex-wrap gap-2">
         <% unlisted.each do |project| %>
-          <%= link_to project.name, host_project_path(@host, project), title: project.directory, data: { turbo: false },
+          <%= link_to project.name, project_path(project), title: project.directory, data: { turbo: false },
                 class: ["btn btn-sm", ("btn-ghost opacity-60" unless project.launchable?)] %>
         <% end %>
       </div>

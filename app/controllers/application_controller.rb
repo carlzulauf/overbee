@@ -5,7 +5,7 @@ class ApplicationController < ActionController::Base
   before_action :require_sign_in!
   before_action :recheck_if_due!
 
-  helper_method :current_session, :current_user, :signed_in?, :current_emulator, :current_font, :current_theme, :daisy_theme, :theme_colors?, :chat_tools?
+  helper_method :current_session, :current_user, :signed_in?, :current_emulator, :current_font, :current_theme, :daisy_theme, :theme_colors?, :chat_tools?, :current_project_action
 
   # The daisyUI theme for each choice. Without one, the system's light or dark
   # setting picks between them, as application.css sets out.
@@ -84,6 +84,11 @@ class ApplicationController < ActionController::Base
   # Whether terminals take the theme's colors, or a classic terminal's light or dark
   def theme_colors?
     cookies[:overbee_theme_colors] != "off"
+  end
+
+  # What clicking a project on the dashboard opens, as this device chose
+  def current_project_action
+    ProjectAction.pick(cookies[:overbee_project_action])
   end
 
   # Whether rbbot's chats show their tool calls (see ChatToolsController)

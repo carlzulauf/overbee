@@ -18,6 +18,9 @@
       <p>Terminal emulator</p>
       <%= render PickerComponent.new(url: emulator_path, label: "Terminal emulator",
             choices: Emulator.choices, current: @emulator.id) %>
+      <p>Projects open in</p>
+      <%= render PickerComponent.new(url: project_action_path, label: "Projects open in",
+            choices: ProjectAction.choices, current: @project_action) %>
       <div class="card-actions mt-2">
         <%= link_to "Models", models_path, class: "btn btn-sm" %>
         <%= button_to "Sign out", sign_out_path, method: :delete, class: "btn btn-sm" %>

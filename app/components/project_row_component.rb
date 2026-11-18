@@ -1,4 +1,5 @@
-# One project in a host's list: a link to its page, and a ⋮ menu to view it,
+# One project in a host's list: a link to its page, terminal or editor, as
+# this device chose (see ProjectAction), and a ⋮ menu to view it,
 # open its terminal or its directory in the editor, or kill its session. An
 # active one shows its session's windows and agents, and an inactive one when
 # it was last accessed. Either is marked while one of its rbbot chats is
@@ -9,8 +10,13 @@ class ProjectRowComponent < ViewComponent::Base
     "waiting" => ["? rbbot", "badge-error", "rbbot is waiting for your approval"],
   }
 
-  def initialize(host:, project:, windows: nil, chat_state: nil)
+  def initialize(host:, project:, windows: nil, chat_state: nil, project_action: ProjectAction::DEFAULT)
     @host, @project, @windows, @chat_state = host, project, windows, chat_state
+    @project_action = project_action
+  end
+
+  def path
+    ProjectAction.path(@host, @project, @project_action)
   end
 
   def chat_marker

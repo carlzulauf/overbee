@@ -11,9 +11,10 @@ machine: a `tproj` project, or a tmux session that matches none, named after
 the session. It's active when it has a session. Each machine lists every
 active project, then the inactive ones last opened, then launchable `tproj`
 projects picked at random for the day, up to 5, with the rest folded away
-below. A project opens on its own page, which is rbbot's home, and its menu
-opens its terminal (launching a `tproj` project that isn't running), its
-editor, or kills its session. The terminal's menu goes on to its project's
+below. A project opens on its own page, which is rbbot's home, or in its
+terminal or editor, as the account menu's **Projects open in** chooses for
+each device. Its menu opens any of them (launching a `tproj` project that
+isn't running for its terminal), or kills its session. The terminal's menu goes on to its project's
 editor and rbbot.
 
 ## Editor

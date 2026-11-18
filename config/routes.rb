@@ -15,6 +15,7 @@ Rails.application.routes.draw do
   resource :theme, only: :update
   resource :theme_colors, only: :update
   resource :chat_tools, only: :update
+  resource :project_action, only: :update
   get "stats" => "stats#show"
 
   # the host comes from the form, whose CSRF token is tied to this one path

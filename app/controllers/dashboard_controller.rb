@@ -12,7 +12,7 @@ class DashboardController < ApplicationController
   # A disabled one isn't asked.
   def host
     host = Host.enabled.find_by(name: params[:host_name]) or return head(:not_found)
-    render HostComponent.new(status: status_for(host)), layout: false
+    render HostComponent.new(status: status_for(host), project_action: current_project_action), layout: false
   end
 
   private

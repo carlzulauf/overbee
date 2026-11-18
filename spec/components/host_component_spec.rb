@@ -14,8 +14,8 @@ RSpec.describe HostComponent, type: :component do
     DashboardController::HostStatus.new(host, projects, windows)
   end
 
-  def render_status(...)
-    render_inline(described_class.new(status: status(...)))
+  def render_status(project_action: ProjectAction::DEFAULT, **)
+    render_inline(described_class.new(status: status(**), project_action:))
   end
 
   it "lists an active project inside its frame as its session, linking to the project's page" do
@@ -90,6 +90,31 @@ RSpec.describe HostComponent, type: :component do
     row = render_status(sessions: [], tproj: [tproj("box", distrobox: "fedora")]).at_css("li.list-row")
 
     expect(row.css("ul.menu li > a").map { |item| item.text.strip }).to eq(%w(View))
+  end
+
+  it "opens a project's terminal or editor, in its row and under More projects, as the device chose" do
+    allow(Editor).to receive(:available?).and_return(true)
+    projects = %w(a b c d e f).map { |key| tproj(key) }
+
+    links = ->(action) do
+      page = render_status(sessions: [session], tproj: projects, project_action: action)
+      rows = page.css("li.list-row > a").to_h { |link| [link.at_css(".font-medium").text, link["href"]] }
+      rows.merge(page.css("details a").to_h { |link| [link.text, link["href"]] })
+    end
+
+    expect(links.call("terminal")).to include("work" => "/hosts/local/projects/work/terminal", "f" => "/hosts/local/projects/f/terminal")
+    expect(links.call("editor")).to include("work" => "/hosts/local/projects/work/editor", "f" => "/hosts/local/projects/f/editor")
+    expect(links.call("rbbot")).to include("work" => "/hosts/local/projects/work", "f" => "/hosts/local/projects/f")
+    expect(links.call("terminal").size).to eq(7)
+  end
+
+  it "opens a project's page instead of a terminal it can't have, or an editor overbee doesn't" do
+    allow(Editor).to receive(:available?).and_return(false)
+    host.projects.create!(key: "box", directory: "/src/box", accessed_at: 1.hour.ago)
+    row = ->(action) { render_status(sessions: [], tproj: [tproj("box", distrobox: "fedora")], project_action: action).at_css("li.list-row > a")["href"] }
+
+    expect(row.call("terminal")).to eq("/hosts/local/projects/box")
+    expect(row.call("editor")).to eq("/hosts/local/projects/box")
   end
 
   it "says when an online host has no projects" do

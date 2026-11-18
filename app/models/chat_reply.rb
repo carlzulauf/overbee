@@ -66,15 +66,24 @@ class ChatReply
   @lock = Mutex.new
 
   class << self
-    # Stops the reply running for a chat id, if there is one
+    # Stops the reply running for a chat id, if there is one, saying whether
+    # it did. One that's ending already, as a Claude chat's does when a
+    # message of mine came instead of an answer, says no, since the chat's
+    # the next reply's by then (see ClaudeReply#stop).
     def stop(chat_id)
       reply = @lock.synchronize { @running[chat_id] }
-      reply&.stop
-      !!reply
+      !!reply&.stop
     end
 
     def running?(chat_id)
       @lock.synchronize { @running.key?(chat_id) }
+    end
+
+    # Whether the chat's reply is running and waits in its thread for my
+    # decisions, as a Claude chat's does, rather than ending to wait, to be
+    # run again once I've answered, as RubyLLM's does
+    def awaits_decisions?(chat_id)
+      !!@lock.synchronize { @running[chat_id] }&.awaits_decisions?
     end
 
     # Runs the block as the chat's one reply, or not at all if it has one
@@ -132,7 +141,10 @@ class ChatReply
     @stopped = true
     @llm&.cancel
     @context&.stop
+    true
   end
+
+  def awaits_decisions? = false
 
   private
 

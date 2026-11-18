@@ -125,6 +125,12 @@ class ClaudeCli
   # Starts a reply's claude in a chat's directory, in a process group of its
   # own, so Stop can signal whatever it started too. Returns popen3's stdin,
   # stdout, stderr and waiter, which the caller closes and reaps.
+  #
+  # Its own group means a signal to overbee's doesn't reach it, so if overbee
+  # dies without reaping it, nothing here does later: under systemd, the
+  # service's cgroup takes it along (KillMode=mixed kills what's left once
+  # Puma's gone), and anywhere else it dies on its broken pipes once it next
+  # writes, or its bridge does. Chat.interrupt_unfinished! sees to the chat.
   def self.start(config_dir, arguments, chdir:)
     Open3.popen3(reply_env(config_dir), binary, *arguments, unsetenv_others: true, pgroup: true, chdir: chdir)
   rescue Errno::ENOENT

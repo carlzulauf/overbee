@@ -45,8 +45,15 @@ class Chat < ApplicationRecord
 
   # A model's replies stop with overbee. On boot, a reply that was going is
   # marked interrupted, and so are its message and any script it was running.
+  # A Claude chat waiting on me is too, since its reply waited in a thread
+  # that's gone, and its claude with it (see ClaudeCli.start), so nothing's
+  # left to answer. Another chat's waits on, as its reply is run again once
+  # I've answered.
   def self.interrupt_unfinished!
     where(status: "generating").find_each { |chat| chat.interrupt!("overbee restarted before it finished.") }
+    where(status: "waiting").includes(llm_model: :model_server).find_each do |chat|
+      chat.interrupt!("overbee restarted before it was answered.") if chat.claude?
+    end
     Script.where(status: "running").update_all(status: "stopped", note: "overbee restarted while it ran", updated_at: Time.current)
   end
 
@@ -58,6 +65,8 @@ class Chat < ApplicationRecord
 
   def archived? = archived_at.present?
   def busy? = status.in?(%w(generating waiting))
+  # Replied to through claude (see ClaudeReply)
+  def claude? = !!llm_model&.model_server&.claude?
 
   # Each of these projects' chats' state, for the dashboard's markers:
   # waiting if one waits on me, or else generating, by project id
@@ -109,23 +118,33 @@ class Chat < ApplicationRecord
   # Records my decision on a tool call that waits for it, and carries the
   # reply on once nothing else waits. Each is a single UPDATE on what's in
   # the database, so a second click, or a second tab, can't answer a call
-  # twice or start a second reply.
+  # twice or start a second reply. A Claude chat's reply is still running,
+  # waiting in its thread for the decision (see ClaudeReply), so it's only
+  # told to go on; any other's ended to wait, and is run again.
   def decide!(tool_call, decision, reason = nil)
     decided = ToolCall.where(id: tool_call.id, status: "waiting", decision: nil)
       .update_all(decision: decision, reason: reason.presence, updated_at: Time.current)
     return false if decided.zero?
     tool_call.reload.message.broadcast_replace
-    resume! if waiting_tool_calls.where(decision: nil).none?
+    if waiting_tool_calls.where(decision: nil).none?
+      ChatReply.awaits_decisions?(id) ? answered! : resume!
+    end
     true
   end
 
   def resume!
-    resumed = Chat.where(id: id, status: "waiting").update_all(status: "generating", error: nil, updated_at: Time.current)
-    return if resumed.zero?
-    reload
-    replace_item
-    broadcast_status
-    ChatReplyJob.perform_later(id)
+    ChatReplyJob.perform_later(id) if change_status!("waiting", "generating")
+  end
+
+  # A reply that waits in its thread for my decision, as a Claude chat's
+  # does, has asked for one
+  def await_approval!
+    change_status!("generating", "waiting")
+  end
+
+  # ...and goes on, once nothing else waits on me
+  def answered!
+    change_status!("waiting", "generating") if waiting_tool_calls.where(decision: nil).none?
   end
 
   # Stops the reply that's running, or one waiting on an approval, or one
@@ -175,6 +194,17 @@ class Chat < ApplicationRecord
   end
 
   private
+
+  # As a single UPDATE, if it's still from, so whatever else changed it
+  # meanwhile (Stop, a decision, another tab) wins. Says whether it did.
+  def change_status!(from, to)
+    changed = Chat.where(id: id, status: from).update_all(status: to, error: nil, updated_at: Time.current)
+    return false if changed.zero?
+    reload
+    replace_item
+    broadcast_status
+    true
+  end
 
   # Its entry in the project page's sidebar: moved to the top of the active
   # chats when it's started or had a message, taken out when it's archived,

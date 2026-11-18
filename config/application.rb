@@ -71,7 +71,12 @@ module Overbee
 
     # rbbot's replies run in a thread pool of the one Puma process, and reach
     # the page over Action Cable's in-process adapter (see config/cable.yml).
-    config.active_job.queue_adapter = :async
+    # A Claude chat's reply that waits on my approval keeps its thread for as
+    # long as I'm away, hours maybe (see ClaudeReply), so the pool has room
+    # for a few of those beyond the threads replies that are going need.
+    config.active_job.queue_adapter = ActiveJob::QueueAdapters::AsyncAdapter.new(
+      max_threads: ENV.fetch("RAILS_MAX_THREADS", 5).to_i + 5
+    )
 
     # The connection checks the origin itself, as controllers do, since the
     # request's host and protocol aren't what the browser saw behind a proxy.

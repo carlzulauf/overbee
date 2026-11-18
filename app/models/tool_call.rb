@@ -22,6 +22,7 @@ class ToolCall < ApplicationRecord
   validates :decision, inclusion: { in: DECISIONS }, allow_nil: true
 
   def open? = status.in?(OPEN)
+  def pending? = status == "pending"
   def waiting? = status == "waiting"
   def running? = status == "running"
 

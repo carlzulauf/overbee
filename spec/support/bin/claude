@@ -4,7 +4,7 @@
 # with only a few variables (see ClaudeCli.env), so what this one does is set
 # by the config directory it's given: its fake.json says, and it notes each
 # run, with its arguments, environment, pid and stdin, in calls.jsonl beside
-# it.
+# it, and each tool result it gives the model, in tool_results.jsonl.
 #
 # fake.json's "auth" is the account `auth status` answers with, as claude's
 # own keys (merged over a Pro login's), or "fail" for a claude that breaks,
@@ -26,11 +26,16 @@
 #   "api_key_source": "..."     init's apiKeySource, which is "none" for the subscription
 #   "exit": {"status": 3, "stderr": "..."}   exits before the result
 #   "hang": true                waits for a signal before the first assistant event
+#   "abandon": 1.5              every call given up on if it's not answered in that many seconds,
+#                               as the real one does at its timeout, with an error and no cancel
 #
+# A call waits on the MCP server's answer for as long as it takes, as with
+# the server's day-long timeout, so one waiting on approval waits here too.
 # TERM is taken as the real one takes it: a call in progress gets a
 # "Connection closed" error, and it exits 143 with no result.
 require "json"
 require "open3"
+require "io/wait"
 
 CONFIG_DIR = ENV.fetch("CLAUDE_CONFIG_DIR") { abort "fake claude: no CLAUDE_CONFIG_DIR" }
 SCRIPT = begin
@@ -141,14 +146,16 @@ class McpClient
   def connect
     message(jsonrpc: "2.0", id: "server-discover-probe-1", method: "server/discover", params: {})
     answer("server-discover-probe-1")
-    request("initialize", protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "claude-code", version: "2.1.326" })
+    request("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "claude-code", version: "2.1.326" } })
     message(jsonrpc: "2.0", method: "notifications/initialized")
     request("tools/list")["result"]["tools"].map { |tool| tool["name"] }
   end
 
-  # A call, with the tool use's id in _meta, as the real one gives it
-  def call(name, arguments, tool_use_id)
-    request("tools/call", name: name, arguments: arguments, _meta: { "claudecode/toolUseId" => tool_use_id, "progressToken" => @id })
+  # A call, with the tool use's id in _meta, as the real one gives it, or
+  # nil if it's not answered in timeout seconds. The answer that comes after
+  # is passed over, as it is for any request given up on.
+  def call(name, arguments, tool_use_id, timeout: nil)
+    request("tools/call", { name: name, arguments: arguments, _meta: { "claudecode/toolUseId" => tool_use_id, "progressToken" => @id } }, timeout: timeout)
   end
 
   def close
@@ -158,11 +165,11 @@ class McpClient
 
   private
 
-  def request(method, params = nil)
+  def request(method, params = nil, timeout: nil)
     id = @id
     @id += 1
     message({ jsonrpc: "2.0", id: id, method: method, params: params }.compact)
-    answer(id)
+    answer(id, timeout)
   end
 
   def message(body)
@@ -170,8 +177,10 @@ class McpClient
     @stdin.flush
   end
 
-  def answer(id)
+  def answer(id, timeout = nil)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout if timeout
     loop do
+      return if deadline && !@stdout.wait_readable([deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC), 0].max)
       line = @stdout.gets or abort "fake claude: the MCP server went away"
       reply = JSON.parse(line)
       return reply if reply["id"] == id
@@ -182,6 +191,8 @@ end
 # A reply's turn, replayed from the stream fake.json names
 class Turn
   PREFIX = "mcp__rbbot__"
+  # What the model's told of a call given up on, as the MCP SDK words it
+  ABANDONED = "MCP error -32001: Request timed out"
 
   class Terminated < StandardError; end
 
@@ -230,7 +241,7 @@ class Turn
     when "system" then init(event) if event["subtype"] == "init"
     when "stream_event" then rename_tool_use(event.dig("event", "content_block"))
     when "assistant" then assistant(event)
-    when "user" then return emit(results(event))
+    when "user" then return emit(noted(results(event)))
     when "result" then result(event)
     end
     emit(event)
@@ -269,14 +280,21 @@ class Turn
     return event unless use && use["name"].start_with?(PREFIX)
     return tool_result(use["id"], SCRIPT["refuse"], error: true) if SCRIPT["refuse"]
     @calling = use["id"]
-    answer = @mcp.call(use["name"].delete_prefix(PREFIX), use["input"], use["id"])
+    answer = @mcp.call(use["name"].delete_prefix(PREFIX), use["input"], use["id"], timeout: SCRIPT["abandon"])
     @calling = nil
-    if answer["error"]
+    if answer.nil?
+      tool_result(use["id"], ABANDONED, error: true)
+    elsif answer["error"]
       tool_result(use["id"], answer["error"]["message"], error: true)
     else
       blocks = answer["result"]["content"]
       answer["result"]["isError"] ? tool_result(use["id"], blocks.map { |part| part["text"] }.join("\n"), error: true) : tool_result(use["id"], blocks)
     end
+  end
+
+  def noted(event)
+    File.open(File.join(CONFIG_DIR, "tool_results.jsonl"), "a") { |file| file.puts(event.dig(:message, :content, 0).to_json) } if event.key?(:message)
+    event
   end
 
   # As Claude Code writes one: the text alone when it's an error, or else

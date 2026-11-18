@@ -50,13 +50,17 @@ class Script < ApplicationRecord
 
   private
 
+  # with_connection, as Message#index_search is, so a reply's threads
+  # don't keep a connection leased after saving a script
   def index_search
-    self.class.connection.exec_delete("DELETE FROM scripts_search WHERE rowid = ?", "Script Unindex", [id])
-    self.class.connection.exec_insert("INSERT INTO scripts_search (rowid, source, output) VALUES (?, ?, ?)",
-      "Script Index", [id, source_run.presence || source, output])
+    self.class.with_connection do |connection|
+      connection.exec_delete("DELETE FROM scripts_search WHERE rowid = ?", "Script Unindex", [id])
+      connection.exec_insert("INSERT INTO scripts_search (rowid, source, output) VALUES (?, ?, ?)",
+        "Script Index", [id, source_run.presence || source, output])
+    end
   end
 
   def unindex_search
-    self.class.connection.exec_delete("DELETE FROM scripts_search WHERE rowid = ?", "Script Unindex", [id])
+    self.class.with_connection { |connection| connection.exec_delete("DELETE FROM scripts_search WHERE rowid = ?", "Script Unindex", [id]) }
   end
 end

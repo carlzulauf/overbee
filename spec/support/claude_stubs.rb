@@ -40,6 +40,18 @@ module ClaudeStubs
     server.llm_models.find_by!(model_id: model_id).tap { |model| model.update!(enabled: true) }
   end
 
+  # The tool results the fake claude gave the model, in a config directory,
+  # each as {"tool_use_id", "content", "is_error"}, content being the text
+  def claude_tool_results(dir)
+    path = File.join(dir, "tool_results.jsonl")
+    return [] unless File.exist?(path)
+    File.readlines(path).map do |line|
+      block = JSON.parse(line)
+      content = block["content"]
+      block.merge("content" => content.is_a?(Array) ? content.map { |part| part["text"] }.join("\n") : content)
+    end
+  end
+
   def claude_config_dirs
     @claude_config_dirs ||= []
   end

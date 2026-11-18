@@ -14,8 +14,13 @@
 # here, so it waits for the registration, then runs the tool and saves what
 # came of it. Each looks its records up for itself, rather than share them.
 #
-# For now every reply is a new session, of my last message alone, and a call
-# that needs approval is rejected unless the chat's on auto-run.
+# A call that needs my approval waits for it in the MCP server's thread,
+# inside Claude Code's tools/call, since the call's in Claude Code's loop,
+# which waits on its answer (see #ask_approval). Stop answers it "Stopped",
+# and a message of mine instead answers it with the rejection, after which
+# this reply goes without a word, as the chat's the next reply's.
+#
+# For now every reply is a new session, of my last message alone.
 class ClaudeReply < ChatReply
   # What Claude Code puts before the name of each of rbbot's tools
   TOOL_PREFIX = "mcp__rbbot__"
@@ -23,7 +28,6 @@ class ClaudeReply < ChatReply
   CALL_WAIT = 10
   # How long claude has to exit, once it's done or told to, before it's killed
   STOP_WAIT = 3
-  NO_APPROVAL = "Approval for Claude chats isn't built yet; turn on auto-run"
 
   def initialize(chat)
     super
@@ -34,16 +38,24 @@ class ClaudeReply < ChatReply
     @message_ids = []
   end
 
-  # From another thread: stops the script that's running, and claude
+  # From another thread: stops the script that's running, or answers the
+  # call waiting on me "Stopped", and stops claude. A reply that a message
+  # of mine has taken the place of is going already, so it isn't stopped,
+  # and Stop is the next reply's (see ChatReply.stop).
   def stop
+    return false if @superseded
     @stopped = true
     @context&.stop
     terminate
+    true
   end
+
+  def awaits_decisions? = true
 
   private
 
   def reply
+    @asked = chat.messages.where(role: "user").last
     @model = chat.usable_model or return fail!(unusable_model)
     build_context(@model)
     @tools = Rbbot::Tools.available(@context).map(&:name)
@@ -59,18 +71,20 @@ class ClaudeReply < ChatReply
     shut_down
   end
 
+  # The reply's other threads are done with before it concludes, so what a
+  # call that was in progress recorded stands, and only what's left open is
+  # closed
   def converse
     start_claude
     send_message
     read_stream
     reap
+    shut_down
     conclude
   end
 
-  # Until step 3 builds approval for Claude chats, which has to wait in the
-  # MCP server's thread for my answer
   def approver
-    chat.auto_run? ? Rbbot::Approval::AUTO : ->(*) { Rbbot::Approval.reject(NO_APPROVAL) }
+    chat.auto_run? ? Rbbot::Approval::AUTO : method(:ask_approval)
   end
 
   def start_claude
@@ -104,16 +118,23 @@ class ClaudeReply < ChatReply
   # What a new session's given. For now that's my last message, and when
   # there are sessions, a new one will have the chat's history before it.
   def first_message
-    chat.messages.where(role: "user").last&.content.to_s
+    @asked&.content.to_s
   end
 
   # Until claude's done, or the reply's stopped or failed, when claude is
-  # told to go and the rest of what it says doesn't count
+  # told to go and the rest of what it says doesn't count. Once a message of
+  # mine has come instead of an answer, claude's stopped as soon as it has
+  # the rejection, which the next tool result it writes is, so its session
+  # keeps it, but the model can't go on with the turn: anything of the
+  # model's after it isn't recorded.
   def read_stream
     @stdout.each_line do |line|
+      break if @failure || @stopped
       event = parse(line) or next
+      return terminate if @superseded && event["type"].in?(%w(stream_event assistant))
       record(event)
       break if @result || @failure || @stopped
+      return terminate if @superseded && event["type"] == "user"
     end
   end
 
@@ -261,7 +282,8 @@ class ClaudeReply < ChatReply
   # Each result Claude Code gave the model. The MCP server has saved those of
   # the calls it ran. One it didn't run is Claude Code's own: a call it
   # refused, which is done with what the model read, or one cut short, as by
-  # "Connection closed" when the bridge died, which is stopped.
+  # "Connection closed" when the bridge died, or one it gave up waiting on
+  # my approval for, which are stopped. The approval sees that, and rejects.
   def tool_results(event)
     content = event.dig("message", "content")
     return unless content.is_a?(Array)
@@ -269,7 +291,7 @@ class ClaudeReply < ChatReply
       next unless block.is_a?(Hash) && block["type"] == "tool_result"
       call = chat.tool_calls.find_by(call_id: block["tool_use_id"].to_s)
       next unless call&.open?
-      record_result(call, result_text(block["content"]), status: call.running? ? "stopped" : "done")
+      record_result(call, result_text(block["content"]), status: call.pending? ? "done" : "stopped")
     end
   end
 
@@ -279,7 +301,10 @@ class ClaudeReply < ChatReply
     content.filter_map { |block| block["text"] if block.is_a?(Hash) }.join("\n")
   end
 
-  # Claude Code's tools/call, on the MCP server's thread
+  # Claude Code's tools/call, on the MCP server's thread. A call that's been
+  # closed meanwhile, as one waiting on me is by a message of mine instead,
+  # keeps what closed it, which is what the model reads or the reply ends
+  # with. One whose tool came back after Stop never reached the model.
   def call_tool(name, arguments, meta)
     tool_use_id = meta["claudecode/toolUseId"]
     id = awaited_call(tool_use_id) if tool_use_id
@@ -289,17 +314,77 @@ class ClaudeReply < ChatReply
     start_call(call)
     result = Rbbot::Tools.call(name, arguments, @context)
     end_call
-    record_result(call, result)
+    return result unless call.reload.open?
+    record_result(call, result, status: @stopped ? "stopped" : "done")
     count_bad_call(result)
     result
   rescue
     end_call
-    call&.update!(status: "stopped", result: "The tool call failed.") if call&.open?
+    call&.update!(status: "stopped", result: "The tool call failed.") if call&.reload&.open?
     raise
   end
 
+  # The approver, unless the chat's on auto-run, on the MCP server's
+  # thread, inside the call's tools/call: the call waits with its question,
+  # and the chat on me, until I decide, or Stop, or the call's closed by
+  # something else, which its result says: a message of mine instead, or
+  # Claude Code giving up on it. One still waiting when this ends, however
+  # it ends, won't run.
+  def ask_approval(kind, payload, context)
+    call = ToolCall.find(context.tool_call_id)
+    # The chat first, so a call that's shown waiting is in a chat that is.
+    # A call closed meanwhile is told so at the first poll.
+    Chat.find(chat.id).await_approval!
+    ToolCall.where(id: call.id, status: "running")
+      .update_all(status: "waiting", question: Rbbot::RubyLlmTool.question(kind, payload), updated_at: Time.current)
+    call.message.broadcast_replace
+    # I may be away for hours, so the connection the MCP server checked out
+    # for the call goes back to the pool meanwhile, and each poll takes one
+    # for its query alone
+    ActiveRecord::Base.connection_pool.release_connection
+    Rbbot::Approval.poll(context) { answer(call.id) }
+  ensure
+    stop_waiting(call.id) if call
+  end
+
+  # My decision, which the call goes on running with, or the rejection a
+  # call closed meanwhile is given, or nil while it waits
+  def answer(call_id)
+    call = ToolCall.find(call_id)
+    return closed(call) unless call.waiting?
+    return unless call.decision
+    return closed(call.reload) if ToolCall.where(id: call_id, status: "waiting").update_all(status: "running", updated_at: Time.current).zero?
+    going_on(call)
+    call.decision == "run" ? Rbbot::Approval.approve : Rbbot::Approval.reject(call.reason)
+  end
+
+  # A message of mine instead takes the chat for the next reply, so this
+  # one's done, and leaves the chat's status alone. Any other way, the turn
+  # goes on.
+  def closed(call)
+    superseded? ? close_calls : going_on(call)
+    Rbbot::Approval.reject(call.result)
+  end
+
+  def going_on(call)
+    call.reload.message.broadcast_replace
+    Chat.find(chat.id).answered!
+  end
+
+  def stop_waiting(call_id)
+    stopped = ToolCall.where(id: call_id, status: "waiting").update_all(status: "stopped", result: "Stopped before it ran.", updated_at: Time.current)
+    ToolCall.find(call_id).message.broadcast_replace if stopped.positive?
+  end
+
+  # Whether a message of mine has come since the one this reply answers,
+  # which only a message sent while a call waited on me can be, since
+  # there's no sending one while a reply's going. Once it has, it has.
+  def superseded?
+    @superseded ||= !!@asked && Message.where(chat_id: chat.id, role: "user", id: (@asked.id + 1)..).exists?
+  end
+
   def unmatched_call(name, tool_use_id)
-    return "Error: the reply was stopped, so #{name} wasn't run." if @failure || @stopped
+    return "Error: the reply was stopped, so #{name} wasn't run." if @failure || @stopped || @superseded
     Rails.logger.error "[rbbot] chat #{chat.id}'s claude called #{name} (#{tool_use_id || "with no id"}), which its stream didn't have in #{CALL_WAIT}s"
     "Error: #{name} couldn't be matched to a call of the model's, so it wasn't run."
   end
@@ -365,6 +450,7 @@ class ClaudeReply < ChatReply
   end
 
   def conclude
+    return end_quietly if superseded?
     return fail!(@failure) if @failure
     return interrupt! if @stopped
     return fail!(ended_early) unless @result
@@ -413,8 +499,29 @@ class ClaudeReply < ChatReply
     server.update_columns(account: server.account.merge("loginExpiresAt" => expires_at))
   end
 
+  # A message of mine came instead of an answer, and the chat's the next
+  # reply's: this one's records are closed, but the chat's status, and the
+  # error, are left alone
+  def end_quietly
+    finish_draft
+    chat.close_open_tool_calls("I sent a message instead of answering.")
+  end
+
+  # However the reply ends, a call still waiting on me can't be answered
+  def interrupt!
+    return end_quietly if superseded?
+    chat.close_open_tool_calls("Stopped before it ran.", statuses: %w(waiting))
+    super
+  end
+
+  def fail!(error)
+    return end_quietly if superseded?
+    chat.close_open_tool_calls("The reply failed before it ran.", statuses: %w(waiting))
+    super
+  end
+
   # Whatever happened: no call waits, no script runs, claude's gone and
-  # reaped, its pipes are closed, and the socket's removed
+  # reaped, its pipes are closed, and the socket's removed. Twice is once.
   def shut_down
     close_calls
     if @wait

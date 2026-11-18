@@ -67,12 +67,18 @@ class Message < ApplicationRecord
 
   private
 
+  # In the save's own connection, with_connection rather than connection,
+  # which would keep it leased to the thread after the save: a reply's
+  # threads save messages, and would hold connections for as long as they
+  # live, a reply waiting on me for hours included
   def index_search
-    self.class.connection.exec_delete("DELETE FROM messages_search WHERE rowid = ?", "Message Unindex", [ id ])
-    self.class.connection.exec_insert("INSERT INTO messages_search (rowid, content) VALUES (?, ?)", "Message Index", [ id, content ])
+    self.class.with_connection do |connection|
+      connection.exec_delete("DELETE FROM messages_search WHERE rowid = ?", "Message Unindex", [ id ])
+      connection.exec_insert("INSERT INTO messages_search (rowid, content) VALUES (?, ?)", "Message Index", [ id, content ])
+    end
   end
 
   def unindex_search
-    self.class.connection.exec_delete("DELETE FROM messages_search WHERE rowid = ?", "Message Unindex", [ id ])
+    self.class.with_connection { |connection| connection.exec_delete("DELETE FROM messages_search WHERE rowid = ?", "Message Unindex", [ id ]) }
   end
 end

@@ -1,4 +1,5 @@
 require "rails_helper"
+require "support/claude_stubs"
 
 RSpec.describe Chat do
   let(:project) { hosts(:local).projects.create!(key: "app", directory: "/src/app") }
@@ -84,6 +85,24 @@ RSpec.describe Chat do
       expect { chat.decide!(second, "run") }.to have_enqueued_job(ChatReplyJob).exactly(:once)
       expect { stale.resume! }.not_to have_enqueued_job(ChatReplyJob)
     end
+
+    it "starts a RubyLLM chat's reply again, though the one that stopped to wait is still ending" do
+      ChatReply.register(ChatReply.new(chat)) do
+        chat.decide!(first, "run")
+        expect { chat.decide!(second, "run") }.to have_enqueued_job(ChatReplyJob).with(chat.id)
+      end
+    end
+
+    it "only tells a Claude chat's reply, which waits in its thread, to go on" do
+      chat.update!(llm_model: claude_model)
+      ChatReply.register(ClaudeReply.new(chat)) do
+        expect { chat.decide!(first, "run") }.not_to have_enqueued_job(ChatReplyJob)
+        expect(chat.reload.status).to eq("waiting")
+        expect { chat.decide!(second, "reject", "Not that") }.not_to have_enqueued_job(ChatReplyJob)
+        expect(chat.reload.status).to eq("generating")
+      end
+      expect(second.reload).to have_attributes(status: "waiting", decision: "reject", reason: "Not that")
+    end
   end
 
   it "stops waiting on an approval when stopped" do
@@ -121,6 +140,22 @@ RSpec.describe Chat do
       expect(cut.reload).to be_interrupted
       expect(waiting.reload.status).to eq("waiting")
       expect(script.reload).to have_attributes(status: "stopped", note: "overbee restarted while it ran")
+    end
+
+    it "interrupts a Claude chat waiting on me, whose reply went with overbee, but not another chat's, which is run again" do
+      waiting = new_chat(status: "waiting")
+      call = waiting.messages.create!(role: "assistant").tool_calls.create!(call_id: "a", name: "execute_ruby", status: "waiting")
+      claude = project.chats.create!(llm_model: claude_model, status: "waiting")
+      asked = claude.messages.create!(role: "assistant")
+      claude_call = asked.tool_calls.create!(call_id: "toolu_1", name: "execute_ruby", status: "waiting", question: "Run this script?")
+
+      Chat.interrupt_unfinished!
+      expect(waiting.reload.status).to eq("waiting")
+      expect(call.reload.status).to eq("waiting")
+      expect(claude.reload.status).to eq("interrupted")
+      expect(claude_call.reload).to have_attributes(status: "stopped", result: "overbee restarted before it was answered.")
+      expect(asked.reload).to be_interrupted
+      expect(claude.decide!(claude_call, "run")).to be(false)
     end
 
     it "leaves a reply whose tools had all run whole, and closes those that hadn't" do

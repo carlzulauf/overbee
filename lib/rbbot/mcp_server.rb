@@ -105,7 +105,8 @@ module Rbbot
     # thread. Wrapping each request in the executor again would take a share
     # of the interlock here, which in development waits behind a pending
     # reload, which waits for the reply, which waits on this answer. So each
-    # request just checks out a database connection, and gives it back.
+    # request just checks out a database connection, and gives it back. (A
+    # call waiting on my approval gives it back while it waits.)
     def handle(line)
       ActiveRecord::Base.connection_pool.with_connection { respond(JSON.parse(line)) }
     rescue JSON::ParserError

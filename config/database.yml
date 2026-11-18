@@ -6,10 +6,14 @@
 #
 default: &default
   adapter: sqlite3
-  # Puma's threads, and more besides: each rbbot reply holds one for as long
-  # as it runs, in Active Job's thread pool, Action Cable's workers take one to
-  # sign a cable in, and a script's output is rendered on its reader thread
-  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 }.to_i + 15 %>
+  # Puma's threads, five for Action Cable's workers, which take one to sign a
+  # cable in, and three for each of Active Job's RAILS_MAX_THREADS + 5 (see
+  # config/application.rb), since an rbbot reply has up to three threads
+  # that query: its own, a Claude reply's MCP server's, and the one a
+  # script's output is rendered on. Each checks one out for a query and
+  # gives it back, so a reply waiting on my approval for hours holds none,
+  # but the pool has room for every thread at once all the same.
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 }.to_i * 4 + 20 %>
   timeout: 5000
 
 development:

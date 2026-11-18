@@ -32,6 +32,10 @@ and the open questions.
   format, and loaded on demand.
 - **Tool extensions**: more tools can be added as Ruby files in
   `lib/rbbot/tools/`, found automatically.
+- **Ruby extensions**: Ruby files in `lib/rbbot/ext/`, loaded before every
+  script the model runs, add gems and helpers to scripts, and lines to
+  `execute_ruby`'s description saying so. How to add either is in
+  [rbbot_extending.md](rbbot_extending.md).
 
 ## Decisions
 
@@ -574,6 +578,9 @@ December 2025). Codex, Cursor, Augment and others read it.
 
 ## Tool extensions
 
+How to write one is in [rbbot_extending.md](rbbot_extending.md), along with
+Ruby extensions.
+
 A tool is a Ruby class in overbee, one per file, under `lib/rbbot/tools/`, and
 every class there is registered. They're kept out of `app/` because they're
 extensions, not the app's own code. The built-in tools live there too, so
@@ -734,6 +741,16 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
   catalog merges the scopes, keeps diagnostics, and builds what
   `activate_skill` returns. Which skills a chat has loaded is kept on the
   context (`activated_skills`), so a chat that outlives one passes them on.
+- **`Rbbot::Extensions`**: the files in `lib/rbbot/ext/`, Ruby for the
+  host, with `# rbbot-gem:` and `# rbbot-doc:` comments at the top. Their
+  docs are added to `execute_ruby`'s description, and together they make a
+  prelude, which the runner's wrapper requires before each linted script
+  (the model's), from a file of its own, so line numbers stay the script's.
+  The probe lists the gems they need that the host hasn't got, and they're
+  installed then, into `~/.cache/overbee/rbbot/gems/` on the host, which the
+  prelude puts ahead of the host's own gem paths. The first two give
+  scripts Faraday and ActiveSupport's core extensions. See
+  [rbbot_extending.md](rbbot_extending.md).
 - `edit_file` reads the file on the host, makes the edit in overbee, asks
   for approval with the diff, and writes it only if the file hasn't changed
   since (by its SHA-256). Under RubyLLM's ask, a tool runs again from the
@@ -889,7 +906,9 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
 - Trimming or summarizing a long chat's older messages, to stay inside the
   model's context. Nothing's trimmed yet; a chat that outgrows its context
   fails, or is cut short by Ollama.
-- A shared library of helpers scripts can `require` (see Search).
+- A shared library of helpers scripts can `require` (see Search). Ruby
+  extensions are the start of one, loaded into every script rather than
+  required, and written by hand rather than gathered from scripts.
 - Putting a `ruby` on a host that has none (see Where scripts run).
 
 ## Open questions

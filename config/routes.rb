@@ -45,6 +45,7 @@ Rails.application.routes.draw do
     delete "sessions/:name" => "terminals#destroy"
     get "sessions/:name/socket" => "terminals#socket", as: :host_session_socket
     get "sessions/:name/capture" => "terminals#capture", as: :host_session_capture
+    get "sessions/:name/detached" => "terminals#detached", as: :host_session_detached
     get "projects/:key" => "projects#show", as: :host_project
     get "projects/:key/terminal" => "projects#terminal", as: :host_project_terminal
     get "projects/:key/editor" => "editors#show", as: :host_project_editor

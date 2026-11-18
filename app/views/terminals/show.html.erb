@@ -4,6 +4,7 @@
      data-terminal-socket-url-value="<%= host_session_socket_path(@host, @session) %>"
      data-terminal-capture-url-value="<%= host_session_capture_path(@host, @session) %>"
      data-terminal-ended-url-value="<%= host_session_path(@host, @session, ended: 1) %>"
+     data-terminal-detached-url-value="<%= host_session_detached_path(@host, @session) %>"
      data-terminal-launch-value="<%= @launch %>"
      data-terminal-font-value="<%= current_font.stack %>"
      data-terminal-theme-colors-value="<%= theme_colors? %>"
@@ -28,14 +29,6 @@
     <pre class="max-h-[60dvh] overflow-auto font-mono text-xs break-all whitespace-pre-wrap select-text" data-terminal-target="copyText"></pre>
     <% sheet.with_actions do %>
       <form method="dialog"><button class="btn btn-primary">Done</button></form>
-    <% end %>
-  <% end %>
-
-  <%= render SheetComponent.new(data: { terminal_target: "exitDialog" }) do |sheet| %>
-    <p>Detached from this session.</p>
-    <% sheet.with_actions do %>
-      <%= link_to "Sessions", root_path, class: "btn", data: { turbo: false } %>
-      <button type="button" class="btn btn-primary" data-action="terminal#reattach">Reattach</button>
     <% end %>
   <% end %>
 

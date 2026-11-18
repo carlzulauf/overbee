@@ -31,6 +31,13 @@ RSpec.describe "the terminal page", type: :request do
     expect(alert_after("/hosts/local/sessions/work?ended=1")).to eq("This session has ended.")
   end
 
+  it "sends a detached session back to the list, saying so" do
+    get "/hosts/local/sessions/work/detached"
+    expect(response).to redirect_to(root_url)
+    follow_redirect!
+    expect(Nokogiri::HTML(response.body).at_css("[role=status] span")&.text).to eq("Detached from work on local")
+  end
+
   it "says a session that was never there isn't running" do
     allow_any_instance_of(Tmux).to receive(:exists?).and_return(false)
     expect(alert_after("/hosts/local/sessions/work")).to eq("work isn't running on local")
@@ -73,6 +80,8 @@ RSpec.describe "the terminal page", type: :request do
     allow_any_instance_of(Tmux).to receive(:exists?).and_return(true)
     get "/hosts/local/sessions/work"
     page = Nokogiri::HTML(response.body)
-    expect(page.at_css("[data-controller=terminal]")["data-terminal-ended-url-value"]).to eq("/hosts/local/sessions/work?ended=1")
+    terminal = page.at_css("[data-controller=terminal]")
+    expect(terminal["data-terminal-ended-url-value"]).to eq("/hosts/local/sessions/work?ended=1")
+    expect(terminal["data-terminal-detached-url-value"]).to eq("/hosts/local/sessions/work/detached")
   end
 end

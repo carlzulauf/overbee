@@ -32,6 +32,11 @@ class TerminalsController < ApplicationController
     redirect_to root_url, status: :see_other
   end
 
+  # Where the terminal page goes once it's detached from a session still running
+  def detached
+    redirect_to root_url, notice: "Detached from #{params[:name]} on #{@host.name}"
+  end
+
   def capture
     text = @host.tmux.capture(params[:name])
     text ? render(plain: text) : head(:not_found)

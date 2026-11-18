@@ -30,8 +30,8 @@ const STATUS_COLORS = { connecting: "status-warning", reconnecting: "status-warn
 // only ever talks to one through the adapter's contract.
 export default class extends Controller {
   static targets = ["screen", "status", "windows", "keybar", "paste", "composeDialog", "composeText",
-    "copyDialog", "copyText", "exitDialog", "menu", "fullscreen", "header", "floatingMenu", "ctrl", "alt"]
-  static values = { adapter: String, socketUrl: String, captureUrl: String, dashboardUrl: String, launch: String, font: String, endedUrl: String,
+    "copyDialog", "copyText", "menu", "fullscreen", "header", "floatingMenu", "ctrl", "alt"]
+  static values = { adapter: String, socketUrl: String, captureUrl: String, dashboardUrl: String, launch: String, font: String, endedUrl: String, detachedUrl: String,
     themeColors: { type: Boolean, default: true } }
 
   async connect() {
@@ -397,17 +397,12 @@ export default class extends Controller {
     }))
   }
 
-  // An ended session goes straight back to the sessions list, which says so.
-  // Replacing this page keeps Back from returning to it.
+  // An ended or detached session goes straight back to the sessions list,
+  // which says which. Replacing this page keeps Back from returning to it.
   sessionExited({ session_alive }) {
     this.connection.finish()
     this.showState("closed")
-    if (session_alive) this.exitDialogTarget.showModal()
-    else location.replace(this.endedUrlValue)
-  }
-
-  reattach() {
-    location.reload()
+    location.replace(session_alive ? this.detachedUrlValue : this.endedUrlValue)
   }
 
   showState(state) {

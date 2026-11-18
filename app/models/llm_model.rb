@@ -29,6 +29,14 @@ class LlmModel < ApplicationRecord
     pickable.group_by(&:model_server)
   end
 
+  # The same, as grouped_options_for_select takes them, each Claude model
+  # marked, since its chat picks an effort too
+  def self.picker_options(groups = picker_groups)
+    groups.map do |server, models|
+      [ server.name, models.map { |model| [ model.display_name, model.id, ({ data: { claude: true } } if server.claude?) ].compact } ]
+    end
+  end
+
   # A token count as people write it: 262144 is 256k, 200000 200k
   def self.short_tokens(count)
     if count >= 1.megabyte && (count % 1.megabyte).zero? then "#{count / 1.megabyte}M"

@@ -49,7 +49,7 @@ RSpec.describe ClaudeCli do
   end
 
   describe ".reply_arguments" do
-    let(:arguments) { ClaudeCli.reply_arguments(model: "claude-opus-5-5", system_prompt: "You are rbbot.", socket: "/run/user/1000/overbee/mcp-1.sock") }
+    let(:arguments) { ClaudeCli.reply_arguments(model: "claude-opus-5-5", effort: "high", system_prompt: "You are rbbot.", socket: "/run/user/1000/overbee/mcp-1.sock") }
 
     def value(flag, argv = arguments) = argv[argv.index(flag) + 1]
 
@@ -57,7 +57,7 @@ RSpec.describe ClaudeCli do
       expect(arguments.first).to eq("-p")
       expect(arguments).to include("--verbose", "--include-partial-messages")
       expect([value("--input-format"), value("--output-format"), value("--thinking-display")]).to eq(%w(stream-json stream-json summarized))
-      expect([value("--model"), value("--system-prompt")]).to eq(["claude-opus-5-5", "You are rbbot."])
+      expect([value("--model"), value("--effort"), value("--system-prompt")]).to eq(["claude-opus-5-5", "high", "You are rbbot."])
     end
 
     it "gives the model rbbot's tools over MCP and nothing else of Claude Code's, each variadic flag's value on its own" do
@@ -80,7 +80,7 @@ RSpec.describe ClaudeCli do
 
     it "resumes a session when given one" do
       expect(arguments).not_to include("--resume")
-      resumed = ClaudeCli.reply_arguments(model: "claude-opus-5-5", system_prompt: "x", socket: "/s", session_id: "00000000-0000-4000-8000-000000000001")
+      resumed = ClaudeCli.reply_arguments(model: "claude-opus-5-5", effort: "medium", system_prompt: "x", socket: "/s", session_id: "00000000-0000-4000-8000-000000000001")
       expect(value("--resume", resumed)).to eq("00000000-0000-4000-8000-000000000001")
     end
   end

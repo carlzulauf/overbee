@@ -143,7 +143,7 @@ class ClaudeReply < ChatReply
   end
 
   def start_claude
-    arguments = ClaudeCli.reply_arguments(model: @model.model_id, system_prompt: instructions, socket: @server.path, session_id: @resumed)
+    arguments = ClaudeCli.reply_arguments(model: @model.model_id, effort: chat.effort, system_prompt: instructions, socket: @server.path, session_id: @resumed)
     @stdin, @stdout, @stderr, @wait = ClaudeCli.start(@model.model_server.config_dir, arguments, chdir: directory)
     @errors = Thread.new do
       Thread.current.report_on_exception = false

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_18_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_18_000200) do
   create_table "catalog_endpoints", force: :cascade do |t|
     t.integer "model_server_id", null: false
     t.string "model_id", null: false
@@ -62,6 +62,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_000100) do
     t.string "claude_session_id"
     t.integer "claude_model_server_id"
     t.integer "claude_session_message_id"
+    t.string "effort", default: "medium", null: false
     t.index ["claude_model_server_id"], name: "index_chats_on_claude_model_server_id"
     t.index ["llm_model_id"], name: "index_chats_on_llm_model_id"
     t.index ["project_id", "archived_at", "last_message_at"], name: "index_chats_on_project_id_and_archived_at_and_last_message_at"

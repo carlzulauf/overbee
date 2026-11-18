@@ -38,18 +38,21 @@ class ChatsController < ApplicationController
     return redirect_to(host_project_url(@host, @project), alert: "Enable a model on the Models page first", status: :see_other) unless model
 
     @project.touch_access!
-    @chat = @project.chats.create!(llm_model: model, auto_run: params[:auto_run] == "1")
+    effort = params[:effort].presence_in(ClaudeCli::EFFORTS) || Chat.new.effort
+    @chat = @project.chats.create!(llm_model: model, effort:, auto_run: params[:auto_run] == "1")
     @chat.ask!(content)
     log_activity("chat", host: @host.name, project: @project.key, chat: @chat.id, model: model.model_id)
     redirect_to_chat
   end
 
-  # The model, which must be one that can be picked, and auto-run
+  # The model, which must be one that can be picked, its effort, and
+  # auto-run
   def update
-    attributes = params.expect(chat: [:llm_model_id, :auto_run])
+    attributes = params.expect(chat: [:llm_model_id, :effort, :auto_run])
     if attributes.key?(:llm_model_id) && !LlmModel.pickable.exists?(id: attributes[:llm_model_id])
       return redirect_to_chat(alert: "That model can't be picked")
     end
+    return redirect_to_chat(alert: "That effort can't be picked") if attributes.key?(:effort) && !attributes[:effort].in?(ClaudeCli::EFFORTS)
     @chat.update!(attributes)
     done
   end

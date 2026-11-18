@@ -46,6 +46,7 @@ RSpec.describe "rbbot's chats", type: :request do
       expect(form.at_css("textarea[name=content]")).to be_present
       expect(page.css("select[form=new_chat] optgroup[label=frix] option").map(&:text)).to eq(["qwen3:30b"])
       expect(page.at_css("input[type=checkbox][name=auto_run][form=new_chat]")).to be_present
+      expect(page.at_css("select[name=effort][form=new_chat] option[selected]")["value"]).to eq("medium")
     end
 
     it "sends to the Models page when there's no model to pick" do
@@ -60,9 +61,16 @@ RSpec.describe "rbbot's chats", type: :request do
         .to have_enqueued_job(ChatReplyJob)
       chat = Chat.last
       expect(response).to redirect_to("#{base}/chats/#{chat.id}")
-      expect(chat).to have_attributes(project: project, llm_model: model, auto_run: true, title: "How many Ruby files?", status: "generating")
+      expect(chat).to have_attributes(project: project, llm_model: model, auto_run: true, title: "How many Ruby files?", status: "generating", effort: "medium")
       expect(chat.messages.sole).to have_attributes(role: "user", content: "How many Ruby files?")
       expect(project.reload.accessed_at).to be_within(1.second).of(Time.current)
+    end
+
+    it "starts a chat with the effort picked, or medium for one that can't be" do
+      post "#{base}/chats", params: { content: "Think hard", llm_model_id: model.id, effort: "xhigh" }
+      expect(Chat.last.effort).to eq("xhigh")
+      post "#{base}/chats", params: { content: "Think", llm_model_id: model.id, effort: "extreme" }
+      expect(Chat.last.effort).to eq("medium")
     end
 
     it "won't start an empty chat" do
@@ -240,6 +248,15 @@ RSpec.describe "rbbot's chats", type: :request do
       disabled = server.llm_models.create!(model_id: "off")
       patch "#{base}/chats/#{chat.id}", params: { chat: { llm_model_id: disabled.id } }
       expect(chat.reload.llm_model).to eq(other)
+    end
+
+    it "changes the chat's effort, to one claude takes" do
+      patch "#{base}/chats/#{chat.id}", params: { chat: { effort: "max" } }
+      expect(chat.reload.effort).to eq("max")
+
+      patch "#{base}/chats/#{chat.id}", params: { chat: { effort: "extreme" } }
+      expect(flash[:alert]).to eq("That effort can't be picked")
+      expect(chat.reload.effort).to eq("max")
     end
 
     it "archives a chat, shown read-only, and unarchives it" do

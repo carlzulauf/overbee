@@ -87,11 +87,13 @@ class Arguments
   SWITCHES = %w(-p --verbose --include-partial-messages --strict-mcp-config --disable-slash-commands)
   # Each flag with a value, and the value it must have, or nil for any
   VALUES = {
-    "--input-format" => "stream-json", "--output-format" => "stream-json", "--model" => nil, "--system-prompt" => nil,
+    "--input-format" => "stream-json", "--output-format" => "stream-json", "--model" => nil, "--effort" => nil, "--system-prompt" => nil,
     "--thinking-display" => "summarized", "--tools" => "", "--mcp-config" => nil, "--allowedTools" => "mcp__rbbot__*",
     "--permission-prompts" => "none", "--setting-sources" => "",
   }
   OPTIONAL = %w(--resume)
+  # What --effort takes, which claude only warns of otherwise
+  EFFORTS = %w(low medium high xhigh max)
   # These take several values, so a value of theirs mustn't be followed by
   # anything but another flag
   VARIADIC = %w(--tools --mcp-config --allowedTools)
@@ -135,6 +137,7 @@ class Arguments
   def check
     (SWITCHES + VALUES.keys).each { |flag| wrong "#{flag} is missing" unless flags.key?(flag) }
     VALUES.each { |flag, value| wrong "#{flag} is #{flags[flag].inspect}, not #{value.inspect}" if value && flags[flag] != value }
+    wrong "--effort is #{flags["--effort"].inspect}" unless EFFORTS.include?(flags["--effort"])
     ENV_SET.each { |name| wrong "#{name} isn't set" unless ENV[name] == "1" }
     wrong "ANTHROPIC_API_KEY reached it" if ENV.key?("ANTHROPIC_API_KEY")
   end

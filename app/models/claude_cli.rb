@@ -17,6 +17,10 @@ class ClaudeCli
     ModelServerClient::Listing.new(id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", context_length: 1_000_000, max_context_length: nil, supports_tools: true),
   ].freeze
 
+  # How hard the model works on a reply, as --effort takes it, from least
+  # to most. A chat picks one, medium unless I say.
+  EFFORTS = %w(low medium high xhigh max).freeze
+
   AUTH_TIMEOUT = 15
   # rbbot's tools reach claude as an MCP server: this, started by claude, and
   # connected to the reply's socket (see Rbbot::McpServer)
@@ -98,11 +102,12 @@ class ClaudeCli
   # asking, and anything that would ask is refused. --mcp-config and
   # --allowedTools take several values, so each is given one, followed by
   # another flag. --thinking-display, which --help doesn't list, gives
-  # thinking its text. A session id resumes that session.
-  def self.reply_arguments(model:, system_prompt:, socket:, session_id: nil)
+  # thinking its text. The effort is the chat's. A session id resumes that
+  # session.
+  def self.reply_arguments(model:, effort:, system_prompt:, socket:, session_id: nil)
     [
       "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-      "--model", model, "--system-prompt", system_prompt, "--thinking-display", "summarized",
+      "--model", model, "--effort", effort, "--system-prompt", system_prompt, "--thinking-display", "summarized",
       "--tools", "", "--mcp-config", mcp_config(socket), "--strict-mcp-config",
       "--allowedTools", "mcp__rbbot__*", "--permission-prompts", "none",
       "--setting-sources", "", "--disable-slash-commands",

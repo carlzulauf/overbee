@@ -103,7 +103,7 @@ RSpec.describe ClaudeReply do
 
     call = claude_call
     expect(JSON.parse(call["stdin"])).to eq("type" => "user", "message" => { "role" => "user", "content" => "What's the capital of France?" })
-    expect(call["argv"].each_cons(2).to_h).to include("--model" => "claude-sonnet-5-5")
+    expect(call["argv"].each_cons(2).to_h).to include("--model" => "claude-sonnet-5-5", "--effort" => "medium")
     expect(call["argv"][call["argv"].index("--system-prompt") + 1]).to include("You are rbbot", "- Working directory: #{directory}")
     expect(call["env"].keys).to match_array(%w(HOME USER LANG PATH CLAUDE_CONFIG_DIR DISABLE_AUTOUPDATER
       CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_ADVISOR_TOOL CLAUDE_CODE_DISABLE_CLAUDE_MDS))

@@ -21,7 +21,7 @@
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
       <% unless chat.archived? %>
         <%= form_with model: chat, url: host_project_chat_path(project.host, project, chat), method: :patch, id: dom_id(chat, :settings),
-              class: "contents", data: { controller: "auto-submit", action: "change->auto-submit#submit" } do |form| %>
+              class: "contents", data: { controller: "auto-submit effort", action: "change->effort#toggle change->auto-submit#submit" } do |form| %>
           <%= render "chats/model_select", form: form, selected: chat.usable_model&.id,
                 blank: (chat.usable_model ? false : "#{chat.llm_model_name || "No model"} (can't be used)") %>
           <label class="label gap-1 text-xs" title="Run scripts and edits without asking">

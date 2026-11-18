@@ -19,6 +19,17 @@ RSpec.describe LlmModel do
     )
   end
 
+  it "gives the picker's options, each Claude model marked, since its chat picks an effort" do
+    server("frix").llm_models.create!(model_id: "qwen", enabled: true)
+    claude = server("Claude", kind: "claude", base_url: nil, config_dir: "~/.config/claude-personal")
+    opus = claude.llm_models.create!(model_id: "claude-opus-5-5", name: "Claude Opus 5.5", enabled: true)
+
+    expect(LlmModel.picker_options).to eq([
+      [ "Claude", [ [ "Claude Opus 5.5", opus.id, { data: { claude: true } } ] ] ],
+      [ "frix", [ [ "qwen", LlmModel.find_by(model_id: "qwen").id ] ] ],
+    ])
+  end
+
   it "takes a context length set by hand over the server's" do
     model = server("frix").llm_models.create!(model_id: "qwen", context_length: 32768)
     expect(model.effective_context_length).to eq(32768)

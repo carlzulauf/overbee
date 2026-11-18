@@ -16,6 +16,9 @@
 # server it's on (claude_model_server), and claude_session_message_id, the
 # last message recorded while it was in use, so what's been said since
 # without it can be given to it.
+#
+# Its effort, picked beside the model, is how hard a Claude model works on
+# a reply (claude's --effort). Other models don't use it.
 class Chat < ApplicationRecord
   STATUSES = %w(idle generating waiting interrupted failed)
   TITLE_LENGTH = 80
@@ -28,6 +31,7 @@ class Chat < ApplicationRecord
   has_many :scripts, -> { order(:id) }, dependent: :nullify
 
   validates :status, inclusion: { in: STATUSES }
+  validates :effort, inclusion: { in: ClaudeCli::EFFORTS }
 
   before_save :name_model, if: :llm_model_id_changed?
   after_update_commit :broadcast_item

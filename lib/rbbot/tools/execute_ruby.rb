@@ -34,7 +34,7 @@ module Rbbot
       def report(script)
         lint = script.lint_result
         return rejected(lint) if script.status == "rejected"
-        return "The script wasn't run: #{script.note || "declined"}." if script.status == "declined"
+        return "The script wasn't run: #{(script.note || "declined").chomp(".")}." if script.status == "declined"
         [ran(script), corrected(lint), advice(lint), output(script)].compact.join("\n\n")
       end
 

@@ -62,7 +62,7 @@ module Rbbot
         return "The edit changes nothing." if diff.empty? && file["content"]
 
         decision = context.request_approval(:edit, path: file["path"], diff:)
-        return "The edit wasn't made: #{decision.reason || "declined"}." unless decision.approved?
+        return "The edit wasn't made: #{(decision.reason || "declined").chomp(".")}." unless decision.approved?
 
         data = {path: file["path"], content:, sha256: file["sha256"]}
         write = context.run_ruby(Rbbot.with_data(WRITE, data), tool: name, lint: false, approve: false)

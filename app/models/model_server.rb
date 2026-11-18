@@ -12,8 +12,9 @@ require "shellwords"
 #
 # A Claude server is a subscription, reached through Claude Code's claude
 # rather than over HTTP: a config directory that `claude auth login` has
-# signed in, with no URL or key. Its models are ClaudeCli::MODELS, and its
-# account is what `claude auth status` last said.
+# signed in, with no URL or key. Its models are ClaudeCli::MODELS, its
+# account is what `claude auth status` last said, and its usage limits what
+# its replies' rate_limit_events last said.
 class ModelServer < ApplicationRecord
   KINDS = { "ollama" => "Ollama", "openai" => "OpenAI-compatible", "openrouter" => "OpenRouter", "claude" => "Claude subscription" }
   # What's kept of `claude auth status`, for the page
@@ -21,11 +22,37 @@ class ModelServer < ApplicationRecord
   OPENROUTER_URL = "https://openrouter.ai/api/v1"
   # A catalog refresh that's said nothing for this long was cut short, by a restart
   CATALOG_STALE = 10.minutes
+  # Claude's usage windows as people know them, in the order they're shown
+  USAGE_WINDOWS = { "five_hour" => "Session", "seven_day" => "Week" }
+  # Past this share of a usage window, it's a warning
+  USAGE_WARNING = 0.8
+
+  # One of the usage windows a Claude server's replies last reported (see
+  # ClaudeCli.usage_limits): its name, the share of it used, from 0 to 1,
+  # when it resets, and its status
+  UsageWindow = Data.define(:name, :used, :resets_at, :status) do
+    def label = USAGE_WINDOWS.fetch(name) { name.humanize }
+    def percent = (used * 100).round
+    def warning? = used > USAGE_WARNING
+
+    # In the server's own time zone, which is mine: "at 3:40 PM, in about 2
+    # hours", or "on Friday at 9:00 AM, in 3 days" past today
+    def resets_in_words
+      return "soon" unless resets_at
+      local = resets_at.localtime
+      clock = local.strftime("%-l:%M %p")
+      day = local.to_date == Time.now.to_date ? "at #{clock}" : "on #{local.strftime("%A")} at #{clock}"
+      "#{day}, in #{ActionController::Base.helpers.distance_of_time_in_words(Time.current, resets_at)}"
+    end
+  end
 
   has_many :llm_models, -> { order(:missing, :model_id, :id) }, dependent: :destroy, inverse_of: :model_server
   has_many :catalog_providers, -> { order(:name) }, dependent: :delete_all
   has_many :catalog_models, -> { order(:model_id) }, dependent: :delete_all
   has_many :catalog_endpoints, dependent: :delete_all
+  # Chats whose Claude session is this account's. The database forgets the
+  # server for them when it's deleted.
+  has_many :claude_chats, class_name: "Chat", foreign_key: :claude_model_server_id, inverse_of: :claude_model_server
 
   encrypts :api_key
 
@@ -89,6 +116,24 @@ class ModelServer < ApplicationRecord
   # expanded, since fish wouldn't expand a ~ after the =.
   def login_command
     "CLAUDE_CONFIG_DIR=#{Shellwords.escape(ClaudeCli.config_path(config_dir))} claude auth login" if config_dir.present?
+  end
+
+  # The usage windows its replies last reported, the session's and the
+  # week's first, or none before there are any
+  def usage_windows
+    windows = usage_limits.is_a?(Hash) ? usage_limits["windows"] : nil
+    return [] unless windows.is_a?(Hash)
+    windows.map do |name, window|
+      UsageWindow.new(name: name, used: window["used"].to_f, resets_at: (Time.zone.parse(window["resets_at"]) if window["resets_at"]), status: window["status"])
+    end.sort_by { |window| USAGE_WINDOWS.keys.index(window.name) || USAGE_WINDOWS.size }
+  end
+
+  # What a reply's rate_limit_event said, kept, and shown on the server's
+  # page if it's open. The chat's status line shows it once the reply's done.
+  def note_usage_limits(info)
+    update_columns(usage_limits: ClaudeCli.usage_limits(info), usage_limits_at: Time.current)
+    broadcast_replace_to self, target: ActionView::RecordIdentifier.dom_id(self, :account),
+      html: ApplicationController.render(ClaudeAccountComponent.new(server: self), layout: false)
   end
 
   # HTTP, for every kind but Claude's, which is reached through ClaudeCli

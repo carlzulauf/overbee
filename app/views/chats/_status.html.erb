@@ -1,6 +1,8 @@
 <%# What the chat's doing, and the last reply's figures, once there's one: its rate (the chat's average in the tooltip)
-    and the context it took, warning colored past 80% %>
+    and the context it took, warning colored past 80%. A Claude chat's subscription's usage windows come after, each
+    warning colored past 80% too. %>
 <% last = chat.last_reply %>
+<% limits = chat.claude? ? chat.llm_model.model_server.usage_windows.select { |window| window.name.in?(ModelServer::USAGE_WINDOWS.keys) } : [] %>
 <div id="<%= dom_id(chat, :status) %>" class="chat-status flex max-w-full flex-1 flex-wrap items-center gap-x-2 gap-y-1" data-status="<%= chat.status %>" data-version="<%= chat.broadcast_version %>">
   <% if chat.status == "generating" %>
     <span class="flex items-center gap-1 whitespace-nowrap opacity-70"><span class="loading loading-dots loading-xs"></span> Working</span>
@@ -16,5 +18,8 @@
     <% rate = "#{last.tokens_per_second.round} tok/s" if last.tokens_per_second %>
     <% context = [last.context_tokens, last.context_length].compact.map { |count| LlmModel.short_tokens(count) }.join(" / ") if last.context_tokens %>
     <span class="chat-stats tooltip tooltip-left ml-auto shrink-0 tabular-nums" data-tip="<%= "Average #{average.round} tok/s over the chat" if average %>"><% if rate %><span class="opacity-70"><%= rate %></span><% end %><%= tag.span(" · ", class: "opacity-70") if rate && context %><% if context %><span class="<%= last.context_warning? ? "text-warning font-semibold" : "opacity-70" %>" title="Context: the last request and its reply, of the model's length"><%= context %></span><% end %></span>
+  <% end %>
+  <% if limits.any? %>
+    <span class="chat-limits <%= "ml-auto" unless last&.stats %> shrink-0 whitespace-nowrap tabular-nums"><% limits.each_with_index do |window, index| %><%= tag.span(" · ", class: "opacity-70") if index.positive? %><span class="<%= window.warning? ? "text-warning font-semibold" : "opacity-70" %>" title="<%= "Claude's #{window.name.tr("_", "-")} usage window, which resets #{window.resets_in_words}" %>"><%= window.label %> <%= window.percent %>%</span><% end %></span>
   <% end %>
 </div>

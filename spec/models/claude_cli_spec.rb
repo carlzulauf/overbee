@@ -113,6 +113,49 @@ RSpec.describe ClaudeCli do
     end
   end
 
+  describe ".session_path" do
+    it "is in the config directory's projects, under the working directory as Claude Code names it" do
+      expect(ClaudeCli.session_path("~/.config/claude-personal", "/home/me/.local/share/over_bee/chats/7", "abc"))
+        .to eq(File.join(Dir.home, ".config/claude-personal/projects/-home-me--local-share-over-bee-chats-7/abc.jsonl"))
+      # as the real claude named these
+      expect(ClaudeCli.project_slug("/home/carl/projects/ds4.nix")).to eq("-home-carl-projects-ds4-nix")
+      expect(ClaudeCli.project_slug("/tmp/claude-1000/-home-carl-projects-overbee/ba4a510e/scratchpad/smoke/chats/1"))
+        .to eq("-tmp-claude-1000--home-carl-projects-overbee-ba4a510e-scratchpad-smoke-chats-1")
+    end
+
+    it "cuts a long slug, with a hash of the path after, as JavaScript computes it" do
+      path = "/home/me/#{"a" * 240}/chats/12"
+      expect(ClaudeCli.project_slug(path)).to eq("-home-me-#{"a" * 191}-1g9wq6")
+    end
+
+    it "resolves the working directory's symlinks, as the system gives claude its directory" do
+      Dir.mktmpdir do |dir|
+        FileUtils.mkdir_p(File.join(dir, "real/7"))
+        File.symlink(File.join(dir, "real"), File.join(dir, "link"))
+        expect(ClaudeCli.session_path("/c", File.join(dir, "link/7"), "abc"))
+          .to eq("/c/projects/#{ClaudeCli.project_slug(File.realpath(File.join(dir, "real/7")))}/abc.jsonl")
+      end
+    end
+  end
+
+  describe ".usage_limits" do
+    it "keeps a rate_limit_event's windows, compactly, with times as ISO 8601" do
+      info = JSON.parse(file_fixture("claude/plain.jsonl").readlines.find { |line| line.include?("rate_limit_event") })["rate_limit_info"]
+      expect(ClaudeCli.usage_limits(info)).to eq(
+        "status" => "allowed", "window" => "five_hour", "resets_at" => "2026-11-18T10:30:00Z",
+        "windows" => {
+          "five_hour" => { "used" => 0.13, "resets_at" => "2026-11-18T10:30:00Z", "status" => "allowed" },
+          "seven_day" => { "used" => 0.35, "resets_at" => "2026-11-22T01:00:00Z", "status" => "allowed" },
+        },
+      )
+    end
+
+    it "passes over what it doesn't know" do
+      expect(ClaudeCli.usage_limits({ "status" => "allowed", "unifiedWindows" => { "five_hour" => "?", "seven_day" => { "resetsAt" => 1 } } }))
+        .to eq("status" => "allowed", "windows" => {})
+    end
+  end
+
   it "knows its models, which take tools" do
     expect(ClaudeCli::MODELS.map { |model| [model.id, model.name, model.context_length, model.supports_tools] }).to eq([
       ["claude-opus-5-5", "Claude Opus 5.5", 1_000_000, true], ["claude-sonnet-5-5", "Claude Sonnet 5.5", 1_000_000, true],

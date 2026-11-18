@@ -28,6 +28,15 @@
 #   "hang": true                waits for a signal before the first assistant event
 #   "abandon": 1.5              every call given up on if it's not answered in that many seconds,
 #                               as the real one does at its timeout, with an error and no cancel
+#   "rate_limit": {...}         the rate_limit_event's: "five_hour" and "seven_day" utilization,
+#                               "status", "window" (rateLimitType), and "resets_in" seconds
+#   "lose_session": true        --resume can't find the session, though its file is there
+#
+# Sessions are kept as the real one keeps them: init writes the session's
+# file, <config dir>/projects/<the working directory as a slug>/<id>.jsonl,
+# with the user message it was given, and --resume <id> goes on in that
+# session, with its id in the stream, or fails as the real one does, with a
+# result and no init, when the file isn't there.
 #
 # A call waits on the MCP server's answer for as long as it takes, as with
 # the server's day-long timeout, so one waiting on approval waits here too.
@@ -36,6 +45,7 @@
 require "json"
 require "open3"
 require "io/wait"
+require "fileutils"
 
 CONFIG_DIR = ENV.fetch("CLAUDE_CONFIG_DIR") { abort "fake claude: no CLAUDE_CONFIG_DIR" }
 SCRIPT = begin
@@ -196,12 +206,34 @@ class Turn
 
   class Terminated < StandardError; end
 
-  def initialize(arguments)
+  # What the real one says, at once, when --resume can't find a session
+  def self.no_conversation(id)
+    warn "No conversation found with session ID: #{id}"
+    $stdout.puts({
+      type: "result", subtype: "error_during_execution", duration_ms: 0, is_error: true, num_turns: 0, stop_reason: nil,
+      session_id: id, total_cost_usd: 0, modelUsage: {}, permission_denials: [], errors: ["No conversation found with session ID: #{id}"],
+    }.to_json)
+    exit 1
+  end
+
+  # As Claude Code names a working directory in its projects
+  def self.session_path(id)
+    slug = Dir.pwd.gsub(/[^a-zA-Z0-9]/, "-")
+    abort "fake claude: #{Dir.pwd} is too long for a plain slug" if slug.length > 200
+    File.join(CONFIG_DIR, "projects", slug, "#{id}.jsonl")
+  end
+
+  def initialize(arguments, message)
     @arguments = arguments
+    @message = message
     @tool_uses = {}
+    @session_id = arguments["--resume"]
   end
 
   def run
+    if @session_id && (SCRIPT["lose_session"] || !File.exist?(Turn.session_path(@session_id)))
+      Turn.no_conversation(@session_id)
+    end
     trap("TERM") { raise Terminated }
     @mcp = McpClient.new(@arguments.mcp_server)
     @tools = @mcp.connect
@@ -242,6 +274,7 @@ class Turn
     when "stream_event" then rename_tool_use(event.dig("event", "content_block"))
     when "assistant" then assistant(event)
     when "user" then return emit(noted(results(event)))
+    when "rate_limit_event" then rate_limit(event["rate_limit_info"])
     when "result" then result(event)
     end
     emit(event)
@@ -249,6 +282,8 @@ class Turn
 
   # The session's tools are the MCP server's, as Claude Code names them
   def init(event)
+    @session_id ||= event["session_id"]
+    record_session
     event["tools"] = @tools.map { |name| "#{PREFIX}#{name}" } + Array(SCRIPT["extra_tool"])
     event["apiKeySource"] = SCRIPT.fetch("api_key_source", "none")
     event["model"] = @arguments["--model"]
@@ -266,6 +301,25 @@ class Turn
       block["input"] = SCRIPT["tool_input"] if SCRIPT["tool_input"]
       @tool_uses[block["id"]] = block
     end
+  end
+
+  # The session's file, with what it was given this time
+  def record_session
+    path = Turn.session_path(@session_id)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.open(path, "a") { |file| file.puts(@message.to_json) }
+  end
+
+  def rate_limit(info)
+    limit = SCRIPT["rate_limit"] or return
+    resets_at = Time.now.to_i + limit["resets_in"] if limit["resets_in"]
+    { "five_hour" => limit["five_hour"], "seven_day" => limit["seven_day"] }.each do |name, used|
+      info["unifiedWindows"][name]["utilization"] = used if used
+      info["unifiedWindows"][name]["resetsAt"] = resets_at if resets_at && name == limit.fetch("window", "five_hour")
+    end
+    info["status"] = limit["status"] if limit["status"]
+    info["rateLimitType"] = limit["window"] if limit["window"]
+    info["resetsAt"] = resets_at if resets_at
   end
 
   def rename_tool_use(block)
@@ -303,7 +357,7 @@ class Turn
     block = { tool_use_id: id, type: "tool_result", content: content }
     block[:is_error] = true if error
     {
-      type: "user", message: { role: "user", content: [block] }, session_id: "00000000-0000-4000-8000-000000000001",
+      type: "user", message: { role: "user", content: [block] }, session_id: @session_id,
       tool_use_result: error ? "Error: #{content}" : content,
     }
   end
@@ -317,7 +371,9 @@ class Turn
     event["modelUsage"] = usage.transform_keys { @arguments["--model"] } if usage.size == 1
   end
 
+  # In a resumed session, its id, wherever the recording had its own
   def emit(event)
+    event["session_id"] = @session_id if @session_id && event.key?("session_id")
     $stdout.puts(event.to_json)
   end
 end
@@ -333,7 +389,7 @@ in ["-p", *]
   message = JSON.parse(stdin.lines.first.to_s, symbolize_names: true) rescue nil
   abort "fake claude: stdin isn't a stream-json user message: #{stdin.inspect}" unless message in { type: "user", message: { role: "user", content: String | Array } }
   $stdout.sync = true
-  Turn.new(arguments).run
+  Turn.new(arguments, message).run
 else
   note
   abort "fake claude: unexpected arguments #{ARGV.inspect}"

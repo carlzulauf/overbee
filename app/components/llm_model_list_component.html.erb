@@ -24,6 +24,8 @@
     <%= render ModelCatalogComponent.new(server: @server) %>
   <% else %>
   <% if @server.claude? %>
+    <%# Its replies broadcast the usage limits they report %>
+    <%= helpers.turbo_stream_from @server %>
     <%= render ClaudeAccountComponent.new(server: @server) %>
   <% else %>
   <div class="px-4">

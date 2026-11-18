@@ -161,10 +161,28 @@ RSpec.describe "the Models page's components", type: :component do
       expect(page.text).to include("on local")
     end
 
-    it "makes room for the usage limits once replies have reported them" do
-      claude.update_columns(usage_limits: { "five_hour" => { "utilization" => 0.19 } }, usage_limits_at: 5.minutes.ago)
+    it "shows the usage limits replies last reported, each window's use and when it resets, warning past 80%" do
+      claude.update_columns(usage_limits_at: 5.minutes.ago, usage_limits: {
+        "status" => "allowed", "window" => "five_hour", "resets_at" => 2.hours.from_now.utc.iso8601,
+        "windows" => {
+          "seven_day" => { "used" => 0.85, "resets_at" => 3.days.from_now.utc.iso8601, "status" => "allowed_warning" },
+          "five_hour" => { "used" => 0.19, "resets_at" => (2.hours + 30.seconds).from_now.utc.iso8601, "status" => "allowed" },
+        },
+      })
       section = render_inline(ClaudeAccountComponent.new(server: claude)).at_css("#usage_limits_model_server_#{claude.id}")
-      expect(section.text.squish).to eq("Usage limits As of 5 minutes ago")
+
+      expect(section.at_css("h3 + p").text).to eq("As of 5 minutes ago")
+      session, week = section.css(".usage-window")
+      expect(session.text.squish).to start_with("Session 19% used Resets at ").and end_with(", in about 2 hours")
+      expect(session.at_css("progress.progress-primary")["value"]).to eq("19")
+      expect(session.at_css(".text-warning")).to be_nil
+      expect(week.text.squish).to start_with("Week 85% used Resets on ").and end_with(", in 3 days")
+      expect(week.at_css(".text-warning").text).to eq("85% used")
+      expect(week.at_css("progress.progress-warning")["value"]).to eq("85")
+    end
+
+    it "leaves out the usage limits before any reply has reported them" do
+      expect(render_inline(ClaudeAccountComponent.new(server: claude)).at_css("#usage_limits_model_server_#{claude.id}")).to be_nil
     end
 
     it "says when claude hasn't been asked" do

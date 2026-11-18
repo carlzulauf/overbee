@@ -35,6 +35,16 @@ RSpec.describe ClaudeReply do
 
   def claude_call = claude_calls(config_dir).find { |call| call["argv"].first == "-p" }
 
+  # Each reply's claude, in a config directory, and what one was given
+  def claude_runs(dir = config_dir) = claude_calls(dir).select { |call| call["argv"].first == "-p" }
+  def sent(run = claude_runs.last) = JSON.parse(run["stdin"]).dig("message", "content")
+  def resumed(run = claude_runs.last) = run["argv"].each_cons(2).to_h["--resume"]
+  def model_flag(run = claude_runs.last) = run["argv"].each_cons(2).to_h["--model"]
+
+  def session_file(id = chat.reload.claude_session_id, dir = config_dir)
+    ClaudeCli.session_path(dir, ClaudeCli.chat_directory(chat.id), id)
+  end
+
   def gone?(pid)
     Process.kill(0, pid)
     false
@@ -327,12 +337,15 @@ RSpec.describe ClaudeReply do
       expect(gone?(pid)).to be(true)
       expect(ChatReply.running?(chat.id)).to be(false)
 
+      # The session has the rejection, and goes on with my message alone
+      expect(chat.reload).to have_attributes(claude_session_id: "00000000-0000-4000-8000-000000000002", claude_session_message_id: call.message_id)
       reply
       expect(chat).to have_attributes(status: "idle", error: nil)
       expect(chat.messages.map { |message| [message.role, message.content.to_s.first(20)] }).to eq(
         [["user", "What's Ruby's versio"], ["assistant", ""], ["user", "Never mind. What's t"], ["assistant", "Paris."]])
-      expect(JSON.parse(claude_calls(config_dir).select { |run| run["argv"].first == "-p" }.last["stdin"]).dig("message", "content"))
-        .to eq("Never mind. What's the capital of France?")
+      expect(resumed).to eq("00000000-0000-4000-8000-000000000002")
+      expect(sent).to eq("Never mind. What's the capital of France?")
+      expect(chat.claude_session_message_id).to eq(replies.last.id)
     end
 
     it "stops waiting when I press Stop" do
@@ -400,6 +413,228 @@ RSpec.describe ClaudeReply do
 
       expect(chat.status).to eq("interrupted")
       expect(chat.tool_calls.sole).to have_attributes(status: "stopped", decision: "run", result: start_with("Stopped after"))
+      expect(gone?(claude_call["pid"])).to be(true)
+    end
+  end
+
+  describe "sessions" do
+    let(:session_id) { "00000000-0000-4000-8000-000000000002" }
+
+    it "keeps the session claude was in, with its account and the last message it's seen" do
+      ask("What's Ruby's version?", :tool_call)
+
+      expect(chat).to have_attributes(claude_session_id: session_id, claude_model_server: server, claude_session_message_id: replies.last.id)
+      expect(File.exist?(session_file)).to be(true)
+      expect(resumed).to be_nil
+    end
+
+    it "resumes it on the same account, with the chat's model now, and gives it my message alone" do
+      ask("What's Ruby's version?", :tool_call)
+      chat.update!(llm_model: claude_model(server, model_id: "claude-opus-5-5"))
+      ask("Which model are you, and what did the tool say?", :resume_other_model)
+
+      expect(chat).to have_attributes(status: "idle", claude_session_id: session_id, claude_session_message_id: replies.last.id)
+      expect(resumed).to eq(session_id)
+      expect(model_flag).to eq("claude-opus-5-5")
+      expect(sent).to eq("Which model are you, and what did the tool say?")
+      expect(replies.last).to have_attributes(llm_model_name: "claude-opus-5-5", content: start_with("I'm Claude Opus 5.5"))
+      expect(File.readlines(session_file).size).to eq(2)
+    end
+
+    it "starts a new session on another account, with the conversation so far, a long result cut to its ends" do
+      ask("What's Ruby's version?", :tool_call)
+      asking, answer = replies
+      call = asking.tool_calls.sole
+      call.update!(result: "#{"a" * 1500}#{"b" * 3000}#{"c" * 1500}")
+      work_dir = claude_config_dir
+      work = claude_server(work_dir)
+      chat.update!(llm_model: claude_model(work))
+      claude_replies(work_dir, :plain)
+      chat.ask!("And the capital of France?")
+      reply
+
+      expect(chat).to have_attributes(status: "idle", claude_session_id: "00000000-0000-4000-8000-000000000001", claude_model_server: work)
+      run = claude_runs(work_dir).sole
+      expect(resumed(run)).to be_nil
+      expect(sent(run)).to eq(<<~TEXT.chomp)
+        The conversation so far, carried over from another model or session:
+
+        <previous_conversation>
+        <message role="user">
+        What's Ruby's version?
+        </message>
+
+        <message role="assistant">
+        <tool_call name="execute_ruby">
+        <arguments>{"code":"puts RUBY_VERSION"}</arguments>
+        <result>
+        #{"a" * 1500}#{"b" * 500}
+        [… 2000 characters cut …]
+        #{"b" * 500}#{"c" * 1500}
+        </result>
+        </tool_call>
+        </message>
+
+        <message role="assistant">
+        #{answer.content}
+        </message>
+        </previous_conversation>
+
+        And the capital of France?
+      TEXT
+    end
+
+    it "starts a new session, with the conversation so far, when the session's file is gone" do
+      ask("What's Ruby's version?", :tool_call)
+      File.delete(session_file)
+      ask("And the capital of France?", :plain)
+
+      expect(chat).to have_attributes(status: "idle", claude_session_id: "00000000-0000-4000-8000-000000000001")
+      expect(resumed).to be_nil
+      expect(sent).to start_with("The conversation so far, carried over from another model or session:\n\n<previous_conversation>\n")
+        .and end_with("</previous_conversation>\n\nAnd the capital of France?")
+    end
+
+    it "is forgotten, with the chat kept, when its server's deleted" do
+      ask("What's Ruby's version?", :tool_call)
+      server.destroy!
+      expect(chat.reload).to have_attributes(claude_session_id: session_id, claude_model_server_id: nil, llm_model: nil)
+      expect(chat.messages.count).to eq(3)
+    end
+
+    it "starts a new session when claude can't find the one it's resuming, though its file is there" do
+      ask("What's Ruby's version?", :tool_call)
+      ask("And the capital of France?", :plain, lose_session: true)
+
+      expect(chat).to have_attributes(status: "idle", error: nil, claude_session_id: "00000000-0000-4000-8000-000000000001")
+      lost, fresh = claude_runs.last(2)
+      expect(resumed(lost)).to eq(session_id)
+      expect(sent(lost)).to eq("And the capital of France?")
+      expect(resumed(fresh)).to be_nil
+      expect(sent(fresh)).to include("<previous_conversation>", "puts RUBY_VERSION").and end_with("And the capital of France?")
+      expect(replies.last.content).to eq("Paris.")
+    end
+
+    it "is left for RubyLLM to rebuild from the records on another server's model, and told what it missed when the chat's back" do
+      ask("What's Ruby's version?", :tool_call)
+      openrouter = ModelServer.new(name: "OpenRouter", base_url: "https://openrouter.ai/api/v1", kind: "openrouter", api_key: "or-key")
+        .tap { |openrouter| openrouter.save!(validate: false) }
+      chat.update!(llm_model: openrouter.llm_models.create!(model_id: "deepseek/deepseek-v3.2", enabled: true))
+      chunks = [{ role: "assistant", content: "Still 4.0.9." }, {}].each_with_index.map do |delta, index|
+        { id: "gen-1", model: "deepseek/deepseek-v3.2", choices: [{ index: 0, delta: delta, finish_reason: ("stop" if index == 1) }],
+          usage: ({ prompt_tokens: 50, completion_tokens: 5 } if index == 1) }.compact
+      end
+      body = nil
+      stub_request(:post, "https://openrouter.ai/api/v1/chat/completions")
+        .with { |request| body = JSON.parse(request.body) }
+        .to_return(status: 200, headers: { "Content-Type" => "text/event-stream" }, body: chunks.map { |chunk| "data: #{chunk.to_json}\n\n" }.join + "data: [DONE]\n\n")
+      chat.ask!("And on OpenRouter?")
+      ChatReply.new(chat.reload).run
+
+      expect(chat.reload).to have_attributes(status: "idle", error: nil)
+      expect(replies.last).to have_attributes(content: "Still 4.0.9.", llm_model_name: "deepseek/deepseek-v3.2")
+      messages = body["messages"]
+      expect(messages.map { |message| message["role"] }).to eq(%w(developer user assistant tool assistant user))
+      call = chat.tool_calls.sole
+      expect(messages[2]["tool_calls"]).to eq([{ "id" => call.call_id, "type" => "function",
+        "function" => { "name" => "execute_ruby", "arguments" => %({"code":"puts RUBY_VERSION"}) } }])
+      expect(messages[3]).to include("tool_call_id" => call.call_id, "content" => call.result)
+      expect(messages[4]["content"]).to eq("Ruby version is 4.0.9.")
+
+      chat.update!(llm_model: model)
+      ask("And back on Claude?", :resume_other_model)
+      expect(chat.status).to eq("idle")
+      expect(resumed).to eq(session_id)
+      expect(sent).to eq(<<~TEXT.chomp)
+        The conversation since you last replied in this session, carried over from another model:
+
+        <conversation_since>
+        <message role="user">
+        And on OpenRouter?
+        </message>
+
+        <message role="assistant">
+        Still 4.0.9.
+        </message>
+        </conversation_since>
+
+        And back on Claude?
+      TEXT
+      expect(chat.claude_session_message_id).to eq(replies.last.id)
+    end
+  end
+
+  describe "a skill typed as /name" do
+    let(:skill) { File.join(directory, "skills", "tidy") }
+    let(:environment) do
+      super().merge("skills" => { "user" => [{ "dir" => skill, "frontmatter" => "name: tidy\ndescription: Tidies things" }], "project" => [] })
+    end
+
+    before do
+      FileUtils.mkdir_p(skill)
+      File.write(File.join(skill, "SKILL.md"), "---\nname: tidy\ndescription: Tidies things\n---\nPut everything away.\n")
+    end
+
+    it "gives claude the skill before my message, recorded as a call of activate_skill, and never again" do
+      ask("/tidy the desk", :plain)
+
+      activated, answer = replies
+      call = activated.tool_calls.sole
+      expect(call).to have_attributes(name: "activate_skill", arguments: { "name" => "tidy" }, status: "done")
+      expect(call.result).to include(%(<skill_content name="tidy">), "Put everything away.")
+      expect(sent).to eq("I activated the tidy skill for this message, which gave:\n\n#{call.result.strip}\n\n/tidy the desk")
+      expect(chat).to have_attributes(status: "idle", activated_skills: ["tidy"], claude_session_message_id: answer.id)
+
+      ask("Thanks", :plain)
+      expect(sent).to eq("Thanks")
+
+      # A new session is told of it once, as the call it's recorded as
+      File.delete(session_file)
+      ask("Again", :plain)
+      expect(sent.scan(%(<skill_content name="tidy">)).size).to eq(1)
+      expect(sent).to include(%(<tool_call name="activate_skill">\n<arguments>{"name":"tidy"}</arguments>))
+    end
+  end
+
+  describe "usage limits" do
+    def status_line
+      Nokogiri::HTML.fragment(ApplicationController.render(partial: "chats/status", locals: { chat: chat.reload }))
+    end
+
+    it "keeps each turn's windows on the server, which the chat's status line shows, warning colored past 80%" do
+      ask("Hi", :plain, rate_limit: { five_hour: 0.19, seven_day: 0.85 })
+
+      expect(server.reload.usage_limits).to include("status" => "allowed", "window" => "five_hour",
+        "windows" => { "five_hour" => include("used" => 0.19, "status" => "allowed"), "seven_day" => include("used" => 0.85, "status" => "allowed") })
+      expect(server.usage_limits_at).to be_within(1.minute).of(Time.current)
+      limits = status_line.at_css(".chat-limits")
+      expect(limits.text).to eq("Session 19% · Week 85%")
+      expect(limits.css(".text-warning").map(&:text)).to eq(["Week 85%"])
+      expect(status_line.at_css(".chat-stats").text).to include("1k / 1M")
+    end
+
+    it "shows them on the server's page as they come" do
+      claude_replies(config_dir, :plain)
+      chat.ask!("Hi")
+      expect { reply }.to have_broadcasted_to(server.to_gid_param).with(a_string_including("usage_limits_model_server_#{server.id}", "Session", "13% used"))
+    end
+
+    it "isn't shown for a chat on another server's model" do
+      ask("Hi", :plain)
+      ollama = ModelServer.new(name: "frix", base_url: "http://frix:11434/v1", kind: "ollama").tap { |ollama| ollama.save!(validate: false) }
+      chat.update!(llm_model: ollama.llm_models.create!(model_id: "qwen3:30b", enabled: true))
+      expect(status_line.at_css(".chat-limits")).to be_nil
+    end
+
+    it "fails the reply when a limit's been hit, saying which, and when it resets in my time" do
+      ask("Hi", :plain, rate_limit: { status: "rejected", window: "five_hour", five_hour: 1.0, resets_in: 2.hours.to_i + 60 })
+
+      resets_at = Time.zone.parse(server.reload.usage_limits["resets_at"])
+      expect(resets_at).to be_within(1.minute).of(2.hours.from_now)
+      expect(chat.status).to eq("failed")
+      expect(chat.error).to match(/\AClaude's five-hour limit has been reached\. It resets (at|on \w+day at) \d{1,2}:\d\d [AP]M, in about 2 hours: send a message then to go on\.\z/)
+      expect(chat.error).to include(resets_at.localtime.strftime("%-l:%M %p"))
+      expect(chat.claude_session_id).to eq("00000000-0000-4000-8000-000000000001")
       expect(gone?(claude_call["pid"])).to be(true)
     end
   end

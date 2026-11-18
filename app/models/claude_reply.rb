@@ -20,7 +20,14 @@
 # and a message of mine instead answers it with the rejection, after which
 # this reply goes without a word, as the chat's the next reply's.
 #
-# For now every reply is a new session, of my last message alone.
+# A chat keeps its Claude Code session (see Chat), which the next reply on
+# the same account resumes, with the chat's model, whichever it is now, so
+# switching between Opus and Sonnet keeps it. What the session hasn't seen,
+# such as another model's replies while the chat was away, goes before my
+# message (see ClaudeHistory). A chat with no session, or one on another
+# account, or whose session's file is gone, starts a new session, given the
+# whole conversation before my message. Leaving Claude needs nothing: the
+# records are complete, and RubyLLM rebuilds from them.
 class ClaudeReply < ChatReply
   # What Claude Code puts before the name of each of rbbot's tools
   TOOL_PREFIX = "mcp__rbbot__"
@@ -60,6 +67,7 @@ class ClaudeReply < ChatReply
     build_context(@model)
     @tools = Rbbot::Tools.available(@context).map(&:name)
     return interrupt! if @stopped
+    @activation = activate_typed_skill
     @server = Rbbot::McpServer.new(@context, call: method(:call_tool)).start
     converse
   rescue ClaudeCli::Error => e
@@ -69,18 +77,65 @@ class ClaudeReply < ChatReply
     fail!(e.message.presence || e.class.name)
   ensure
     shut_down
+    keep_session
   end
 
   # The reply's other threads are done with before it concludes, so what a
   # call that was in progress recorded stands, and only what's left open is
-  # closed
+  # closed. A session claude can't find, though its file was there, is
+  # started again as a new one.
   def converse
+    @resumed = resumable_session
+    run_claude
+    if lost_session?
+      Rails.logger.warn "[rbbot] chat #{chat.id}'s claude couldn't find session #{@resumed}, so a new one starts with the chat's history"
+      @resumed = @result = nil
+      close_claude
+      run_claude
+    end
+    shut_down
+    conclude
+  end
+
+  def run_claude
     start_claude
     send_message
     read_stream
     reap
-    shut_down
-    conclude
+  end
+
+  # The chat's session, if this reply can resume it: one of this account's,
+  # whose file claude still has
+  def resumable_session
+    id = chat.claude_session_id
+    server = @model.model_server
+    return unless id.present? && chat.claude_session_message_id && chat.claude_model_server_id == server.id
+    return id if File.exist?(ClaudeCli.session_path(server.config_dir, directory, id))
+    Rails.logger.info "[rbbot] chat #{chat.id}'s session #{id} is gone from #{server.config_dir}, so a new one starts with the chat's history"
+    nil
+  end
+
+  # A resumed session that claude couldn't find says so in a result, with
+  # no init, and without asking the model
+  def lost_session?
+    return false unless @resumed && !@session_id && @result && !@stopped && !@failure
+    Array(@result["errors"]).any? { |error| error.to_s.start_with?("No conversation found") }
+  end
+
+  # The session claude said it was in, whatever came of the reply, since its
+  # file is there to resume even when the turn didn't finish, kept with its
+  # account and the last message it's seen: this reply's last, or else the
+  # skill my message activated, or my message. It's kept at init, and as
+  # each message starts, too, so a restart mid-reply, which never gets to
+  # the end, doesn't leave the next reply to tell the session what it has.
+  def keep_session
+    return unless @session_id
+    seen = [@asked&.id, @activation&.id, @last_message_id].compact.max
+    chat.update_columns(claude_session_id: @session_id, claude_model_server_id: @model.model_server_id, claude_session_message_id: seen)
+  end
+
+  def directory
+    @directory ||= ClaudeCli.chat_directory(chat.id)
   end
 
   def approver
@@ -88,8 +143,8 @@ class ClaudeReply < ChatReply
   end
 
   def start_claude
-    arguments = ClaudeCli.reply_arguments(model: @model.model_id, system_prompt: instructions, socket: @server.path)
-    @stdin, @stdout, @stderr, @wait = ClaudeCli.start(@model.model_server.config_dir, arguments, chdir: ClaudeCli.chat_directory(chat.id))
+    arguments = ClaudeCli.reply_arguments(model: @model.model_id, system_prompt: instructions, socket: @server.path, session_id: @resumed)
+    @stdin, @stdout, @stderr, @wait = ClaudeCli.start(@model.model_server.config_dir, arguments, chdir: directory)
     @errors = Thread.new do
       Thread.current.report_on_exception = false
       last_line(@stderr)
@@ -115,10 +170,31 @@ class ClaudeReply < ChatReply
     @stdin.close
   end
 
-  # What a new session's given. For now that's my last message, and when
-  # there are sessions, a new one will have the chat's history before it.
+  # My message, after what the session hasn't seen of the chat, and the
+  # skill my message activated, if it did
   def first_message
-    @asked&.content.to_s
+    [carried_over, typed_skill, @asked&.content.to_s].compact.join("\n\n")
+  end
+
+  # For a session resumed, what's been said since it was last in use; for a
+  # new one, the whole conversation before my message. Only my message, and
+  # the skill it activated, come after it, and they're given apart.
+  def carried_over
+    before = chat.messages.includes(:tool_calls)
+    before = before.where(id: ...@asked.id) if @asked
+    return ClaudeHistory.previous_conversation(before) unless @resumed
+    ClaudeHistory.conversation_since(before.where(id: (chat.claude_session_message_id + 1)..))
+  end
+
+  # A skill I typed as /name, which ChatReply#activate_typed_skill recorded
+  # as a call of activate_skill, so the page shows it as it does for any
+  # chat. Claude's session can't be given a call the model didn't make, so
+  # the call's result goes in my message instead: the same <skill_content>
+  # block the model reads when it activates one itself, after a line saying
+  # I've done it, so it doesn't again.
+  def typed_skill
+    call = @activation&.tool_calls&.first or return
+    "I activated the #{call.arguments["name"]} skill for this message, which gave:\n\n#{call.result.to_s.strip}"
   end
 
   # Until claude's done, or the reply's stopped or failed, when claude is
@@ -146,10 +222,11 @@ class ClaudeReply < ChatReply
     nil
   end
 
-  # Anything else, such as rate_limit_event or system/status, isn't used yet
+  # Anything else, such as system/status, isn't used
   def record(event)
     case event["type"]
     when "system" then check_init(event) if event["subtype"] == "init"
+    when "rate_limit_event" then rate_limit(event["rate_limit_info"])
     when "stream_event" then stream_event(event["event"] || {})
     when "assistant" then assistant(event)
     when "user" then tool_results(event)
@@ -163,6 +240,8 @@ class ClaudeReply < ChatReply
   # subscription's, not an API key that would bill tokens
   def check_init(event)
     Rails.logger.info "[rbbot] chat #{chat.id}'s claude is Claude Code #{event["claude_code_version"]}"
+    @session_id = event["session_id"].presence
+    keep_session
     expected = @tools.map { |name| "#{TOOL_PREFIX}#{name}" }
     tools = Array(event["tools"])
     if event["apiKeySource"] != "none"
@@ -172,6 +251,23 @@ class ClaudeReply < ChatReply
     elsif (missing = expected - tools).any?
       halt("claude didn't offer the model rbbot's #{missing.map { |tool| tool.delete_prefix(TOOL_PREFIX) }.join(", ")}, so it was stopped.")
     end
+  end
+
+  # The subscription's usage windows, once a turn, kept on the server. A
+  # limit that's been hit stops claude, since the model can't be asked
+  # again until the window resets.
+  def rate_limit(info)
+    return unless info.is_a?(Hash)
+    server = @model.model_server
+    server.note_usage_limits(info)
+    halt(limit_reached(server.usage_limits)) if info["status"] == "rejected"
+  end
+
+  # Which window, and when it resets, in my time
+  def limit_reached(limits)
+    resets_at = Time.zone.parse(limits["resets_at"]) if limits["resets_at"]
+    window = ModelServer::UsageWindow.new(name: limits["window"].presence || "usage", used: 1.0, resets_at: resets_at, status: "rejected")
+    "Claude's #{window.name.tr("_", "-")} limit has been reached. It resets #{window.resets_in_words}: send a message then to go on."
   end
 
   def stream_event(event)
@@ -192,6 +288,8 @@ class ClaudeReply < ChatReply
   def begin_message(id, usage, streamed: false)
     finish_message
     start_draft(@model.model_id, first_token_at: (Time.current if streamed))
+    @last_message_id = @draft.id
+    keep_session
     @message_id = id
     @usage = usage
     @texts = []
@@ -470,7 +568,8 @@ class ClaudeReply < ChatReply
   # even signed out. A login that's failed asks auth status again, so the
   # server's page shows it, and the error says how to sign in.
   def result_error
-    text = @result["result"].presence || @api_error_text.presence || "claude's turn ended with #{@result["terminal_reason"]}"
+    text = @result["result"].presence || @api_error_text.presence || Array(@result["errors"]).join(" ").presence ||
+      "claude's turn ended with #{@result["terminal_reason"]}"
     return text unless @api_error == "authentication_failed"
     server = @model.model_server
     server.refresh
@@ -524,15 +623,20 @@ class ClaudeReply < ChatReply
   # reaped, its pipes are closed, and the socket's removed. Twice is once.
   def shut_down
     close_calls
-    if @wait
-      @context&.stop unless @result
-      @stdin.close unless @stdin.closed?
-      terminate
-      @wait.join
-      @killer&.join
-      @errors&.join(1)
-      [@stdout, @stderr].each { |io| io.close unless io.closed? }
-    end
+    @context&.stop if @wait && !@result
+    close_claude
     @server&.close
+  end
+
+  # claude's gone and reaped, and its pipes are closed, so another can start
+  def close_claude
+    return unless @wait
+    @stdin.close unless @stdin.closed?
+    terminate
+    @wait.join
+    @killer&.join
+    @killer = nil
+    @errors&.join(1)
+    [@stdout, @stderr].each { |io| io.close unless io.closed? }
   end
 end

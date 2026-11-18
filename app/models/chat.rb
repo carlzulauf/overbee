@@ -10,12 +10,19 @@
 #
 # The model is chosen per chat. Its name is kept on the chat too, since
 # deleting a server deletes its models, which leaves llm_model nil.
+#
+# A chat that's had a Claude model keeps its Claude Code session, which its
+# next Claude reply resumes (see ClaudeReply): claude_session_id, the
+# server it's on (claude_model_server), and claude_session_message_id, the
+# last message recorded while it was in use, so what's been said since
+# without it can be given to it.
 class Chat < ApplicationRecord
   STATUSES = %w(idle generating waiting interrupted failed)
   TITLE_LENGTH = 80
 
   belongs_to :project
   belongs_to :llm_model, optional: true
+  belongs_to :claude_model_server, class_name: "ModelServer", optional: true
   has_many :messages, -> { order(:id) }, dependent: :destroy, inverse_of: :chat
   has_many :tool_calls, through: :messages
   has_many :scripts, -> { order(:id) }, dependent: :nullify

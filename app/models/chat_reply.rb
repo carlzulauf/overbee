@@ -338,7 +338,8 @@ class ChatReply
 
   # A message of mine that starts with /name activates that skill before
   # the model replies, as if the model had called activate_skill, so the
-  # chat shows it as a tool call and the model reads it as one
+  # chat shows it as a tool call and the model reads it as one. Returns the
+  # message with the call, if it did.
   def activate_typed_skill
     last = chat.messages.last
     return unless last&.user?
@@ -350,6 +351,7 @@ class ChatReply
       arguments: { "name" => name }, status: "done", result: result)
     chat.update!(activated_skills: @context.activated_skills.to_a)
     message.broadcast_append
+    message
   end
 
   def running(llm_call)

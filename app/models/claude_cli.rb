@@ -26,6 +26,9 @@ class ClaudeCli
   # both of Claude Code's limits, where MCP_TOOL_TIMEOUT leaves a call that
   # says nothing for 30 minutes to be abandoned.
   TOOL_TIMEOUT = 86_400_000
+  # How long a slug of a working directory gets before it's cut (see
+  # project_slug)
+  SLUG_LENGTH = 200
   # What a reply turns off besides, which would put things in the model's
   # context that rbbot didn't: auto memory, the advisor tool (which asks
   # Opus), and CLAUDE.md files
@@ -122,6 +125,53 @@ class ClaudeCli
     File.join(root.to_s, chat_id.to_s).tap { |directory| FileUtils.mkdir_p(directory) }
   end
 
+  # Where claude keeps a session's file, which --resume needs: under its
+  # config directory's projects, in a directory named for the working
+  # directory as Claude Code names it (see project_slug). Claude Code takes
+  # its working directory as the system gives it, with symlinks resolved.
+  def self.session_path(config_dir, cwd, session_id)
+    cwd = File.realpath(cwd) if File.directory?(cwd)
+    File.join(config_path(config_dir), "projects", project_slug(cwd), "#{session_id}.jsonl")
+  end
+
+  # Claude Code 2.1's rule, read from its code: every character but a
+  # letter or digit becomes -, so /home/me/.local is -home-me--local, and a
+  # slug past SLUG_LENGTH is cut there, with a hash of the path after it
+  def self.project_slug(path)
+    slug = path.gsub(/[^a-zA-Z0-9]/, "-")
+    return slug if slug.length <= SLUG_LENGTH
+    "#{slug[0, SLUG_LENGTH]}-#{path_hash(path).abs.to_s(36)}"
+  end
+
+  # JavaScript's (hash << 5) - hash + code over the path's UTF-16 code
+  # units, kept to 32 signed bits as JavaScript's | 0 keeps it
+  def self.path_hash(path)
+    hash = path.encode("UTF-16LE").unpack("v*").inject(0) { |sum, unit| ((sum << 5) - sum + unit) & 0xFFFF_FFFF }
+    hash >= 2**31 ? hash - 2**32 : hash
+  end
+
+  # What a rate_limit_event's rate_limit_info says, as a server keeps it:
+  #
+  #   "status"    allowed, allowed_warning or rejected (the limit's been hit)
+  #   "window"    the window status is of (rateLimitType), such as five_hour
+  #   "resets_at" when that window resets, as ISO 8601
+  #   "windows"   each of unifiedWindows (five_hour, seven_day, …) by name,
+  #               as {"used" => its utilization, from 0 to 1,
+  #               "resets_at" => ISO 8601, "status" => as above}
+  #
+  # Times come as seconds since the epoch.
+  def self.usage_limits(info)
+    windows = (info["unifiedWindows"].is_a?(Hash) ? info["unifiedWindows"] : {}).filter_map do |name, window|
+      next unless window.is_a?(Hash) && window["utilization"].is_a?(Numeric)
+      [name, { "used" => window["utilization"].to_f, "resets_at" => epoch_time(window["resetsAt"]), "status" => window["status"] }.compact]
+    end
+    { "status" => info["status"], "window" => info["rateLimitType"], "resets_at" => epoch_time(info["resetsAt"]), "windows" => windows.to_h }.compact
+  end
+
+  def self.epoch_time(seconds)
+    Time.at(seconds).utc.iso8601 if seconds.is_a?(Numeric)
+  end
+
   # Starts a reply's claude in a chat's directory, in a process group of its
   # own, so Stop can signal whatever it started too. Returns popen3's stdin,
   # stdout, stderr and waiter, which the caller closes and reaps.
@@ -179,5 +229,5 @@ class ClaudeCli
   rescue JSON::ParserError
     nil
   end
-  private_class_method :run, :parse, :not_found
+  private_class_method :run, :parse, :not_found, :path_hash, :epoch_time
 end

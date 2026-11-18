@@ -2,13 +2,13 @@
   <div class="flex items-center gap-1 p-4 pb-2">
     <div class="mr-auto min-w-0">
       <h2 id="model-server-name" class="truncate font-semibold"><%= @server.name_in_database %></h2>
-      <p class="truncate text-xs opacity-60" title="<%= refreshed %>"><%= @server.kind_name %> · <%= @server.base_url_in_database %></p>
+      <p class="truncate text-xs opacity-60" title="<%= refreshed %>"><%= @server.kind_name %> · <%= @server.claude? ? @server.config_dir_in_database : @server.base_url_in_database %></p>
     </div>
-    <%= button_to refresh_model_server_path(@server), aria: { label: "Refresh #{@server.name_in_database}" }, title: (@server.openrouter? ? "Fetch the catalog again" : "Fetch the model list again"),
+    <%= button_to refresh_model_server_path(@server), aria: { label: "Refresh #{@server.name_in_database}" }, title: refresh_title,
           class: "btn btn-ghost btn-sm", form: { data: { turbo_submits_with: "Refreshing…" } } do %>
       ↻ Refresh
     <% end %>
-    <%= render ModelServerFormComponent.new(server: @server, open: @editing) %>
+    <%= render form %>
     <%= button_to model_server_path(@server), method: :delete, aria: { label: "Delete #{@server.name_in_database}" }, title: "Delete",
           class: "btn btn-ghost btn-sm btn-circle",
           form: { data: { turbo_confirm: "Delete #{@server.name_in_database} and its models? Chats keep their history." } } do %>
@@ -23,6 +23,9 @@
     <%= render ConfiguredModelsComponent.new(server: @server) %>
     <%= render ModelCatalogComponent.new(server: @server) %>
   <% else %>
+  <% if @server.claude? %>
+    <%= render ClaudeAccountComponent.new(server: @server) %>
+  <% else %>
   <div class="px-4">
     <label class="input input-sm w-full">
       <svg aria-hidden="true" class="size-4 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -30,6 +33,7 @@
              data-model-list-target="filter" data-action="input->model-list#filter">
     </label>
   </div>
+  <% end %>
   <% if @server.llm_models.any? %>
     <ul class="list">
       <% @server.llm_models.each do |model| %>

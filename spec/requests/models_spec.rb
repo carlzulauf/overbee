@@ -1,5 +1,6 @@
 require "rails_helper"
 require "support/model_server_stubs"
+require "support/claude_stubs"
 
 RSpec.describe "the Models page", type: :request do
   def sign_in
@@ -164,6 +165,83 @@ RSpec.describe "the Models page", type: :request do
     expect(response).to have_http_status(:not_found)
     patch "/models/999", params: { llm_model: { enabled: "1" } }
     expect(response).to have_http_status(:not_found)
+  end
+
+  describe "Claude" do
+    def add_claude(dir)
+      post "/models/servers", params: { model_server: { kind: "claude", name: "Claude (personal)", config_dir: dir } }
+      ModelServer.find_by(kind: "claude")
+    end
+
+    it "is added by its own form, asking for a name and claude's config directory" do
+      get "/models"
+      form = page.at_css("[popover]#new-claude-server form[action='/models/servers']")
+      expect(form.at_css("input[type=hidden][name='model_server[kind]']")["value"]).to eq("claude")
+      expect(form.css("input:not([type=hidden]):not([type=submit])").map { |input| input["name"] }).to eq(["model_server[name]", "model_server[config_dir]"])
+      expect(page.at_css("button[popovertarget=new-claude-server]").text).to eq("Add Claude")
+    end
+
+    it "is added signed in, with its models disabled, and its page shows the account" do
+      server = add_claude(claude_config_dir(org_name: "Example Organization", login_expires_at: 12.days.from_now.iso8601))
+
+      expect(response).to redirect_to("/models/servers/#{server.id}")
+      follow_redirect!
+      expect(page.text).to include("Added Claude (personal), with 2 models, all disabled")
+      expect(page.at_css("a[aria-current=page]").css("span").map(&:text)).to eq(["Claude (personal)", "Claude subscription", "0 / 2"])
+      expect(page.at_css("#model-server-name + p").text).to include("Claude subscription · #{server.config_dir}")
+      account = page.at_css("#account_model_server_#{server.id}")
+      expect(account.css("dt").map(&:text)).to eq(["Plan", "Email", "Organization", "Login expires"])
+      expect(account.css("dd").map { |dd| dd.text.squish }).to eq(["Pro", "me@example.com", "Example Organization", "in 12 days"])
+      expect(account.at_css("#usage_limits_model_server_#{server.id}")).to be_nil
+      rows = page.css("li.list-row[data-model-list-target=row]")
+      expect(rows.map { |row| row.at_css(".font-medium").text }).to eq(["Claude Opus 5.5", "Claude Sonnet 5.5"])
+      expect(rows.map { |row| row.at_css("button[popovertarget]").text.squish }).to eq(%w(1M 1M))
+      expect(page.at_css("[popover]#edit-model-server input[name='model_server[config_dir]']")["value"]).to eq(server.config_dir)
+    end
+
+    it "isn't added signed out, and its form shows the command that signs it in" do
+      dir = claude_config_dir(signed_in: false)
+      expect(add_claude(dir)).to be_nil
+
+      expect(response).to have_http_status(:unprocessable_content)
+      form = page.at_css("[popover]#new-claude-server[data-controller=show-popover]")
+      expect(form.at_css("[role=alert]").text).to eq("Claude isn't signed in at #{dir}")
+      expect(form.at_css(".mockup-code code").text).to eq("CLAUDE_CONFIG_DIR=#{dir} claude auth login")
+      expect(form.at_css("a[href='/']").text).to eq("a terminal")
+      expect(form.at_css("input[name='model_server[config_dir]']")["value"]).to eq(dir)
+      expect(page.at_css("[popover]#new-model-server[data-controller]")).to be_nil
+    end
+
+    it "asks claude again on refresh, and shows when it's been signed out" do
+      dir = claude_config_dir
+      server = add_claude(dir)
+      post "/models/servers/#{server.id}/refresh"
+      follow_redirect!
+      expect(page.text).to include("Refreshed Claude (personal)")
+
+      sign_out_claude(dir)
+      post "/models/servers/#{server.id}/refresh"
+      follow_redirect!
+      expect(page.at_css("[role=alert]").text).to include("Couldn't refresh Claude (personal): Claude isn't signed in at #{dir}")
+      account = page.at_css("#account_model_server_#{server.id}")
+      expect(account.at_css(".alert-warning").text.squish).to eq("Claude isn't signed in at #{dir}.")
+      expect(account.at_css(".mockup-code code").text).to eq("CLAUDE_CONFIG_DIR=#{dir} claude auth login")
+    end
+
+    it "is renamed without asking claude, and moved only to a directory signed in" do
+      dir = claude_config_dir
+      server = add_claude(dir)
+      patch "/models/servers/#{server.id}", params: { model_server: { name: "Claude (work)", config_dir: dir } }
+      expect(server.reload.name).to eq("Claude (work)")
+      expect(claude_calls(dir).size).to eq(1)
+
+      other = claude_config_dir(signed_in: false)
+      patch "/models/servers/#{server.id}", params: { model_server: { name: "Claude (work)", config_dir: other } }
+      expect(response).to have_http_status(:unprocessable_content)
+      form = page.at_css("[popover]#edit-model-server[data-controller=show-popover]")
+      expect(form.at_css(".mockup-code code").text).to eq("CLAUDE_CONFIG_DIR=#{other} claude auth login")
+      expect(server.reload.config_dir).to eq(dir)
+    end
   end
 
   describe "OpenRouter" do

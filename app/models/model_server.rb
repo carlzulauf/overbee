@@ -1,3 +1,5 @@
+require "shellwords"
+
 # A server of models with an OpenAI-compatible API: a local or tailnet Ollama,
 # DwarfStar, OpenRouter. Its models are listed from the server, and start off
 # disabled, until picked for chats on the Models page. Its kind decides how
@@ -7,8 +9,15 @@
 # providers, is kept apart (catalog_providers, catalog_models and
 # catalog_endpoints), fetched in a ModelCatalogJob, and its llm_models are only
 # the ones configured: a model with, optionally, providers pinned to it.
+#
+# A Claude server is a subscription, reached through Claude Code's claude
+# rather than over HTTP: a config directory that `claude auth login` has
+# signed in, with no URL or key. Its models are ClaudeCli::MODELS, and its
+# account is what `claude auth status` last said.
 class ModelServer < ApplicationRecord
-  KINDS = { "ollama" => "Ollama", "openai" => "OpenAI-compatible", "openrouter" => "OpenRouter" }
+  KINDS = { "ollama" => "Ollama", "openai" => "OpenAI-compatible", "openrouter" => "OpenRouter", "claude" => "Claude subscription" }
+  # What's kept of `claude auth status`, for the page
+  ACCOUNT_KEYS = %w(loggedIn subscriptionType email orgName loginExpiresAt)
   OPENROUTER_URL = "https://openrouter.ai/api/v1"
   # A catalog refresh that's said nothing for this long was cut short, by a restart
   CATALOG_STALE = 10.minutes
@@ -24,13 +33,19 @@ class ModelServer < ApplicationRecord
   normalizes :base_url, with: ->(url) { url.strip.chomp("/") }
   normalizes :api_key, with: ->(key) { key.strip.presence }
   normalizes :kind, with: ->(kind) { kind.presence }
+  # ~ is left as typed, and expanded when claude's run
+  normalizes :config_dir, with: ->(dir) { dir.strip.sub(%r{(?<=.)/+\z}, "").presence }
 
   validates :name, presence: true, uniqueness: { case_sensitive: false }, length: { maximum: 63 }
   validates :base_url, presence: true, length: { maximum: 255 },
-    format: { with: %r{\Ahttps?://[^\s/]+(/\S*)?\z}, message: "is an http:// or https:// URL" }
+    format: { with: %r{\Ahttps?://[^\s/]+(/\S*)?\z}, message: "is an http:// or https:// URL" }, unless: :claude?
+  validates :config_dir, presence: true, length: { maximum: 255 },
+    format: { with: %r{\A(/|~/|~\z)}, message: "is a path from / or ~", allow_blank: true }, if: :claude?
   validates :kind, inclusion: { in: KINDS.keys }, allow_nil: true
   # A new server, or one whose URL, key or kind changed, has to answer with its models
-  validate :fetch_models, if: -> { errors.none? && (new_record? || will_save_change_to_base_url? || will_save_change_to_api_key? || will_save_change_to_kind?) }
+  validate :fetch_models, if: -> { !claude? && errors.none? && (new_record? || will_save_change_to_base_url? || will_save_change_to_api_key? || will_save_change_to_kind?) }
+  # A new Claude server, or one whose directory changed, has to be signed in
+  validate :check_sign_in, if: -> { claude? && errors.none? && (new_record? || will_save_change_to_config_dir? || will_save_change_to_kind?) }
 
   after_save :sync_models, if: -> { @listings }
   after_save_commit :refresh_later, if: -> { @verified }
@@ -51,7 +66,34 @@ class ModelServer < ApplicationRecord
     kind == "openrouter"
   end
 
+  def claude?
+    kind == "claude"
+  end
+
+  # Where it's reached, for people: its URL, or a Claude server's directory
+  def address
+    claude? ? config_dir : base_url
+  end
+
+  # Claude's account, as last asked, or nil when it never was
+  def auth_status
+    ClaudeCli::AuthStatus.from_json(account) if account
+  end
+
+  # Whether claude, asked, said it isn't signed in
+  def signed_out?
+    claude? && auth_status&.signed_in? == false
+  end
+
+  # What signs a Claude server in, run in a terminal here. The directory's
+  # expanded, since fish wouldn't expand a ~ after the =.
+  def login_command
+    "CLAUDE_CONFIG_DIR=#{Shellwords.escape(ClaudeCli.config_path(config_dir))} claude auth login" if config_dir.present?
+  end
+
+  # HTTP, for every kind but Claude's, which is reached through ClaudeCli
   def client
+    raise ArgumentError, "#{name} is reached through claude, not HTTP" if claude?
     if openrouter? then OpenRouterClient.new(base_url: base_url, api_key: api_key)
     else ModelServerClient.new(base_url: base_url, api_key: api_key, kind: kind)
     end
@@ -60,9 +102,11 @@ class ModelServer < ApplicationRecord
   # Fetches the list again, adding new models disabled, marking gone ones
   # missing and those that came back not. Returns false, with the reason in
   # errors, when the server can't be asked. OpenRouter's catalog is fetched
-  # in a job instead (see #refresh_later).
+  # in a job instead (see #refresh_later). A Claude server asks claude
+  # whether it's still signed in, and to what.
   def refresh
     return refresh_catalog if openrouter?
+    return refresh_claude if claude?
     @listings = client.models
     sync_models
     true
@@ -166,6 +210,35 @@ class ModelServer < ApplicationRecord
 
   private
 
+  # Signed in, its account is kept, and its models are synced when it's
+  # saved. Not, and it isn't saved: the form shows how to sign in.
+  def check_sign_in
+    status = ClaudeCli.auth_status(config_dir)
+    self.account = status.raw.slice(*ACCOUNT_KEYS)
+    return errors.add(:base, not_signed_in_message) unless status.signed_in?
+    @listings = ClaudeCli::MODELS
+  rescue ClaudeCli::Error => e
+    errors.add(:base, e.message)
+  end
+
+  # Asks again, keeping what it says even signed out, so the page shows it
+  def refresh_claude
+    status = ClaudeCli.auth_status(config_dir)
+    update_columns(account: status.raw.slice(*ACCOUNT_KEYS), updated_at: Time.current)
+    @listings = ClaudeCli::MODELS
+    sync_models
+    return true if status.signed_in?
+    errors.add(:base, not_signed_in_message)
+    false
+  rescue ClaudeCli::Error => e
+    errors.add(:base, e.message)
+    false
+  end
+
+  def not_signed_in_message
+    "Claude isn't signed in at #{config_dir}"
+  end
+
   def fetch_models
     chosen = kind
     detect_kind
@@ -195,8 +268,7 @@ class ModelServer < ApplicationRecord
         model = existing.delete(listing.id) || llm_models.build(model_id: listing.id)
         model.update!(
           name: listing.name, missing: false, supports_tools: listing.supports_tools,
-          # a length once learned is kept when the server stops saying, as Ollama does once a model unloads
-          context_length: listing.context_length || model.context_length,
+          context_length: synced_context_length(listing, model),
           max_context_length: listing.max_context_length || model.max_context_length,
         )
       end
@@ -204,6 +276,13 @@ class ModelServer < ApplicationRecord
       update_column(:refreshed_at, Time.current)
     end
     llm_models.reset
+  end
+
+  # A length once learned is kept when the server stops saying, as Ollama
+  # does once a model unloads. Claude's lengths are only what ClaudeCli
+  # guesses, until a reply says what the plan gives, which then stays.
+  def synced_context_length(listing, model)
+    claude? ? model.context_length || listing.context_length : listing.context_length || model.context_length
   end
 
   def catalog_progressed(done, total)

@@ -110,6 +110,7 @@ RSpec.describe "the Models page's components", type: :component do
       expect(page.css("a.menu-active").map(&:text)).to eq([links.last.text])
       expect(page.at_css("button[popovertarget=new-model-server]")).to be_present
       expect(page.at_css("button[popovertarget=new-openrouter-server]").text).to eq("Add OpenRouter")
+      expect(page.at_css("button[popovertarget=new-claude-server]").text).to eq("Add Claude")
     end
 
     it "counts an OpenRouter server's configured models" do
@@ -124,6 +125,53 @@ RSpec.describe "the Models page's components", type: :component do
       page = render_inline(ModelServerListComponent.new(servers: ModelServer.none, current: nil))
       expect(page.text).to include("None yet")
       expect(page.css("ul")).to be_empty
+    end
+  end
+
+  describe "Claude" do
+    let(:account) { { "loggedIn" => true, "subscriptionType" => "pro", "email" => "me@example.com", "orgName" => "Example", "loginExpiresAt" => 3.days.ago.iso8601 } }
+    let(:claude) do
+      ModelServer.new(name: "Claude", kind: "claude", config_dir: "/home/me/.config/claude-personal", account: account)
+        .tap { |server| server.save!(validate: false) }
+    end
+
+    it "asks for a name and claude's config directory, to add a server or edit one" do
+      page = render_inline(ClaudeServerFormComponent.new(server: ModelServer.new(kind: "claude")))
+      expect(page.at_css("button[popovertarget=new-claude-server]").text).to eq("Add Claude")
+      form = page.at_css("[popover]#new-claude-server form[action='/models/servers']")
+      expect(form.at_css("input[type=hidden][name='model_server[kind]']")["value"]).to eq("claude")
+      expect(form.at_css("input[name='model_server[config_dir]']")["placeholder"]).to eq("~/.config/claude-personal")
+      expect(form.css("input[type=url], input[type=password]")).to be_empty
+
+      page = render_inline(ClaudeServerFormComponent.new(server: claude))
+      form = page.at_css("[popover]#edit-model-server form[action='/models/servers/#{claude.id}']")
+      expect(form.at_css("input[name='model_server[config_dir]']")["value"]).to eq("/home/me/.config/claude-personal")
+      expect(form.at_css("input[name='model_server[kind]']")).to be_nil
+    end
+
+    it "shows the account, warning of a login expired, with the command that signs it in again" do
+      page = render_inline(LlmModelListComponent.new(server: claude))
+
+      expect(page.at_css("[title]").text).to include("Claude subscription · /home/me/.config/claude-personal")
+      expect(page.at_css("form[action='/models/servers/#{claude.id}/refresh'] button")["title"]).to eq("Ask claude whether it's signed in again")
+      expect(page.css("[data-model-list-target=filter]")).to be_empty
+      expect(page.at_css("dl").text.squish).to include("Plan Pro", "Email me@example.com", "Organization Example", "Login expires 3 days ago")
+      expect(page.at_css(".alert-warning").text).to eq("The login has expired.")
+      expect(page.at_css(".mockup-code code").text).to eq("CLAUDE_CONFIG_DIR=/home/me/.config/claude-personal claude auth login")
+      expect(page.text).to include("on local")
+    end
+
+    it "makes room for the usage limits once replies have reported them" do
+      claude.update_columns(usage_limits: { "five_hour" => { "utilization" => 0.19 } }, usage_limits_at: 5.minutes.ago)
+      section = render_inline(ClaudeAccountComponent.new(server: claude)).at_css("#usage_limits_model_server_#{claude.id}")
+      expect(section.text.squish).to eq("Usage limits As of 5 minutes ago")
+    end
+
+    it "says when claude hasn't been asked" do
+      claude.update_columns(account: nil)
+      page = render_inline(ClaudeAccountComponent.new(server: claude))
+      expect(page.at_css(".alert-warning").text.squish).to eq("Claude hasn't been asked yet. Refresh to ask.")
+      expect(page.css(".mockup-code")).to be_empty
     end
   end
 

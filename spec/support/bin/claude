@@ -1,0 +1,47 @@
+#!/usr/bin/env ruby
+# A stand-in for Claude Code's claude, which config.x.claude_path points at in
+# tests, so no spec runs the real one, or needs it signed in. claude is run
+# with only a few variables (see ClaudeCli.env), so what this one does is set
+# by the config directory it's given: its fake.json says, and it notes each
+# run, with its arguments and environment, in calls.jsonl beside it.
+#
+# fake.json's "auth" is the account `auth status` answers with, as claude's
+# own keys (merged over a Pro login's), or "fail" for a claude that breaks,
+# or "hang" for one that never answers. With none, it's signed out.
+require "json"
+
+CONFIG_DIR = ENV.fetch("CLAUDE_CONFIG_DIR") { abort "fake claude: no CLAUDE_CONFIG_DIR" }
+SCRIPT = begin
+  JSON.parse(File.read(File.join(CONFIG_DIR, "fake.json")))
+rescue Errno::ENOENT
+  {}
+end
+
+SIGNED_OUT = {
+  "loggedIn" => false, "authMethod" => "none", "apiProvider" => "firstParty",
+  "projectsDirectory" => File.join(CONFIG_DIR, "projects"), "configDirectory" => CONFIG_DIR, "loginExpiresAt" => nil,
+}
+SIGNED_IN = SIGNED_OUT.merge(
+  "loggedIn" => true, "authMethod" => "claude.ai", "loginExpiresAt" => "2026-12-01T12:00:00.000Z",
+  "email" => "me@example.com", "orgId" => "00000000-0000-4000-8000-000000000000", "orgName" => "Example Organization",
+  "subscriptionType" => "pro", "storedClaudeAiLogin" => true, "planTier" => "pro",
+)
+
+def auth_status
+  case (auth = SCRIPT["auth"])
+  when nil
+    puts JSON.pretty_generate(SIGNED_OUT)
+    exit 1
+  when Hash then puts JSON.pretty_generate(SIGNED_IN.merge(auth))
+  when "fail" then abort "Error: something broke"
+  when "hang" then sleep
+  else abort "fake claude: unknown auth #{auth.inspect}"
+  end
+end
+
+File.open(File.join(CONFIG_DIR, "calls.jsonl"), "a") { |file| file.puts({ argv: ARGV, env: ENV.to_h }.to_json) }
+
+case ARGV
+in ["auth", "status", "--json"] then auth_status
+else abort "fake claude: unexpected arguments #{ARGV.inspect}"
+end

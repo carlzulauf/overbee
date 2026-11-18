@@ -3,9 +3,10 @@
 # left blank, it's kept. A form sent back with errors opens itself again,
 # with what was typed and why it failed. OpenRouter is added by its own form
 # (OpenRouterFormComponent), though a URL of its is still detected, and an
-# OpenRouter server's kind can't be changed.
+# OpenRouter server's kind can't be changed. A Claude server has a form of
+# its own too (ClaudeServerFormComponent), having no URL.
 class ModelServerFormComponent < ViewComponent::Base
-  KIND_CHOICES = [["Detect", ""], *ModelServer::KINDS.except("openrouter").invert]
+  KIND_CHOICES = [["Detect", ""], *ModelServer::KINDS.except("openrouter", "claude").invert]
 
   def initialize(server:, open: false)
     @server, @open = server, open

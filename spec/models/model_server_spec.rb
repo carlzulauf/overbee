@@ -1,5 +1,6 @@
 require "rails_helper"
 require "support/model_server_stubs"
+require "support/claude_stubs"
 
 RSpec.describe ModelServer do
   def ids(server)
@@ -93,6 +94,110 @@ RSpec.describe ModelServer do
     stub_ollama
     server = ModelServer.create!(name: "frix", base_url: "http://frix:11434/v1")
     expect { server.destroy }.to change(LlmModel, :count).by(-2)
+  end
+
+  describe "Claude" do
+    def claude(dir = claude_config_dir, **attributes)
+      ModelServer.create!(name: "Claude (personal)", kind: "claude", config_dir: dir, **attributes)
+    end
+
+    it "is a config directory claude is signed in at, keeping its account, with ClaudeCli's models, all disabled" do
+      server = claude(claude_config_dir(subscription_type: "team", org_name: "Work"))
+
+      expect(server).to have_attributes(base_url: nil, api_key: nil, kind_name: "Claude subscription", refreshed_at: be_present)
+      expect(server.account).to eq("loggedIn" => true, "subscriptionType" => "team", "email" => "me@example.com", "orgName" => "Work",
+        "loginExpiresAt" => "2026-12-01T12:00:00.000Z")
+      expect(server.auth_status).to have_attributes(plan: "Team", email: "me@example.com", login_expires_at: Time.utc(2026, 12, 1, 12))
+      expect(server.llm_models.map { |model| [model.model_id, model.name, model.context_length, model.supports_tools, model.enabled?] }).to eq([
+        ["claude-opus-5-5", "Claude Opus 5.5", 1_000_000, true, false], ["claude-sonnet-5-5", "Claude Sonnet 5.5", 1_000_000, true, false],
+      ])
+      expect { server.client }.to raise_error(ArgumentError)
+    end
+
+    it "keeps its directory as typed, ~ and all, and expands it for claude" do
+      dir = claude_config_dir
+      allow(Dir).to receive(:home).and_return(File.dirname(dir))
+      server = claude(" ~/#{File.basename(dir)}/ ")
+
+      expect(server.config_dir).to eq("~/#{File.basename(dir)}")
+      expect(claude_calls(dir).sole["env"]["CLAUDE_CONFIG_DIR"]).to eq(dir)
+      expect(server.login_command).to eq("CLAUDE_CONFIG_DIR=#{dir} claude auth login")
+    end
+
+    it "needs a directory from / or ~, and asks claude nothing without one" do
+      server = ModelServer.new(name: "Claude", kind: "claude", config_dir: "claude-personal")
+      expect(server).not_to be_valid
+      expect(server.errors.full_messages).to eq(["Config directory is a path from / or ~"])
+      server.config_dir = ""
+      expect(server).not_to be_valid
+      expect(server.errors.full_messages).to eq(["Config directory can't be blank"])
+    end
+
+    it "isn't saved signed out, and says how to sign in" do
+      dir = claude_config_dir(signed_in: false)
+      server = ModelServer.new(name: "Claude", kind: "claude", config_dir: dir)
+
+      expect(server.save).to be(false)
+      expect(server.errors.full_messages).to eq(["Claude isn't signed in at #{dir}"])
+      expect(server).to be_signed_out
+      expect(server.login_command).to eq("CLAUDE_CONFIG_DIR=#{dir} claude auth login")
+      expect(ModelServer.count).to eq(0)
+    end
+
+    it "isn't saved when claude fails" do
+      server = ModelServer.new(name: "Claude", kind: "claude", config_dir: claude_config_dir(auth: "fail"))
+      expect(server.save).to be(false)
+      expect(server.errors.full_messages).to eq(["claude auth status failed: Error: something broke"])
+      expect(server).not_to be_signed_out
+    end
+
+    it "asks claude again only when the directory changes" do
+      dir = claude_config_dir
+      server = claude(dir)
+      sign_out_claude(dir)
+      server.update!(name: "Claude (work)")
+      expect(claude_calls(dir).size).to eq(1)
+
+      other = claude_config_dir(signed_in: false)
+      expect(server.update(config_dir: other)).to be(false)
+      expect(server.errors.full_messages).to eq(["Claude isn't signed in at #{other}"])
+    end
+
+    it "asks claude again on refresh, keeping a context length a reply learned" do
+      dir = claude_config_dir
+      server = claude(dir)
+      sonnet = server.llm_models.find_by!(model_id: "claude-sonnet-5-5")
+      sonnet.update!(enabled: true, context_length: 200_000)
+      server.llm_models.find_by!(model_id: "claude-opus-5-5").update!(missing: true)
+      server.llm_models.create!(model_id: "claude-gone-1")
+      File.write(File.join(dir, "fake.json"), { auth: { subscriptionType: "max" } }.to_json)
+
+      expect(server.refresh).to be(true)
+      expect(server.reload.auth_status.plan).to eq("Max")
+      expect(ids(server)).to eq([["claude-opus-5-5", false, false], ["claude-sonnet-5-5", true, false], ["claude-gone-1", false, true]])
+      expect(sonnet.reload.context_length).to eq(200_000)
+    end
+
+    it "says on refresh when it's been signed out, and keeps that for its page" do
+      dir = claude_config_dir
+      server = claude(dir)
+      sign_out_claude(dir)
+
+      expect(server.refresh).to be(false)
+      expect(server.errors.full_messages).to eq(["Claude isn't signed in at #{dir}"])
+      expect(server.reload).to be_signed_out
+      expect(server.llm_models.count).to eq(2)
+    end
+
+    it "says on refresh when claude fails, leaving its account alone" do
+      dir = claude_config_dir
+      server = claude(dir)
+      File.write(File.join(dir, "fake.json"), { auth: "fail" }.to_json)
+
+      expect(server.refresh).to be(false)
+      expect(server.errors.full_messages).to eq(["claude auth status failed: Error: something broke"])
+      expect(server.reload.auth_status).to be_signed_in
+    end
   end
 
   describe "OpenRouter" do

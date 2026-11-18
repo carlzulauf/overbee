@@ -1,7 +1,8 @@
 # The Models page: model servers on the left, the chosen one's models on the
 # right. Adding a server, or changing its URL or key, asks it for its models,
 # and it isn't saved unless it answers. An OpenRouter server's catalog is
-# fetched in a job, and given to its page as JSON to filter.
+# fetched in a job, and given to its page as JSON to filter. A Claude server
+# isn't saved unless claude is signed in there, and its Refresh asks again.
 class ModelServersController < ApplicationController
   before_action :find_server, except: [:index, :create]
 
@@ -19,7 +20,7 @@ class ModelServersController < ApplicationController
     # OpenRouter's form asks only for the key
     @new_server.name = ModelServer.unused_name("OpenRouter") if @new_server.openrouter? && @new_server.name.blank?
     if @new_server.save
-      log_activity("add model server", server: @new_server.name, url: @new_server.base_url)
+      log_activity("add model server", server: @new_server.name, address: @new_server.address)
       notice = if @new_server.openrouter? then "Added #{@new_server.name}. Fetching its catalog of models and providers…"
       else "Added #{@new_server.name}, with #{helpers.pluralize(@new_server.llm_models.size, "model")}, all disabled"
       end
@@ -36,7 +37,7 @@ class ModelServersController < ApplicationController
     attributes = server_params
     attributes.delete(:api_key) if attributes[:api_key].blank? && params.dig(:model_server, :clear_api_key) != "1"
     if @server.update(attributes)
-      log_activity("update model server", server: @server.name, url: @server.base_url)
+      log_activity("update model server", server: @server.name, address: @server.address)
       redirect_to @server, notice: "Saved #{@server.name}", status: :see_other
     else
       @editing = true
@@ -77,7 +78,7 @@ class ModelServersController < ApplicationController
   end
 
   def server_params
-    params.expect(model_server: [:name, :base_url, :kind, :api_key])
+    params.expect(model_server: [:name, :base_url, :kind, :api_key, :config_dir])
   end
 
   def render_page(status: :ok)

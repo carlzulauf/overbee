@@ -42,4 +42,7 @@ Rails.application.configure do
 
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
+
+  # A fake claude, so no spec runs the real one, or needs it signed in
+  config.x.claude_path = Rails.root.join("spec/support/bin/claude").to_s
 end

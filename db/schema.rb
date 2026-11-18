@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_18_000000) do
   create_table "catalog_endpoints", force: :cascade do |t|
     t.integer "model_server_id", null: false
     t.string "model_id", null: false
@@ -115,7 +115,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_000100) do
 
   create_table "model_servers", force: :cascade do |t|
     t.string "name", null: false
-    t.string "base_url", null: false
+    t.string "base_url"
     t.text "api_key"
     t.string "kind", null: false
     t.datetime "refreshed_at"
@@ -123,6 +123,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_000100) do
     t.datetime "updated_at", null: false
     t.string "catalog_progress"
     t.string "catalog_error"
+    t.string "config_dir"
+    t.json "account"
+    t.json "usage_limits"
+    t.datetime "usage_limits_at"
     t.index ["name"], name: "index_model_servers_on_name", unique: true
   end
 

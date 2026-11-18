@@ -15,7 +15,7 @@ with Sonnet; no `--effort` and no API-equivalent cost yet (both stay open
 questions); step 5, on nax, is mine to do by hand.
 
 - [x] 0. Spikes, and fixtures recorded from real runs
-- [ ] 1. The server: the `claude` kind, `config_dir`, `auth status`, models, the Models page
+- [x] 1. The server: the `claude` kind, `config_dir`, `auth status`, models, the Models page
 - [ ] 2a. `bin/rbbot-mcp-bridge` and `Rbbot::McpServer`
 - [ ] 2b. `ClaudeCli`, `ClaudeReply` on auto-run, recording, figures, caps, the init check, the fake `claude`
 - [ ] 3. Approval, Stop and restarts

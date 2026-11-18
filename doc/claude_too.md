@@ -6,7 +6,22 @@ nothing else, and works the way rbbot's other models do. Connectors, such
 as Atlassian's for Jira, come as rbbot tools (see `mcp_connectors.md`), so
 Claude gets them the same way.
 
-Status: a plan. Nothing here is built yet.
+Status: being built, on branch `claude-too`.
+
+## Progress
+
+Decided before starting: the spikes and fixtures use the personal login
+with Sonnet; no `--effort` and no API-equivalent cost yet (both stay open
+questions); step 5, on nax, is mine to do by hand.
+
+- [x] 0. Spikes, and fixtures recorded from real runs
+- [ ] 1. The server: the `claude` kind, `config_dir`, `auth status`, models, the Models page
+- [ ] 2a. `bin/rbbot-mcp-bridge` and `Rbbot::McpServer`
+- [ ] 2b. `ClaudeCli`, `ClaudeReply` on auto-run, recording, figures, caps, the init check, the fake `claude`
+- [ ] 3. Approval, Stop and restarts
+- [ ] 4. Sessions and switching, `/name`, usage limits
+- [ ] Docs: this plan's findings, and `doc/rbbot.md`'s "As built"
+- [ ] 5. nax (by hand): `claude-code` in its packages, the two logins, a smoke test on each
 
 ## Why the CLI
 
@@ -86,6 +101,80 @@ On this machine, with `claude` 2.1.326 and the Pro login:
   (1000000 for Sonnet 5.5).
 - `claude auth status --json` says whether a config directory is signed in,
   with `subscriptionType` (`pro`), `email`, `orgName` and `loginExpiresAt`.
+
+### What the spikes found
+
+Step 0's spikes, with `claude` 2.1.326, the Pro login and Sonnet 5.5. The
+streams they recorded, scrubbed, are the specs' fixtures, in
+`spec/fixtures/files/claude/`.
+
+- **Every flag in the command exists** and does what's said here.
+  `--permission-prompts none` denies anything that would ask. `--mcp-config`
+  and `--allowedTools` take several values, so each gets one, followed by
+  another flag. `--settings` applies even with `--setting-sources ""`.
+- **A long call needs the server's `timeout`.** With `MCP_TOOL_TIMEOUT` at a
+  day, a call that said nothing was still abandoned at exactly 30 minutes,
+  with an error result for the model and no cancel to the server: that's a
+  separate idle limit, for stdio servers. `"timeout": 86400000` on the
+  server's entry in `--mcp-config` raises both limits, and a call held 35
+  minutes finished. So does the server sending `notifications/progress`.
+- **Parallel calls come one after another anyway.** Claude Code sends the
+  second `tools/call` only once the first is answered, unless a tool says
+  it's `readOnlyHint`, which rbbot's don't. A slow first call didn't bother
+  it. Every `tool_use` of a message reached the stream before its first
+  `tools/call` did.
+- **Thinking text needs `--thinking-display summarized`**, which `--help`
+  doesn't list. Without it, the thinking blocks are empty and only
+  `system/thinking_tokens` counts come. `showThinkingSummaries` in
+  `--settings` is ignored in print mode. With it, `content_block_delta`
+  carries `thinking_delta` text as the API's does.
+- **What the model gets besides rbbot's prompt and tools**, read from the
+  session file, which records what was sent:
+  - A line before the prompt: "You are a Claude agent, built on
+    Anthropic's Claude Agent SDK."
+  - Two deferred tools not in init's list: a placeholder, and `advisor`,
+    which asks Opus. `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1` removes it.
+  - Auto memory, even with `--setting-sources ""`.
+    `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` turns it off (init's `memory_paths`
+    is then `null`).
+  - No CLAUDE.md files. `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` makes sure.
+  - An environment block (the working directory, platform, shell, OS), the
+    model's name, the date, and a reminder with the account's email.
+    Nothing found turns these off. They're harmless, so they stay.
+- **Killed mid-call, Claude Code closes the call itself.** TERM to the
+  process group: the bridge dies, the call gets a "Connection closed" error
+  result in the stream, and `claude` exits 143 with no `result`. KILL: the
+  session file ends on the open `tool_use`, and `--resume` adds a result
+  saying the call was interrupted and its outcome unknown, which the model
+  then reads. Either way, overbee finishes its own `ToolCall`, and a stream
+  that ends with no `result` is an interrupted reply. Closing stdin early
+  doesn't stop a turn, so Stop needs the signal.
+- **`--resume` with another `--model` works**, keeping the history.
+  `result.modelUsage` is the whole session's, across resumes, so only its
+  `contextWindow` is read. `result.usage` is this run's.
+- **Signed out**, `claude -p` gives a normal init, an assistant message
+  "Not logged in · Please run /login" with `error: "authentication_failed"`,
+  and a `result` with `is_error: true` and `terminal_reason: "api_error"`,
+  but `subtype: "success"`. An expired login fails the same way, though
+  `auth status` says signed in until a run has tried. So a reply fails on
+  `is_error` and `terminal_reason`, never on `subtype`, and an
+  `authentication_failed` asks `auth status` again.
+- **Claude Code starts the MCP server again** if it exits mid-session, for
+  the next call: a new connection, with `initialize` and then `tools/call`,
+  without `tools/list`.
+- **The stream's shapes**:
+  - `assistant` comes once per content block, with the same `message.id`,
+    and partial `usage`. A message's final usage is in its `message_delta`.
+  - A tool's result in a `user` event is a list of text blocks, or a string
+    when it's an error, whether the server said `isError` or answered with a
+    JSON-RPC error.
+  - `rate_limit_event` comes once a turn, with `unifiedWindows.five_hour`
+    and `seven_day`, each with its `utilization` and when it resets.
+  - `result.credential_expires_at` gives the login's expiry on every reply.
+- **The MCP handshake**: a `server/discover` probe (answered "method not
+  found"), `initialize` (protocol `2025-11-25`), `notifications/initialized`,
+  `tools/list`, then `tools/call` with `_meta` holding
+  `claudecode/toolUseId` and a `progressToken`.
 
 ## How it works
 
@@ -188,9 +277,15 @@ claude -p
   when `--strict-mcp-config` is left off.
 - **The environment** is a short list, not overbee's own: `HOME`, `USER`,
   `LANG`, `PATH` (for `claude` and the bridge's `ruby`), `CLAUDE_CONFIG_DIR`,
-  `MCP_TOOL_TIMEOUT` (long, see Approval), and `DISABLE_AUTOUPDATER=1`,
-  since nix manages the binary. `ANTHROPIC_API_KEY` and the rest of
+  `DISABLE_AUTOUPDATER=1`, since nix manages the binary, and what turns off
+  context rbbot didn't put there (see What the spikes found):
+  `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1`
+  and `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`. `ANTHROPIC_API_KEY` and the rest of
   overbee's environment (`SECRET_KEY_BASE`, the master key) never reach it.
+- **Thinking** is asked for with `--thinking-display summarized`, a flag
+  `--help` doesn't list. Without it, thinking blocks come with no text.
+- **The MCP server's entry** in `--mcp-config` has `"timeout": 86400000`, a
+  day, which raises both of Claude Code's limits on a call (see Approval).
 - **The working directory** is a directory per chat, empty, at
   `~/.local/share/overbee/claude/chats/<chat id>`. `claude` shouldn't read
   overbee's checkout, or anything else, since it has no tools to read with
@@ -214,8 +309,9 @@ claude -p
   the reply ends. A process that isn't mine can't connect, and the name
   doesn't outlive the reply.
 - **`Rbbot::McpServer`**, in `lib/rbbot/`, speaks MCP's JSON-RPC over the
-  socket. It handles a single connection, in a thread the reply starts
-  before it spawns `claude`:
+  socket, in a thread the reply starts before it spawns `claude`. It takes
+  one connection at a time, and another after it closes, since Claude Code
+  starts the bridge again if it exits mid-session:
   - `initialize`: the protocol version asked for, the `tools` capability,
     and `serverInfo` `rbbot`.
   - `tools/list`: `Rbbot::Tools.available(context)`, each as `name`,
@@ -344,8 +440,10 @@ Code's loop, which waits on the MCP reply.
 - **One at a time**: parallel calls come one after another (see rbbot's
   tools over MCP), so their approvals do too, where a RubyLLM chat asks
   about a round's calls together.
-- **Waiting a long time**: `MCP_TOOL_TIMEOUT` is set to a day, so Claude
-  Code doesn't give up on a call while I'm away. A reply that's waiting
+- **Waiting a long time**: the server's `timeout` in `--mcp-config` is a
+  day, so Claude Code doesn't give up on a call while I'm away.
+  (`MCP_TOOL_TIMEOUT` alone doesn't do it: a call that's silent for 30
+  minutes is still abandoned.) A reply that's waiting
   holds a thread and a database connection, as a running one does, so
   Active Job's async pool and the database pool each get room for a few
   more (`config/application.rb`, `config/database.yml`).
@@ -422,7 +520,8 @@ window resets.
 
 ## Steps
 
-0. **Spikes**, with the real `claude`, before building on what they decide:
+0. **Spikes**, with the real `claude`, before building on what they decide
+   (done: see What the spikes found):
    - A session killed mid-call, then `--resume`d: does Claude Code close the
      call itself, and what does the model see?
    - A tool call held for 30 minutes: does it survive, with

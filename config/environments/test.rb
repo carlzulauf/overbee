@@ -45,4 +45,6 @@ Rails.application.configure do
 
   # A fake claude, so no spec runs the real one, or needs it signed in
   config.x.claude_path = Rails.root.join("spec/support/bin/claude").to_s
+  # Each chat's directory for claude, out of the way of the real ones
+  config.x.claude_chats_dir = Rails.root.join("tmp/claude/chats").to_s
 end

@@ -3,12 +3,34 @@
 # tests, so no spec runs the real one, or needs it signed in. claude is run
 # with only a few variables (see ClaudeCli.env), so what this one does is set
 # by the config directory it's given: its fake.json says, and it notes each
-# run, with its arguments and environment, in calls.jsonl beside it.
+# run, with its arguments, environment, pid and stdin, in calls.jsonl beside
+# it.
 #
 # fake.json's "auth" is the account `auth status` answers with, as claude's
 # own keys (merged over a Pro login's), or "fail" for a claude that breaks,
 # or "hang" for one that never answers. With none, it's signed out.
+#
+# A reply (claude -p) has its arguments checked, aborting on anything a
+# reply's shouldn't be, reads my message from stdin, and replays a stream
+# recorded from the real claude, spec/fixtures/files/claude/<stream>.jsonl,
+# named by fake.json's "stream". As Claude Code does, it starts the MCP
+# server in --mcp-config first, and lists its tools for init; and where the
+# stream has a tool's result, it calls the tool there instead, one call at a
+# time, and gives the model what came back. fake.json can change the stream:
+#
+#   "rounds": 3                 the first API message and its tools' results, three times over
+#   "tool_input": {...}         every tool call's arguments
+#   "rename_tool_use": "name"   every tool call's tool, which then isn't called
+#   "refuse": "text"            every call refused by Claude Code itself, with that error
+#   "extra_tool": "Bash"        a tool in init that isn't rbbot's
+#   "api_key_source": "..."     init's apiKeySource, which is "none" for the subscription
+#   "exit": {"status": 3, "stderr": "..."}   exits before the result
+#   "hang": true                waits for a signal before the first assistant event
+#
+# TERM is taken as the real one takes it: a call in progress gets a
+# "Connection closed" error, and it exits 143 with no result.
 require "json"
+require "open3"
 
 CONFIG_DIR = ENV.fetch("CLAUDE_CONFIG_DIR") { abort "fake claude: no CLAUDE_CONFIG_DIR" }
 SCRIPT = begin
@@ -16,6 +38,7 @@ SCRIPT = begin
 rescue Errno::ENOENT
   {}
 end
+FIXTURES = File.expand_path("../../fixtures/files/claude", __dir__)
 
 SIGNED_OUT = {
   "loggedIn" => false, "authMethod" => "none", "apiProvider" => "firstParty",
@@ -26,6 +49,10 @@ SIGNED_IN = SIGNED_OUT.merge(
   "email" => "me@example.com", "orgId" => "00000000-0000-4000-8000-000000000000", "orgName" => "Example Organization",
   "subscriptionType" => "pro", "storedClaudeAiLogin" => true, "planTier" => "pro",
 )
+
+def note(**call)
+  File.open(File.join(CONFIG_DIR, "calls.jsonl"), "a") { |file| file.puts({ argv: ARGV, env: ENV.to_h, pid: Process.pid, **call }.to_json) }
+end
 
 def auth_status
   case (auth = SCRIPT["auth"])
@@ -39,9 +66,257 @@ def auth_status
   end
 end
 
-File.open(File.join(CONFIG_DIR, "calls.jsonl"), "a") { |file| file.puts({ argv: ARGV, env: ENV.to_h }.to_json) }
+# A reply's arguments, as ClaudeCli.reply_arguments gives them, checked
+# loudly, since a mistake there would be the real one doing something else
+class Arguments
+  SWITCHES = %w(-p --verbose --include-partial-messages --strict-mcp-config --disable-slash-commands)
+  # Each flag with a value, and the value it must have, or nil for any
+  VALUES = {
+    "--input-format" => "stream-json", "--output-format" => "stream-json", "--model" => nil, "--system-prompt" => nil,
+    "--thinking-display" => "summarized", "--tools" => "", "--mcp-config" => nil, "--allowedTools" => "mcp__rbbot__*",
+    "--permission-prompts" => "none", "--setting-sources" => "",
+  }
+  OPTIONAL = %w(--resume)
+  # These take several values, so a value of theirs mustn't be followed by
+  # anything but another flag
+  VARIADIC = %w(--tools --mcp-config --allowedTools)
+  # What a reply's environment turns off
+  ENV_SET = %w(CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_ADVISOR_TOOL CLAUDE_CODE_DISABLE_CLAUDE_MDS DISABLE_AUTOUPDATER)
+
+  attr_reader :flags
+
+  def initialize(argv)
+    @flags = {}
+    parse(argv.dup)
+    check
+  end
+
+  def [](flag) = flags[flag]
+
+  # The rbbot MCP server's entry, which has to have the day-long timeout
+  def mcp_server
+    server = JSON.parse(flags["--mcp-config"]).dig("mcpServers", "rbbot") or wrong "--mcp-config has no rbbot server"
+    wrong "rbbot's MCP server has no day-long timeout" unless server["timeout"] == 86_400_000
+    server
+  end
+
+  private
+
+  def parse(args)
+    until args.empty?
+      flag = args.shift
+      if SWITCHES.include?(flag)
+        flags[flag] = true
+      elsif VALUES.key?(flag) || OPTIONAL.include?(flag)
+        wrong "#{flag} needs a value" if args.empty?
+        flags[flag] = args.shift
+        wrong "#{flag}'s value is followed by #{args.first.inspect}, which it would take too" if VARIADIC.include?(flag) && args.first && !args.first.start_with?("--")
+      else
+        wrong "unexpected argument #{flag.inspect}"
+      end
+    end
+  end
+
+  def check
+    (SWITCHES + VALUES.keys).each { |flag| wrong "#{flag} is missing" unless flags.key?(flag) }
+    VALUES.each { |flag, value| wrong "#{flag} is #{flags[flag].inspect}, not #{value.inspect}" if value && flags[flag] != value }
+    ENV_SET.each { |name| wrong "#{name} isn't set" unless ENV[name] == "1" }
+    wrong "ANTHROPIC_API_KEY reached it" if ENV.key?("ANTHROPIC_API_KEY")
+  end
+
+  def wrong(problem)
+    abort "fake claude: #{problem} in #{ARGV.inspect}"
+  end
+end
+
+# Claude Code's side of MCP: the server started as --mcp-config says, spoken
+# to in newline JSON-RPC over its stdin and stdout, one request at a time
+class McpClient
+  def initialize(server)
+    @stdin, @stdout, @wait = Open3.popen2(server["command"], *server["args"])
+    @id = 0
+  end
+
+  # The handshake, as the real one makes it, returning the tools' names
+  def connect
+    message(jsonrpc: "2.0", id: "server-discover-probe-1", method: "server/discover", params: {})
+    answer("server-discover-probe-1")
+    request("initialize", protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "claude-code", version: "2.1.326" })
+    message(jsonrpc: "2.0", method: "notifications/initialized")
+    request("tools/list")["result"]["tools"].map { |tool| tool["name"] }
+  end
+
+  # A call, with the tool use's id in _meta, as the real one gives it
+  def call(name, arguments, tool_use_id)
+    request("tools/call", name: name, arguments: arguments, _meta: { "claudecode/toolUseId" => tool_use_id, "progressToken" => @id })
+  end
+
+  def close
+    @stdin.close
+    @wait.join
+  end
+
+  private
+
+  def request(method, params = nil)
+    id = @id
+    @id += 1
+    message({ jsonrpc: "2.0", id: id, method: method, params: params }.compact)
+    answer(id)
+  end
+
+  def message(body)
+    @stdin.puts(body.to_json)
+    @stdin.flush
+  end
+
+  def answer(id)
+    loop do
+      line = @stdout.gets or abort "fake claude: the MCP server went away"
+      reply = JSON.parse(line)
+      return reply if reply["id"] == id
+    end
+  end
+end
+
+# A reply's turn, replayed from the stream fake.json names
+class Turn
+  PREFIX = "mcp__rbbot__"
+
+  class Terminated < StandardError; end
+
+  def initialize(arguments)
+    @arguments = arguments
+    @tool_uses = {}
+  end
+
+  def run
+    trap("TERM") { raise Terminated }
+    @mcp = McpClient.new(@arguments.mcp_server)
+    @tools = @mcp.connect
+    events.each { |event| replay(event) }
+    @mcp.close
+  rescue Terminated
+    emit(tool_result(@calling, "Connection closed", error: true)) if @calling
+    exit 143
+  end
+
+  private
+
+  def events
+    lines = File.readlines(File.join(FIXTURES, "#{SCRIPT.fetch("stream")}.jsonl"))
+    events = lines.map { |line| JSON.parse(line) }
+    SCRIPT["rounds"] ? repeat_first_round(events, SCRIPT["rounds"]) : events
+  end
+
+  # The first API message and what follows it until the next, the tools'
+  # results, again and again, each time with ids of its own
+  def repeat_first_round(events, times)
+    start = events.index { |event| message_start?(event) }
+    finish = (start + 1...events.size).find { |index| message_start?(events[index]) } || events.size
+    round = events[start...finish]
+    copies = (1...times).flat_map do |copy|
+      round.map { |event| JSON.parse(event.to_json.gsub(/"((?:toolu|msg)_\w+)"/) { "\"#{$1}_#{copy}\"" }) }
+    end
+    events[0...finish] + copies + events[finish..]
+  end
+
+  def message_start?(event)
+    event["type"] == "stream_event" && event.dig("event", "type") == "message_start"
+  end
+
+  def replay(event)
+    case event["type"]
+    when "system" then init(event) if event["subtype"] == "init"
+    when "stream_event" then rename_tool_use(event.dig("event", "content_block"))
+    when "assistant" then assistant(event)
+    when "user" then return emit(results(event))
+    when "result" then result(event)
+    end
+    emit(event)
+  end
+
+  # The session's tools are the MCP server's, as Claude Code names them
+  def init(event)
+    event["tools"] = @tools.map { |name| "#{PREFIX}#{name}" } + Array(SCRIPT["extra_tool"])
+    event["apiKeySource"] = SCRIPT.fetch("api_key_source", "none")
+    event["model"] = @arguments["--model"]
+    event["cwd"] = Dir.pwd
+  end
+
+  def assistant(event)
+    if SCRIPT["hang"] && !@hung
+      @hung = true
+      sleep
+    end
+    event["message"]["content"].each do |block|
+      next unless block["type"] == "tool_use"
+      rename_tool_use(block)
+      block["input"] = SCRIPT["tool_input"] if SCRIPT["tool_input"]
+      @tool_uses[block["id"]] = block
+    end
+  end
+
+  def rename_tool_use(block)
+    block["name"] = SCRIPT["rename_tool_use"] if SCRIPT["rename_tool_use"] && block&.dig("type") == "tool_use"
+  end
+
+  # Where the recording has a tool's result, the tool's called for it, but
+  # Claude Code doesn't call a tool that isn't the MCP server's
+  def results(event)
+    block = event.dig("message", "content", 0)
+    use = @tool_uses[block["tool_use_id"]] if block.is_a?(Hash) && block["type"] == "tool_result"
+    return event unless use && use["name"].start_with?(PREFIX)
+    return tool_result(use["id"], SCRIPT["refuse"], error: true) if SCRIPT["refuse"]
+    @calling = use["id"]
+    answer = @mcp.call(use["name"].delete_prefix(PREFIX), use["input"], use["id"])
+    @calling = nil
+    if answer["error"]
+      tool_result(use["id"], answer["error"]["message"], error: true)
+    else
+      blocks = answer["result"]["content"]
+      answer["result"]["isError"] ? tool_result(use["id"], blocks.map { |part| part["text"] }.join("\n"), error: true) : tool_result(use["id"], blocks)
+    end
+  end
+
+  # As Claude Code writes one: the text alone when it's an error, or else
+  # the MCP server's text blocks
+  def tool_result(id, content, error: false)
+    block = { tool_use_id: id, type: "tool_result", content: content }
+    block[:is_error] = true if error
+    {
+      type: "user", message: { role: "user", content: [block] }, session_id: "00000000-0000-4000-8000-000000000001",
+      tool_use_result: error ? "Error: #{content}" : content,
+    }
+  end
+
+  def result(event)
+    if (ending = SCRIPT["exit"])
+      warn ending["stderr"] if ending["stderr"]
+      exit ending.fetch("status", 1)
+    end
+    usage = event["modelUsage"] || {}
+    event["modelUsage"] = usage.transform_keys { @arguments["--model"] } if usage.size == 1
+  end
+
+  def emit(event)
+    $stdout.puts(event.to_json)
+  end
+end
 
 case ARGV
-in ["auth", "status", "--json"] then auth_status
-else abort "fake claude: unexpected arguments #{ARGV.inspect}"
+in ["auth", "status", "--json"]
+  note
+  auth_status
+in ["-p", *]
+  stdin = $stdin.read
+  note(stdin: stdin)
+  arguments = Arguments.new(ARGV)
+  message = JSON.parse(stdin.lines.first.to_s, symbolize_names: true) rescue nil
+  abort "fake claude: stdin isn't a stream-json user message: #{stdin.inspect}" unless message in { type: "user", message: { role: "user", content: String | Array } }
+  $stdout.sync = true
+  Turn.new(arguments).run
+else
+  note
+  abort "fake claude: unexpected arguments #{ARGV.inspect}"
 end

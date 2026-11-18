@@ -108,7 +108,9 @@ class LlmModel < ApplicationRecord
     self.output_price = source.filter_map(&:output_price).max
   end
 
+  # A Claude model has none: it's reached through claude (see ClaudeReply)
   def endpoint
+    raise ArgumentError, "#{model_id} is reached through claude, not HTTP" if model_server.claude?
     Endpoint.new(base_url: model_server.base_url, api_key: model_server.api_key, model_id: model_id, kind: model_server.kind,
       provider_options: provider_options)
   end

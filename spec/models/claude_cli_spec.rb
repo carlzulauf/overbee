@@ -48,6 +48,71 @@ RSpec.describe ClaudeCli do
     end
   end
 
+  describe ".reply_arguments" do
+    let(:arguments) { ClaudeCli.reply_arguments(model: "claude-opus-5-5", system_prompt: "You are rbbot.", socket: "/run/user/1000/overbee/mcp-1.sock") }
+
+    def value(flag, argv = arguments) = argv[argv.index(flag) + 1]
+
+    it "runs print mode, in stream JSON both ways, with partial messages and thinking's text" do
+      expect(arguments.first).to eq("-p")
+      expect(arguments).to include("--verbose", "--include-partial-messages")
+      expect([value("--input-format"), value("--output-format"), value("--thinking-display")]).to eq(%w(stream-json stream-json summarized))
+      expect([value("--model"), value("--system-prompt")]).to eq(["claude-opus-5-5", "You are rbbot."])
+    end
+
+    it "gives the model rbbot's tools over MCP and nothing else of Claude Code's, each variadic flag's value on its own" do
+      expect(value("--tools")).to eq("")
+      expect(value("--allowedTools")).to eq("mcp__rbbot__*")
+      expect(value("--permission-prompts")).to eq("none")
+      expect(value("--setting-sources")).to eq("")
+      expect(arguments).to include("--strict-mcp-config", "--disable-slash-commands")
+      expect(arguments).not_to include("--bare")
+      %w(--tools --mcp-config --allowedTools).each do |flag|
+        expect(arguments[arguments.index(flag) + 2]).to start_with("--")
+      end
+    end
+
+    it "starts the bridge to the reply's socket, with a day for a call" do
+      expect(JSON.parse(value("--mcp-config"))).to eq("mcpServers" => { "rbbot" => {
+        "command" => "ruby", "args" => [Rails.root.join("bin/rbbot-mcp-bridge").to_s, "/run/user/1000/overbee/mcp-1.sock"], "timeout" => 86_400_000,
+      } })
+    end
+
+    it "resumes a session when given one" do
+      expect(arguments).not_to include("--resume")
+      resumed = ClaudeCli.reply_arguments(model: "claude-opus-5-5", system_prompt: "x", socket: "/s", session_id: "00000000-0000-4000-8000-000000000001")
+      expect(value("--resume", resumed)).to eq("00000000-0000-4000-8000-000000000001")
+    end
+  end
+
+  it "runs a reply with only what it needs of the environment, and what turns off context rbbot didn't put there" do
+    env = ClaudeCli.reply_env("~/.config/claude-personal")
+    expect(env.keys).to match_array(%w(HOME USER LANG PATH CLAUDE_CONFIG_DIR DISABLE_AUTOUPDATER
+      CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_ADVISOR_TOOL CLAUDE_CODE_DISABLE_CLAUDE_MDS))
+    expect(env).to include("CLAUDE_CONFIG_DIR" => File.join(Dir.home, ".config/claude-personal"), "CLAUDE_CODE_DISABLE_AUTO_MEMORY" => "1",
+      "CLAUDE_CODE_DISABLE_ADVISOR_TOOL" => "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS" => "1")
+  end
+
+  describe ".chat_directory" do
+    it "is a chat's own, made if it's missing" do
+      root = Dir.mktmpdir("chats")
+      allow(Rails.configuration.x).to receive(:claude_chats_dir).and_return(root)
+      expect(ClaudeCli.chat_directory(42)).to eq(File.join(root, "42"))
+      expect(File.directory?(File.join(root, "42"))).to be(true)
+    ensure
+      FileUtils.rm_rf(root)
+    end
+
+    it "is under ~/.local/share/overbee unless told where" do
+      home = Dir.mktmpdir("home")
+      allow(Rails.configuration.x).to receive(:claude_chats_dir).and_return(nil)
+      allow(Dir).to receive(:home).and_return(home)
+      expect(ClaudeCli.chat_directory(7)).to eq(File.join(home, ".local/share/overbee/claude/chats/7"))
+    ensure
+      FileUtils.rm_rf(home)
+    end
+  end
+
   it "knows its models, which take tools" do
     expect(ClaudeCli::MODELS.map { |model| [model.id, model.name, model.context_length, model.supports_tools] }).to eq([
       ["claude-opus-5-5", "Claude Opus 5.5", 1_000_000, true], ["claude-sonnet-5-5", "Claude Sonnet 5.5", 1_000_000, true],

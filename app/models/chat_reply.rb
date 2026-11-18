@@ -20,6 +20,9 @@
 # Replies in progress are kept by chat id, in process, since overbee runs
 # one Puma, so Stop (ChatReply.stop) can cancel the stream and stop the
 # script that's running.
+#
+# A chat on a Claude server is replied to by ClaudeReply instead, which
+# keeps all this but how the model is asked.
 class ChatReply
   # Tool rounds in one go, before the model is stopped
   ROUNDS = 25
@@ -114,10 +117,11 @@ class ChatReply
   # Unless the chat's stopped meanwhile. While another reply is still
   # running, as one that's just stopped to wait on me may be for a moment
   # after I answer, it's tried again shortly, and goes if the chat's still
-  # generating then.
+  # generating then. The registry is ChatReply's, whichever kind of reply
+  # this is, so a chat has one reply however its model's asked.
   def run
     return unless chat.status == "generating"
-    started = self.class.register(self) { reply if chat.reload.status == "generating" }
+    started = ChatReply.register(self) { reply if chat.reload.status == "generating" }
     return if started
     Rails.logger.info "[rbbot] chat #{chat.id} already has a reply running; trying again in #{RETRY}s"
     ChatReplyJob.set(wait: RETRY).perform_later(chat.id)
@@ -133,7 +137,7 @@ class ChatReply
   private
 
   def reply
-    model = chat.usable_model or return fail!("The chat's model, #{chat.llm_model_name || "none"}, can't be used. Pick another.")
+    model = chat.usable_model or return fail!(unusable_model)
     build_context(model)
     return interrupt! if @stopped
     activate_typed_skill
@@ -143,7 +147,7 @@ class ChatReply
   rescue RubyLLM::CancelledError
     @failure ? fail!(@failure) : interrupt!
   rescue RubyLLM::ToolRoundLimitError
-    fail!("The model ran #{ROUNDS} rounds of tools without answering, so it was stopped. Send a message to go on.")
+    fail!(too_many_rounds)
   rescue RubyLLM::Error => e
     Rails.logger.warn "[rbbot] chat #{chat.id}'s model failed: #{e.class}: #{e.message}"
     fail!(e.message.presence || e.class.name)
@@ -178,8 +182,15 @@ class ChatReply
     "idle"
   end
 
+  def unusable_model
+    "The chat's model, #{chat.llm_model_name || "none"}, can't be used. Pick another."
+  end
+
+  def too_many_rounds
+    "The model ran #{ROUNDS} rounds of tools without answering, so it was stopped. Send a message to go on."
+  end
+
   def build_context(model)
-    approver = chat.auto_run? ? Rbbot::Approval::AUTO : ->(*) { raise "RubyLlmTool asks through the chat" }
     @context = Rbbot::Context.new(host: chat.project.host, directory: chat.project.directory, chat: chat, model: model.model_id, approver: approver,
       on_output: ->(_stream, text) { output(text) })
     @context.activated_skills.merge(chat.activated_skills)
@@ -188,6 +199,12 @@ class ChatReply
     else
       chat.update!(environment: @context.environment)
     end
+  end
+
+  # How a call that needs approval is approved: by RubyLLM's Tool#ask,
+  # unless the chat's on auto-run (see Rbbot::RubyLlmTool)
+  def approver
+    chat.auto_run? ? Rbbot::Approval::AUTO : ->(*) { raise "RubyLlmTool asks through the chat" }
   end
 
   def build_client(model)
@@ -242,19 +259,29 @@ class ChatReply
   # A chunk of the reply being streamed, into a message created by the first
   def stream(chunk)
     now = Time.current
-    @draft ||= chat.messages.create!(role: "assistant", llm_model_name: @llm.model.id, first_token_at: now).tap do |draft|
-      @chunks = 0
-      @content = +""
-      @thinking = +""
-      @broadcast_at = now
-      draft.broadcast_append
-    end
+    start_draft(@llm.model.id, first_token_at: now) unless @draft
+    add_to_draft(content: (chunk.content if chunk.content.is_a?(String)), thinking: chunk.thinking&.text, at: now)
+  end
+
+  # The message the model's streaming, shown at once, and as it grows
+  def start_draft(llm_model_name, first_token_at: nil)
+    @draft = chat.messages.create!(role: "assistant", llm_model_name: llm_model_name, first_token_at: first_token_at)
+    @chunks = 0
+    @content = +""
+    @thinking = +""
+    @broadcast_at = first_token_at || Time.current
+    @draft.broadcast_append
+  end
+
+  # A chunk streamed, saved and broadcast at most every BROADCAST_INTERVAL
+  def add_to_draft(content: nil, thinking: nil, at: Time.current)
     @chunks += 1
-    @content << chunk.content if chunk.content.is_a?(String)
-    @thinking << chunk.thinking.text if chunk.thinking&.text
-    @draft.last_token_at = now
-    return if now - @broadcast_at < BROADCAST_INTERVAL
-    @broadcast_at = now
+    @content << content if content
+    @thinking << thinking if thinking
+    @draft.first_token_at ||= at
+    @draft.last_token_at = at
+    return if at - @broadcast_at < BROADCAST_INTERVAL
+    @broadcast_at = at
     @draft.update!(content: @content, thinking: @thinking.presence)
     @draft.broadcast_replace
   end
@@ -315,6 +342,11 @@ class ChatReply
 
   def running(llm_call)
     call = record_for(llm_call) or return
+    start_call(call)
+  end
+
+  # A call starting to run, shown with its script's output as it comes
+  def start_call(call)
     @context.tool_call_id = call.id
     call.update!(status: "running")
     @output_lock.synchronize { @live = ({ call: call, text: +"", at: Time.current } if call.name == "execute_ruby") }
@@ -340,14 +372,26 @@ class ChatReply
   end
 
   def tool_result(llm_message)
+    end_call
+    call = @records[llm_message.tool_call_id] or return
+    record_result(call, llm_message.content.to_s)
+    count_bad_call(call.result)
+  end
+
+  # Nothing's running now
+  def end_call
     @context.tool_call_id = nil
     @output_lock.synchronize { @live = nil }
-    call = @records[llm_message.tool_call_id] or return
-    call.update!(status: "done", result: llm_message.content.to_s)
+  end
+
+  # What came of a call, which the model reads. Its chat is the call's own
+  # record, which is this reply's chat unless the call was found apart from
+  # it, on another thread.
+  def record_result(call, result, status: "done")
+    call.update!(status: status, result: result)
     call.scripts.reset
-    chat.update!(activated_skills: @context.activated_skills.to_a)
+    call.message.chat.update!(activated_skills: @context.activated_skills.to_a)
     call.message.broadcast_replace
-    count_bad_call(call.result)
   end
 
   # A call of a tool that isn't there, or with arguments that don't fit,
@@ -356,8 +400,12 @@ class ChatReply
   def count_bad_call(result)
     bad = result.start_with?("Error:") || result.match?(/\A\{"error":/)
     @bad_calls = bad ? @bad_calls.to_i + 1 : 0
-    return if @bad_calls < BAD_CALLS
-    @failure = "The model made #{BAD_CALLS} bad tool calls in a row, so it was stopped."
+    halt("The model made #{BAD_CALLS} bad tool calls in a row, so it was stopped.") if @bad_calls >= BAD_CALLS
+  end
+
+  # Stops the model, so the reply fails with failure
+  def halt(failure)
+    @failure = failure
     @llm.cancel
   end
 

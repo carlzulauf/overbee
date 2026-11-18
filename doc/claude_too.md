@@ -17,7 +17,7 @@ questions); step 5, on nax, is mine to do by hand.
 - [x] 0. Spikes, and fixtures recorded from real runs
 - [x] 1. The server: the `claude` kind, `config_dir`, `auth status`, models, the Models page
 - [x] 2a. `bin/rbbot-mcp-bridge` and `Rbbot::McpServer`
-- [ ] 2b. `ClaudeCli`, `ClaudeReply` on auto-run, recording, figures, caps, the init check, the fake `claude`
+- [x] 2b. `ClaudeCli`, `ClaudeReply` on auto-run, recording, figures, caps, the init check, the fake `claude`
 - [ ] 3. Approval, Stop and restarts
 - [ ] 4. Sessions and switching, `/name`, usage limits
 - [ ] Docs: this plan's findings, and `doc/rbbot.md`'s "As built"

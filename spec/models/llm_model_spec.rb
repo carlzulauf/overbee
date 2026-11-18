@@ -33,6 +33,11 @@ RSpec.describe LlmModel do
     expect(model.endpoint.to_h).to eq(base_url: "http://frix:11434/v1", api_key: "secret", model_id: "qwen", kind: "ollama", provider_options: {})
   end
 
+  it "has no endpoint on a Claude server, which is reached through claude" do
+    claude = ModelServer.new(name: "Claude", kind: "claude", config_dir: "~/.config/claude-personal").tap { |server| server.save!(validate: false) }
+    expect { claude.llm_models.create!(model_id: "claude-opus-5-5").endpoint }.to raise_error(ArgumentError, /reached through claude/)
+  end
+
   describe "on OpenRouter" do
     let(:openrouter) { server("OpenRouter", kind: "openrouter", base_url: "https://openrouter.ai/api/v1") }
 

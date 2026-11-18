@@ -18,6 +18,20 @@ class ClaudeCli
   ].freeze
 
   AUTH_TIMEOUT = 15
+  # rbbot's tools reach claude as an MCP server: this, started by claude, and
+  # connected to the reply's socket (see Rbbot::McpServer)
+  BRIDGE = Rails.root.join("bin/rbbot-mcp-bridge").to_s
+  # How long claude waits on a tool call, in milliseconds: a day, since one
+  # may wait on my approval. The server's own timeout in --mcp-config raises
+  # both of Claude Code's limits, where MCP_TOOL_TIMEOUT leaves a call that
+  # says nothing for 30 minutes to be abandoned.
+  TOOL_TIMEOUT = 86_400_000
+  # What a reply turns off besides, which would put things in the model's
+  # context that rbbot didn't: auto memory, the advisor tool (which asks
+  # Opus), and CLAUDE.md files
+  REPLY_ENV = {
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY" => "1", "CLAUDE_CODE_DISABLE_ADVISOR_TOOL" => "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS" => "1",
+  }.freeze
 
   # What `claude auth status --json` says of a config directory. raw is its
   # whole answer, of which a server keeps the account's part.
@@ -68,6 +82,57 @@ class ClaudeCli
     }
   end
 
+  # A reply's environment: the same, and nothing of Claude Code's own that
+  # rbbot didn't ask for
+  def self.reply_env(config_dir)
+    env(config_dir).merge(REPLY_ENV)
+  end
+
+  # What a reply runs claude with: print mode, speaking stream JSON both
+  # ways, with rbbot's system prompt and tools and nothing else of Claude
+  # Code's (its built-in tools, other MCP servers, settings, slash
+  # commands). rbbot does its own approvals, so its tools run without
+  # asking, and anything that would ask is refused. --mcp-config and
+  # --allowedTools take several values, so each is given one, followed by
+  # another flag. --thinking-display, which --help doesn't list, gives
+  # thinking its text. A session id resumes that session.
+  def self.reply_arguments(model:, system_prompt:, socket:, session_id: nil)
+    [
+      "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+      "--model", model, "--system-prompt", system_prompt, "--thinking-display", "summarized",
+      "--tools", "", "--mcp-config", mcp_config(socket), "--strict-mcp-config",
+      "--allowedTools", "mcp__rbbot__*", "--permission-prompts", "none",
+      "--setting-sources", "", "--disable-slash-commands",
+      *(["--resume", session_id] if session_id),
+    ]
+  end
+
+  # rbbot's MCP server, as --mcp-config takes it: the bridge, with ruby from
+  # PATH, to the reply's socket
+  def self.mcp_config(socket)
+    { mcpServers: { rbbot: { command: "ruby", args: [BRIDGE, socket], timeout: TOOL_TIMEOUT } } }.to_json
+  end
+
+  # Where a chat's claude runs: a directory of its own, empty, and the same
+  # every time, since Claude Code keeps sessions by working directory. It's
+  # outside the app's, so a deploy can't move it, and claude has nothing of
+  # overbee's to read there.
+  def self.chat_directory(chat_id)
+    root = Rails.configuration.x.claude_chats_dir.presence || File.join(Dir.home, ".local/share/overbee/claude/chats")
+    File.join(root.to_s, chat_id.to_s).tap { |directory| FileUtils.mkdir_p(directory) }
+  end
+
+  # Starts a reply's claude in a chat's directory, in a process group of its
+  # own, so Stop can signal whatever it started too. Returns popen3's stdin,
+  # stdout, stderr and waiter, which the caller closes and reaps.
+  def self.start(config_dir, arguments, chdir:)
+    Open3.popen3(reply_env(config_dir), binary, *arguments, unsetenv_others: true, pgroup: true, chdir: chdir)
+  rescue Errno::ENOENT
+    raise Error, not_found
+  rescue SystemCallError => e
+    raise Error, "Couldn't run claude: #{e.message}"
+  end
+
   # Whether the config directory is signed in, and to what. Signed out,
   # claude exits 1 but still answers, so it's the answer that counts.
   def self.auth_status(config_dir, timeout: AUTH_TIMEOUT)
@@ -93,9 +158,13 @@ class ClaudeCli
       readers.map(&:value)
     end
   rescue Errno::ENOENT
-    raise Error, "Couldn't find claude#{" at #{binary}" if binary.include?("/")}. Is Claude Code installed?"
+    raise Error, not_found
   rescue SystemCallError => e
     raise Error, "Couldn't run claude: #{e.message}"
+  end
+
+  def self.not_found
+    "Couldn't find claude#{" at #{binary}" if binary.include?("/")}. Is Claude Code installed?"
   end
 
   def self.parse(output)
@@ -104,5 +173,5 @@ class ClaudeCli
   rescue JSON::ParserError
     nil
   end
-  private_class_method :run, :parse
+  private_class_method :run, :parse, :not_found
 end

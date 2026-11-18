@@ -45,6 +45,12 @@ module Rbbot
       {type: "function", function: {name:, description: description(context), parameters: parameters(context)}}
     end
 
+    # The tool as MCP's tools/list gives it, for Claude Code (see
+    # Rbbot::McpServer)
+    def to_mcp(context = nil)
+      {name:, description: description(context), inputSchema: parameters(context)}
+    end
+
     # The required arguments missing from a call, which a weaker model will
     # sometimes leave out
     def missing(arguments, context = nil)

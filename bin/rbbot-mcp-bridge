@@ -1,0 +1,39 @@
+#!/usr/bin/env ruby
+# rbbot's tools, as a stdio MCP server for Claude Code. It connects to the
+# Unix socket a reply's Rbbot::McpServer listens on, named in its argument,
+# and passes lines between it and Claude Code (stdin and stdout), until either
+# side closes. Plain Ruby, with no Rails or gems, so it starts in a moment and
+# holds nothing of overbee's.
+#
+#   ruby bin/rbbot-mcp-bridge /run/user/1000/overbee/mcp-….sock
+require "socket"
+
+path = ARGV.fetch(0) { abort "usage: rbbot-mcp-bridge <socket>" }
+
+begin
+  socket = UNIXSocket.new(path)
+rescue SystemCallError => e
+  abort "rbbot-mcp-bridge: can't connect to #{path}: #{e.message}"
+end
+
+# Each line goes on as soon as it's whole, since the other side waits on it
+def copy(from, to)
+  from.each_line do |line|
+    to.write(line)
+    to.flush
+  end
+rescue IOError, SystemCallError
+  # the other side went away, which ends the bridge either way
+end
+
+[$stdin, $stdout, socket].each(&:binmode)
+done = Thread::Queue.new
+[[$stdin, socket], [socket, $stdout]].each do |from, to|
+  Thread.new do
+    copy(from, to)
+  ensure
+    done << true
+  end
+end
+done.pop
+socket.close

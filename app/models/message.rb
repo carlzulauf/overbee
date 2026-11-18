@@ -6,7 +6,9 @@
 # request's prompt and reply tokens (from the provider's usage, or else the
 # streamed chunks counted), the rate from the first streamed token to the
 # last, so the prompt's processing doesn't count, and the context then
-# (prompt plus reply) against the model's length.
+# (prompt plus reply) against the model's length. A Claude reply's last
+# message keeps what the reply would have cost on the API, in US dollars
+# (api_cost_usd), which isn't shown: it's for what the subscription saves.
 #
 # messages_search, an FTS5 table, indexes content by row id, kept in step
 # by callbacks as Script's is.

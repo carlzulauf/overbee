@@ -253,6 +253,7 @@ RSpec.describe ClaudeReply do
 
       expect(chat.error).to eq("Not logged in · Please run /login. To sign in, run #{server.login_command} in a terminal here, then send a message to go on.")
       expect(server.reload).to be_signed_out
+      expect([chat.messages.pluck(:api_cost_usd).compact, chat.claude_session_cost_usd]).to eq([[], nil])
     end
 
     it "says how claude ended, when it ends before its result" do
@@ -441,6 +442,16 @@ RSpec.describe ClaudeReply do
       expect(File.readlines(session_file).size).to eq(2)
     end
 
+    it "keeps what each reply would have cost on the API, from the session's total, on its last message" do
+      ask("What's Ruby's version?", :tool_call)
+      expect(replies.map(&:api_cost_usd)).to eq([nil, 0.0040228])
+      chat.update!(llm_model: claude_model(server, model_id: "claude-opus-5-5"))
+      ask("Which model are you, and what did the tool say?", :resume_other_model)
+
+      expect(replies.last.api_cost_usd).to be_within(1e-9).of(0.014044)
+      expect(chat.claude_session_cost_usd).to eq(0.0180668)
+    end
+
     it "starts a new session on another account, with the conversation so far, a long result cut to its ends" do
       ask("What's Ruby's version?", :tool_call)
       asking, answer = replies
@@ -513,6 +524,7 @@ RSpec.describe ClaudeReply do
       expect(resumed(fresh)).to be_nil
       expect(sent(fresh)).to include("<previous_conversation>", "puts RUBY_VERSION").and end_with("And the capital of France?")
       expect(replies.last.content).to eq("Paris.")
+      expect([replies.last.api_cost_usd, chat.claude_session_cost_usd]).to eq([0.005448, 0.005448])
     end
 
     it "is left for RubyLLM to rebuild from the records on another server's model, and told what it missed when the chat's back" do

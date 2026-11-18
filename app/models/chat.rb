@@ -15,7 +15,9 @@
 # next Claude reply resumes (see ClaudeReply): claude_session_id, the
 # server it's on (claude_model_server), and claude_session_message_id, the
 # last message recorded while it was in use, so what's been said since
-# without it can be given to it.
+# without it can be given to it, and claude_session_cost_usd, what the
+# session would have cost on the API so far, from which each reply's is
+# found.
 #
 # Its effort, picked beside the model, is how hard a Claude model works on
 # a reply (claude's --effort). Other models don't use it.

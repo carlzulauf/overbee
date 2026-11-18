@@ -128,10 +128,14 @@ class ClaudeReply < ChatReply
   # skill my message activated, or my message. It's kept at init, and as
   # each message starts, too, so a restart mid-reply, which never gets to
   # the end, doesn't leave the next reply to tell the session what it has.
+  #
+  # A new session's API-equivalent cost starts again (see note_cost).
   def keep_session
     return unless @session_id
     seen = [@asked&.id, @activation&.id, @last_message_id].compact.max
-    chat.update_columns(claude_session_id: @session_id, claude_model_server_id: @model.model_server_id, claude_session_message_id: seen)
+    columns = { claude_session_id: @session_id, claude_model_server_id: @model.model_server_id, claude_session_message_id: seen }
+    columns[:claude_session_cost_usd] = nil unless @session_id == chat.claude_session_id
+    chat.update_columns(columns)
   end
 
   def directory
@@ -576,12 +580,26 @@ class ClaudeReply < ChatReply
     "#{text.chomp(".")}. To sign in, run #{server.login_command} in a terminal here, then send a message to go on."
   end
 
-  # What the result says of the model and the login: the context the plan
-  # gives the model (modelUsage is the whole session's, so only that's read
-  # of it), and when the login expires
+  # What the result says of the model, the login and the cost: the context
+  # the plan gives the model (modelUsage is the whole session's, so only
+  # that's read of it), when the login expires, and what the reply would
+  # have cost on the API
   def learn(result)
     learn_context_length(result.dig("modelUsage", @model.model_id, "contextWindow"))
     note_login_expiry(result["credential_expires_at"])
+    note_cost(result["total_cost_usd"])
+  end
+
+  # total_cost_usd is the session's so far, across resumes, as modelUsage
+  # is, so the chat keeps it, and the reply's is what it's grown by, kept on
+  # the reply's last message. A run that never got to its result, killed or
+  # superseded, leaves its cost to the next reply's. A result that didn't
+  # ask the model says 0, which counts for nothing.
+  def note_cost(total)
+    return unless total.is_a?(Numeric) && total.positive?
+    cost = total - chat.claude_session_cost_usd.to_f
+    chat.update_columns(claude_session_cost_usd: total)
+    Message.where(id: @last_message_id).update_all(api_cost_usd: cost) if @last_message_id && cost.positive?
   end
 
   # Kept as an Ollama model's learned length is, which a refresh keeps, and

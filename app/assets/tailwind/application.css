@@ -1,4 +1,10 @@
-@import "tailwindcss";
+/* Only the directories whose files hold classes, so the watcher in bin/dev doesn't rebuild on every
+   write to tmp/, log/ or storage/ (it reacts to them though they're gitignored) */
+@import "tailwindcss" source(none);
+@source "../../views";
+@source "../../components";
+@source "../../javascript";
+@source "../../models";
 @plugin "./daisyui.mjs" {
   themes: emerald --default, abyss --prefersdark;
 }

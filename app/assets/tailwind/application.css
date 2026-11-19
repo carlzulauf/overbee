@@ -46,6 +46,12 @@
   --viewport-height: 100dvh;
 }
 
+/* A popover menu opens below its anchor, as daisyUI places it, or above it when there's no room below,
+   like a project's ⋮ menu low on the dashboard */
+.dropdown[popover] {
+  position-try-fallbacks: flip-block;
+}
+
 /* rbbot's chats. Send becomes Stop while the model works, and tool calls can be hidden, all but those waiting on me. */
 .chat-panel:has(.chat-status[data-status="generating"]) .chat-send,
 .chat-panel:not(:has(.chat-status[data-status="generating"])) .chat-stop {

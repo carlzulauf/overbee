@@ -20,6 +20,12 @@ module RbbotCli
       @browsing = nil
     end
 
+    # Puts text in to be edited, as if typed, with the cursor at its end
+    def edit(text)
+      @browsing = nil
+      replace(text)
+    end
+
     def insert(string)
       chars.insert(@cursor, *string.grapheme_clusters).then { set(it, @cursor + string.grapheme_clusters.size) }
     end

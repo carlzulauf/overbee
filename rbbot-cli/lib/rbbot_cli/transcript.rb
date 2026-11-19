@@ -46,6 +46,16 @@ module RbbotCli
       end
     end
 
+    # The messages I've queued while the model works, after everything else
+    # and never final, as mine are but dimmed, with how to take one back
+    def queued(queued, width:)
+      return [] if queued.empty?
+      lines = queued.flat_map do |message|
+        Ansi.word_wrap(message["content"].to_s, width - 2).each_with_index.map { |line, index| @t.paint((index.zero? ? "❯ " : "  ") + line, :gray) }
+      end
+      [*lines, @t.paint("  queued until the model's done · ↑ takes the last back", :gray, :italic)]
+    end
+
     private
 
     def user(message)

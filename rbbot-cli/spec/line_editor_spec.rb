@@ -15,6 +15,15 @@ RSpec.describe RbbotCli::LineEditor do
     expect(editor.text).to eq("hello world!\n")
   end
 
+  it "takes text back to edit, as if typed, the cursor at its end" do
+    editor.history = ["first"]
+    editor.up
+    editor.edit("queued one")
+    expect(editor.render(20)).to eq([["queued one"], [0, 10]])
+    editor.insert("!")
+    expect(editor.text).to eq("queued one!")
+  end
+
   it "wraps in the box, and says where the cursor is" do
     editor.insert("abcdefgh\nxy")
     expect(editor.render(5)).to eq([%w[abcde fgh xy], [2, 2]])

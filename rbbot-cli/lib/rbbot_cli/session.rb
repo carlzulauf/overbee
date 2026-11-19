@@ -8,8 +8,12 @@ module RbbotCli
   # What's above the region is written once (see Transcript and Screen).
   # Keys, whatever's typed:
   #
-  # - Enter sends, once the model's done; with nothing typed, it runs a
-  #   call waiting on me. Alt+Enter, Ctrl+J or Shift+Enter is a new line.
+  # - Enter sends; while the model works, what's sent is queued, shown
+  #   above the input, and goes once it's done. With nothing typed, Enter
+  #   runs a call waiting on me. Alt+Enter, Ctrl+J or Shift+Enter is a new
+  #   line.
+  # - Up, with nothing typed, takes the last queued message back to edit;
+  #   otherwise it goes through lines, then my earlier messages
   # - Esc stops the model, or rejects a call waiting on me, with what's
   #   typed as the reason
   # - Ctrl+O hides or shows tool calls and thinking, Ctrl+L writes it all
@@ -33,6 +37,7 @@ module RbbotCli
       @settings = settings
       @t = Terminal.new(out)
       @messages = {}
+      @queued = []
       @live = {}
       @events = Queue.new
       @editor = LineEditor.new
@@ -87,6 +92,7 @@ module RbbotCli
       chat = @client.get("/api/chats/#{slug}")["chat"]
       @chat = chat.except("messages", "last_reply")
       @last_reply = chat["last_reply"]
+      @queued = chat["queued"] || []
       chat["messages"].each { merge_message(it) }
       @editor.history = @messages.values.select { it["role"] == "user" }.map { it["content"] }
     end
@@ -155,7 +161,7 @@ module RbbotCli
       in :word_right then @editor.word_right
       in :kill_line then @editor.kill_line
       in :kill_word then @editor.kill_word
-      in :up then @editor.up
+      in :up then up
       in :down then @editor.down
       in :esc then escape
       in :ctrl_o then toggle_tools
@@ -185,12 +191,15 @@ module RbbotCli
         call = waiting_call and decide(call, "approve")
         return
       end
-      return @notice = "The model's working: Esc stops it." if @chat && @chat["status"] == "generating"
       @sending = true
       draw
       if @chat
         response = @client.post("/api/chats/#{slug}/messages", { content: text })
-        merge_message(response["message"])
+        if (queued = response["queued_message"])
+          @queued += [queued] unless @queued.any? { it["id"] == queued["id"] }
+        else
+          merge_message(response["message"])
+        end
         update_chat(response["chat"])
       else
         body = @here.merge(content: text, model: @model, effort: @options.effort, auto_run: @options.auto || false).compact
@@ -203,6 +212,18 @@ module RbbotCli
       @editor.clear
     ensure
       @sending = false
+    end
+
+    # The last queued message back in the input, cancelled, unless it's
+    # been sent already; or else Up as the editor takes it
+    def up
+      return @editor.up unless @editor.empty? && @queued.any?
+      queued = @queued.last
+      @client.delete("/api/chats/#{slug}/queued_messages/#{queued["id"]}")
+      @queued = @queued.reject { it["id"] == queued["id"] }
+      @editor.edit(queued["content"])
+    rescue Client::HttpError => e
+      @notice = e.message
     end
 
     def escape
@@ -272,6 +293,8 @@ module RbbotCli
       when "status"
         update_chat(event["chat"])
         @last_reply = event["last_reply"] if event["last_reply"]
+      when "queued"
+        @queued = event["queued"] if newer?("queued", event["version"])
       when "output"
         @live[event["tool_call_id"]] = event["output"] if newer?("c#{event["tool_call_id"]}", event["version"], keep: false)
       end
@@ -319,7 +342,9 @@ module RbbotCli
       end
       live = units.drop(@committed.size).each_with_index.flat_map { |unit, index| separator(units, @committed.size + index) + unit.lines }
       input, cursor = input_box(width)
-      region = [*live, *("" if live.any? || @committed.any?), *input, status_line(width)]
+      queued = @transcript.queued(@queued, width: width)
+      queued += [""] if queued.any?
+      region = [*live, *("" if live.any? || @committed.any?), *queued, *input, status_line(width)]
       row = region.size - 1 - input.size + cursor[0]
       @screen.draw(committed_now, region, [row, cursor[1]])
       @resized = false
@@ -348,6 +373,7 @@ module RbbotCli
     def placeholder_text
       return "Enter runs it, Esc rejects it; or type a reason, or a message instead" if waiting_call
       return "Ask rbbot about #{project_name}…" unless @chat
+      return "Message… it's queued until the model's done" if @chat["status"] == "generating"
       "Message…"
     end
 

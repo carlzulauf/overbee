@@ -25,6 +25,15 @@ RSpec.describe RbbotCli::Transcript do
     expect(units({ "status" => "generating" }, live: { 5 => "41" }).map(&:final)).to eq([true, false, false, false])
   end
 
+  it "shows what I've queued dimmed, wrapped, with how to take one back, and nothing when there's none" do
+    queued = [{ "id" => 1, "content" => "Then lint it" }, { "id" => 2, "content" => "And then run every spec in the suite, and fix whatever fails" }]
+    lines = transcript.queued(queued, width: 30)
+    expect(lines.map { plain(it) }).to eq(["❯ Then lint it", "❯ And then run every spec in", "  the suite, and fix whatever", "  fails",
+      "  queued until the model's done · ↑ takes the last back"])
+    expect(lines.first).to include("\e[")
+    expect(transcript.queued([], width: 30)).to eq([])
+  end
+
   it "shows tool calls whole, and the thinking, with Ctrl+O" do
     transcript.show_tools = true
     shown = units

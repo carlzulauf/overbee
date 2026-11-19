@@ -366,7 +366,11 @@ from the terminal too, when its event comes.
 
 **Input.** A box that grows with what's typed:
 
-- Enter sends. Alt+Enter, Ctrl+J, or Shift+Enter where tmux passes it
+- Enter sends. While the model works, what's sent is queued, as on the
+  web: shown dimmed above the input until the reply's done, when the queue
+  goes as one message. **Up**, with nothing typed, takes the last queued
+  message back into the input, cancelling it, to edit and send again.
+  Alt+Enter, Ctrl+J, or Shift+Enter where tmux passes it
   (extended keys, `\e[13;2u`) is a new line, and a paste is taken whole
   (bracketed paste), newlines and all.
 - Left, Right, Home, End, Ctrl+A, Ctrl+E, Ctrl+U, Ctrl+W, and Up and Down

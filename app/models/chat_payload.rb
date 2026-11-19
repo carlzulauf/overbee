@@ -32,7 +32,7 @@ module ChatPayload
   # A chat whole: every message, with its tool calls and their scripts
   def chat_with_messages(chat)
     messages = chat.messages.includes(tool_calls: :scripts).to_a
-    chat(chat).merge(messages: messages.map { message(it) }, last_reply: reply_stats(messages.reverse.find { it.assistant? && it.output_tokens }))
+    chat(chat).merge(messages: messages.map { message(it) }, queued: queue(chat), last_reply: reply_stats(messages.reverse.find { it.assistant? && it.output_tokens }))
   end
 
   def message(message)
@@ -48,6 +48,15 @@ module ChatPayload
       tool_calls: message.tool_calls.map { tool_call(it) },
       version: message.broadcast_version,
     }
+  end
+
+  # The messages I've queued while the model replies, in order, read afresh
+  def queue(chat)
+    QueuedMessage.where(chat_id: chat.id).order(:id).map { queued_message(it) }
+  end
+
+  def queued_message(queued)
+    { id: queued.id, content: queued.content, created_at: queued.created_at.iso8601 }
   end
 
   def tool_call(call)
@@ -96,6 +105,13 @@ module ChatPayload
 
   def message_event(message)
     { type: "message", message: message(message) }
+  end
+
+  # The whole queue, whenever it changes. Its version is when it was read,
+  # taken first, so a later read always wins.
+  def queued_event(chat)
+    version = (Time.current.to_r * 1_000_000).to_i
+    { type: "queued", queued: queue(chat), version: version }
   end
 
   def output_event(call, output)

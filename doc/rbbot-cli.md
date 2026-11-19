@@ -263,9 +263,10 @@ web's controllers call (`Chat#ask!`, `#decide!`, `#stop!`):
 | `GET /api/chats?machine=&directory=` | That project's chats that aren't archived, most recent first; with `all=1`, every project's |
 | `POST /api/chats` | A new chat: `machine`, `directory`, `model` (a slug, or the default), `auto_run`, `content` |
 | `GET /api/system_prompt?machine=&directory=&model=` | What a new session there would give the model, by piece (see `--system-prompt`); with `chat=` a slug, that chat's |
-| `GET /api/chats/:slug` | The chat with every message and tool call, scripts included |
+| `GET /api/chats/:slug` | The chat with every message and tool call, scripts included, and what's queued |
 | `PATCH /api/chats/:slug` | `model` and `auto_run`; also `archived: false` |
-| `POST /api/chats/:slug/messages` | `content` |
+| `POST /api/chats/:slug/messages` | `content`; while the model's generating, it's queued instead (202, `queued_message`) |
+| `DELETE /api/chats/:slug/queued_messages/:id` | Cancels a queued message, unless it's been sent |
 | `POST /api/chats/:slug/stop` | Stop |
 | `POST /api/chats/:slug/tool_calls/:id/approve` | Run |
 | `POST /api/chats/:slug/tool_calls/:id/reject` | Reject, with `reason` |
@@ -289,6 +290,8 @@ whose model is gone names `--model`.
     the same message sent again, at most every 0.25s.
   - `status`: the chat's status, error, model slug, Auto and the last reply's
     figures, from `Chat#broadcast_status`.
+  - `queued`: every message I've queued, in order, whenever the queue
+    changes, from `QueuedMessage`'s commits. Its version is when it was read.
   - `output`: a running call's id and the last 64 KB of its output, from
     `ToolCall#broadcast_live_output`.
 - Each carries the record's `broadcast_version`, and the CLI drops one older

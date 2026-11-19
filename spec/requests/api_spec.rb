@@ -2,6 +2,8 @@ require "rails_helper"
 require "support/sign_in_helpers"
 
 RSpec.describe "the rbbot CLI's API", type: :request do
+  define_negated_matcher :not_change, :change
+
   include ActiveJob::TestHelper
 
   let(:tproj) { [TprojProject.new("key" => "app", "abbr" => "ap", "session" => "ap", "dir" => "/src/app", "exists" => true)] }
@@ -116,12 +118,26 @@ RSpec.describe "the rbbot CLI's API", type: :request do
         expect(json["error"]).to eq("There's no chat how-many-ruby-filez. Did you mean how-many-ruby-files? rbbot --list --all lists them.")
       end
 
-      it "takes my next message, but not while the model works, nor in an archived chat" do
+      it "takes my next message, queues one while the model works, but none in an archived chat" do
         expect { api(:post, "/chats/#{chat.slug}/messages", content: "And then?") }.to have_enqueued_job(ChatReplyJob)
         expect(json["message"]).to include("role" => "user", "content" => "And then?")
-        api(:post, "/chats/#{chat.slug}/messages", content: "Again?")
-        expect(response).to have_http_status(:conflict)
-        expect(json["error"]).to eq("Wait for the reply, or stop it.")
+
+        expect { api(:post, "/chats/#{chat.slug}/messages", content: "Again?") }
+          .to not_change(Message, :count)
+          .and have_broadcasted_to(chat).from_channel(ChatChannel).with(a_hash_including("type" => "queued"))
+        expect(response).to have_http_status(:accepted)
+        queued = chat.queued_messages.reload.sole
+        expect(json).to include("queued_message" => include("id" => queued.id, "content" => "Again?"), "chat" => include("status" => "generating"))
+        api(:get, "/chats/#{chat.slug}")
+        expect(json["chat"]["queued"]).to eq([ { "id" => queued.id, "content" => "Again?", "created_at" => queued.created_at.iso8601 } ])
+
+        api(:delete, "/chats/#{chat.slug}/queued_messages/#{queued.id}")
+        expect(json["queued_message"]).to include("content" => "Again?")
+        expect(chat.queued_messages.reload).to be_empty
+        api(:delete, "/chats/#{chat.slug}/queued_messages/#{queued.id}")
+        expect(response).to have_http_status(:not_found)
+        expect(json["error"]).to eq("That message has been sent already, or cancelled.")
+
         chat.update!(status: "idle", archived_at: Time.current)
         api(:post, "/chats/#{chat.slug}/messages", content: "Again?")
         expect(json["error"]).to eq("This chat is archived.")

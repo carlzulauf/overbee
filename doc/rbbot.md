@@ -820,7 +820,8 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
   that's stopped, fails or waits on me leaves them queued, and my next
   message takes them along ahead of it. The check and the send are one
   transaction, so a reply ending as I queue can't strand or double-send one.
-  The API (rbbot-cli) still refuses a message while the model's generating.
+  The API queues one the same way, and rbbot-cli shows the queue above its
+  input (see `rbbot-cli.md`).
 - **Concurrency**: `Chat#decide!` and `#resume!` are conditional UPDATEs,
   so a double click or a second tab can't answer a call twice or start two
   replies. A job that finds the chat's reply still registered (the one

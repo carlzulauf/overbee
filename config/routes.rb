@@ -44,6 +44,7 @@ Rails.application.routes.draw do
     resources :chats, only: [:index, :create, :show, :update], param: :slug, constraints: { slug: /[a-z0-9][a-z0-9.-]*/ } do
       post :stop, on: :member
       resources :messages, only: :create
+      resources :queued_messages, only: :destroy, constraints: { id: /\d+/ }
       resources :tool_calls, only: [], constraints: { id: /\d+/ } do
         member do
           post :approve

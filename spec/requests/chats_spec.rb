@@ -49,7 +49,7 @@ RSpec.describe "rbbot's chats", type: :request do
       expect(page.at_css("select[name=effort][form=new_chat] option[selected]")["value"]).to eq("medium")
     end
 
-    it "starts a new chat on the default model, or else the last chat's" do
+    it "starts a new chat on the default model, or the last chat's, and offers to resume one in a terminal" do
       gemma = server.llm_models.create!(model_id: "gemma4:12b", enabled: true)
       project.chats.create!(llm_model: gemma)
       get base
@@ -59,7 +59,11 @@ RSpec.describe "rbbot's chats", type: :request do
       get base
       expect(page.at_css("select[name=llm_model_id][form=new_chat] option[selected]").text).to eq("qwen3:30b")
       post "#{base}/chats", params: { content: "Lint the pipelines" }
-      expect(Chat.last.llm_model).to eq(model)
+      chat = Chat.last
+      expect(chat).to have_attributes(llm_model: model, slug: "lint-the-pipelines")
+
+      get "#{base}/chats/#{chat.id}"
+      expect(page.at_css("#chat-menu [data-controller=clipboard] code").text).to eq("rbbot --resume lint-the-pipelines")
     end
 
     it "sends to the Models page when there's no model to pick" do

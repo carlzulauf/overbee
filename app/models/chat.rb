@@ -21,6 +21,9 @@
 #
 # Its effort, picked beside the model, is how hard a Claude model works on
 # a reply (claude's --effort). Other models don't use it.
+#
+# Its slug, which the rbbot CLI resumes it by, is made from its title when
+# it gets one, with its first message, and never changes (see Slug).
 class Chat < ApplicationRecord
   STATUSES = %w(idle generating waiting interrupted failed)
   TITLE_LENGTH = 80
@@ -36,6 +39,7 @@ class Chat < ApplicationRecord
   validates :effort, inclusion: { in: ClaudeCli::EFFORTS }
 
   before_save :name_model, if: :llm_model_id_changed?
+  after_save :assign_slug, if: -> { slug.nil? && title.present? }
   after_update_commit :broadcast_item
 
   scope :active, -> { where(archived_at: nil) }
@@ -70,10 +74,9 @@ class Chat < ApplicationRecord
     Script.where(status: "running").update_all(status: "stopped", note: "overbee restarted while it ran", updated_at: Time.current)
   end
 
-  # What a new chat starts with: the last chat's model, if it can still be
-  # picked, or else the first that can
+  # The last chat's model, if it can still be picked
   def self.last_model
-    where.not(llm_model_id: nil).order(updated_at: :desc).first&.usable_model || LlmModel.pickable.first
+    where.not(llm_model_id: nil).order(updated_at: :desc).first&.usable_model
   end
 
   def archived? = archived_at.present?
@@ -240,5 +243,13 @@ class Chat < ApplicationRecord
 
   def name_model
     self.llm_model_name = llm_model&.label if llm_model
+  end
+
+  # Another chat may take the same one meanwhile, which the index turns away
+  def assign_slug
+    base = Slug.from_title(title) || "chat-#{id}"
+    update_column(:slug, Slug.unused(base) { Chat.where(slug: it).where.not(id: id).exists? })
+  rescue ActiveRecord::RecordNotUnique
+    retry
   end
 end

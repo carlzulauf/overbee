@@ -234,4 +234,22 @@ RSpec.describe Chat do
     other.chats.create!(status: "idle")
     expect(Chat.busy_by_project([project.id, other.id])).to eq(project.id => "waiting", other.id => "generating")
   end
+
+  describe "slugs" do
+    it "gets one from its title with its first message, which never changes" do
+      chat = new_chat
+      expect(chat.slug).to be_nil
+      chat.ask!("Lint the pipeline's errors")
+      expect(chat.reload.slug).to eq("lint-the-pipelines")
+      chat.update!(title: "Something else")
+      expect(chat.reload.slug).to eq("lint-the-pipelines")
+    end
+
+    it "numbers one already taken, archived chats' included, and names one with no words by its id" do
+      new_chat.tap { it.ask!("Lint the pipelines") }.archive!
+      expect(new_chat.tap { it.ask!("Lint the pipelines") }.reload.slug).to eq("lint-the-pipelines-2")
+      chat = new_chat.tap { it.ask!("🎉") }
+      expect(chat.reload.slug).to eq("chat-#{chat.id}")
+    end
+  end
 end

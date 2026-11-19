@@ -49,7 +49,7 @@ RSpec.describe "the Models page", type: :request do
     rows = page.css("li.list-row[data-model-list-target=row]")
     expect(rows.map { |row| row.at_css(".font-medium").text }).to eq(%w(gemma4:12b qwen3:30b))
     expect(rows.map { |row| row.at_css("input[type=checkbox]")["checked"] }).to eq([nil, nil])
-    expect(rows.map { |row| row.at_css("button[popovertarget]").text.squish }).to eq(["max 256k", "32k"])
+    expect(rows.map { |row| row.at_css("button[popovertarget^=context_]").text.squish }).to eq(["max 256k", "32k"])
   end
 
   it "shows the first server at /models" do
@@ -92,7 +92,7 @@ RSpec.describe "the Models page", type: :request do
 
     patch "/models/#{model.id}", params: { llm_model: { context_length_override: "65536" } }, as: :turbo_stream
     expect(model.reload.effective_context_length).to eq(65536)
-    expect(page.at_css("turbo-stream[target=llm_model_#{model.id}] button[popovertarget]").text.squish).to eq("64k*")
+    expect(page.at_css("turbo-stream[target=llm_model_#{model.id}] button[popovertarget^=context_]").text.squish).to eq("64k*")
 
     patch "/models/#{model.id}", params: { llm_model: { context_length_override: "-1" } }, as: :turbo_stream
     expect(page.at_css("turbo-stream[target=model-alerts] [role=alert]").text).to include("must be greater than 0")
@@ -195,7 +195,7 @@ RSpec.describe "the Models page", type: :request do
       expect(account.at_css("#usage_limits_model_server_#{server.id}")).to be_nil
       rows = page.css("li.list-row[data-model-list-target=row]")
       expect(rows.map { |row| row.at_css(".font-medium").text }).to eq(["Claude Opus 5.5", "Claude Sonnet 5.5"])
-      expect(rows.map { |row| row.at_css("button[popovertarget]").text.squish }).to eq(%w(1M 1M))
+      expect(rows.map { |row| row.at_css("button[popovertarget^=context_]").text.squish }).to eq(%w(1M 1M))
       expect(page.at_css("[popover]#edit-model-server input[name='model_server[config_dir]']")["value"]).to eq(server.config_dir)
     end
 
@@ -350,4 +350,18 @@ RSpec.describe "the Models page", type: :request do
     expect(page.at_css("turbo-stream[target=llm_model_#{qwen.id}] [title=Default] svg[fill=currentColor]")).to be_present
     expect(page.at_css("turbo-stream[target=llm_model_#{gemma.id}] button[title='Make Default'] svg[fill=none]")).to be_present
   end
+
+  it "shows each model's slug, which can be changed, uniquely" do
+    frix = add_frix
+    gemma = frix.llm_models.find_by!(model_id: "gemma4:12b")
+    get "/models/servers/#{frix.id}"
+    expect(page.at_css("button[popovertarget=slug_llm_model_#{gemma.id}]").text).to eq("gemma4-12b")
+
+    patch "/models/#{gemma.id}", params: { llm_model: { slug: "gemma" } }, as: :turbo_stream
+    expect(gemma.reload.slug).to eq("gemma")
+    patch "/models/#{gemma.id}", params: { llm_model: { slug: "qwen3-30b" } }, as: :turbo_stream
+    expect(page.at_css("turbo-stream[target=model-alerts] [role=alert]").text).to include("Slug has already been taken")
+    expect(gemma.reload.slug).to eq("gemma")
+  end
 end
+

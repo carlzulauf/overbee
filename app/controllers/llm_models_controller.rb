@@ -1,13 +1,13 @@
 # Enabling or disabling a model for the chat's picker, making it the
-# default, and setting its context length by hand. Turbo gets the model's
-# row and its server's counts back, and the row of the model that was the
-# default, when that's changed.
+# default, and setting its slug and context length by hand. Turbo gets the
+# model's row and its server's counts back, and the row of the model that
+# was the default, when that's changed.
 # An OpenRouter server's models are configured from its catalog instead, and
 # removed.
 class LlmModelsController < ApplicationController
   def update
     @model = LlmModel.find_by(id: params[:id]) or return head(:not_found)
-    attributes = params.expect(llm_model: [:enabled, :context_length_override, :default_model])
+    attributes = params.expect(llm_model: [:enabled, :context_length_override, :slug, :default_model])
     @undefaulted = LlmModel.find_by(default_model: true) if attributes[:default_model] == "1"
     @undefaulted = nil if @undefaulted == @model
     if @model.update(attributes)

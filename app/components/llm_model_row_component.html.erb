@@ -7,7 +7,8 @@
   <div class="list-col-grow min-w-0">
     <div class="truncate font-medium"><%= @model.display_name %></div>
     <div class="flex flex-wrap items-center gap-1 text-xs opacity-60">
-      <% if @model.name.present? %><span class="truncate"><%= @model.model_id %></span><% end %>
+      <%= render ModelSlugComponent.new(model: @model) %>
+      <% if @model.name.present? && @model.model_id != @model.slug %><span class="truncate">· <%= @model.model_id %></span><% end %>
       <% if @model.missing? %><span class="badge badge-xs badge-warning">missing</span><% end %>
       <% if @model.supports_tools == false %><span class="badge badge-xs">no tools</span><% end %>
     </div>

@@ -13,7 +13,7 @@ RSpec.describe "the Models page's components", type: :component do
       page = render_inline(LlmModelRowComponent.new(model: model))
 
       row = page.at_css("li#llm_model_#{model.id}[data-model-list-target=row]")
-      expect(row["data-search"]).to eq("qwen3:30b")
+      expect(row["data-search"]).to eq("qwen3:30b qwen3-30b")
       toggle = row.at_css("form[action='/models/#{model.id}'] input[type=checkbox].toggle")
       expect(toggle["checked"]).to eq("checked")
       expect(toggle["data-action"]).to eq("model-list#submit")
@@ -30,7 +30,7 @@ RSpec.describe "the Models page's components", type: :component do
         [{}, "—"],
       ].each_with_index do |(attributes, label), index|
         model = server.llm_models.create!(model_id: "m#{index}", **attributes)
-        expect(render_inline(LlmModelRowComponent.new(model: model)).at_css("button[popovertarget]").text.squish).to eq(label)
+        expect(render_inline(LlmModelRowComponent.new(model: model)).at_css("button[popovertarget^=context_]").text.squish).to eq(label)
       end
     end
 
@@ -40,7 +40,7 @@ RSpec.describe "the Models page's components", type: :component do
 
       expect(page.at_css(".font-medium").text).to eq("OpenAI: GPT-5")
       expect(page.css(".badge").map(&:text)).to eq(["missing", "no tools"])
-      expect(page.at_css("li")["data-search"]).to eq("openai/gpt-5 openai: gpt-5")
+      expect(page.at_css("li")["data-search"]).to eq("openai/gpt-5 openai: gpt-5 gpt-5")
     end
   end
 

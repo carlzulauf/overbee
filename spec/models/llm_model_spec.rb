@@ -80,6 +80,28 @@ RSpec.describe LlmModel do
     )
   end
 
+  describe "slugs" do
+    it "gets one from its id when created, with the server's name, then a number, when it's taken, and keeps it" do
+      frix, dwarf = server("frix"), server("DwarfStar")
+      expect(frix.llm_models.create!(model_id: "qwen3.6:35b").slug).to eq("qwen3.6-35b")
+      expect(dwarf.llm_models.create!(model_id: "qwen3.6:35b").slug).to eq("qwen3.6-35b-dwarfstar")
+      model = frix.llm_models.create!(model_id: "library/qwen3.6:35b")
+      expect(model.slug).to eq("qwen3.6-35b-frix")
+      model.update!(name: "Qwen 3.6")
+      expect(model.reload.slug).to eq("qwen3.6-35b-frix")
+    end
+
+    it "takes one set by hand, of the right characters, unique" do
+      frix = server("frix")
+      model = frix.llm_models.create!(model_id: "gemma4:12b")
+      frix.llm_models.create!(model_id: "qwen3:30b")
+      expect(model.update(slug: "gemma")).to be(true)
+      expect(model.update(slug: "Gemma 4")).to be(false)
+      expect(model.update(slug: "qwen3-30b")).to be(false)
+      expect(model.errors[:slug]).to eq(["has already been taken"])
+    end
+  end
+
   describe "the default" do
     it "is one model at most, which a new chat starts on while it can be picked" do
       frix = server("frix")

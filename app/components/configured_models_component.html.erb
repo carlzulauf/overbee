@@ -7,7 +7,8 @@
           <div class="list-col-grow min-w-0">
             <div class="truncate font-medium"><%= model.name.presence || model.model_id %></div>
             <div class="flex flex-wrap items-center gap-1 text-xs">
-              <span class="truncate opacity-60"><%= model.model_id %></span>
+              <span class="opacity-60"><%= render ModelSlugComponent.new(model: model) %></span>
+              <% if model.model_id != model.slug %><span class="truncate opacity-60">· <%= model.model_id %></span><% end %>
               <% if model.providers.any? %>
                 <% model.provider_names.each do |name| %><span class="badge badge-xs badge-primary badge-soft"><%= name %></span><% end %>
               <% else %>

@@ -6,7 +6,9 @@
 # pinned to it, or none for any, and maybe only endpoints that keep no data.
 # The same model can be configured more than once, with different ones.
 #
-# One model at most is the default, which a new chat starts on.
+# Its slug, which the rbbot CLI picks it by, is made from its id when it's
+# created, and kept if the server renames it (see Slug). One model at most
+# is the default, which a new chat starts on.
 class LlmModel < ApplicationRecord
   # What a client needs to talk to the model: an OpenAI-compatible base URL,
   # its key if any, the model's id there, and options for the request's body
@@ -21,9 +23,12 @@ class LlmModel < ApplicationRecord
   normalizes :providers, with: ->(slugs) { Array(slugs).compact_blank.uniq.sort }
 
   validates :model_id, presence: true
+  validates :slug, presence: true, uniqueness: true, length: { maximum: Slug::MAX_LENGTH },
+    format: { with: Slug::FORMAT, message: "uses lowercase letters, digits, . and -" }
   validate :configured_once
   validates :context_length_override, numericality: { only_integer: true, greater_than: 0, allow_nil: true }
 
+  before_validation :assign_slug, on: :create
   before_save :undefault_others, if: -> { default_model? && default_model_changed? }
 
   scope :pickable, -> { where(enabled: true, missing: false).joins(:model_server).includes(:model_server).order("model_servers.name", :model_id) }
@@ -134,6 +139,12 @@ class LlmModel < ApplicationRecord
   end
 
   private
+
+  def assign_slug
+    return if slug.present?
+    candidates = Slug.model_candidates(model_id, providers, zero_retention?, model_server&.name)
+    self.slug = Slug.unused(*candidates) { LlmModel.where(slug: it).exists? }
+  end
 
   # Before this is saved, as the index takes one only
   def undefault_others

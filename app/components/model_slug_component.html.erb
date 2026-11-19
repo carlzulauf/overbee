@@ -1,0 +1,21 @@
+<button type="button" popovertarget="<%= menu_id %>" style="anchor-name: --<%= menu_id %>"
+        title="Its slug, for rbbot --model" aria-label="Slug of <%= @model.display_name %>: <%= @model.slug %>"
+        class="cursor-pointer truncate font-mono hover:underline"><%= @model.slug %></button>
+<div popover id="<%= menu_id %>" style="position-anchor: --<%= menu_id %>"
+     class="dropdown card card-sm mt-1 w-72 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md">
+  <div class="card-body">
+    <%= form_with model: @model, url: llm_model_path(@model), method: :patch do |form| %>
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend">Slug</legend>
+        <%= form.text_field :slug, id: "#{menu_id}_field", required: true, maxlength: Slug::MAX_LENGTH, pattern: Slug::FORMAT.source.delete_prefix("\\A").delete_suffix("\\z"),
+              autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input w-full font-mono",
+              aria: { label: "Slug of #{@model.display_name}" } %>
+        <p class="label whitespace-normal">What the rbbot CLI picks it by: <code>rbbot --model <%= @model.slug %></code>. Lowercase letters, digits, . and -.</p>
+        <div class="card-actions mt-2">
+          <%= form.submit "Save", class: "btn btn-primary btn-sm" %>
+          <button type="button" class="btn btn-ghost btn-sm" popovertarget="<%= menu_id %>" popovertargetaction="hide">Cancel</button>
+        </div>
+      </fieldset>
+    <% end %>
+  </div>
+</div>

@@ -1,6 +1,6 @@
 # One of a server's models: a toggle putting it in the chat's model picker,
-# the star making it the default, and its context length, which can be set
-# by hand
+# its slug, the star making it the default, and its context length, which
+# can be set by hand
 class LlmModelRowComponent < ViewComponent::Base
   def initialize(model:)
     @model = model
@@ -12,7 +12,7 @@ class LlmModelRowComponent < ViewComponent::Base
 
   # What the filter box matches
   def search_text
-    [@model.model_id, @model.name].compact.join(" ").downcase
+    [@model.model_id, @model.name, @model.slug].compact.join(" ").downcase
   end
 
   def length_label

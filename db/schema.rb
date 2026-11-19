@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_18_000400) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_19_000000) do
   create_table "catalog_endpoints", force: :cascade do |t|
     t.integer "model_server_id", null: false
     t.string "model_id", null: false
@@ -64,10 +64,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_000400) do
     t.integer "claude_session_message_id"
     t.string "effort", default: "medium", null: false
     t.float "claude_session_cost_usd"
+    t.string "slug"
     t.index ["claude_model_server_id"], name: "index_chats_on_claude_model_server_id"
     t.index ["llm_model_id"], name: "index_chats_on_llm_model_id"
     t.index ["project_id", "archived_at", "last_message_at"], name: "index_chats_on_project_id_and_archived_at_and_last_message_at"
     t.index ["project_id"], name: "index_chats_on_project_id"
+    t.index ["slug"], name: "index_chats_on_slug", unique: true
   end
 
   create_table "hosts", force: :cascade do |t|
@@ -96,9 +98,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_000400) do
     t.float "input_price"
     t.float "output_price"
     t.boolean "default_model", default: false, null: false
+    t.string "slug"
     t.index ["default_model"], name: "index_llm_models_on_one_default", unique: true, where: "default_model"
     t.index ["model_server_id", "model_id", "providers", "zero_retention"], name: "index_llm_models_uniquely", unique: true
     t.index ["model_server_id"], name: "index_llm_models_on_model_server_id"
+    t.index ["slug"], name: "index_llm_models_on_slug", unique: true
   end
 
   create_table "messages", force: :cascade do |t|

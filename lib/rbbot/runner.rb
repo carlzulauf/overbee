@@ -19,7 +19,7 @@ module Rbbot
       def success? = status == :ran && exit_status == 0
     end
 
-    TIMEOUT = 120
+    TIMEOUT = 666
     # How much of each stream is kept, in bytes. The model sees far less (see
     # Rbbot.truncate); this just keeps a runaway script from filling memory.
     KEEP = 4.megabytes

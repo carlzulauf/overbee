@@ -709,7 +709,7 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
   group, which killing the local ssh alone wouldn't. Anything left a few
   seconds later is killed locally. The script's leftover background
   processes die with it. `start` returns a `Run` that can be `stop`ped from
-  any thread and `wait`ed on, with a timeout (120s by default) and output
+  any thread and `wait`ed on, with a timeout (666s by default) and output
   streamed to a block. Up to 4 MB of each stream is kept.
 - **`Script`**: every script run, or refused, with its status (`running`,
   `ran`, `timed_out`, `stopped`, `failed`, `rejected` by the linter,

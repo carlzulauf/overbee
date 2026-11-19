@@ -15,7 +15,7 @@ module Rbbot
         autocorrected: you get back the corrected code, which is what ran, so write in
         that style next time. Anything the linter can't fix is an error, and the script
         doesn't run. Advice about method length and complexity comes back with the
-        output but doesn't stop a script. Scripts run with a timeout of a couple of
+        output but doesn't stop a script. Scripts run with a timeout of about 11
         minutes, and long output is cut down to its start and end.
       TEXT
       parameters properties: {code: {type: "string", description: "The Ruby script"}}, required: %w[code]

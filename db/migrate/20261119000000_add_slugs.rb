@@ -2,6 +2,12 @@
 # doc/rbbot-cli.md). Existing chats and models get theirs, oldest first, as
 # they would have been given.
 class AddSlugs < ActiveRecord::Migration[8.1]
+  # SQLite drops a column by rebuilding the table, and in a transaction its
+  # foreign keys can't be turned off first, so rolling back would delete
+  # every message (chats' cascade) and every chat's model (llm_models'
+  # nullify). Outside one, Rails turns them off.
+  disable_ddl_transaction!
+
   class Chat < ActiveRecord::Base
     self.table_name = "chats"
   end

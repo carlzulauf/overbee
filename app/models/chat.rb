@@ -213,11 +213,15 @@ class Chat < ApplicationRecord
   def unarchive! = update!(archived_at: nil)
 
   # Gives every tool call that hasn't finished a result, so the
-  # conversation can go on
+  # conversation can go on. Their messages are broadcast again once that's
+  # committed, or a page and the CLI would go on showing them queued or
+  # running, as a reply that failed after its last broadcast left them.
   def close_open_tool_calls(result, statuses: ToolCall::OPEN)
-    tool_calls.where(status: statuses).find_each do |tool_call|
-      tool_call.update!(status: "stopped", result: result)
-    end
+    calls = tool_calls.where(status: statuses).to_a
+    calls.each { it.update!(status: "stopped", result: result) }
+    message_ids = calls.map(&:message_id).uniq
+    return if message_ids.empty?
+    ActiveRecord.after_all_transactions_commit { Message.where(id: message_ids).includes(:chat).each(&:broadcast_replace) }
   end
 
   # Its status, approvals and token figures, on its page

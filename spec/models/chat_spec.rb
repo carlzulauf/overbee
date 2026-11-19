@@ -59,6 +59,25 @@ RSpec.describe Chat do
     end
   end
 
+  describe "#close_open_tool_calls" do
+    it "shows their messages again, with them stopped, once that's committed" do
+      chat = new_chat(status: "generating")
+      message = chat.messages.create!(role: "assistant", content: "")
+      call = message.tool_calls.create!(call_id: "c1", name: "execute_ruby", arguments: { "code" => "puts 1" })
+      before = ActionCable.server.pubsub.broadcasts(chat.to_gid_param).size
+      broadcasts = -> { ActionCable.server.pubsub.broadcasts(chat.to_gid_param).drop(before) }
+      inside = nil
+      Chat.transaction do
+        chat.close_open_tool_calls("The reply failed before it ran.")
+        inside = broadcasts.call.size
+      end
+      expect(inside).to eq(0)
+      expect(JSON.parse(broadcasts.call.sole)).to include(%(action="replace" target="message_#{message.id}"), "stopped")
+      expect(call.reload).to have_attributes(status: "stopped", result: "The reply failed before it ran.")
+      expect { chat.close_open_tool_calls("Again") }.not_to have_broadcasted_to(chat.to_gid_param)
+    end
+  end
+
   describe "queued messages" do
     let(:chat) { new_chat(status: "generating") }
 

@@ -55,7 +55,7 @@ module RbbotCli
         begin
           connect
           backoff = 0.5 if @confirmed
-        rescue StandardError, IOError
+        rescue StandardError
           nil
         end
         break if @stopped

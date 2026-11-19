@@ -1,6 +1,6 @@
 # One project in a host's list: a link to its page, terminal or editor, as
-# this device chose (see ProjectAction), and a ⋮ menu to view it,
-# open its terminal or its directory in the editor, or kill its session. An
+# this device chose (see ProjectAction), and a ⋮ menu to open its rbbot
+# page, its terminal or its directory in the editor, or kill its session. An
 # active one shows its session's windows and agents, and an inactive one when
 # it was last accessed. Either is marked while one of its rbbot chats is
 # generating, or waiting on my approval.

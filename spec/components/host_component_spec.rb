@@ -49,7 +49,7 @@ RSpec.describe HostComponent, type: :component do
     expect(rows.map { |row| row.at_css(".text-xs").text }).to eq(["Accessed 3 days ago", "Not yet accessed"])
   end
 
-  it "puts View, Terminal, Editor and Kill, each with an icon, in a menu behind a ⋮ button on an active project" do
+  it "puts rbbot, Terminal, Editor and Kill, each with an icon, in a menu behind a ⋮ button on an active project" do
     allow(Editor).to receive(:available?).and_return(true)
     row = render_status(sessions: [session]).at_css("li.list-row")
 
@@ -58,7 +58,7 @@ RSpec.describe HostComponent, type: :component do
     menu = row.at_css("ul.menu[popover]")
     expect(menu["id"]).to eq(toggle["popovertarget"]).and match(/\A[\w-]+\z/)
     items = menu.css("li > a, li > button")
-    expect(items.map { |item| item.text.strip }).to eq(%w(View Terminal Editor Kill))
+    expect(items.map { |item| item.text.strip }).to eq(%w(rbbot Terminal Editor Kill))
     expect(items.map { |item| item.at_css("svg[aria-hidden=true]") }).to all(be_present)
     expect(items.first(3).map { |item| item["href"] }).to eq(%w(/hosts/local/projects/work /hosts/local/projects/work/terminal /hosts/local/projects/work/editor))
 
@@ -80,7 +80,7 @@ RSpec.describe HostComponent, type: :component do
     allow(Editor).to receive(:available?).and_return(false)
     row = render_status(sessions: [], tproj: [tproj("app")]).at_css("li.list-row")
 
-    expect(row.css("ul.menu li > a, ul.menu li > button").map { |item| item.text.strip }).to eq(%w(View Terminal))
+    expect(row.css("ul.menu li > a, ul.menu li > button").map { |item| item.text.strip }).to eq(%w(rbbot Terminal))
     expect(row.at_css("form")).to be_nil
   end
 
@@ -89,7 +89,7 @@ RSpec.describe HostComponent, type: :component do
     host.projects.create!(key: "box", directory: "/src/box", accessed_at: 1.hour.ago)
     row = render_status(sessions: [], tproj: [tproj("box", distrobox: "fedora")]).at_css("li.list-row")
 
-    expect(row.css("ul.menu li > a").map { |item| item.text.strip }).to eq(%w(View))
+    expect(row.css("ul.menu li > a").map { |item| item.text.strip }).to eq(%w(rbbot))
   end
 
   it "opens a project's terminal or editor, in its row and under More projects, as the device chose" do

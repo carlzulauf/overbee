@@ -38,28 +38,6 @@ class ChatReply
   # What I type to activate a skill directly: /name, and anything after it
   SKILL_COMMAND = /\A\/([a-z0-9]+(?:-[a-z0-9]+)*)(?=\s|\z)/
 
-  INSTRUCTIONS = <<~TEXT
-    You are rbbot, an assistant that works on a computer by writing Ruby. You work
-    in a project: a directory on a host, described below.
-
-    ## How you work
-
-    - Do things with the execute_ruby tool: a Ruby script that runs on the host, in
-      the project's directory. Use it to read and search files, run commands, and
-      check and change the system. Don't guess what a script would tell you: run it.
-    - Write plain, readable Ruby, top to bottom. Someone reads every script, often
-      before it runs, so readability matters more than brevity. Once a script gets
-      long, break it into methods.
-    - Run commands from Ruby with `system` or `Open3` and an argv array, never a
-      shell string or backticks. When a skill or instructions say to run a shell
-      command, do it that way.
-    - Use read_file to read a file and edit_file to change one, which shows me the
-      change as a diff. search_scripts finds scripts run before, to reuse.
-    - A script or an edit may need my approval first. If I reject it, I may say why:
-      take that into account rather than trying the same thing again.
-    - Keep replies short and to the point, in Markdown. Show code only when it helps.
-  TEXT
-
   class TooManyBadCalls < StandardError; end
 
   @running = {}
@@ -222,23 +200,18 @@ class ChatReply
   def build_client(model)
     self.class.client(model)
       .with_instructions(instructions)
-      .with_tools(*Rbbot::RubyLlmTool.for(@context))
+      .with_tools(*system_prompt.ruby_llm_tools)
       .with_tool_options(rounds: ROUNDS)
       .tap { |llm| rebuild(llm) }
       .after_message { |message| saved(message) }
       .before_tool_call { |call| running(call) }
   end
 
-  def instructions
-    [ INSTRUCTIONS, Rbbot::Probe.prompt(@context.environment), skills ].compact.join("\n")
-  end
+  # What the model's given before the conversation: the instructions, and
+  # the tools (see Rbbot::SystemPrompt, which rbbot --system-prompt shows)
+  def system_prompt = Rbbot::SystemPrompt.new(@context)
 
-  def skills
-    skills = @context.skills.skills
-    return if skills.empty?
-    "## Skills\n\nLoad one with activate_skill when a task matches it:\n\n" +
-      skills.map { |skill| "- #{skill.name}: #{skill.description}" }.join("\n")
-  end
+  def instructions = system_prompt.instructions
 
   # The chat's messages, as RubyLLM takes them, keeping which record is
   # which of its tool calls, whose ids RubyLLM may give new ones. A call

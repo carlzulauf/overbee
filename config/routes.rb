@@ -40,6 +40,7 @@ Rails.application.routes.draw do
     delete "token" => "tokens#destroy"
     get "models" => "models#index"
     get "project" => "projects#show"
+    get "system_prompt" => "system_prompts#show"
     resources :chats, only: [:index, :create, :show, :update], param: :slug, constraints: { slug: /[a-z0-9][a-z0-9.-]*/ } do
       post :stop, on: :member
       resources :messages, only: :create

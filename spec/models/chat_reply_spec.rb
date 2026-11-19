@@ -53,6 +53,13 @@ RSpec.describe ChatReply do
     ask("Hi")
     system = llm.messages.find { |message| message.role == :system }.content
     expect(system).to include("execute_ruby", "argv array", "- Host: local, Linux", "- Working directory: #{directory}")
+
+    # What rbbot --system-prompt shows is what was sent
+    context = Rbbot::Context.new(host: project.host, directory: directory, chat: chat)
+    context.environment = chat.reload.environment
+    prompt = Rbbot::SystemPrompt.new(context)
+    expect(system).to eq(prompt.instructions)
+    expect(llm.tools.values.map { { name: it.name, description: it.description, parameters: it.parameters_schema } }).to eq(prompt.tools)
   end
 
   it "probes the host once, and keeps what it found on the chat" do

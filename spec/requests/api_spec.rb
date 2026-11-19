@@ -145,4 +145,36 @@ RSpec.describe "the rbbot CLI's API", type: :request do
       end
     end
   end
+
+  describe "the system prompt" do
+    let(:environment) do
+      { "hostname" => "local", "os" => "Linux", "kernel" => "6.1", "ruby" => "ruby 4", "user" => "carl", "home" => "/home/carl",
+        "directory" => "/src/app", "time" => "now", "skills" => {} }
+    end
+
+    it "is a new chat's in the directory's project, probed then, measured against the default model" do
+      allow(Rbbot::Probe).to receive(:run).and_return(environment)
+      api(:get, "/system_prompt", here)
+      expect(json).to include("project" => include("key" => "app"), "chat" => nil, "model" => "qwen3.6-35b", "context_length" => 262144)
+      expect(json["instructions"]).to include("- Working directory: /src/app")
+      expect(json["pieces"].map { it["name"] }).to include("instructions", "environment", "tool execute_ruby")
+      expect(json["tools"].map { it["name"] }).to include("execute_ruby")
+    end
+
+    it "is a chat's, from its saved environment, with its first reply's measured prompt" do
+      chat = hosts(:local).projects.create!(key: "app", directory: "/src/app").chats.create!(llm_model: model, title: "Lint it", environment: environment.merge("time" => "then"))
+      chat.messages.create!(role: "assistant", input_tokens: 2345, output_tokens: 3)
+      expect(Rbbot::Probe).not_to receive(:run)
+      api(:get, "/system_prompt", chat: "lint-it")
+      expect(json).to include("chat" => "lint-it", "first_reply_input_tokens" => 2345)
+      expect(json["instructions"]).to include("- Time: then")
+    end
+
+    it "says when the model's unknown" do
+      api(:get, "/system_prompt", here.merge(model: "gpt-9"))
+      expect(response).to have_http_status(:not_found)
+      expect(json["error"]).to include("rbbot --list-models")
+    end
+  end
 end
+

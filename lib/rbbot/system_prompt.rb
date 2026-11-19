@@ -1,0 +1,90 @@
+module Rbbot
+  # What a model's given before the conversation, for a context: the
+  # instructions (rbbot's own, from instructions.md, then the environment
+  # and the skill catalog) and the tools, each with its description and
+  # parameters. ChatReply sends these, and ClaudeReply the same instructions
+  # with the same tools over MCP, so rbbot --system-prompt, which shows
+  # #pieces, shows what's sent.
+  #
+  # Each piece has its text, where it comes from, and any pieces within it:
+  # the skills within the catalog, and the extensions within execute_ruby,
+  # so what makes the prompt long can be found and trimmed.
+  class SystemPrompt
+    INSTRUCTIONS = Rails.root.join("lib/rbbot/instructions.md")
+
+    Piece = Data.define(:name, :text, :source, :pieces) do
+      def initialize(name:, text:, source: nil, pieces: [])
+        super
+      end
+
+      def to_h = {name:, text:, source:, chars: text.size, pieces: pieces.map(&:to_h)}
+    end
+
+    def initialize(context)
+      @context = context
+    end
+
+    # The system prompt, as it's sent
+    def instructions
+      [rbbot_instructions, environment, skills].compact.join("\n")
+    end
+
+    # Each tool as it's described to the model
+    def tools
+      Tools.available(@context).map { |tool| {name: tool.name, description: tool.description(@context), parameters: tool.parameters(@context)} }
+    end
+
+    def ruby_llm_tools = RubyLlmTool.for(@context)
+
+    # The instructions' pieces, then a tool's each, whose text is the tool as
+    # sent, as compact JSON
+    def pieces
+      [
+        Piece.new(name: "instructions", text: rbbot_instructions, source: relative(INSTRUCTIONS)),
+        Piece.new(name: "environment", text: environment, source: "lib/rbbot/probe.rb"),
+        (Piece.new(name: "skills", text: skills, pieces: skill_pieces) if skills),
+        *tools.map { |tool| Piece.new(name: "tool #{tool[:name]}", text: JSON.generate(tool), source: tool_source(tool[:name]), pieces: tool_pieces(tool[:name])) },
+      ].compact
+    end
+
+    def to_h
+      {instructions:, tools:, pieces: pieces.map(&:to_h)}
+    end
+
+    private
+
+    def rbbot_instructions = INSTRUCTIONS.read
+
+    def environment = Probe.prompt(@context.environment)
+
+    def skills
+      skills = @context.skills.skills
+      return if skills.empty?
+      "## Skills\n\nLoad one with activate_skill when a task matches it:\n\n" + skills.map { |skill| skill_line(skill) }.join("\n")
+    end
+
+    def skill_line(skill) = "- #{skill.name}: #{skill.description}"
+
+    def skill_pieces
+      @context.skills.skills.map { |skill| Piece.new(name: skill.name, text: skill_line(skill), source: relative(skill.dir)) }
+    end
+
+    def tool_source(name)
+      relative(Pathname(__dir__).join("tools/#{name}.rb"))
+    end
+
+    # The lines execute_ruby's description has for rbbot's extensions
+    def tool_pieces(name)
+      return [] unless name == "execute_ruby"
+      Extensions.all.filter_map do |extension|
+        next if extension.docs.empty?
+        Piece.new(name: "extension #{extension.name}", text: extension.docs.map { |doc| "- #{doc}" }.join("\n"), source: relative(extension.path))
+      end
+    end
+
+    def relative(path)
+      path = Pathname(path.to_s)
+      path.to_s.start_with?("#{Rails.root}/") ? path.relative_path_from(Rails.root).to_s : path.to_s
+    end
+  end
+end

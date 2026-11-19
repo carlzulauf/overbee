@@ -34,6 +34,24 @@ Rails.application.routes.draw do
     resources :tokens, only: [:index, :destroy], controller: "cli_tokens", as: :cli_tokens
   end
 
+  # The rbbot CLI's API (see Api::BaseController), chats by their slugs
+  namespace :api, defaults: { format: :json } do
+    get "/" => "info#show", as: :info
+    delete "token" => "tokens#destroy"
+    get "models" => "models#index"
+    get "project" => "projects#show"
+    resources :chats, only: [:index, :create, :show, :update], param: :slug, constraints: { slug: /[a-z0-9][a-z0-9.-]*/ } do
+      post :stop, on: :member
+      resources :messages, only: :create
+      resources :tool_calls, only: [], constraints: { id: /\d+/ } do
+        member do
+          post :approve
+          post :reject
+        end
+      end
+    end
+  end
+
   # Model servers, and their models picked for rbbot's chats
   scope "models" do
     get "/" => "model_servers#index", as: :models

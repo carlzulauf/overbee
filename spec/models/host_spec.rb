@@ -87,4 +87,17 @@ RSpec.describe Host, "seeding" do
     Host.seed!
     expect(Host.pluck(:name)).to eq(%w(local))
   end
+
+  describe ".for_cli" do
+    it "finds the CLI's machine by name, ignoring case and domain, or by SSH target, or as overbee's own" do
+      expect(Host.for_cli("REMOTE.tailnet.ts.net")).to eq(hosts(:remote))
+      hosts(:remote).update!(name: "box")
+      expect(Host.for_cli("remote")).to eq(hosts(:remote))
+      expect(Host.for_cli("nax", own: "nax.lan")).to eq(hosts(:local))
+      expect(Host.for_cli("frix", own: "nax")).to be_nil
+      hosts(:remote).update!(enabled: false)
+      expect(Host.for_cli("remote")).to be_nil
+    end
+  end
 end
+

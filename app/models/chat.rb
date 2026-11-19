@@ -41,6 +41,8 @@ class Chat < ApplicationRecord
   before_save :name_model, if: :llm_model_id_changed?
   after_save :assign_slug, if: -> { slug.nil? && title.present? }
   after_update_commit :broadcast_item
+  # Its model, effort and Auto change from the page too
+  after_update_commit :broadcast_status_json, if: -> { saved_change_to_llm_model_id? || saved_change_to_effort? || saved_change_to_auto_run? || saved_change_to_archived_at? }
 
   scope :active, -> { where(archived_at: nil) }
   scope :archived, -> { where.not(archived_at: nil) }
@@ -207,6 +209,12 @@ class Chat < ApplicationRecord
   # Its status, approvals and token figures, on its page
   def broadcast_status
     broadcast_replace_to self, target: ActionView::RecordIdentifier.dom_id(self, :status), partial: "chats/status", locals: { chat: self }
+    broadcast_status_json
+  end
+
+  # ...and to the CLI, as JSON (ChatChannel)
+  def broadcast_status_json
+    ChatChannel.broadcast_to(self, ChatPayload.status_event(self))
   end
 
   private

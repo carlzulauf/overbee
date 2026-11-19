@@ -43,6 +43,19 @@ class Host < ApplicationRecord
 
   after_destroy :forget
 
+  # The machine the rbbot CLI runs on, by its hostname: the host of that
+  # name, ignoring case and any domain, or whose SSH target is it, or this
+  # one when it's overbee's own hostname
+  def self.for_cli(hostname, own: Socket.gethostname)
+    short = ->(name) { name.to_s.strip.downcase.split(".").first.to_s }
+    wanted = short.(hostname)
+    return if wanted.empty?
+    hosts = enabled.to_a
+    hosts.find { short.(it.name) == wanted } ||
+      hosts.find { it.ssh && short.(it.ssh.split("@").last) == wanted } ||
+      (hosts.find(&:local?) if short.(own) == wanted)
+  end
+
   # Copies config/hosts.yml into an empty table, as when the database is created
   def self.seed!
     return if exists?

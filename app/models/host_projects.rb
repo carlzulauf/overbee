@@ -39,6 +39,16 @@ class HostProjects
     @all.detect { |project| project.key == key }
   end
 
+  # The project a directory is in, as the rbbot CLI starts a session there:
+  # the one whose directory it is, or the nearest above it. With none, a new
+  # one for the directory, named after it, as a session's would be, which
+  # isn't saved until it's accessed.
+  def for_directory(directory)
+    directory = directory.to_s.chomp("/").presence || "/"
+    found = @all.select { |project| inside?(directory, project.directory) }.max_by { it.directory.to_s.chomp("/").size }
+    found || Project.new(host: @host, key: unused_key(File.basename(directory).presence || "root"), directory: directory)
+  end
+
   # The project a tmux session's terminal is for: the one with that session,
   # or else the tproj project that's launching it
   def for_session(name)
@@ -86,6 +96,11 @@ class HostProjects
       claimed[project] = session if session
     end
     claimed
+  end
+
+  def inside?(directory, project_directory)
+    project_directory = project_directory.to_s.chomp("/")
+    project_directory.present? && (directory == project_directory || directory.start_with?("#{project_directory}/"))
   end
 
   def same_directory?(a, b)

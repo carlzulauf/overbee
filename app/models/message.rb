@@ -59,12 +59,19 @@ class Message < ApplicationRecord
     [ super, *tool_calls.map(&:broadcast_version) ].compact.max
   end
 
+  # To the page, and as JSON to the CLI (ChatChannel)
   def broadcast_append
     broadcast_append_to chat, target: ActionView::RecordIdentifier.dom_id(chat, :messages), partial: "messages/message", locals: { message: self }
+    broadcast_json
   end
 
   def broadcast_replace
     broadcast_replace_to chat, target: self, partial: "messages/message", locals: { message: self }
+    broadcast_json
+  end
+
+  def broadcast_json
+    ChatChannel.broadcast_to(chat, ChatPayload.message_event(self))
   end
 
   private

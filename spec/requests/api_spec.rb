@@ -1,0 +1,148 @@
+require "rails_helper"
+require "support/sign_in_helpers"
+
+RSpec.describe "the rbbot CLI's API", type: :request do
+  include ActiveJob::TestHelper
+
+  let(:tproj) { [TprojProject.new("key" => "app", "abbr" => "ap", "session" => "ap", "dir" => "/src/app", "exists" => true)] }
+  let(:server) { ModelServer.new(name: "frix", base_url: "http://frix:11434/v1", kind: "ollama").tap { it.save!(validate: false) } }
+  let!(:model) { server.llm_models.create!(model_id: "qwen3.6:35b", enabled: true, context_length: 262144) }
+  let(:here) { { hostname: Socket.gethostname, directory: "/src/app/lib/rbbot" } }
+
+  before do
+    allow_any_instance_of(Tmux).to receive(:sessions) { [] }
+    allow_any_instance_of(Host).to receive(:tproj_projects) { tproj }
+  end
+
+  def json = JSON.parse(response.body)
+
+  def api(method, path, params = {}, headers: bearer, **more)
+    public_send(method, "/api#{path}", params: params.merge(more), headers: headers, as: (method == :get ? nil : :json))
+  end
+
+  it "says its version, signed out, and turns a CLI too old away" do
+    get "/api"
+    expect(json).to eq("name" => "overbee", "api" => 1, "min_cli" => "0.1.0")
+    get "/api/models", headers: bearer.merge("X-Rbbot-Version" => "0.0.1")
+    expect(response).to have_http_status(:upgrade_required)
+    expect(json["error"]).to include("too old")
+  end
+
+  it "needs a token, which logging out revokes" do
+    api(:get, "/models", headers: {})
+    expect(response).to have_http_status(:unauthorized)
+    expect(json["error"]).to eq("Not signed in. Run rbbot --login.")
+    api(:get, "/models")
+    expect(response).to have_http_status(:ok)
+    api(:delete, "/token")
+    expect(response).to have_http_status(:no_content)
+    api(:get, "/models")
+    expect(response).to have_http_status(:unauthorized)
+  end
+
+  it "lists the models that can be picked, the default marked" do
+    server.llm_models.create!(model_id: "gemma4:12b", enabled: true, default_model: true)
+    server.llm_models.create!(model_id: "off")
+    api(:get, "/models")
+    expect(json["models"].map { it.values_at("slug", "server", "default") }).to eq([["gemma4-12b", "frix", true], ["qwen3.6-35b", "frix", false]])
+    expect(json["models"].last).to include("context_length" => 262144, "name" => "qwen3.6:35b")
+  end
+
+  it "finds the project for a directory, or one above it, on the CLI's machine or the one named" do
+    api(:get, "/project", here)
+    expect(json["project"]).to eq("key" => "app", "directory" => "/src/app", "machine" => "local", "saved" => false)
+    api(:get, "/project", here.merge(directory: "/src/elsewhere"))
+    expect(json["project"]).to include("key" => "elsewhere", "directory" => "/src/elsewhere")
+    api(:get, "/project", here.merge(hostname: "nowhere"))
+    expect(response).to have_http_status(:not_found)
+    expect(json["error"]).to include("doesn't know this machine (nowhere)", "local and remote")
+    api(:get, "/project", here.merge(machine: "REMOTE", directory: "/src/app"))
+    expect(json["project"]).to include("machine" => "remote")
+  end
+
+  describe "chats" do
+    it "starts one in the directory's project on the default model, with its first message, and lists it" do
+      expect { api(:post, "/chats", here.merge(content: "Lint the pipelines", auto_run: true)) }.to have_enqueued_job(ChatReplyJob)
+      expect(response).to have_http_status(:created)
+      chat = json["chat"]
+      expect(chat).to include("slug" => "lint-the-pipelines", "title" => "Lint the pipelines", "status" => "generating", "model" => "qwen3.6-35b",
+        "auto_run" => true, "effort" => "medium", "project" => { "key" => "app", "directory" => "/src/app", "machine" => "local" })
+      expect(chat["messages"].map { it.values_at("role", "content") }).to eq([["user", "Lint the pipelines"]])
+      expect(Project.find_by!(key: "app").accessed_at).to be_present
+
+      api(:get, "/chats", here)
+      expect(json["chats"].map { it["slug"] }).to eq(["lint-the-pipelines"])
+      api(:get, "/chats", here.merge(directory: "/src/elsewhere"))
+      expect(json["chats"]).to eq([])
+      api(:get, "/chats", all: 1)
+      expect(json["chats"].map { it["slug"] }).to eq(["lint-the-pipelines"])
+    end
+
+    it "starts one on a model by its slug, and says when there's none such" do
+      server.llm_models.create!(model_id: "gemma4:12b", enabled: true)
+      api(:post, "/chats", here.merge(content: "Hi", model: "gemma4-12b"))
+      expect(json.dig("chat", "model")).to eq("gemma4-12b")
+      api(:post, "/chats", here.merge(content: "Hi", model: "gpt-9"))
+      expect(response).to have_http_status(:not_found)
+      expect(json["error"]).to eq("There's no model gpt-9 to pick. rbbot --list-models lists them.")
+    end
+
+    context "one already going" do
+      let(:project) { hosts(:local).projects.create!(key: "app", directory: "/src/app") }
+      let!(:chat) { project.chats.create!(llm_model: model).tap { it.ask!("How many Ruby files?") }.tap { it.update!(status: "idle") } }
+
+      it "is shown whole, with its tool calls and their scripts" do
+        reply = chat.messages.create!(role: "assistant", content: "**412**", output_tokens: 10, input_tokens: 900, context_tokens: 910, context_length: 262144)
+        call = reply.tool_calls.create!(call_id: "c1", name: "execute_ruby", arguments: { "code" => "puts 412" }, status: "done", result: "412")
+        Script.create!(tool: "execute_ruby", status: "ran", source: "puts 412", stdout: "412\n", exit_status: 0, duration: 0.2,
+          host_name: "local", directory: "/src/app", chat: chat, tool_call: call)
+
+        api(:get, "/chats/how-many-ruby-files")
+        shown = json["chat"]
+        expect(shown["messages"].last["tool_calls"].sole).to include("name" => "execute_ruby", "status" => "done",
+          "script" => include("source" => "puts 412", "stdout" => "412\n", "exit_status" => 0, "duration" => 0.2))
+        expect(shown["last_reply"]).to include("context_tokens" => 910, "text" => "910 / 256k")
+      end
+
+      it "says which chats are nearest a slug that's wrong" do
+        api(:get, "/chats/how-many-ruby-filez")
+        expect(response).to have_http_status(:not_found)
+        expect(json["error"]).to eq("There's no chat how-many-ruby-filez. Did you mean how-many-ruby-files? rbbot --list --all lists them.")
+      end
+
+      it "takes my next message, but not while the model works, nor in an archived chat" do
+        expect { api(:post, "/chats/#{chat.slug}/messages", content: "And then?") }.to have_enqueued_job(ChatReplyJob)
+        expect(json["message"]).to include("role" => "user", "content" => "And then?")
+        api(:post, "/chats/#{chat.slug}/messages", content: "Again?")
+        expect(response).to have_http_status(:conflict)
+        expect(json["error"]).to eq("Wait for the reply, or stop it.")
+        chat.update!(status: "idle", archived_at: Time.current)
+        api(:post, "/chats/#{chat.slug}/messages", content: "Again?")
+        expect(json["error"]).to eq("This chat is archived.")
+      end
+
+      it "changes its model, effort and Auto, unarchives it, and stops it" do
+        other = server.llm_models.create!(model_id: "gemma4:12b", enabled: true)
+        chat.archive!
+        api(:patch, "/chats/#{chat.slug}", model: "gemma4-12b", effort: "high", auto_run: true, archived: false)
+        expect(chat.reload).to have_attributes(llm_model: other, effort: "high", auto_run: true, archived?: false)
+        api(:patch, "/chats/#{chat.slug}", effort: "loud")
+        expect(response).to have_http_status(:unprocessable_content)
+
+        chat.update!(status: "generating")
+        api(:post, "/chats/#{chat.slug}/stop")
+        expect(json.dig("chat", "status")).to eq("interrupted")
+      end
+
+      it "runs or rejects a tool call waiting on me, once" do
+        chat.update!(status: "waiting")
+        call = chat.messages.create!(role: "assistant").tool_calls.create!(call_id: "c1", name: "execute_ruby", arguments: { code: "puts 1" }, status: "waiting", question: "Run this script?")
+        api(:post, "/chats/#{chat.slug}/tool_calls/#{call.id}/reject", reason: "Not that")
+        expect(call.reload).to have_attributes(decision: "reject", reason: "Not that")
+        api(:post, "/chats/#{chat.slug}/tool_calls/#{call.id}/approve")
+        expect(response).to have_http_status(:conflict)
+        expect(json["error"]).to eq("That's been answered already.")
+      end
+    end
+  end
+end

@@ -170,4 +170,18 @@ RSpec.describe HostProjects do
       expect(unlisted.map(&:key)[0..-2]).to eq(unlisted.map(&:key)[0..-2].sort)
     end
   end
+
+  describe "#for_directory" do
+    it "is the project of a directory or the nearest one above it, or a new one named after it" do
+      host = hosts(:local)
+      app = host.projects.create!(key: "app", directory: "/src/app")
+      host.projects.create!(key: "engine", directory: "/src/app/engine")
+      projects = HostProjects.new(host, sessions: [], tproj: [], records: host.projects.to_a)
+      expect(projects.for_directory("/src/app/lib")).to eq(app)
+      expect(projects.for_directory("/src/app/engine/lib").key).to eq("engine")
+      expect(projects.for_directory("/src/application")).to have_attributes(key: "application", directory: "/src/application", persisted?: false)
+      expect(projects.for_directory("/srv/app")).to have_attributes(key: "app-session", persisted?: false)
+    end
+  end
 end
+

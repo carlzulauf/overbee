@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Locks rbbot-cli's gems and writes gemset.nix from the lock with bundix, so
+# the two never change apart: with no arguments, as `bundle lock`, or given
+# gems, as `bundle update` of them. Then `bundle install` for development.
+set -euo pipefail
+cd "$(dirname "$0")/../rbbot-cli"
+export BUNDLE_GEMFILE="$PWD/Gemfile"
+if [ "$#" -gt 0 ]; then
+  bundle update "$@"
+else
+  bundle lock
+fi
+if command -v bundix >/dev/null; then
+  bundix --lockfile=Gemfile.lock --gemset=gemset.nix
+else
+  nix run nixpkgs#bundix -- --lockfile=Gemfile.lock --gemset=gemset.nix
+fi
+bundle install

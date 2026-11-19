@@ -43,3 +43,6 @@
 /.runtime
 /app/assets/builds/*
 !/app/assets/builds/.keep
+
+# nix build's out-link
+/result

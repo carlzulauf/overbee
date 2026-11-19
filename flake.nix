@@ -41,8 +41,51 @@
           ${editorEnv}
           exec "$@"
         '';
+
+        # The rbbot CLI (rbbot-cli/), built from its own lock alone, by way of
+        # the gemset.nix bin/rbbot-cli-lock writes with bundix, so each gem is
+        # fetched by its hash, built in the store, and copied to every
+        # machine as it is. bundlerApp wants the app to be a gem from
+        # RubyGems, where this one is the lock's path source, so its exe is
+        # wrapped with the bundle's ruby instead. Only rbbot goes on the PATH.
+        rbbotGems = groups: pkgs.bundlerEnv {
+          name = "rbbot-cli-gems";
+          gemdir = ./rbbot-cli;
+          inherit ruby groups;
+        };
+        rbbotSource = pkgs.lib.fileset.toSource {
+          root = ./rbbot-cli;
+          fileset = pkgs.lib.fileset.unions [ ./rbbot-cli/exe ./rbbot-cli/lib ];
+        };
+        rbbot = pkgs.runCommand "rbbot-cli-${(import ./rbbot-cli/gemset.nix).rbbot-cli.version}" {
+          nativeBuildInputs = [ pkgs.makeWrapper ];
+          meta.mainProgram = "rbbot";
+        } ''
+          mkdir -p $out/bin $out/share
+          cp -r ${rbbotSource} $out/share/rbbot-cli
+          makeWrapper ${(rbbotGems [ "default" ]).wrappedRuby}/bin/ruby $out/bin/rbbot \
+            --add-flags $out/share/rbbot-cli/exe/rbbot
+        '';
       in {
         packages.runtime = runtime;
+        packages.rbbot = rbbot;
+
+        apps.rbbot = {
+          type = "app";
+          program = "${rbbot}/bin/rbbot";
+        };
+
+        # rbbot --version from the package, and the gem's specs against the
+        # store's build of its gems
+        checks.rbbot = pkgs.runCommand "rbbot-cli-check" { } ''
+          ${rbbot}/bin/rbbot --version
+          cp -r ${./rbbot-cli} cli && chmod -R u+w cli && cd cli
+          # rspec's binstub runs Bundler.setup, which wants the gemspec beside
+          # the env's Gemfile, so it's loaded from the gems as they are, and
+          # given the specs, which it doesn't find by its pattern that way
+          HOME=$TMPDIR ${(rbbotGems [ "default" "test" ]).wrappedRuby}/bin/ruby -e 'load Gem.bin_path("rspec-core", "rspec")' -- --format progress $(find spec -name '*_spec.rb' | sort)
+          touch $out
+        '';
 
         devShells.default = pkgs.mkShell {
           nativeBuildInputs = [
@@ -53,6 +96,8 @@
             pkgs.libyaml.dev
             pkgs.tailwindcss_4
             pkgs.nodejs
+            # writes rbbot-cli/gemset.nix from its lock (bin/rbbot-cli-lock)
+            pkgs.bundix
           ];
 
           shellHook = ''

@@ -1,0 +1,8 @@
+#!/usr/bin/env ruby
+# The rbbot CLI from rbbot-cli/, for development: its own exe, under its
+# own bundle rather than overbee's, in the directory it's run from
+gemfile = File.expand_path("../rbbot-cli/Gemfile", __dir__)
+exe = File.expand_path("../rbbot-cli/exe/rbbot", __dir__)
+env = ENV.to_h.slice("HOME", "PATH", "TERM", "COLORTERM", "LANG", "LC_ALL", "TMUX", "TMUX_PANE", "XDG_CONFIG_HOME", "RBBOT_HOST", "RBBOT_THEME", "RBBOT_LOGIN",
+  "BUNDLE_PATH", "GEM_HOME", "GEM_PATH", "USER", "SSH_AUTH_SOCK")
+exec(env.merge("BUNDLE_GEMFILE" => gemfile), "bundle", "exec", "ruby", exe, *ARGV, unsetenv_others: true)

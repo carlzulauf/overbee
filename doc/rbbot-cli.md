@@ -28,7 +28,7 @@ Status: planned, on branch `rbbot-cli`.
 - [x] 1. Slugs and the default model, on the web too
 - [x] 2. CLI sign in
 - [x] 3. The API and the chat channel's events
-- [ ] 4. The CLI's package and commands: `--login`, `--logout`, `--list`, `--list-models`
+- [x] 4. The CLI's package and commands: `--login`, `--logout`, `--list`, `--list-models`
 - [ ] 5. `--system-prompt`: `Rbbot::SystemPrompt`, its endpoint, and the view
 - [ ] 6. The session: output, input, keys, tool calls, approval
 - [ ] 7. Resume, reconnecting, and the web and terminal together, by hand on nax

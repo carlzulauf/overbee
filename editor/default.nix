@@ -35,7 +35,6 @@ let
 
   extensions =
     (with pkgs.vscode-extensions; [
-      continue.continue
       jnoortheen.nix-ide
       stkb.rewrap
       streetsidesoftware.code-spell-checker

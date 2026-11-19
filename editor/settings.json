@@ -26,7 +26,6 @@
   "workbench.secondarySideBar.defaultVisibility": "hidden",
   "explorer.autoReveal": false,
   "editor.tabSize": 2,
-  "continue.enableNextEdit": true,
   "explorer.confirmDelete": false,
   "git.enableSmartCommit": true,
   "editor.rulers": [80, 100, 120],

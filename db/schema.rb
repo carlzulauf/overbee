@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_18_000300) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_18_000400) do
   create_table "catalog_endpoints", force: :cascade do |t|
     t.integer "model_server_id", null: false
     t.string "model_id", null: false
@@ -95,6 +95,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_000300) do
     t.boolean "zero_retention", default: false, null: false
     t.float "input_price"
     t.float "output_price"
+    t.boolean "default_model", default: false, null: false
+    t.index ["default_model"], name: "index_llm_models_on_one_default", unique: true, where: "default_model"
     t.index ["model_server_id", "model_id", "providers", "zero_retention"], name: "index_llm_models_uniquely", unique: true
     t.index ["model_server_id"], name: "index_llm_models_on_model_server_id"
   end

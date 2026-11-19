@@ -5,6 +5,8 @@
 # An OpenRouter model is one configured from its catalog, with providers
 # pinned to it, or none for any, and maybe only endpoints that keep no data.
 # The same model can be configured more than once, with different ones.
+#
+# One model at most is the default, which a new chat starts on.
 class LlmModel < ApplicationRecord
   # What a client needs to talk to the model: an OpenAI-compatible base URL,
   # its key if any, the model's id there, and options for the request's body
@@ -22,7 +24,15 @@ class LlmModel < ApplicationRecord
   validate :configured_once
   validates :context_length_override, numericality: { only_integer: true, greater_than: 0, allow_nil: true }
 
+  before_save :undefault_others, if: -> { default_model? && default_model_changed? }
+
   scope :pickable, -> { where(enabled: true, missing: false).joins(:model_server).includes(:model_server).order("model_servers.name", :model_id) }
+
+  # What a new chat starts on: the default, if it can be picked, or else
+  # the last chat's model, or else the first that can be picked
+  def self.default
+    pickable.find_by(default_model: true) || Chat.last_model || pickable.first
+  end
 
   # The picker's choices, as { server => [models] }, servers by name
   def self.picker_groups
@@ -124,6 +134,11 @@ class LlmModel < ApplicationRecord
   end
 
   private
+
+  # Before this is saved, as the index takes one only
+  def undefault_others
+    LlmModel.where(default_model: true).where.not(id: id).update_all(default_model: false, updated_at: Time.current)
+  end
 
   # A model's configured once with each set of providers. A JSON column
   # can't be compared in SQL, so they're compared here.

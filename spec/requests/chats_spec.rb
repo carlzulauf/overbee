@@ -49,6 +49,19 @@ RSpec.describe "rbbot's chats", type: :request do
       expect(page.at_css("select[name=effort][form=new_chat] option[selected]")["value"]).to eq("medium")
     end
 
+    it "starts a new chat on the default model, or else the last chat's" do
+      gemma = server.llm_models.create!(model_id: "gemma4:12b", enabled: true)
+      project.chats.create!(llm_model: gemma)
+      get base
+      expect(page.at_css("select[name=llm_model_id][form=new_chat] option[selected]").text).to eq("gemma4:12b")
+
+      model.update!(default_model: true)
+      get base
+      expect(page.at_css("select[name=llm_model_id][form=new_chat] option[selected]").text).to eq("qwen3:30b")
+      post "#{base}/chats", params: { content: "Lint the pipelines" }
+      expect(Chat.last.llm_model).to eq(model)
+    end
+
     it "sends to the Models page when there's no model to pick" do
       model.update!(enabled: false)
       get base

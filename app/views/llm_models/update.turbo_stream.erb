@@ -1,3 +1,9 @@
-<%= turbo_stream.replace dom_id(@model), LlmModelRowComponent.new(model: @model) %>
+<% [@model, @undefaulted&.reload].compact.each do |model| %>
+  <% if model.model_server.openrouter? %>
+    <%= turbo_stream.replace dom_id(model.model_server, :configured), ConfiguredModelsComponent.new(server: model.model_server) %>
+  <% else %>
+    <%= turbo_stream.replace dom_id(model), LlmModelRowComponent.new(model: model) %>
+  <% end %>
+<% end %>
 <%= turbo_stream.replace dom_id(@model.model_server, :item), ModelServerItemComponent.new(server: @model.model_server, current: true) %>
 <%= turbo_stream.update "model-alerts", FlashComponent.new(alert: flash.now[:alert], notice: nil) %>

@@ -1,5 +1,6 @@
 # One of a server's models: a toggle putting it in the chat's model picker,
-# and its context length, which can be set by hand
+# the star making it the default, and its context length, which can be set
+# by hand
 class LlmModelRowComponent < ViewComponent::Base
   def initialize(model:)
     @model = model

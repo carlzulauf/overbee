@@ -331,4 +331,23 @@ RSpec.describe "the Models page", type: :request do
       expect(page.text).to include("Fetching OpenRouter's catalog")
     end
   end
+
+  it "stars the default model, filled in, and makes another the default by its star, unstarring the one before" do
+    frix = add_frix
+    gemma, qwen = frix.llm_models.order(:model_id).to_a
+    gemma.update!(enabled: true)
+    get "/models/servers/#{frix.id}"
+    expect(page.at_css("#llm_model_#{gemma.id} form[action='/models/#{gemma.id}'] button[title='Make Default'] svg[fill=none]")).to be_present
+    expect(page.at_css("#llm_model_#{qwen.id} button[disabled][title^=Enable] svg")).to be_present
+
+    qwen.update!(enabled: true)
+    patch "/models/#{gemma.id}", params: { llm_model: { default_model: "1" } }, as: :turbo_stream
+    expect(gemma.reload.default_model).to be(true)
+    expect(page.at_css("turbo-stream[target=llm_model_#{gemma.id}] [title=Default] svg[fill=currentColor]")).to be_present
+
+    patch "/models/#{qwen.id}", params: { llm_model: { default_model: "1" } }, as: :turbo_stream
+    expect([gemma.reload.default_model, qwen.reload.default_model]).to eq([false, true])
+    expect(page.at_css("turbo-stream[target=llm_model_#{qwen.id}] [title=Default] svg[fill=currentColor]")).to be_present
+    expect(page.at_css("turbo-stream[target=llm_model_#{gemma.id}] button[title='Make Default'] svg[fill=none]")).to be_present
+  end
 end

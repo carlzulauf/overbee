@@ -12,6 +12,7 @@
       <% if @model.supports_tools == false %><span class="badge badge-xs">no tools</span><% end %>
     </div>
   </div>
+  <%= render DefaultModelComponent.new(model: @model) %>
   <button type="button" popovertarget="<%= menu_id %>" style="anchor-name: --<%= menu_id %>" title="<%= length_title %>"
           aria-label="Context length of <%= @model.display_name %>: <%= length_label %>"
           class="btn btn-ghost btn-sm tabular-nums <%= "opacity-60" unless @model.effective_context_length %>">

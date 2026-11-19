@@ -79,4 +79,32 @@ RSpec.describe LlmModel do
       %w(256k 128k 200k 400k 1M 4k 512 1M 2M 1.1M),
     )
   end
+
+  describe "the default" do
+    it "is one model at most, which a new chat starts on while it can be picked" do
+      frix = server("frix")
+      qwen = frix.llm_models.create!(model_id: "qwen", enabled: true)
+      gemma = frix.llm_models.create!(model_id: "gemma", enabled: true)
+      expect(LlmModel.default).to eq(gemma)
+
+      qwen.update!(default_model: true)
+      expect(LlmModel.default).to eq(qwen)
+      gemma.update!(default_model: true)
+      expect(qwen.reload.default_model).to be(false)
+      expect(LlmModel.default).to eq(gemma)
+
+      gemma.update!(enabled: false)
+      expect(LlmModel.default).to eq(qwen)
+    end
+
+    it "comes before the last chat's model, while it can be picked" do
+      frix = server("frix")
+      gemma = frix.llm_models.create!(model_id: "gemma", enabled: true)
+      qwen = frix.llm_models.create!(model_id: "qwen", enabled: true)
+      hosts(:local).projects.create!(key: "app", directory: "/src/app").chats.create!(llm_model: qwen)
+      expect(LlmModel.default).to eq(qwen)
+      gemma.update!(default_model: true)
+      expect(LlmModel.default).to eq(gemma)
+    end
+  end
 end

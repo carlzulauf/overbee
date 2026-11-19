@@ -21,6 +21,7 @@
             <div title="Context length"><%= model.effective_context_length ? LlmModel.short_tokens(model.effective_context_length) : "—" %></div>
             <div class="opacity-60" title="<%= price_title(model) %>"><%= price(model) %></div>
           </div>
+          <%= render DefaultModelComponent.new(model: model) %>
           <%= button_to llm_model_path(model), method: :delete, aria: { label: "Remove #{model.display_name}" }, title: "Remove",
                 class: "btn btn-ghost btn-sm btn-circle" do %>
             <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>

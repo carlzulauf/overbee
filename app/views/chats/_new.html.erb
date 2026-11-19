@@ -1,4 +1,4 @@
-<%# A new chat, which starts with its first message, on the last chat's model %>
+<%# A new chat, which starts with its first message, on the default model %>
 <% models = LlmModel.picker_groups %>
 <% if models.empty? %>
   <div class="grid flex-1 place-items-center p-4 text-center opacity-60">
@@ -17,7 +17,7 @@
       <%= render "chats/composer", url: host_project_chats_path(project.host, project), id: "new_chat", placeholder: "Ask rbbot about #{project.name}…" %>
       <%# The model, its effort and Auto are the form's, by their form attribute %>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" data-controller="effort" data-action="change->effort#toggle">
-        <%= select_tag :llm_model_id, grouped_options_for_select(LlmModel.picker_options(models), Chat.last_model&.id),
+        <%= select_tag :llm_model_id, grouped_options_for_select(LlmModel.picker_options(models), LlmModel.default&.id),
               form: "new_chat", class: "select select-xs w-auto max-w-56", aria: { label: "Model" }, title: "Model", data: { effort_target: "model" } %>
         <%= select_tag :effort, options_for_select(ClaudeCli::EFFORTS.map { |effort| [ effort.capitalize, effort ] }, Chat.new.effort),
               form: "new_chat", class: "select select-xs w-auto", aria: { label: "Effort" }, title: "How hard Claude works on a reply", data: { effort_target: "effort" } %>

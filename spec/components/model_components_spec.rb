@@ -221,7 +221,7 @@ RSpec.describe "the Models page's components", type: :component do
       rows = page.css("#configured_model_server_#{openrouter.id} li")
       expect(rows.map { |row| row.css(".badge").map(&:text) }).to eq([%w(DeepInfra), %w(any\ provider ZDR missing)])
       expect(rows.first.text.squish).to include("160k", "$0.38/M out")
-      expect(rows.first.at_css("form[action='/models/#{rows.first["id"][/\d+/]}'] input[name=_method]")["value"]).to eq("delete")
+      expect(rows.first.at_css("form[action='/models/#{rows.first["id"][/\d+/]}'] input[name=_method][value=delete]")).to be_present
       catalog = page.at_css("[data-controller=openrouter-catalog]")
       expect(catalog["data-openrouter-catalog-url-value"]).to eq("/models/servers/#{openrouter.id}/catalog")
       expect(catalog.at_css("form[action='/models/servers/#{openrouter.id}/models'] button[type=submit]").text).to eq("Add")

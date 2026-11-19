@@ -8,9 +8,9 @@
   <% if chat.slug %>
     <li class="menu-title pb-0">Resume in a terminal</li>
     <li data-controller="clipboard" class="px-3 pb-1">
-      <div class="flex items-center gap-2 bg-base-200 px-2 py-1 font-mono text-xs hover:bg-base-200">
+      <div class="!flex w-full min-w-0 items-center gap-2 bg-base-200 px-2 py-1 font-mono text-xs hover:bg-base-200">
         <code data-clipboard-target="source" class="min-w-0 flex-1 truncate">rbbot --resume <%= chat.slug %></code>
-        <button type="button" class="btn btn-ghost btn-xs" data-clipboard-target="button" data-action="clipboard#copy">Copy</button>
+        <button type="button" class="btn btn-ghost btn-xs shrink-0" data-clipboard-target="button" data-action="clipboard#copy">Copy</button>
       </div>
     </li>
   <% end %>

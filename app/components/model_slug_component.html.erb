@@ -10,7 +10,7 @@
         <%= form.text_field :slug, id: "#{menu_id}_field", required: true, maxlength: Slug::MAX_LENGTH, pattern: Slug::FORMAT.source.delete_prefix("\\A").delete_suffix("\\z"),
               autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input w-full font-mono",
               aria: { label: "Slug of #{@model.display_name}" } %>
-        <p class="label whitespace-normal">What the rbbot CLI picks it by: <code>rbbot --model <%= @model.slug %></code>. Lowercase letters, digits, . and -.</p>
+        <p class="text-xs opacity-60">What the rbbot CLI picks it by, as <code>rbbot --model <%= @model.slug %></code>: lowercase letters, digits, . and -.</p>
         <div class="card-actions mt-2">
           <%= form.submit "Save", class: "btn btn-primary btn-sm" %>
           <button type="button" class="btn btn-ghost btn-sm" popovertarget="<%= menu_id %>" popovertargetaction="hide">Cancel</button>

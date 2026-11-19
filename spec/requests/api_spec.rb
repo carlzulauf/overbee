@@ -76,6 +76,12 @@ RSpec.describe "the rbbot CLI's API", type: :request do
       expect(json["chats"]).to eq([])
       api(:get, "/chats", all: 1)
       expect(json["chats"].map { it["slug"] }).to eq(["lint-the-pipelines"])
+
+      api(:post, "/chats", here.merge(content: "Then the specs"))
+      api(:get, "/chats", here)
+      expect(json["chats"].map { it["slug"] }).to eq(["then-the-specs", "lint-the-pipelines"])
+      api(:get, "/chats", all: 1, limit: 1)
+      expect(json["chats"].map { it["slug"] }).to eq(["then-the-specs"])
     end
 
     it "starts one on a model by its slug, and says when there's none such" do

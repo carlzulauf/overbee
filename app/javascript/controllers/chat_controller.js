@@ -3,10 +3,11 @@ import { Controller } from "@hotwired/stimulus"
 // A chat's history. It stays scrolled to the bottom as the reply streams in,
 // unless I've scrolled up, and opens at a message when the URL names one
 // (as a search result does). Broadcasts replace a message whole, so tool
-// calls I've opened or closed are put back as I left them. Once the page is
+// calls I've opened or closed are put back as I left them. Messages I've
+// queued come after it, and keep it at the bottom too. Once the page is
 // subscribed to the chat, anything broadcast before that is fetched.
 export default class extends Controller {
-  static targets = ["scroller", "messages"]
+  static targets = ["scroller", "messages", "queued"]
 
   connect() {
     this.disclosures = new Map()
@@ -14,6 +15,7 @@ export default class extends Controller {
     if (this.hasMessagesTarget) {
       this.observer = new MutationObserver(() => this.changed())
       this.observer.observe(this.messagesTarget, { childList: true, subtree: true })
+      if (this.hasQueuedTarget) this.observer.observe(this.queuedTarget, { childList: true })
       this.sourceObserver = new MutationObserver(() => this.subscribed())
       this.sourceObserver.observe(this.element, { attributes: true, subtree: true, attributeFilter: ["connected"] })
     }
@@ -78,6 +80,8 @@ export default class extends Controller {
     const page = new DOMParser().parseFromString(await response.text(), "text/html")
     const messages = page.getElementById(this.messagesTarget.id)
     if (messages) this.messagesTarget.innerHTML = messages.innerHTML
+    const queued = this.hasQueuedTarget && page.getElementById(this.queuedTarget.id)
+    if (queued) this.queuedTarget.innerHTML = queued.innerHTML
     const status = this.element.querySelector(".chat-status")
     const freshStatus = status && page.getElementById(status.id)
     if (freshStatus) status.replaceWith(freshStatus)

@@ -217,11 +217,31 @@ RSpec.describe "rbbot's chats", type: :request do
       expect(response.body).to be_empty
     end
 
-    it "won't send while a reply is generating, or to an archived chat" do
-      chat.update!(status: "generating")
-      expect { post "#{base}/chats/#{chat.id}/messages", params: { content: "Hey" } }.not_to change(Message, :count)
+    it "won't send to an archived chat" do
       chat.update!(status: "idle", archived_at: Time.current)
       expect { post "#{base}/chats/#{chat.id}/messages", params: { content: "Hey" } }.not_to change(Message, :count)
+      expect(chat.queued_messages).to be_empty
+    end
+
+    it "queues what I send while a reply is generating, below the chat, until I cancel it" do
+      chat.update!(status: "generating")
+      expect { post "#{base}/chats/#{chat.id}/messages", params: { content: "Then lint it" } }.not_to change(Message, :count)
+      expect(ChatReplyJob).not_to have_been_enqueued
+      queued = chat.queued_messages.sole
+      expect(queued.content).to eq("Then lint it")
+
+      get "#{base}/chats/#{chat.id}"
+      bubble = page.at_css("#queued_chat_#{chat.id} #queued_message_#{queued.id}")
+      expect(bubble.text).to include("Queued", "Then lint it")
+      cancel = bubble.at_css("form")
+      expect(cancel["action"]).to eq("#{base}/chats/#{chat.id}/queued_messages/#{queued.id}")
+      expect(page.at_css(".chat-send")).to be_present
+
+      delete cancel["action"], headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      expect(chat.queued_messages).to be_empty
+      delete cancel["action"]
+      expect(response).to redirect_to("#{base}/chats/#{chat.id}")
     end
 
     describe "a tool call waiting on me" do

@@ -1,5 +1,5 @@
 <%# The message input: it grows as it's typed in, Enter sends and Shift+Enter is a new line. While the model works,
-    Send becomes Stop (application.css), which submits the stop form beside it. %>
+    Send queues the message, and Stop (application.css) beside it submits the stop form. %>
 <% chat = local_assigns[:chat] %>
 <%= form_with url: url, id: id, class: "composer flex items-end gap-2 rounded-box border border-base-300 bg-base-100 p-2 shadow-sm focus-within:border-primary",
       data: { controller: "composer", action: "turbo:submit-end->composer#sent" } do |form| %>

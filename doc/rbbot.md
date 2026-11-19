@@ -813,6 +813,14 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
   instead rejects what's waiting. A Claude chat's reply doesn't end to
   wait: it waits in its thread, inside the MCP call, and `decide!` only
   tells it to go on (`ChatReply.awaits_decisions?`).
+- **Queued messages**: a message sent while the model's generating is a
+  `QueuedMessage` (`Chat#queue!`), shown faded below the chat with a button
+  to cancel it. Once a reply ends idle, `ChatReplyJob` sends every one
+  queued, in order, as one message of mine (`Chat#send_queued!`). A reply
+  that's stopped, fails or waits on me leaves them queued, and my next
+  message takes them along ahead of it. The check and the send are one
+  transaction, so a reply ending as I queue can't strand or double-send one.
+  The API (rbbot-cli) still refuses a message while the model's generating.
 - **Concurrency**: `Chat#decide!` and `#resume!` are conditional UPDATEs,
   so a double click or a second tab can't answer a call twice or start two
   replies. A job that finds the chat's reply still registered (the one
@@ -897,8 +905,8 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
   `application.js` drops a stream render older than what's on the page.
 - **Input**: `chats/_composer`, with `composer_controller.js` (grows, Enter
   sends, Shift+Enter or a touch screen's Enter is a new line). Send and Stop
-  are both there, and CSS shows Stop while `chats/_status` says
-  `generating`. Forms the page sends with Turbo (a message, approve, reject,
+  are both there, and CSS shows Stop beside Send while `chats/_status` says
+  `generating`, when Send queues. Forms the page sends with Turbo (a message, approve, reject,
   stop, the model and Auto) get an empty Turbo Stream back
   (`ChatScoped#done`), since the broadcasts bring the change, so a draft
   isn't lost. A page that subscribes while the model's working fetches the

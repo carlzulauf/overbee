@@ -58,8 +58,7 @@
   position-try-fallbacks: flip-block;
 }
 
-/* rbbot's chats. Send becomes Stop while the model works, and tool calls can be hidden, all but those waiting on me. */
-.chat-panel:has(.chat-status[data-status="generating"]) .chat-send,
+/* rbbot's chats. Stop shows beside Send while the model works, and tool calls can be hidden, all but those waiting on me. */
 .chat-panel:not(:has(.chat-status[data-status="generating"])) .chat-stop {
   display: none;
 }

@@ -1,4 +1,4 @@
-<%# A chat's history, subscribed to its broadcasts, with the input and its controls below %>
+<%# A chat's history, subscribed to its broadcasts, with the messages I've queued after it, and the input and its controls below %>
 <% project = chat.project %>
 <div class="chat-panel flex min-h-0 flex-1 flex-col" data-controller="chat" data-tools="<%= chat_tools? ? "shown" : "hidden" %>">
   <%= turbo_stream_from chat %>
@@ -7,6 +7,7 @@
          data-action="toggle->chat#remember:capture">
       <%= render partial: "messages/message", collection: chat.messages.includes(tool_calls: :scripts), as: :message %>
     </div>
+    <div id="<%= dom_id(chat, :queued) %>" class="mx-auto hidden w-full max-w-4xl flex-col gap-2 px-4 pb-4 has-[.queued-message]:flex" data-chat-target="queued"><%= render partial: "queued_messages/queued_message", collection: chat.queued_messages, as: :queued_message %></div>
   </div>
   <div class="mx-auto flex w-full max-w-4xl flex-col gap-2 px-3 pb-3 sm:px-4">
     <% if chat.archived? %>

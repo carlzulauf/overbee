@@ -28,8 +28,11 @@ class ApplicationController < ActionController::Base
     current_session.present?
   end
 
+  # A page asked for signed out is where signing in goes back to
   def require_sign_in!
-    redirect_to sign_in_url unless signed_in?
+    return if signed_in?
+    session[:return_to] = request.fullpath if request.get? && request.format.html?
+    redirect_to sign_in_url
   end
 
   def start_session!(user, credentials)
@@ -57,6 +60,7 @@ class ApplicationController < ActionController::Base
   def recheck_if_due!
     return unless current_session&.recheck_due?
     if current_session.check! == :revoked
+      current_user.cli_tokens.delete_all
       end_session!
       redirect_to sign_in_url, alert: "You've been signed out, as underbee no longer lets you into Overbee."
     end

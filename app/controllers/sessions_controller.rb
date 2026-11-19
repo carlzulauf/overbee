@@ -13,9 +13,10 @@ class SessionsController < ApplicationController
     return refuse(auth) unless auth.extra.raw_info["role"] == "admin"
 
     user = User.sign_in!(auth)
+    return_to = session[:return_to].to_s
     start_session!(user, auth.credentials)
     log_activity("sign_in", ip: request.remote_ip)
-    redirect_to root_url
+    redirect_to(return_to.match?(%r{\A/(?![/\\])}) ? return_to : root_url)
   end
 
   def failure

@@ -1,0 +1,23 @@
+<main class="grid min-h-dvh place-items-center p-4">
+  <div class="card w-full max-w-sm bg-base-100 shadow-md">
+    <div class="card-body items-center text-center">
+      <%= image_tag "rbbot.svg", alt: "", class: "size-12" %>
+      <% if @login.nil? %>
+        <h1 class="card-title">This sign-in has expired</h1>
+        <p class="opacity-70">Run <code>rbbot --login</code> in the terminal again.</p>
+      <% elsif @login.approved? %>
+        <h1 class="card-title">rbbot is signed in on <%= @login.machine %></h1>
+        <p class="opacity-70">Go back to the terminal. You can sign it out on <%= link_to "CLI sign-ins", cli_tokens_path, class: "link" %>.</p>
+      <% else %>
+        <h1 class="card-title">Sign in rbbot on <%= @login.machine %>?</h1>
+        <p class="opacity-70">Check that the terminal shows this code:</p>
+        <p class="my-2 font-mono text-3xl tracking-widest" id="cli-login-code"><%= @login.code %></p>
+        <p class="text-sm opacity-70">It can then do anything you can here, scripts on every host included.</p>
+        <div class="card-actions mt-2">
+          <%= button_to "Approve", approve_cli_login_path(@login.code), class: "btn btn-primary" %>
+          <%= link_to "Cancel", root_path, class: "btn btn-ghost" %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</main>

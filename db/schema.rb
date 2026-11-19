@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_19_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_19_000100) do
   create_table "catalog_endpoints", force: :cascade do |t|
     t.integer "model_server_id", null: false
     t.string "model_id", null: false
@@ -70,6 +70,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_000000) do
     t.index ["project_id", "archived_at", "last_message_at"], name: "index_chats_on_project_id_and_archived_at_and_last_message_at"
     t.index ["project_id"], name: "index_chats_on_project_id"
     t.index ["slug"], name: "index_chats_on_slug", unique: true
+  end
+
+  create_table "cli_logins", force: :cascade do |t|
+    t.string "code", null: false
+    t.string "secret_digest", null: false
+    t.string "machine", null: false
+    t.integer "user_id"
+    t.datetime "approved_at"
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["code"], name: "index_cli_logins_on_code", unique: true
+    t.index ["secret_digest"], name: "index_cli_logins_on_secret_digest", unique: true
+    t.index ["user_id"], name: "index_cli_logins_on_user_id"
+  end
+
+  create_table "cli_tokens", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "machine", null: false
+    t.string "token_digest", null: false
+    t.datetime "last_used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["token_digest"], name: "index_cli_tokens_on_token_digest", unique: true
+    t.index ["user_id"], name: "index_cli_tokens_on_user_id"
   end
 
   create_table "hosts", force: :cascade do |t|
@@ -222,6 +247,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_000000) do
   add_foreign_key "chats", "llm_models", on_delete: :nullify
   add_foreign_key "chats", "model_servers", column: "claude_model_server_id", on_delete: :nullify
   add_foreign_key "chats", "projects", on_delete: :cascade
+  add_foreign_key "cli_logins", "users"
+  add_foreign_key "cli_tokens", "users"
   add_foreign_key "llm_models", "model_servers"
   add_foreign_key "messages", "chats", on_delete: :cascade
   add_foreign_key "projects", "hosts", on_delete: :cascade

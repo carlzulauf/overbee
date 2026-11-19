@@ -23,6 +23,17 @@ Rails.application.routes.draw do
 
   post "hosts" => "hosts#create", as: :hosts
 
+  # The rbbot CLI's sign-ins: the CLI starts a login and polls for its
+  # token, and I approve it, at its code
+  scope "cli" do
+    resources :logins, only: [:create, :show], param: :code, controller: "cli_logins", as: :cli_logins,
+      constraints: { code: /[A-Za-z]{4}-[A-Za-z]{4}/ } do
+      post :approve, on: :member
+      post :token, on: :collection
+    end
+    resources :tokens, only: [:index, :destroy], controller: "cli_tokens", as: :cli_tokens
+  end
+
   # Model servers, and their models picked for rbbot's chats
   scope "models" do
     get "/" => "model_servers#index", as: :models

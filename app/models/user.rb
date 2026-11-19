@@ -1,6 +1,9 @@
 # An underbee user who has signed in. Only global admins get that far.
 class User < ApplicationRecord
   has_many :sessions, dependent: :destroy
+  # Machines the rbbot CLI is signed in on
+  has_many :cli_tokens, dependent: :delete_all
+  has_many :cli_logins, dependent: :delete_all
 
   def self.sign_in!(auth)
     info = auth.extra.raw_info

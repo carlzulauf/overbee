@@ -1,0 +1,27 @@
+<% content_for :title, "CLI sign-ins · Overbee" %>
+<% content_for :main_class, "max-w-3xl" %>
+
+<h1 class="text-lg font-semibold">CLI sign-ins</h1>
+<p class="text-sm opacity-70">Machines where the rbbot CLI is signed in as you. <code>rbbot --login</code> signs in another.</p>
+
+<section class="rounded-box bg-base-100 shadow-sm">
+  <% if @tokens.any? %>
+    <ul class="list">
+      <% @tokens.each do |token| %>
+        <%= tag.li id: dom_id(token), class: "list-row items-center" do %>
+          <div class="list-col-grow min-w-0">
+            <div class="truncate font-medium"><%= token.machine %></div>
+            <div class="text-xs opacity-60">
+              Signed in <%= time_ago_in_words(token.created_at) %> ago ·
+              <%= token.last_used_at ? "last used #{time_ago_in_words(token.last_used_at)} ago" : "not used yet" %>
+            </div>
+          </div>
+          <%= button_to "Revoke", cli_token_path(token), method: :delete, class: "btn btn-ghost btn-sm",
+                form: { data: { turbo_confirm: "Sign rbbot out on #{token.machine}?" } } %>
+        <% end %>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="p-4 opacity-60">None yet.</p>
+  <% end %>
+</section>

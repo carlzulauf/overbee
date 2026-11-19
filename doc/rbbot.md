@@ -800,8 +800,8 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
   `after_message`, which also creates its tool calls and records their
   results. The page subscribes with `turbo_stream_from chat`;
   `chats/_status` (status, Stop, the last reply's figures) is broadcast
-  too. Tool rounds are capped at 25, and 3 bad tool calls in a row stop the
-  model.
+  too. Tool rounds aren't capped, so a reply runs until the model answers
+  or I stop it, but 3 bad tool calls in a row stop the model.
 - **Approval** is RubyLLM's `ask`, through `RubyLlmTool`. When the reply
   pauses, its calls are saved as waiting with their questions, the chat is
   `waiting`, and the job ends. `Chat#decide!` records Run or Reject, and once
@@ -995,8 +995,8 @@ Decisions made along the way, to revisit:
 - **The Terminal link** from another site goes to the project page, rather
   than starting a session. tproj's launch was always safe, as the socket
   checks the origin.
-- **Tool rounds are capped at 25** and bad calls at 3 in a row, both
-  guesses.
+- **Tool rounds aren't capped**, and I watch for a model that loops. Bad
+  calls are capped at 3 in a row, a guess.
 - **A pinned OpenRouter model shows its providers' highest price**, and its
   shortest context. OpenRouter picks among them by its own routing, so
   either end may be what's paid. Show the range?

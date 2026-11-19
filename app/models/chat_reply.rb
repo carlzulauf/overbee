@@ -24,8 +24,6 @@
 # A chat on a Claude server is replied to by ClaudeReply instead, which
 # keeps all this but how the model is asked.
 class ChatReply
-  # Tool rounds in one go, before the model is stopped
-  ROUNDS = 25
   # Bad tool calls in a row, before the model is stopped
   BAD_CALLS = 3
   # How often a streaming message is saved and broadcast, in seconds
@@ -136,8 +134,6 @@ class ChatReply
     finish(converse)
   rescue RubyLLM::CancelledError
     @failure ? fail!(@failure) : interrupt!
-  rescue RubyLLM::ToolRoundLimitError
-    fail!(too_many_rounds)
   rescue RubyLLM::Error => e
     Rails.logger.warn "[rbbot] chat #{chat.id}'s model failed: #{e.class}: #{e.message}"
     fail!(e.message.presence || e.class.name)
@@ -176,10 +172,6 @@ class ChatReply
     "The chat's model, #{chat.llm_model_name || "none"}, can't be used. Pick another."
   end
 
-  def too_many_rounds
-    "The model ran #{ROUNDS} rounds of tools without answering, so it was stopped. Send a message to go on."
-  end
-
   def build_context(model)
     @context = Rbbot::Context.new(host: chat.project.host, directory: chat.project.directory, chat: chat, model: model.model_id, approver: approver,
       auto: method(:auto_run?), on_output: ->(_stream, text) { output(text) })
@@ -207,7 +199,6 @@ class ChatReply
     self.class.client(model)
       .with_instructions(instructions)
       .with_tools(*system_prompt.ruby_llm_tools)
-      .with_tool_options(rounds: ROUNDS)
       .tap { |llm| rebuild(llm) }
       .after_message { |message| saved(message) }
       .before_tool_call { |call| running(call) }

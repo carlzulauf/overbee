@@ -409,9 +409,9 @@ the sidebar, search and figures don't need to know which engine replied.
 - **Names**: tool calls are saved with rbbot's own names, so a chat that
   moves to an Ollama or OpenRouter model rebuilds for RubyLLM as it does
   now, with no rewriting.
-- **Caps**: 25 rounds and 3 bad calls in a row, as now, counted in
-  `Rbbot::McpServer`. Over either, the reply stops `claude` and fails with
-  the same messages.
+- **Caps**: 3 bad calls in a row, as now, counted in `Rbbot::McpServer`.
+  Over it, the reply stops `claude` and fails with the same message. Tool
+  rounds aren't capped.
 
 ### Sessions
 
@@ -551,10 +551,8 @@ and where they differ from the plan.
 
 ### The reply
 
-- **The caps are counted where they're seen**, not both in
-  `Rbbot::McpServer`: rounds as the stream's read (an API message with a
-  `tool_use` is a round), and bad calls in the MCP handler, from what the
-  tool returned.
+- **The bad-call cap is counted where it's seen**, in the MCP handler,
+  from what the tool returned.
 - **Claude Code's own error**, such as "Not logged in", comes as an
   `assistant` event with `error`. It becomes the chat's error, not a
   message. An `authentication_failed` refreshes the server, and the error

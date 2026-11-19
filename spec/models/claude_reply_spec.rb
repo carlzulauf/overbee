@@ -206,14 +206,12 @@ RSpec.describe ClaudeReply do
       expect(gone?(claude_call["pid"])).to be(true)
     end
 
-    it "stops a model that runs tools for too long" do
-      stub_const("ChatReply::ROUNDS", 2)
-      ask("Go", :tool_call, tool_input: { code: "puts 1" }, rounds: 4)
+    it "lets a model run as many rounds of tools as it likes" do
+      ask("Go", :tool_call, tool_input: { code: "puts 1" }, rounds: 30)
 
-      expect(chat).to have_attributes(status: "failed", error: include("ran 2 rounds of tools"))
-      expect(chat.tool_calls.map(&:status)).to eq(%w(done done stopped))
-      expect(chat.tool_calls.last.result).to eq("The reply failed before it ran.")
-      expect(chat.scripts.count).to eq(2)
+      expect(chat.status).to eq("idle")
+      expect(chat.tool_calls.map(&:status)).to eq(%w(done) * 30)
+      expect(chat.scripts.count).to eq(30)
     end
   end
 

@@ -41,7 +41,6 @@ class ClaudeReply < ChatReply
     @calls = {}
     @calls_lock = Mutex.new
     @call_read = ConditionVariable.new
-    @rounds = 0
     @message_ids = []
   end
 
@@ -336,24 +335,15 @@ class ClaudeReply < ChatReply
   end
 
   # A call the model makes, saved pending for the MCP server to run. One of
-  # a tool that isn't rbbot's means claude has added a tool since init, and
-  # a round past ROUNDS is one too many: either stops claude.
+  # a tool that isn't rbbot's means claude has added a tool since init, which
+  # stops claude.
   def tool_use(block)
     name = block["name"].to_s.delete_prefix(TOOL_PREFIX)
     unless block["name"] == "#{TOOL_PREFIX}#{name}" && @tools.include?(name)
       return halt("The model called #{block["name"]}, which isn't one of rbbot's tools, so claude was stopped.")
     end
-    count_round
     call = @draft.tool_calls.create!(call_id: block["id"], name: name, arguments: block["input"].is_a?(Hash) ? block["input"] : {})
     register_call(block["id"], call.id) unless @failure
-  end
-
-  # A round is an API message with tool calls
-  def count_round
-    return if @round_message_id == @message_id
-    @round_message_id = @message_id
-    @rounds += 1
-    halt(too_many_rounds) if @rounds > ROUNDS
   end
 
   # The API message, whole: its text and thinking as its assistant events

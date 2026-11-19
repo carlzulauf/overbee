@@ -284,12 +284,13 @@ RSpec.describe ChatReply do
       expect(chat.tool_calls.count).to eq(3)
     end
 
-    it "stops a model that runs tools for too long" do
-      stub_const("ChatReply::ROUNDS", 2)
+    it "lets a model run as many rounds of tools as it likes" do
       chat.update!(auto_run: true)
-      stub_replies tool_call(:execute_ruby, code: "puts 1")
+      stub_replies(*Array.new(30) { tool_call(:execute_ruby, code: "puts 1") }, "Done.")
       ask("Go")
-      expect(chat).to have_attributes(status: "failed", error: include("2 rounds"))
+      expect(chat.status).to eq("idle")
+      expect(chat.tool_calls.map(&:status)).to eq(%w(done) * 30)
+      expect(chat.messages.last.content).to eq("Done.")
     end
   end
 

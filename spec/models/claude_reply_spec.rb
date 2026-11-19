@@ -322,6 +322,18 @@ RSpec.describe ClaudeReply do
       expect(chat.scripts.map(&:stdout)).to eq(["42\n", "#{RUBY_PLATFORM}\n"])
     end
 
+    it "runs the next calls on their own once I turn auto-run on mid-reply" do
+      start("Print 6*7 and the platform, at once", :parallel)
+      first = waiting_call
+      chat.update!(auto_run: true)
+      chat.decide!(first, "run")
+      finish
+
+      expect(chat.status).to eq("idle")
+      expect(chat.tool_calls.map { [it.status, it.decision] }).to eq([["done", "run"], ["done", nil]])
+      expect(chat.scripts.map(&:stdout)).to eq(["42\n", "#{RUBY_PLATFORM}\n"])
+    end
+
     it "answers a call with the rejection when I send a message instead, and leaves the chat to the next reply" do
       start("What's Ruby's version?", :tool_call)
       call = waiting_call

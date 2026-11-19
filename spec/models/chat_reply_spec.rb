@@ -150,6 +150,37 @@ RSpec.describe ChatReply do
       expect(last_reply.content).to eq("Done.")
     end
 
+    it "runs the waiting call's next calls on their own once I turn auto-run on" do
+      stub_replies tool_call(:execute_ruby, code: "puts 1"), tool_call(:execute_ruby, code: "puts 2"), "Done."
+      ask("Print 1, then 2")
+      first = chat.tool_calls.sole
+      expect(first.status).to eq("waiting")
+
+      chat.update!(auto_run: true)
+      chat.decide!(first, "run")
+      reply
+
+      expect(chat.status).to eq("idle")
+      expect(chat.tool_calls.map { [it.status, it.decision] }).to eq([["done", "run"], ["done", nil]])
+      expect(chat.scripts.where(tool: "execute_ruby").map(&:stdout)).to eq(["1\n", "2\n"])
+    end
+
+    it "asks again once I turn auto-run off mid-reply" do
+      chat.update!(auto_run: true)
+      stub_replies tool_call(:execute_ruby, code: "puts 1"), tool_call(:execute_ruby, code: "puts 2"), "Done."
+      # I turn it off while the first script runs
+      allow(Rbbot::Context).to receive(:new).and_wrap_original do |original, on_output:, **options|
+        original.call(**options, on_output: ->(*args) {
+          chat.update_columns(auto_run: false)
+          on_output.call(*args)
+        })
+      end
+      ask("Print 1, then 2")
+
+      expect(chat.status).to eq("waiting")
+      expect(chat.tool_calls.map(&:status)).to eq(%w(done waiting))
+    end
+
     it "tells the model why I rejected one" do
       stub_replies tool_call(:execute_ruby, code: "puts 1"), "OK, I won't."
       ask("Print 1")

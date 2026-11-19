@@ -5,18 +5,21 @@ module Rbbot
   # recorded as a Script, like the model's own scripts.
   #
   # The chat builds one per reply, say, with its own approver (see
-  # Rbbot::Approval). #stop, from another thread, stops the script that's
-  # running and refuses any more.
+  # Rbbot::Approval), and auto, which says, at each call, whether the chat's
+  # on auto-run, so turning it on or off counts from the next call. #stop,
+  # from another thread, stops the script that's running and refuses any
+  # more.
   class Context
-    attr_reader :host, :directory, :chat, :model, :timeout
+    attr_reader :host, :directory, :chat, :model, :timeout, :auto
     attr_accessor :approver, :tool_call_id, :on_output
 
-    def initialize(host:, directory:, chat: nil, model: nil, approver: Approval::AUTO, timeout: Runner::TIMEOUT, on_output: nil)
+    def initialize(host:, directory:, chat: nil, model: nil, approver: Approval::AUTO, auto: nil, timeout: Runner::TIMEOUT, on_output: nil)
       @host = host
       @directory = directory
       @chat = chat
       @model = model
       @approver = approver
+      @auto = auto
       @timeout = timeout
       @on_output = on_output
       @lock = Mutex.new
@@ -49,9 +52,11 @@ module Rbbot
       run(script, prelude: (Extensions.prelude if extensions))
     end
 
-    # Asks the approver, unless the chat has been stopped
+    # Asks the approver, unless the chat has been stopped, or is on auto-run
+    # right now, which approves
     def request_approval(kind, payload)
       return Approval.reject("Stopped") if stopped?
+      return Approval.approve if auto&.call
       approver.call(kind, payload, self)
     end
 

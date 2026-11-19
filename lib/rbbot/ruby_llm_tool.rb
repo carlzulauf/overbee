@@ -4,7 +4,8 @@ module Rbbot
   #
   #   chat.with_tools(*Rbbot::RubyLlmTool.for(context))
   #
-  # Approval, unless the context approves everything (auto-run), is asked
+  # Approval, unless the context approves everything (auto-run, which
+  # Context#request_approval checks at each call), is asked
   # with RubyLLM's Tool#ask. The call pauses, the chat is #waiting?, and
   # chat.pending_questions holds the question, which the GUI answers with
   # "decision" ("run" or "reject") and an optional "reason". The next

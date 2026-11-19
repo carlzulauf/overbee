@@ -182,7 +182,7 @@ class ChatReply
 
   def build_context(model)
     @context = Rbbot::Context.new(host: chat.project.host, directory: chat.project.directory, chat: chat, model: model.model_id, approver: approver,
-      on_output: ->(_stream, text) { output(text) })
+      auto: method(:auto_run?), on_output: ->(_stream, text) { output(text) })
     @context.activated_skills.merge(chat.activated_skills)
     if chat.environment
       @context.environment = chat.environment
@@ -191,10 +191,16 @@ class ChatReply
     end
   end
 
-  # How a call that needs approval is approved: by RubyLLM's Tool#ask,
-  # unless the chat's on auto-run (see Rbbot::RubyLlmTool)
+  # How a call that needs approval is approved, when the chat isn't on
+  # auto-run: by RubyLLM's Tool#ask (see Rbbot::RubyLlmTool)
   def approver
-    chat.auto_run? ? Rbbot::Approval::AUTO : ->(*) { raise "RubyLlmTool asks through the chat" }
+    ->(*) { raise "RubyLlmTool asks through the chat" }
+  end
+
+  # Whether the chat's on auto-run, read afresh at each call that needs
+  # approval, so turning it on or off mid-reply counts from the next call
+  def auto_run?
+    Chat.where(id: chat.id).pick(:auto_run) || false
   end
 
   def build_client(model)

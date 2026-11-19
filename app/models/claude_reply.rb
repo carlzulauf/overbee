@@ -142,9 +142,8 @@ class ClaudeReply < ChatReply
     @directory ||= ClaudeCli.chat_directory(chat.id)
   end
 
-  def approver
-    chat.auto_run? ? Rbbot::Approval::AUTO : method(:ask_approval)
-  end
+  # Unless the chat's on auto-run at the call (see ChatReply#auto_run?)
+  def approver = method(:ask_approval)
 
   def start_claude
     arguments = ClaudeCli.reply_arguments(model: @model.model_id, effort: chat.effort, system_prompt: instructions, socket: @server.path, session_id: @resumed)
@@ -426,7 +425,7 @@ class ClaudeReply < ChatReply
     raise
   end
 
-  # The approver, unless the chat's on auto-run, on the MCP server's
+  # The approver, unless the chat's on auto-run at the call, on the MCP server's
   # thread, inside the call's tools/call: the call waits with its question,
   # and the chat on me, until I decide, or Stop, or the call's closed by
   # something else, which its result says: a message of mine instead, or

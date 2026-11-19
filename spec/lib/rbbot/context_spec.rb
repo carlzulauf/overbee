@@ -30,6 +30,22 @@ RSpec.describe Rbbot::Context do
     expect(script).to have_attributes(status: "declined", note: "Not now", stdout: nil)
   end
 
+  it "approves without asking while auto says so, checking it at each call" do
+    auto = true
+    asked = 0
+    context = described_class.new(host: hosts(:local), directory: Dir.home, auto: -> { auto },
+      approver: ->(*) {
+        asked += 1
+        Rbbot::Approval.reject("No")
+      })
+    expect(context.run_ruby("puts 1").status).to eq("ran")
+    auto = false
+    expect(context.run_ruby("puts 2").status).to eq("declined")
+    auto = true
+    expect(context.run_ruby("puts 3").status).to eq("ran")
+    expect(asked).to eq(1)
+  end
+
   it "skips approval and linting for overbee's own scripts" do
     context.approver = ->(*) { raise "asked" }
     expect(context.run_ruby("puts 'x'", tool: "probe", lint: false, approve: false).stdout).to eq("x\n")

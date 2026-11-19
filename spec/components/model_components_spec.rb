@@ -162,6 +162,8 @@ RSpec.describe "the Models page's components", type: :component do
     end
 
     it "shows the usage limits replies last reported, each window's use and when it resets, warning past 80%" do
+      # Mid-morning, so the session's reset is later today, as the text says
+      travel_to Time.zone.local(2026, 11, 18, 10)
       claude.update_columns(usage_limits_at: 5.minutes.ago, usage_limits: {
         "status" => "allowed", "window" => "five_hour", "resets_at" => 2.hours.from_now.utc.iso8601,
         "windows" => {

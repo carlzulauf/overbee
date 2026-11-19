@@ -78,6 +78,7 @@ RSpec.configure do |config|
   config.filter_rails_from_backtrace!
 
   config.include ViewComponent::TestHelpers, type: :component
+  config.include ActiveSupport::Testing::TimeHelpers
   # arbitrary gems may also be filtered via:
   # config.filter_gems_from_backtrace("gem name")
 end

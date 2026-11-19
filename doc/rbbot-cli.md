@@ -724,9 +724,10 @@ Built as planned, but for these:
   sent.
 - **A region taller than the screen shows its bottom**, rather than
   writing out its top lines: they're written once they're final.
-- **The default model is the starred one, then the last chat's, then the
-  first.** So a new chat starts where it did before, until a model is
-  starred.
+- **The default model landed on `main` first**, from this plan, with its
+  star on the Models page (`DefaultModelComponent`). This branch builds on
+  it: the starred model, then the last chat's, then the first, so a new
+  chat starts where it did before until a model is starred.
 - **Tried by hand on frix, in development, in tmux, against frix's
   Ollama**: a new session, approvals with Enter, a rejection with a reason
   by Esc, Stop by Esc, Ctrl+O both ways, Ctrl+L after a resize, Ctrl+C

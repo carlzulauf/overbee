@@ -78,6 +78,40 @@ the Tools toggle hides them, all but those waiting on me. Typing `/name` loads
 a skill. The sidebar searches the project's chats and their scripts, and lists
 the active chats and the archive. Every script is kept.
 
+A new chat starts on the default model, starred on the Models page, where
+each model also has a slug, which the CLI picks it by.
+
+### The CLI
+
+`rbbot` is the same chats in a terminal (see
+[doc/rbbot-cli.md](doc/rbbot-cli.md)): started in a project's directory, a
+new chat there, which shows up on the project's page as it streams, or
+`rbbot --resume <slug>` to carry on one from the web, whose ⋮ menu has the
+command to copy. Both can have a chat open at once. Tool calls are a line
+each, and Ctrl+O shows them whole; Enter runs a call waiting on me, Esc
+rejects it (or stops the model), and Ctrl+C twice leaves, with the reply
+going on. tmux keeps the scrollback.
+
+```sh
+rbbot --list [--all]       # this project's chats, or every project's, by slug
+rbbot --list-models        # the models, by slug, the default starred
+rbbot --model SLUG         # a new chat, or a resumed one, on another model
+rbbot --system-prompt      # what a new chat here gives the model, piece by piece, with sizes
+rbbot --host http://nax:3336 --login   # another overbee, signed in by approving a code in the browser
+```
+
+It talks to `https://overbee.mrks.io` unless `--host` or `RBBOT_HOST` says
+otherwise, and keeps a token for each in `~/.config/rbbot/credentials.json`,
+listed under **CLI sign-ins** in the account menu, where each can be
+revoked.
+
+It's a gem of its own in `rbbot-cli/`, with its own lock, which overbee's
+flake builds as `packages.rbbot` (`nix run .#rbbot`), and dotbox puts on
+every machine. In development, `bin/rbbot` runs it under its own bundle;
+`bin/rbbot-cli-lock` changes its gems, writing `gemset.nix` from the lock
+with bundix; and its specs run in `rbbot-cli/` with `bundle exec rspec`, or
+`nix flake check`.
+
 ## Development
 
 ```sh

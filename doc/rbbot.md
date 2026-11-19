@@ -940,6 +940,22 @@ here for them:
 - **Compaction**: Claude Code compacts a long session by itself, so a
   Claude chat doesn't fail when it outgrows its context.
 
+### The CLI
+
+The terminal interface, `rbbot`, is in [rbbot-cli.md](rbbot-cli.md), with
+its own "As built". What changed here for it:
+
+- **Slugs**: every chat has one from its title, and every model one from
+  its id (`Slug`), editable on the Models page.
+- **The default model**, starred on the Models page, which a new chat
+  starts on, on the web too (`LlmModel.default`, in place of the last
+  chat's model).
+- **`Rbbot::SystemPrompt`** builds the instructions and the tools, which
+  `ChatReply` sends, and `rbbot --system-prompt` shows piece by piece.
+  rbbot's own instructions are in `lib/rbbot/instructions.md`.
+- **A chat's records are broadcast as JSON too**, on `ChatChannel`, from
+  the same places as the page's Turbo Streams (`ChatPayload`).
+
 ## Later
 
 - A running cost per chat, from the prices OpenRouter's catalog gives (see

@@ -21,7 +21,7 @@ rbbot --host http://nax:3336       # any of these, against another overbee
 rbbot --login / --logout           # sign in again, or out, at that overbee
 ```
 
-Status: planned, on branch `rbbot-cli`.
+Status: built on branch `rbbot-cli`, ready to merge; dotbox's half waits on that (see As built).
 
 ## Progress
 
@@ -32,8 +32,8 @@ Status: planned, on branch `rbbot-cli`.
 - [x] 5. `--system-prompt`: `Rbbot::SystemPrompt`, its endpoint, and the view
 - [x] 6. The session: output, input, keys, tool calls, approval
 - [x] 7. Resume, reconnecting, and the web and terminal together, by hand (on frix in development; nax once deployed)
-- [ ] 8. dotbox: overbee's flake as an input, `rbbot` on every machine
-- [ ] 9. Docs: README, and `doc/rbbot.md`'s "As built"
+- [x] 8. dotbox: overbee's flake as an input, `rbbot` on every machine (on dotbox's `rbbot-cli` branch, to lock once this is merged)
+- [x] 9. Docs: README, and `doc/rbbot.md`'s "As built"
 
 ## Core concept
 
@@ -463,7 +463,7 @@ loop: edit, run it again, compare.
 
 ```
 $ rbbot --system-prompt
-── instructions · app/models/chat_reply.rb · 1,402 chars · ~350 tokens
+── instructions · lib/rbbot/instructions.md · 1,139 chars · ~285 tokens
 You are rbbot, an assistant that works on a computer by writing Ruby. …
 
 ── environment · lib/rbbot/probe.rb · 310 chars · ~80 tokens
@@ -474,7 +474,7 @@ You are rbbot, an assistant that works on a computer by writing Ruby. …
 …
 overbee @nax · qwen3.6-35b, 256k context
 PIECE                          CHARS  ~TOKENS  SOURCE
-instructions                   1,402      350  app/models/chat_reply.rb
+instructions                   1,139      285  lib/rbbot/instructions.md
 environment                      310       80  lib/rbbot/probe.rb
 skills                           520      130
   rbbot-docs                     140       35  lib/rbbot/skills/rbbot-docs
@@ -695,6 +695,57 @@ that's fallen behind the server.
    `includes/defaults.nix`, then a rebuild of each machine.
 9. **Docs**: README's rbbot section, with installing, and `doc/rbbot.md`'s "As built", with
    anything here that turned out otherwise.
+
+## As built
+
+Built as planned, but for these:
+
+- **The package isn't a `bundlerApp`.** `bundlerApp` takes the app's
+  executables from the gem's directory in the bundle, which a gem that's the
+  lock's own path source (`gemspec` in its Gemfile) doesn't have. So
+  `packages.rbbot` is a `bundlerEnv` of the lock's default group, from the
+  same `gemset.nix`, and `exe/rbbot` wrapped with that env's Ruby, which has
+  exactly those gems on its path and nothing else. Only `rbbot` goes on the
+  PATH, as planned.
+- **The check runs rspec from the gem path**, not its binstub, which runs
+  `Bundler.setup` against a copy of the Gemfile without the gemspec beside
+  it, and is given the spec files, which rspec doesn't find by its pattern
+  that way.
+- **websocket-driver has a C extension** (its frame masking), which Nix
+  builds in the store like the rest. No gem in the lock ships builds per
+  platform.
+- **`--effort` and `--auto`** set a new chat's effort and Auto, or a
+  resumed one's, beside `--model`.
+- **Piped tables have no header**, so they `cut` and `awk` cleanly.
+- **Signing in goes back to the page that needed it**, so an approve link
+  opened signed out ends up approving, for the web too.
+- **A tool's JSON is generated with `JSON.generate`**, not Rails'
+  `to_json`, which escapes `>` and `&` for HTML, so the sizes are what's
+  sent.
+- **A region taller than the screen shows its bottom**, rather than
+  writing out its top lines: they're written once they're final.
+- **The default model is the starred one, then the last chat's, then the
+  first.** So a new chat starts where it did before, until a model is
+  starred.
+- **Tried by hand on frix, in development, in tmux, against frix's
+  Ollama**: a new session, approvals with Enter, a rejection with a reason
+  by Esc, Stop by Esc, Ctrl+O both ways, Ctrl+L after a resize, Ctrl+C
+  twice, `--resume` from another directory, a message sent from another
+  client streaming in, and overbee restarted with the session open, which
+  reconnected and carried on. Not yet on nax, nor against
+  overbee.mrks.io, which needs this deployed.
+- **No end-to-end spec in a PTY** against the test server yet. The gem's
+  specs cover the renderer, the transcript's units, the screen's redraws,
+  the keys and the line editor, and overbee's cover the API, the device
+  flow, the channel and the system prompt.
+- **dotbox's half is on dotbox's `rbbot-cli` branch**: overbee as an input
+  and `rbbot` in `includes/defaults.nix`, built with dotbox's nixpkgs by
+  overriding the input with this branch. It can't be locked until this is
+  on overbee's `main`, which `git+ssh://git@mrks.io/overbee` fetches: then
+  `nix flake update overbee` in dotbox, merge, and `bin/install_nix --nax`.
+- **The token estimate runs low.** A Claude chat measured 4,012 tokens in
+  its first reply where `--system-prompt` estimated 2,124, though Claude
+  Code adds framing of its own there; see the open question.
 
 ## Later
 

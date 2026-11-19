@@ -89,6 +89,7 @@ Rails.application.routes.draw do
           post :unarchive
         end
         resources :messages, only: :create
+        resources :queued_messages, only: :destroy, constraints: { id: /\d+/ }
         resources :tool_calls, only: [], constraints: { id: /\d+/ } do
           member do
             post :approve

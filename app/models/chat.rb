@@ -34,6 +34,7 @@ class Chat < ApplicationRecord
   has_many :messages, -> { order(:id) }, dependent: :destroy, inverse_of: :chat
   has_many :tool_calls, through: :messages
   has_many :scripts, -> { order(:id) }, dependent: :nullify
+  has_many :queued_messages, -> { order(:id) }, dependent: :delete_all, inverse_of: :chat
 
   validates :status, inclusion: { in: STATUSES }
   validates :effort, inclusion: { in: ClaudeCli::EFFORTS }
@@ -119,18 +120,31 @@ class Chat < ApplicationRecord
 
   # Adds my message and starts the model's reply. Tool calls still waiting
   # on an approval are rejected, since I've said something else instead.
+  # Any messages queued are sent first, in the same message.
   def ask!(content)
+    message = transaction { add_message(content) }
+    started(message)
+  end
+
+  # Keeps a message I've sent while the model replies, to be sent once
+  # it's done, unless it's done already
+  def queue!(content)
+    queued = queued_messages.create!(content: content)
+    send_queued!
+    queued
+  end
+
+  # Sends every message queued, together, as one message, once a reply's
+  # ended without waiting on me (ChatReplyJob). A reply that's stopped or
+  # failed leaves them queued, to go with my next message, or be cancelled.
+  # Checked and sent in one transaction, which SQLite runs one at a time, so
+  # a reply ending as I queue one can't leave it behind, or send it twice.
+  def send_queued!
     message = transaction do
-      close_open_tool_calls("I sent a message instead of answering.")
-      self.title ||= content.squish.truncate(TITLE_LENGTH)
-      update!(status: "generating", error: nil, last_message_at: Time.current)
-      messages.create!(role: "user", content: content)
+      reload
+      add_message if status == "idle" && !archived? && usable_model && queued_messages.exists?
     end
-    project.touch_access!
-    message.broadcast_append
-    broadcast_status
-    ChatReplyJob.perform_later(id)
-    message
+    started(message) if message
   end
 
   # Records my decision on a tool call that waits for it, and carries the
@@ -218,6 +232,25 @@ class Chat < ApplicationRecord
   end
 
   private
+
+  # My message, after what's queued, in the caller's transaction
+  def add_message(content = nil)
+    queued = queued_messages.reload.map(&:content)
+    content = [ *queued, content ].compact_blank.join("\n\n")
+    queued_messages.destroy_all
+    close_open_tool_calls("I sent a message instead of answering.")
+    self.title ||= content.squish.truncate(TITLE_LENGTH)
+    update!(status: "generating", error: nil, last_message_at: Time.current)
+    messages.create!(role: "user", content: content)
+  end
+
+  def started(message)
+    project.touch_access!
+    message.broadcast_append
+    broadcast_status
+    ChatReplyJob.perform_later(id)
+    message
+  end
 
   # As a single UPDATE, if it's still from, so whatever else changed it
   # meanwhile (Stop, a decision, another tab) wins. Says whether it did.

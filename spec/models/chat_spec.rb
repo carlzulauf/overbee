@@ -49,6 +49,58 @@ RSpec.describe Chat do
       chat.ask!("Never mind")
       expect(call.reload).to have_attributes(status: "stopped", result: "I sent a message instead of answering.")
     end
+
+    it "sends what's queued first, in the same message" do
+      chat = new_chat(status: "interrupted")
+      chat.queued_messages.create!(content: "First")
+      expect(chat.ask!("Second").content).to eq("First\n\nSecond")
+      expect(chat.queued_messages).to be_empty
+      expect(chat.title).to eq("First Second")
+    end
+  end
+
+  describe "queued messages" do
+    let(:chat) { new_chat(status: "generating") }
+
+    it "waits while the model replies, then sends every one together, in order" do
+      expect { chat.queue!("Lint it") }.not_to have_enqueued_job(ChatReplyJob)
+      expect { chat.queue!("And test it") }.to have_broadcasted_to(chat.to_gid_param)
+        .with(a_string_including(%(action="append" target="queued_chat_#{chat.id}"), "Queued", "And test it"))
+      expect(chat.reload.status).to eq("generating")
+      expect(chat.messages).to be_empty
+
+      chat.update!(status: "idle")
+      expect { chat.send_queued! }.to have_enqueued_job(ChatReplyJob).with(chat.id)
+        .and have_broadcasted_to(chat.to_gid_param).twice.with(a_string_including(%(action="remove" target="queued_message_)))
+      expect(chat.messages.sole).to have_attributes(role: "user", content: "Lint it\n\nAnd test it")
+      expect(chat.reload.status).to eq("generating")
+      expect(chat.queued_messages).to be_empty
+
+      expect { chat.send_queued! }.not_to change(Message, :count)
+    end
+
+    it "goes straight away if the reply ended as it was queued" do
+      chat.update!(status: "idle")
+      chat.queue!("Lint it")
+      expect(chat.messages.sole.content).to eq("Lint it")
+      expect(chat.queued_messages).to be_empty
+    end
+
+    it "stays queued while a call waits on me, or after the reply's stopped or failed" do
+      chat.queue!("Lint it")
+      %w(waiting interrupted failed).each do |status|
+        chat.update!(status: status)
+        expect { chat.send_queued! }.not_to change(Message, :count)
+      end
+      expect(chat.queued_messages.count).to eq(1)
+    end
+
+    it "is sent once the reply's job has ended" do
+      chat.queue!("Lint it")
+      allow_any_instance_of(ChatReply).to receive(:run) { chat.update!(status: "idle") }
+      expect { ChatReplyJob.perform_now(chat.id) }.to have_enqueued_job(ChatReplyJob).with(chat.id)
+      expect(chat.messages.sole.content).to eq("Lint it")
+    end
   end
 
   describe "#decide!" do

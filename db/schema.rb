@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_19_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_19_000200) do
   create_table "catalog_endpoints", force: :cascade do |t|
     t.integer "model_server_id", null: false
     t.string "model_id", null: false
@@ -179,6 +179,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_000100) do
     t.index ["host_id", "key"], name: "index_projects_on_host_id_and_key", unique: true
   end
 
+  create_table "queued_messages", force: :cascade do |t|
+    t.integer "chat_id", null: false
+    t.text "content", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["chat_id"], name: "index_queued_messages_on_chat_id"
+  end
+
   create_table "scripts", force: :cascade do |t|
     t.string "tool", null: false
     t.string "status", null: false
@@ -252,6 +260,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_000100) do
   add_foreign_key "llm_models", "model_servers"
   add_foreign_key "messages", "chats", on_delete: :cascade
   add_foreign_key "projects", "hosts", on_delete: :cascade
+  add_foreign_key "queued_messages", "chats", on_delete: :cascade
   add_foreign_key "sessions", "users"
   add_foreign_key "tool_calls", "messages", on_delete: :cascade
 

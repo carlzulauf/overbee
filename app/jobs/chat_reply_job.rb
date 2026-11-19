@@ -6,5 +6,6 @@ class ChatReplyJob < ApplicationJob
     chat = Chat.find_by(id: chat_id) or return
     reply = chat.claude? ? ClaudeReply : ChatReply
     reply.new(chat).run
+    chat.send_queued!
   end
 end

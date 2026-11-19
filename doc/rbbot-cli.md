@@ -16,6 +16,7 @@ rbbot --list                       # this project's chats that aren't archived, 
 rbbot --list --all                 # every project's
 rbbot --resume lint-the-pipelines  # carries a chat on, on the model it last used
 rbbot --list-models                # the models, by slug, with what's known about them
+rbbot --system-prompt              # what a new session here would give the model, piece by piece, with sizes
 rbbot --host http://nax:3336       # any of these, against another overbee
 rbbot --login / --logout           # sign in again, or out, at that overbee
 ```
@@ -28,10 +29,11 @@ Status: planned, on branch `rbbot-cli`.
 - [ ] 2. CLI sign in
 - [ ] 3. The API and the chat channel's events
 - [ ] 4. The CLI's package and commands: `--login`, `--logout`, `--list`, `--list-models`
-- [ ] 5. The session: output, input, keys, tool calls, approval
-- [ ] 6. Resume, reconnecting, and the web and terminal together, by hand on nax
-- [ ] 7. dotbox: overbee's flake as an input, `rbbot` on every machine
-- [ ] 8. Docs: README, and `doc/rbbot.md`'s "As built"
+- [ ] 5. `--system-prompt`: `Rbbot::SystemPrompt`, its endpoint, and the view
+- [ ] 6. The session: output, input, keys, tool calls, approval
+- [ ] 7. Resume, reconnecting, and the web and terminal together, by hand on nax
+- [ ] 8. dotbox: overbee's flake as an input, `rbbot` on every machine
+- [ ] 9. Docs: README, and `doc/rbbot.md`'s "As built"
 
 ## Core concept
 
@@ -260,6 +262,7 @@ web's controllers call (`Chat#ask!`, `#decide!`, `#stop!`):
 | `GET /api/project?machine=&directory=` | The project a new session would go to |
 | `GET /api/chats?machine=&directory=` | That project's chats that aren't archived, most recent first; with `all=1`, every project's |
 | `POST /api/chats` | A new chat: `machine`, `directory`, `model` (a slug, or the default), `auto_run`, `content` |
+| `GET /api/system_prompt?machine=&directory=&model=` | What a new session there would give the model, by piece (see `--system-prompt`); with `chat=` a slug, that chat's |
 | `GET /api/chats/:slug` | The chat with every message and tool call, scripts included |
 | `PATCH /api/chats/:slug` | `model` and `auto_run`; also `archived: false` |
 | `POST /api/chats/:slug/messages` | `content` |
@@ -448,6 +451,94 @@ $ rbbot --list-models
 - Columns are cut to the terminal's width, the title or name first.
   Piped, they're tab separated, uncut, with no colour or marks but `*`.
 
+### `--system-prompt`
+
+Every request starts with the same block: rbbot's instructions, the
+environment, the skill catalog, and each tool's name, description and
+parameters, with a line in `execute_ruby`'s for each extension. On a small
+local model that block is the floor every chat starts from, so it's worth
+trimming by hand. `--system-prompt` prints it piece by piece, with each
+piece's size and the file it comes from, and exits. Trimming is then a
+loop: edit, run it again, compare.
+
+```
+$ rbbot --system-prompt
+── instructions · app/models/chat_reply.rb · 1,402 chars · ~350 tokens
+You are rbbot, an assistant that works on a computer by writing Ruby. …
+
+── environment · lib/rbbot/probe.rb · 310 chars · ~80 tokens
+## Environment
+…
+── tool execute_ruby · lib/rbbot/tools/execute_ruby.rb · 2,140 chars · ~535 tokens
+{"name":"execute_ruby","description":"…","parameters":{…}}
+…
+overbee @nax · qwen3.6-35b, 256k context
+PIECE                          CHARS  ~TOKENS  SOURCE
+instructions                   1,402      350  app/models/chat_reply.rb
+environment                      310       80  lib/rbbot/probe.rb
+skills                           520      130
+  rbbot-docs                     140       35  lib/rbbot/skills/rbbot-docs
+  …
+tool execute_ruby              2,140      535  lib/rbbot/tools/execute_ruby.rb
+  extension active_support       600      150  lib/rbbot/ext/active_support.rb
+  extension faraday              420      105  lib/rbbot/ext/faraday.rb
+tool activate_skill              610      150  lib/rbbot/tools/activate_skill.rb
+…
+total                         13,650    3,410  1.3% of 256k
+```
+
+- **It's what's sent.** One server object, `Rbbot::SystemPrompt`, builds
+  the instructions and the tools for a context. `ChatReply` sends them
+  through it, and so does `ClaudeReply`, which inherits `instructions` and
+  hands the same tools to Claude Code over MCP. The endpoint returns that
+  same object's pieces, so the view can't drift from the request. Each
+  piece has a name, its text, its source (a file, or a skill's directory),
+  and any pieces within it: the skills within the catalog, and the
+  extensions within `execute_ruby`.
+- **Where it's run decides it**, as for a new session: this directory's
+  project and host. The host's environment is probed then and there, which
+  records the probe as a `Script` with no chat, and the skills come from
+  all three scopes. With `--resume <slug>` it shows that chat's prompt
+  instead: its saved environment, with the user and project skills probed
+  along with it, and the built-in skills as they are now. `--machine`
+  and `--host` work as they do for a session.
+- **Sizes.** Characters are exact. Tokens are an estimate, characters / 4,
+  marked `~`, since no tokenizer is at hand for every server. The total is
+  shown against the context length of the model given by `--model` (the
+  default otherwise). The model doesn't change the content yet. With
+  `--resume`, the chat's first reply's `input_tokens` also appears, as
+  measured by the server, as a check on the estimate. That count is the
+  whole prompt plus the first message.
+- **Tools are shown as sent**: name, description, and parameters as JSON
+  Schema, one compact JSON line each. Each provider wraps them a little
+  differently (Chat Completions' `function`, Ollama's, and Claude Code's MCP
+  list), and the counts leave that wrapping out.
+- **Text as is.** Pieces aren't rendered as Markdown, since the model gets
+  the raw text. On a terminal the headers are dim and the table is
+  coloured. Piped, nothing is coloured and the table is tab separated.
+  `--json` gives `{instructions, tools, pieces, model, context_length}`,
+  with `instructions` exactly as sent, for diffing or tokenizing
+  elsewhere.
+- **Comparing.** `rbbot --system-prompt > before.txt`, then an edit, then
+  `rbbot --system-prompt | diff before.txt -`. The environment's time and
+  git status change between runs, and show up in the diff.
+- **The quick loop is against development.** `bin/dev` reloads `app/` and
+  `lib/rbbot/` on each request, and reads `lib/rbbot/ext/` and the
+  built-in skills from disk each time, so
+  `rbbot --host http://localhost:3000 --system-prompt` shows an edit at
+  once. Against overbee.mrks.io, a change shows after `bin/deploy`. A skill
+  in `~/.agents/skills` or a project's `.agents/skills` shows at once
+  anywhere, since it's read from the host by each probe.
+- **The instructions move to `lib/rbbot/instructions.md`**, out of
+  `ChatReply::INSTRUCTIONS`. They're then a file to edit and diff on their
+  own, read by `Rbbot::SystemPrompt` each time it's built.
+
+The first pass will find duplication that's already there. The skill
+catalog goes to the model three times: in the instructions' Skills section,
+in `activate_skill`'s description, and as its `name` parameter's `enum`.
+The rule to run commands with `system` or `Open3` and an argv array is in
+the instructions, `execute_ruby`'s description, and `activate_skill`'s.
+
 ## Installing
 
 ### The gem
@@ -523,6 +614,11 @@ that's fallen behind the server.
 | `app/models/chat_payload.rb` | New: a chat, message and tool call as JSON, for the API and the channel |
 | `app/models/message.rb`, `tool_call.rb` | Their broadcasts also go to `ChatChannel` |
 | `app/models/host.rb`, `host_projects.rb` | `Host.for_cli(hostname)`; the project for a directory, or one above it |
+| `lib/rbbot/system_prompt.rb` | New: the instructions and tools for a context, by piece, with sources |
+| `lib/rbbot/instructions.md` | New: `ChatReply::INSTRUCTIONS`, moved |
+| `app/models/chat_reply.rb` | `instructions` and the tools come from `Rbbot::SystemPrompt` |
+| `lib/rbbot/tools/execute_ruby.rb`, `lib/rbbot/extensions.rb` | The extensions' lines as pieces of their own, with their files |
+| `app/controllers/api/system_prompts_controller.rb` | New |
 | `app/channels/chat_channel.rb` | New |
 | `app/channels/application_cable/connection.rb` | Bearer tokens |
 | `app/controllers/api/` | New: `BaseController`, `ModelsController`, `ProjectsController`, `ChatsController`, `MessagesController`, `ToolCallsController` |
@@ -543,6 +639,11 @@ that's fallen behind the server.
   titles and ids, collisions, the backfill, the default), `Host.for_cli`
   and the project for a directory, and channel specs for the connection's
   bearer and `ChatChannel`'s events (`have_broadcasted_to`).
+  `Rbbot::SystemPrompt`'s pieces join to exactly what a chat's request
+  carries, checked against what `RubyLLM::TestHelper` captures for a
+  scripted reply. Its sources exist, and the skills and extensions nest
+  under their pieces. The endpoint covers a directory, a chat, and an
+  unknown model.
 - **The gem's own specs**, in `rbbot-cli/spec`, plain Ruby with no
   terminal or server, run in its own bundle and by the flake's check: the renderer
   from Markdown and tool calls to ANSI at a given width, both ways round of
@@ -582,13 +683,17 @@ that's fallen behind the server.
    `--host`, `--login` (and signing in by itself), `--logout`, `--list`
    with `--all`, and `--list-models`, with credentials per host and
    errors, and no session yet.
-5. **The session**: the renderer, the live region, the line editor, the
+5. **`--system-prompt`**: `Rbbot::SystemPrompt`, with `ChatReply` sending
+   through it and the instructions moved to `lib/rbbot/instructions.md`,
+   then the endpoint, the view, its table and `--json`. This needs no
+   session, so it can be used to trim the prompt while the rest is built.
+6. **The session**: the renderer, the live region, the line editor, the
    keys, tool calls and Ctrl+O, approval, and leaving.
-6. **Resume and reconnecting**, then the web and terminal together, by hand
+7. **Resume and reconnecting**, then the web and terminal together, by hand
    on nax.
-7. **dotbox**: overbee's flake as an input, and `rbbot` in
+8. **dotbox**: overbee's flake as an input, and `rbbot` in
    `includes/defaults.nix`, then a rebuild of each machine.
-8. **Docs**: README's rbbot section, with installing, and `doc/rbbot.md`'s "As built", with
+9. **Docs**: README's rbbot section, with installing, and `doc/rbbot.md`'s "As built", with
    anything here that turned out otherwise.
 
 ## Later
@@ -597,9 +702,18 @@ that's fallen behind the server.
 - `--archive`, `--search`, and `--json` for the lists.
 - Typing the next message while the model works, sent once it's done.
 - Completing slugs and `/name` skills in the shell, and in the input.
+- A leaner prompt per model, chosen on the Models page, for small local
+  models: fewer tools, no extension lines, a shorter catalog. Once there
+  is one, `--system-prompt --model` shows that model's.
+- Exact token counts, from the model's own tokenizer where the server has
+  one (llama.cpp's `/tokenize`), in place of the estimate.
 
 ## Open questions
 
+- **The estimate is characters / 4**, which runs low for JSON and code,
+  and a tool's schema is mostly JSON. Measured `input_tokens` from a
+  chat's first reply would let the server learn the ratio per model,
+  rather than leaving it fixed.
 - **dotbox fetches overbee over SSH** (`git+ssh://git@mrks.io/overbee`),
   so a rebuild needs a key mrks.io takes, which a freshly installed machine
   may not have yet, and dotbox's public lock names the repo. A tarball of

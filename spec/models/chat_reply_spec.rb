@@ -356,6 +356,100 @@ RSpec.describe ChatReply do
     end
   end
 
+  describe "compacting" do
+    let(:llms) { [] }
+
+    before do
+      allow(ChatReply).to receive(:client).and_wrap_original { |original, *args| original.call(*args).tap { llms << it } }
+    end
+
+    def compact(instructions = nil)
+      chat.compact!(instructions)
+      reply
+    end
+
+    def compaction = chat.messages.where(role: "compaction").last
+
+    def sent(llm = llms.last) = llm.messages.map { [it.role, it.content.to_s] }
+
+    it "asks the model for a summary, without tools, into the compaction, and compacts what came before it" do
+      stub_replies "Hello.", "## Summary\nWe said hello."
+      ask("Hi")
+      compact("Keep the greeting")
+
+      expect(chat).to have_attributes(status: "idle", error: nil, activated_skills: [])
+      expect(compaction).to have_attributes(content: "## Summary\nWe said hello.", llm_model_name: "qwen3:30b",
+        instructions: "Keep the greeting", compacted: false, interrupted: false, output_tokens: 1)
+      expect(chat.messages.where(compacted: true).map(&:role)).to eq(%w(user assistant))
+      expect(llms.last.tools).to be_empty
+      expect(sent.drop(1)).to eq([[:user, "Hi"], [:assistant, "Hello."], [:user, Compaction.prompt("Keep the greeting")],
+        [:assistant, "## Summary\nWe said hello."]])
+      expect(Compaction.prompt("Keep the greeting")).to include("Don't call any tools", "Keep the greeting")
+      # The figures shown are the next reply's
+      expect(chat.last_reply).to be_nil
+    end
+
+    it "gives the model the summary, and what's said after it, from then on" do
+      stub_replies "Hello.", "We said hello.", "Hello again."
+      ask("Hi")
+      compact
+      ask("Again")
+
+      expect(sent.drop(1)).to eq([[:user, Compaction.context("We said hello.")], [:user, "Again"], [:assistant, "Hello again."]])
+      expect(Compaction.context("We said hello.")).to include("<compacted_context>\nWe said hello.\n</compacted_context>")
+      expect(llms.last.tools).not_to be_empty
+    end
+
+    it "summarizes the last summary, and what's come since, when it's compacted again" do
+      stub_replies "Hello.", "We said hello.", "Hello again.", "We said hello twice."
+      ask("Hi")
+      compact
+      ask("Again")
+      compact
+
+      expect(sent.drop(1).first(3).map(&:second)).to eq([Compaction.context("We said hello."), "Again", "Hello again."])
+      expect(chat.messages.in_context.map(&:content)).to eq(["We said hello twice."])
+    end
+
+    it "is started by /compact, with what follows it as its instructions" do
+      stub_replies "Hello.", "Summary."
+      ask("Hi")
+      ask("/compact  keep it short ")
+      expect(chat.messages.where(role: "user").count).to eq(1)
+      expect(compaction).to have_attributes(content: "Summary.", instructions: "keep it short")
+    end
+
+    it "fails without compacting anything when the model writes no summary" do
+      stub_replies "Hello.", ""
+      ask("Hi")
+      compact
+
+      expect(chat).to have_attributes(status: "failed", error: include("didn't write a summary"))
+      expect(compaction).to have_attributes(interrupted: true, compacted: true)
+      expect(chat.messages.in_context.map(&:role)).to eq(%w(user assistant))
+    end
+
+    it "leaves the conversation as it was when the model fails, and it goes on without the compaction" do
+      stub_replies "Hello.", RubyLLM::ServerError.new("The server fell over"), "Hello again."
+      ask("Hi")
+      compact
+      expect(chat).to have_attributes(status: "failed", error: include("fell over"))
+      expect(compaction).to have_attributes(interrupted: true, compacted: true)
+
+      ask("Again")
+      expect(sent.drop(1).map(&:first)).to eq(%i(user assistant user assistant))
+    end
+
+    it "is marked stopped when it's interrupted" do
+      stub_replies "Hello."
+      ask("Hi")
+      chat.compact!
+      chat.interrupt!("Stopped.")
+      expect(compaction).to have_attributes(interrupted: true, compacted: true)
+      expect(chat.messages.in_context.count).to eq(2)
+    end
+  end
+
   it "configures each server's client on its own" do
     openai = ModelServer.new(name: "dwarf", base_url: "http://frix:8080/v1", kind: "openai").tap { |server| server.save!(validate: false) }
     client = ChatReply.client(openai.llm_models.create!(model_id: "deepseek"))

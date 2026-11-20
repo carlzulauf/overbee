@@ -775,7 +775,7 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
   `archived_at`, `status` of idle, generating, waiting, interrupted or
   failed, with `error`; `activated_skills`; `environment`, the probe's,
   kept from the first reply; `title` from the first message;
-  `last_message_at`). `Message` (role `user` or `assistant`, content,
+  `last_message_at`). `Message` (role `user`, `assistant` or `compaction`, content,
   thinking, token counts, `context_tokens` and `context_length`,
   `tokens_per_second`, first and last streamed token times, `interrupted`).
   `ToolCall` (message, the provider's `call_id`, name, arguments, status of
@@ -822,6 +822,27 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
   transaction, so a reply ending as I queue can't strand or double-send one.
   The API queues one the same way, and rbbot-cli shows the queue above its
   input (see `rbbot-cli.md`).
+- **Compaction**: Compact in the chat's ⋮ menu, or `/compact`, with any
+  instructions after it, from the web, the API or rbbot-cli
+  (`Chat#compact!`, `Compaction`). It adds a `compaction` message and runs
+  as a reply, so the chat's busy, Stop works, and what I send meanwhile is
+  queued. The chat's model is given the conversation without tools, and
+  asked for a summary under fixed headings, which streams into the
+  compaction. Once it's written, every message before it is marked
+  `compacted`, the chat's Claude session and activated skills are dropped,
+  and from then on the model's given the summary, as my message in
+  `<compacted_context>`, and what's come since (`Message.in_context`). A
+  Claude chat's compaction resumes its session, so the model summarizes
+  all of it, with the cache; its tools are still offered, but every call's
+  refused, and none is recorded. The next reply starts a new session, given
+  the summary as the conversation so far. A compaction that's stopped or
+  fails, or comes back empty, is marked interrupted and compacted itself,
+  and the conversation's as it was. Compacting again summarizes the last
+  summary and what's come since. The messages before a compaction look and
+  search as before; the compaction's a line across the chat, and its
+  summary isn't indexed or shown, but loaded into a popover by its eye
+  (`compactions#show`, a lazy Turbo Frame). The API sends a compaction
+  with no content, and rbbot-cli draws it as a rule.
 - **Concurrency**: `Chat#decide!` and `#resume!` are conditional UPDATEs,
   so a double click or a second tab can't answer a call twice or start two
   replies. A job that finds the chat's reply still registered (the one
@@ -947,7 +968,8 @@ here for them:
   RubyLLM's ends and is run again. So a waiting Claude reply holds a job
   thread, which is why the pools grew, and a restart interrupts it.
 - **Compaction**: Claude Code compacts a long session by itself, so a
-  Claude chat doesn't fail when it outgrows its context.
+  Claude chat doesn't fail when it outgrows its context. Compacting the
+  chat myself (see The chat) leaves the session for a new one.
 
 ### The CLI
 
@@ -971,10 +993,10 @@ its own "As built". What changed here for it:
   OpenRouter).
 - A sandbox for scripts, with bubblewrap (see Safety).
 - `allowed-tools` letting a skill's scripts skip approval.
-- Trimming or summarizing a long chat's older messages, to stay inside the
-  model's context. Nothing's trimmed yet; a chat that outgrows its context
-  fails, or is cut short by Ollama. A Claude chat is compacted by Claude
-  Code instead (see Claude).
+- Compacting a chat by itself as it nears its model's context, as Claude
+  Code does a Claude chat's session. It's compacted only when I ask (see
+  The chat), so a chat that outgrows its context fails, or is cut short by
+  Ollama, until I do.
 - A shared library of helpers scripts can `require` (see Search). Ruby
   extensions are the start of one, loaded into every script rather than
   required, and written by hand rather than gathered from scripts.

@@ -28,6 +28,36 @@ class MessageComponent < ViewComponent::Base
     [message.llm_model_name, message.stats, ("interrupted" if message.interrupted?)].compact.join(" · ").presence
   end
 
+  # A compaction is a line across the chat, saying where it happened, and
+  # by which model, with my instructions for it. Its summary isn't shown,
+  # but loaded into a popover when I ask.
+  def compacting?
+    return @compacting if defined?(@compacting)
+    @compacting = message.compacting?
+  end
+
+  def compaction_label
+    state = if compacting? then "Compacting"
+    elsif message.interrupted? then "Compaction stopped"
+    else "Compacted"
+    end
+    by = " by #{message.llm_model_name}" if message.llm_model_name.present?
+    instructions = ": #{message.instructions.squish}" if message.instructions.present?
+    "#{state}#{by}#{instructions}"
+  end
+
+  # Once it's written
+  def summary?
+    !compacting? && !message.interrupted? && message.content.present?
+  end
+
+  def summary_id = dom_id(message, :summary_popover)
+
+  def summary_path
+    chat = message.chat
+    helpers.host_project_chat_compaction_path(chat.project.host, chat.project, chat, message)
+  end
+
   # Not on one with nothing of the model's in it, such as the skill I
   # activated by typing /name
   def footer?

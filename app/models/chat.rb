@@ -28,6 +28,8 @@ class Chat < ApplicationRecord
   STATUSES = %w(idle generating waiting interrupted failed)
   TITLE_LENGTH = 80
 
+  class CompactionError < StandardError; end
+
   belongs_to :project
   belongs_to :llm_model, optional: true
   belongs_to :claude_model_server, class_name: "ModelServer", optional: true
@@ -94,9 +96,10 @@ class Chat < ApplicationRecord
       .group_by(&:first).transform_values { |pairs| pairs.map(&:last).include?("waiting") ? "waiting" : "generating" }
   end
 
-  # The model's last reply with figures, which the chat shows near its input
+  # The model's last reply with figures, which the chat shows near its
+  # input, since it was last compacted
   def last_reply
-    messages.where(role: "assistant").where.not(output_tokens: nil).last
+    messages.in_context.where(role: "assistant").where.not(output_tokens: nil).last
   end
 
   # The model's rate over the chat, in tokens a second
@@ -120,10 +123,63 @@ class Chat < ApplicationRecord
 
   # Adds my message and starts the model's reply. Tool calls still waiting
   # on an approval are rejected, since I've said something else instead.
-  # Any messages queued are sent first, in the same message.
+  # Any messages queued are sent first, in the same message. /compact
+  # compacts the chat instead.
   def ask!(content)
+    instructions = Compaction.command(content)
+    return compact!(instructions) if instructions
     message = transaction { add_message(content) }
     started(message)
+  end
+
+  # Starts compacting the chat: the model's asked for a summary of what it's
+  # given of the chat, which is recorded as a compaction, after which only
+  # the summary, and what's said after it, is given to the model (see
+  # Message). instructions are mine, for the summary. It's run as a reply
+  # (see ChatReply), without tools, and anything I send meanwhile is queued
+  # until it's done. Raises CompactionError when the chat can't be
+  # compacted now.
+  def compact!(instructions = nil)
+    message = transaction do
+      reload
+      reason = not_compactable and raise CompactionError, reason
+      close_open_tool_calls("The chat was compacted instead.")
+      update!(status: "generating", error: nil, last_message_at: Time.current)
+      messages.create!(role: "compaction", llm_model_name: llm_model_name, instructions: instructions.to_s.strip.presence)
+    end
+    started(message)
+  end
+
+  # Why the chat can't be compacted now, or nil if it can
+  def not_compactable
+    if archived? then "This chat is archived."
+    elsif busy? then "Wait until the model's done to compact the chat."
+    elsif !usable_model then "Pick another model for this chat first."
+    elsif !messages.in_context.where.not(role: "compaction").exists? then "There's nothing to compact yet."
+    end
+  end
+
+  # The compaction's summary is written: what came before it is compacted,
+  # and the chat starts afresh from it. A Claude session, which holds the
+  # whole conversation, isn't resumed, and skills are activated again as
+  # they're needed, since the summary doesn't hold their instructions.
+  def compacted!(compaction)
+    transaction do
+      messages.in_context.where(id: ...compaction.id).update_all(compacted: true, updated_at: Time.current)
+      update!(status: "idle", error: nil, activated_skills: [],
+        claude_session_id: nil, claude_model_server_id: nil, claude_session_message_id: nil, claude_session_cost_usd: nil)
+    end
+    compaction.reload.broadcast_replace
+    broadcast_status
+  end
+
+  # A compaction that stopped or failed before its summary was written is
+  # marked so, and left out of what the model's given, which is as it was
+  def abandon_compaction!
+    compaction = Message.where(chat_id: id).order(:id).last
+    return unless compaction&.compacting?
+    compaction.update!(interrupted: true, compacted: true)
+    ActiveRecord.after_all_transactions_commit { compaction.broadcast_replace }
   end
 
   # Keeps a message I've sent while the model replies, which the reply
@@ -224,6 +280,7 @@ class Chat < ApplicationRecord
         last.update!(interrupted: true)
       end
       close_open_tool_calls(note)
+      abandon_compaction!
       update!(status: "interrupted")
     end
   end

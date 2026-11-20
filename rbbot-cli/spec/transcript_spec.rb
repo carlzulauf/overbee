@@ -25,6 +25,21 @@ RSpec.describe RbbotCli::Transcript do
     expect(units({ "status" => "generating" }, live: { 5 => "41" }).map(&:final)).to eq([true, false, false, false])
   end
 
+  it "shows where the chat was compacted as a rule across it, without the summary, final once it's done" do
+    messages << { "id" => 4, "role" => "compaction", "content" => "", "model_name" => "qwen3:30b", "instructions" => "keep\nthe count",
+                  "compacting" => true, "interrupted" => false, "tool_calls" => [] }
+    unit = units({ "status" => "generating" }).last
+    expect(plain(unit.lines.first)).to start_with("── compacting… by qwen3:30b: keep the count ──")
+    expect(RbbotCli::Terminal.width_of(unit.lines.first)).to eq(60)
+    expect(unit.final).to be(false)
+
+    messages.last.merge!("compacting" => false)
+    expect(plain(units.last.lines.first)).to start_with("── compacted by qwen3:30b: keep the count ──")
+    expect(units.last.final).to be(true)
+    messages.last.merge!("interrupted" => true)
+    expect(plain(units.last.lines.first)).to start_with("── compaction stopped by qwen3:30b")
+  end
+
   it "shows what I've queued dimmed, wrapped, with how to take one back, and nothing when there's none" do
     queued = [{ "id" => 1, "content" => "Then lint it" }, { "id" => 2, "content" => "And then run every spec in the suite, and fix whatever fails" }]
     lines = transcript.queued(queued, width: 30)

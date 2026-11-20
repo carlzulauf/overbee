@@ -36,7 +36,11 @@ module RbbotCli
       generating = chat && chat["status"] == "generating"
       units = messages.each_with_index.flat_map do |message, index|
         last = index == messages.size - 1
-        (message["role"] == "user") ? [user(message)] : assistant(message, streaming: generating && last)
+        case message["role"]
+        when "user" then [user(message)]
+        when "compaction" then [compaction(message)]
+        else assistant(message, streaming: generating && last)
+        end
       end
       # Nothing after a unit that may change is final yet, so the order holds
       settled = true
@@ -62,6 +66,20 @@ module RbbotCli
       lines = Ansi.word_wrap(message["content"].to_s, @width - 2)
       Unit.new(key: "m#{message["id"]}", lines: lines.each_with_index.map { |line, index| (index.zero? ? @t.paint("❯ ", :bold, :magenta) : "  ") + @t.paint(line, :bold) },
         final: true, compact: false)
+    end
+
+    # Where the chat was compacted, as a rule across it: the model's given a
+    # summary of what's above in place of it. The summary isn't shown.
+    def compaction(message)
+      state = if message["compacting"] then "compacting…"
+      elsif message["interrupted"] then "compaction stopped"
+      else "compacted"
+      end
+      by = " by #{message["model_name"]}" if message["model_name"]
+      instructions = ": #{message["instructions"].split.join(" ")}" if message["instructions"]
+      label = Terminal.truncate("── #{state}#{by}#{instructions} ", @width)
+      line = label + "─" * [@width - Terminal.width_of(label), 0].max
+      Unit.new(key: "m#{message["id"]}", lines: [@t.paint(line, :gray)], final: !message["compacting"], compact: false)
     end
 
     def assistant(message, streaming:)

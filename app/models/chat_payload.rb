@@ -32,14 +32,20 @@ module ChatPayload
   # A chat whole: every message, with its tool calls and their scripts
   def chat_with_messages(chat)
     messages = chat.messages.includes(tool_calls: :scripts).to_a
-    chat(chat).merge(messages: messages.map { message(it) }, queued: queue(chat), last_reply: reply_stats(messages.reverse.find { it.assistant? && it.output_tokens }))
+    chat(chat).merge(messages: messages.map { message(it) }, queued: queue(chat), last_reply: reply_stats(messages.reverse.find { it.assistant? && it.output_tokens && !it.compacted? }))
   end
 
+  # A compaction's summary is the model's, not mine to read here, so its
+  # content is left out, and what's shown is where it happened (and whether
+  # it's still going), with my instructions for it
   def message(message)
     {
       id: message.id,
       role: message.role,
-      content: message.content,
+      content: message.compaction? ? "" : message.content,
+      compacted: message.compacted?,
+      compacting: message.compacting?,
+      instructions: message.instructions,
       thinking: message.thinking,
       model_name: message.llm_model_name,
       interrupted: message.interrupted?,

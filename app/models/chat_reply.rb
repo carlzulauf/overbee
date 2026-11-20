@@ -23,6 +23,11 @@
 #
 # A chat on a Claude server is replied to by ClaudeReply instead, which
 # keeps all this but how the model is asked.
+#
+# A compaction (see Chat#compact!) is run as a reply too: the model's given
+# the conversation, without tools, and asked for a summary of it, which
+# streams into the compaction rather than a message of its own, and once
+# it's written, the chat's compacted.
 class ChatReply
   # Bad tool calls in a row, before the model is stopped
   BAD_CALLS = 3
@@ -128,12 +133,13 @@ class ChatReply
 
   def reply
     model = chat.usable_model or return fail!(unusable_model)
+    @compaction = pending_compaction
     build_context(model)
     return interrupt! if @stopped
-    activate_typed_skill
+    activate_typed_skill unless @compaction
     @llm = build_client(model)
     return interrupt! if @stopped
-    finish(converse)
+    finish(@compaction ? compact : converse)
   rescue RubyLLM::CancelledError
     @failure ? fail!(@failure) : interrupt!
   rescue RubyLLM::Error => e
@@ -170,6 +176,21 @@ class ChatReply
     "idle"
   end
 
+  # The compaction's summary, asked for after the conversation, and
+  # streamed into it
+  def compact
+    @llm.add_message(role: :user, content: Compaction.prompt(@compaction.instructions))
+    @llm.complete { |chunk| stream(chunk) }
+    "idle"
+  end
+
+  # The compaction this reply's to write, if the chat's last message is one
+  # that's waiting for its summary
+  def pending_compaction
+    last = chat.messages.last
+    last if last&.compacting?
+  end
+
   def unusable_model
     "The chat's model, #{chat.llm_model_name || "none"}, can't be used. Pick another."
   end
@@ -200,7 +221,7 @@ class ChatReply
   def build_client(model)
     self.class.client(model)
       .with_instructions(instructions)
-      .with_tools(*system_prompt.ruby_llm_tools)
+      .with_tools(*(system_prompt.ruby_llm_tools unless @compaction))
       .tap { |llm| rebuild(llm) }
       .after_message { |message| saved(message) }
       .before_tool_call { |call| running(call) }
@@ -216,10 +237,11 @@ class ChatReply
   # The chat's messages, as RubyLLM takes them, keeping which record is
   # which of its tool calls, whose ids RubyLLM may give new ones. A call
   # without a result is left open only in the last message, where a round
-  # is waiting to go on.
+  # is waiting to go on. What's been compacted is left out, and so is the
+  # compaction that's being written.
   def rebuild(llm)
     @records = {}
-    messages = chat.messages.includes(:tool_calls).to_a
+    messages = context_messages.includes(:tool_calls).to_a
     messages.each do |message|
       next if message.assistant? && message.content.blank? && message.tool_calls.empty?
       calls = message.tool_calls.to_a
@@ -237,6 +259,12 @@ class ChatReply
     end
   end
 
+  # What the model's given of the chat, but the compaction being written
+  def context_messages
+    messages = chat.messages.in_context
+    @compaction ? messages.where.not(id: @compaction.id) : messages
+  end
+
   def record_for(llm_call)
     @records[llm_call.id]
   end
@@ -248,14 +276,19 @@ class ChatReply
     add_to_draft(content: (chunk.content if chunk.content.is_a?(String)), thinking: chunk.thinking&.text, at: now)
   end
 
-  # The message the model's streaming, shown at once, and as it grows
+  # The message the model's streaming, shown at once, and as it grows. A
+  # compaction's summary streams into the compaction, which is shown already.
   def start_draft(llm_model_name, first_token_at: nil)
-    @draft = chat.messages.create!(role: "assistant", llm_model_name: llm_model_name, first_token_at: first_token_at)
+    @draft = if @compaction
+      @compaction.tap { it.update!(llm_model_name: llm_model_name, first_token_at: first_token_at) }
+    else
+      chat.messages.create!(role: "assistant", llm_model_name: llm_model_name, first_token_at: first_token_at)
+    end
     @chunks = 0
     @content = +""
     @thinking = +""
     @broadcast_at = first_token_at || Time.current
-    @draft.broadcast_append
+    @compaction ? @draft.broadcast_replace : @draft.broadcast_append
   end
 
   # A chunk streamed, saved and broadcast at most every BROADCAST_INTERVAL
@@ -288,6 +321,7 @@ class ChatReply
   # still in RubyLLM's queue when the reply ends, as one waiting on me does,
   # is still queued here (see Chat#send_queued!).
   def steer_queued
+    return if @compaction
     @steer_lock.synchronize do
       QueuedMessage.where(chat_id: chat.id).where.not(id: @steering.to_a).order(:id).each do |queued|
         @steering << queued.id
@@ -303,8 +337,8 @@ class ChatReply
   end
 
   def finish_message(llm_message)
-    streamed = !!@draft
-    message = @draft || chat.messages.build(role: "assistant", llm_model_name: @llm.model.id)
+    streamed = !!(@draft || @compaction)
+    message = @draft || @compaction || chat.messages.build(role: "assistant", llm_model_name: @llm.model.id)
     chunks = streamed ? @chunks : 0
     @draft = nil
     message.assign_attributes(content: llm_message.content.to_s, interrupted: llm_message.cancelled?)
@@ -420,8 +454,15 @@ class ChatReply
   end
 
   def finish(status)
+    return finish_compaction if @compaction
     chat.update!(status: status, error: nil)
     chat.broadcast_status
+  end
+
+  # The chat's compacted, once there's a summary to go on from
+  def finish_compaction
+    return fail!("The model didn't write a summary, so the chat wasn't compacted.") if @compaction.reload.content.blank?
+    chat.compacted!(@compaction)
   end
 
   def interrupt!
@@ -433,6 +474,7 @@ class ChatReply
   def fail!(error)
     finish_draft
     chat.close_open_tool_calls("The reply failed before it ran.", statuses: %w(pending running))
+    chat.abandon_compaction!
     chat.update!(status: "failed", error: error)
     chat.broadcast_status
   end

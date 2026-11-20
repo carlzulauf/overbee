@@ -34,6 +34,13 @@
 # account, or whose session's file is gone, starts a new session, given the
 # whole conversation before my message. Leaving Claude needs nothing: the
 # records are complete, and RubyLLM rebuilds from them.
+#
+# A compaction (see Chat#compact!) resumes the session too, so the model
+# summarizes the conversation it has, whole, and asks for the summary as
+# my message. Its tools are still offered, since claude's run as for any
+# reply, but any call's refused, and none is recorded. Once it's done, the
+# chat leaves the session, and the next reply starts a new one, given the
+# summary as the conversation before it.
 class ClaudeReply < ChatReply
   # What Claude Code puts before the name of each of rbbot's tools
   TOOL_PREFIX = "mcp__rbbot__"
@@ -69,12 +76,13 @@ class ClaudeReply < ChatReply
   private
 
   def reply
-    @asked = chat.messages.where(role: "user").last
+    @compaction = pending_compaction
+    @asked = chat.messages.where(role: "user").last unless @compaction
     @model = chat.usable_model or return fail!(unusable_model)
     build_context(@model)
     @tools = Rbbot::Tools.available(@context).map(&:name)
     return interrupt! if @stopped
-    @activation = activate_typed_skill
+    @activation = activate_typed_skill unless @compaction
     @server = Rbbot::McpServer.new(@context, call: method(:call_tool)).start
     converse
   rescue ClaudeCli::Error => e
@@ -137,8 +145,12 @@ class ClaudeReply < ChatReply
   # the end, doesn't leave the next reply to tell the session what it has.
   #
   # A new session's API-equivalent cost starts again (see note_cost).
+  #
+  # A compaction leaves the chat's session as it was: once it's done, the
+  # chat has none (see Chat#compacted!), and if it isn't, the session the
+  # chat had is still the one to resume.
   def keep_session
-    return unless @session_id
+    return unless @session_id && !@compaction
     seen = [@asked&.id, @activation&.id, @last_message_id, @last_replayed_id].compact.max
     columns = { claude_session_id: @session_id, claude_model_server_id: @model.model_server_id, claude_session_message_id: seen }
     columns[:claude_session_cost_usd] = nil unless @session_id == chat.claude_session_id
@@ -205,7 +217,7 @@ class ClaudeReply < ChatReply
   # #superseded?); one claude can't be given stays queued. Says whether it
   # wrote any.
   def steer
-    return false if @failure || @stopped || superseded?
+    return false if @compaction || @failure || @stopped || superseded?
     QueuedMessage.where(chat_id: chat.id).order(:id).to_a.count do |queued|
       Chat.find(chat.id).steer!(queued) do |message|
         write_message(queued.content, message.id)
@@ -240,16 +252,19 @@ class ClaudeReply < ChatReply
   end
 
   # My message, after what the session hasn't seen of the chat, and the
-  # skill my message activated, if it did
+  # skill my message activated, if it did; or, compacting, the request for
+  # the summary
   def first_message
+    return [carried_over, Compaction.prompt(@compaction.instructions)].compact.join("\n\n") if @compaction
     [carried_over, typed_skill, @asked&.content.to_s].compact.join("\n\n")
   end
 
   # For a session resumed, what's been said since it was last in use; for a
   # new one, the whole conversation before my message. Only my message, and
-  # the skill it activated, come after it, and they're given apart.
+  # the skill it activated, come after it, and they're given apart. What's
+  # been compacted isn't given, nor is the compaction being written.
   def carried_over
-    before = chat.messages.includes(:tool_calls)
+    before = context_messages.includes(:tool_calls)
     before = before.where(id: ...@asked.id) if @asked
     return ClaudeHistory.previous_conversation(before) unless @resumed
     ClaudeHistory.conversation_since(before.where(id: (chat.claude_session_message_id + 1)..))
@@ -407,6 +422,7 @@ class ClaudeReply < ChatReply
   # a tool that isn't rbbot's means claude has added a tool since init, which
   # stops claude.
   def tool_use(block)
+    return if @compaction
     name = block["name"].to_s.delete_prefix(TOOL_PREFIX)
     unless block["name"] == "#{TOOL_PREFIX}#{name}" && @tools.include?(name)
       return halt("The model called #{block["name"]}, which isn't one of rbbot's tools, so claude was stopped.")
@@ -468,6 +484,7 @@ class ClaudeReply < ChatReply
   # What I've queued meanwhile is written to claude before the result's
   # given back, so the model has it with the round's results.
   def call_tool(name, arguments, meta)
+    return "Error: the chat is being compacted, so no tools can be called. Reply with the summary alone." if @compaction
     tool_use_id = meta["claudecode/toolUseId"]
     id = awaited_call(tool_use_id) if tool_use_id
     return unmatched_call(name, tool_use_id) unless id

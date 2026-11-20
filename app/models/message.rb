@@ -10,10 +10,16 @@
 # message keeps what the reply would have cost on the API, in US dollars
 # (api_cost_usd), which isn't shown: it's for what the subscription saves.
 #
+# A compaction is where the chat was compacted (see Chat#compact!): its
+# content is the model's summary of the conversation before it, which the
+# model's given in place of those messages, compacted, from then on. I see
+# where it happened in the chat, but its summary only when I ask.
+#
 # messages_search, an FTS5 table, indexes content by row id, kept in step
-# by callbacks as Script's is.
+# by callbacks as Script's is. A compaction's summary isn't indexed: only
+# what was said is searched, compacted or not.
 class Message < ApplicationRecord
-  ROLES = %w(user assistant)
+  ROLES = %w(user assistant compaction)
   # Snippet markers, as Markdown bold, which the chat renders
   MARK = [ "**", "**" ]
   # Past this share of the model's length, the context is a warning
@@ -24,11 +30,22 @@ class Message < ApplicationRecord
 
   validates :role, inclusion: { in: ROLES }
 
-  after_save :index_search, if: :saved_change_to_content?
+  after_save :index_search, if: -> { saved_change_to_content? && !compaction? }
   after_destroy :unindex_search
+
+  # What the model's given: what hasn't been compacted, from the last
+  # compaction on
+  scope :in_context, -> { where(compacted: false) }
 
   def user? = role == "user"
   def assistant? = role == "assistant"
+  def compaction? = role == "compaction"
+
+  # A compaction that's still being written, before the messages before it
+  # are compacted. One abandoned is compacted itself (Chat#abandon_compaction!).
+  def compacting?
+    compaction? && !compacted? && Message.in_context.where(chat_id: chat_id, id: ...id).exists?
+  end
 
   # The share of the model's context the conversation took, or nil
   def context_share
@@ -47,8 +64,10 @@ class Message < ApplicationRecord
     [ rate, context ].compact.join(" · ").presence
   end
 
-  # The message as RubyLLM takes it, followed by its tool calls' results
+  # The message as RubyLLM takes it, followed by its tool calls' results. A
+  # compaction's summary is given as mine, in place of the conversation.
   def to_llm
+    return [ RubyLLM::Message.new(role: :user, content: Compaction.context(content)) ] if compaction?
     calls = tool_calls.to_h { |call| [ call.call_id, RubyLLM::ToolCall.new(id: call.call_id, name: call.name, arguments: call.arguments) ] }
     [ RubyLLM::Message.new(role: role.to_sym, content: content, tool_calls: calls.presence) ] +
       tool_calls.select(&:result).map { |call| RubyLLM::Message.new(role: :tool, content: call.result, tool_call_id: call.call_id) }

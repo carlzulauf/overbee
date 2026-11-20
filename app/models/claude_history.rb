@@ -8,6 +8,7 @@
 # Each message is a <message> with its role, and each of its tool calls a
 # <tool_call> with the tool's name, its arguments as JSON, and its result.
 # Thinking is left out, as RubyLLM leaves it out of a rebuilt conversation.
+# A compaction is its summary, in <compacted_context>, as RubyLLM gives it.
 # A long result, or long arguments, keeps only its start and end, saying how
 # much was cut, since a file read whole once needn't fill the context again.
 class ClaudeHistory
@@ -36,6 +37,7 @@ class ClaudeHistory
   private
 
   def message_text(message)
+    return Compaction.context(message.content) if message.compaction?
     parts = [message.content.to_s.strip.presence, *message.tool_calls.map { |call| tool_call_text(call) }].compact
     attributes = %(role="#{message.role}")
     attributes += %( interrupted="true") if message.interrupted?

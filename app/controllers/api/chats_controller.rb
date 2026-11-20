@@ -26,6 +26,7 @@ module Api
     def create
       content = params.require(:content).to_s.strip
       raise Error, "Write a message first." if content.empty?
+      raise Error, "There's nothing to compact yet." if Compaction.command(content)
       project = find_project
       model = params[:model].present? ? find_model(params[:model]) : LlmModel.default
       raise Error, "There's no model to pick. Enable one on overbee's Models page." unless model

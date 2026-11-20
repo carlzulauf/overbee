@@ -633,6 +633,72 @@ RSpec.describe ClaudeReply do
     end
   end
 
+  describe "compacting" do
+    let(:session_id) { "00000000-0000-4000-8000-000000000002" }
+
+    def compact(stream, instructions = nil, **options)
+      claude_replies(config_dir, stream, **options)
+      chat.compact!(instructions)
+      reply
+    end
+
+    def compaction = chat.messages.where(role: "compaction").last
+
+    it "asks the session it resumes for the summary, and leaves it once it's written" do
+      ask("What's Ruby's version?", :tool_call)
+      compact(:resume_other_model, "Mention the version")
+
+      expect(chat).to have_attributes(status: "idle", error: nil, claude_session_id: nil, claude_model_server_id: nil,
+        claude_session_message_id: nil, claude_session_cost_usd: nil)
+      expect(resumed).to eq(session_id)
+      expect(sent).to eq(Compaction.prompt("Mention the version"))
+      expect(compaction).to have_attributes(content: start_with("I'm Claude Opus 5.5"), compacted: false, interrupted: false)
+      expect(chat.messages.where(compacted: true).map(&:role)).to eq(%w(user assistant assistant))
+      expect(replies.size).to eq(2)
+    end
+
+    it "refuses the model's tool calls, and records none" do
+      ask("What's the capital of France?", :plain)
+      compact(:tool_call)
+
+      expect(chat.status).to eq("idle")
+      expect(claude_tool_results(config_dir).sole["content"]).to include("being compacted")
+      expect(chat.tool_calls).to be_empty
+      expect(chat.scripts).to be_empty
+      expect(compaction.content).to eq("Ruby version is 4.0.9.")
+    end
+
+    it "starts a new session for the next reply, given the summary as the conversation" do
+      ask("What's Ruby's version?", :tool_call)
+      compact(:resume_other_model)
+      ask("And the capital of France?", :plain)
+
+      expect(resumed).to be_nil
+      expect(sent).to eq(<<~TEXT.chomp)
+        The conversation so far, carried over from another model or session:
+
+        <previous_conversation>
+        #{Compaction.context(compaction.content)}
+        </previous_conversation>
+
+        And the capital of France?
+      TEXT
+      expect(chat.claude_session_id).to eq("00000000-0000-4000-8000-000000000001")
+    end
+
+    it "gives a new session the conversation, without the compaction, when the chat has no session to resume" do
+      ask("What's the capital of France?", :plain)
+      File.delete(session_file)
+      compact(:plain)
+
+      expect(resumed).to be_nil
+      expect(sent).to start_with("The conversation so far, carried over from another model or session:\n\n<previous_conversation>\n")
+        .and end_with("</previous_conversation>\n\n#{Compaction.prompt}")
+      expect(sent).not_to include("compaction")
+      expect(chat.status).to eq("idle")
+    end
+  end
+
   describe "a skill typed as /name" do
     let(:skill) { File.join(directory, "skills", "tidy") }
     let(:environment) do

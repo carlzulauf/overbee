@@ -59,6 +59,66 @@ RSpec.describe Chat do
     end
   end
 
+  describe "#compact!" do
+    it "adds a compaction, with my instructions, and starts it as a reply, leaving what's queued queued" do
+      chat = new_chat(status: "interrupted", claude_session_id: "abc")
+      chat.messages.create!(role: "user", content: "Hi")
+      chat.queued_messages.create!(content: "Later")
+      compaction = nil
+      expect { compaction = chat.compact!(" Keep the paths ") }.to have_enqueued_job(ChatReplyJob).with(chat.id)
+
+      expect(compaction).to have_attributes(role: "compaction", content: "", instructions: "Keep the paths", llm_model_name: "qwen3:30b")
+      expect(compaction).to be_compacting
+      expect(chat.reload).to have_attributes(status: "generating", claude_session_id: "abc")
+      expect(chat.queued_messages.map(&:content)).to eq(["Later"])
+    end
+
+    it "is what /compact does, from #ask!, with no instructions when it's alone" do
+      chat = new_chat
+      chat.messages.create!(role: "user", content: "Hi")
+      expect(chat.ask!("/compact")).to have_attributes(role: "compaction", instructions: nil)
+      expect(Compaction.command("/compacted")).to be_nil
+      expect(Compaction.command("Please /compact")).to be_nil
+      expect(Compaction.command("/compact\nfocus on\nthe tests")).to eq("focus on\nthe tests")
+    end
+
+    it "won't compact a chat that's busy, archived, on a model it can't use, or with nothing new" do
+      chat = new_chat
+      expect { chat.compact! }.to raise_error(Chat::CompactionError, "There's nothing to compact yet.")
+      chat.messages.create!(role: "user", content: "Hi")
+      chat.update!(status: "waiting")
+      expect { chat.compact! }.to raise_error(Chat::CompactionError, /Wait until/)
+      chat.update!(status: "idle", archived_at: Time.current)
+      expect { chat.compact! }.to raise_error(Chat::CompactionError, /archived/)
+      chat.update!(archived_at: nil)
+      model.update!(enabled: false)
+      expect { chat.reload.compact! }.to raise_error(Chat::CompactionError, /Pick another model/)
+      model.update!(enabled: true)
+
+      compaction = chat.reload.compact!
+      compaction.update!(content: "Summary")
+      chat.compacted!(compaction)
+      expect { chat.compact! }.to raise_error(Chat::CompactionError, "There's nothing to compact yet.")
+      expect(chat.messages.where(role: "compaction").count).to eq(1)
+    end
+
+    it "compacts what came before it once it's written, keeping the messages searchable, and the summary out of search" do
+      chat = new_chat(activated_skills: ["tidy"], claude_session_id: "abc", claude_session_message_id: 1, claude_session_cost_usd: 0.5)
+      said = chat.messages.create!(role: "user", content: "the frobnicator")
+      compaction = chat.compact!
+      compaction.update!(content: "We discussed the frobnicator and the widget")
+      chat.compacted!(compaction)
+
+      expect(said.reload).to be_compacted
+      expect(compaction.reload).to have_attributes(compacted: false, compacting?: false)
+      expect(chat.reload).to have_attributes(status: "idle", activated_skills: [], claude_session_id: nil, claude_session_message_id: nil,
+        claude_session_cost_usd: nil)
+      expect(chat.messages.in_context).to eq([compaction])
+      expect(Chat.search(project, "frobnicator").map(&:id)).to eq([said.id])
+      expect(Chat.search(project, "widget")).to be_empty
+    end
+  end
+
   describe "#close_open_tool_calls" do
     it "shows their messages again, with them stopped, once that's committed" do
       chat = new_chat(status: "generating")

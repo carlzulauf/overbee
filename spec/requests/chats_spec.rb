@@ -244,6 +244,68 @@ RSpec.describe "rbbot's chats", type: :request do
       expect(response).to redirect_to("#{base}/chats/#{chat.id}")
     end
 
+    describe "compacting" do
+      before do
+        chat.messages.create!(role: "user", content: "Hi")
+        chat.messages.create!(role: "assistant", content: "Hello.")
+      end
+
+      it "is in the chat's menu, which asks first" do
+        get "#{base}/chats/#{chat.id}"
+        form = page.at_css("form#chat-compact")
+        expect(form["action"]).to eq("#{base}/chats/#{chat.id}/compactions")
+        expect(form["data-turbo-confirm"]).to include("summary")
+        expect(page.at_css("#chat-menu button[form=chat-compact]").text).to eq("Compact")
+
+        expect { post form["action"], headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" } }.to have_enqueued_job(ChatReplyJob).with(chat.id)
+        expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+        expect(chat.messages.last).to have_attributes(role: "compaction", instructions: nil)
+      end
+
+      it "is what /compact does, with instructions, and is turned away while the model works" do
+        post "#{base}/chats/#{chat.id}/messages", params: { content: "/compact the greeting" }
+        expect(chat.messages.last).to have_attributes(role: "compaction", instructions: "the greeting")
+
+        post "#{base}/chats/#{chat.id}/messages", params: { content: "/compact" }
+        expect(response).to redirect_to("#{base}/chats/#{chat.id}")
+        expect(flash[:alert]).to eq("Wait until the model's done to compact the chat.")
+        expect(chat.queued_messages).to be_empty
+        post "#{base}/chats/#{chat.id}/compactions"
+        expect(flash[:alert]).to eq("Wait until the model's done to compact the chat.")
+
+        post "#{base}/chats", params: { content: "/compact" }
+        expect(flash[:alert]).to eq("There's nothing to compact yet")
+      end
+
+      it "shows where it happened, the messages before it as they were, and loads its summary when I ask" do
+        compaction = chat.compact!("the greeting")
+        get "#{base}/chats/#{chat.id}"
+        expect(page.at_css("#message_#{compaction.id}").text.squish).to eq("Compacting by qwen3:30b: the greeting")
+        expect(page.at_css("#message_#{compaction.id} [popovertarget]")).to be_nil
+
+        compaction.update!(content: "We **greeted**")
+        chat.compacted!(compaction)
+        get "#{base}/chats/#{chat.id}"
+        expect(page.css(".message").map { it["data-role"] }).to eq(%w(user assistant compaction))
+        expect(page.text).to include("Hello.")
+        divider = page.at_css("#message_#{compaction.id}")
+        expect(divider.at_css(".compaction").text.squish).to eq("Compacted by qwen3:30b: the greeting")
+        expect(divider.text).not_to include("greeted")
+        popover = divider.at_css("[popover]")
+        expect(divider.at_css("button[popovertarget='#{popover["id"]}']")).to be_present
+        frame = popover.at_css("turbo-frame[loading=lazy]")
+        expect(frame["src"]).to eq("#{base}/chats/#{chat.id}/compactions/#{compaction.id}")
+
+        get frame["src"], headers: { "Turbo-Frame" => frame["id"] }
+        expect(page.at_css("turbo-frame##{frame["id"]} strong").text).to eq("greeted")
+        expect(page.text).to include("the greeting")
+
+        message = chat.messages.first
+        get "#{base}/chats/#{chat.id}/compactions/#{message.id}"
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+
     describe "a tool call waiting on me" do
       let!(:call) do
         chat.update!(status: "waiting")

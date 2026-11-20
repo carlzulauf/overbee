@@ -33,6 +33,7 @@ class ChatsController < ApplicationController
     @project = HostProjects.for(@host).find(params[:key]) or return head(:not_found)
     content = params[:content].to_s.strip
     return redirect_to(host_project_url(@host, @project), alert: "Write a message first", status: :see_other) if content.empty?
+    return redirect_to(host_project_url(@host, @project), alert: "There's nothing to compact yet", status: :see_other) if Compaction.command(content)
 
     model = LlmModel.pickable.find_by(id: params[:llm_model_id]) || LlmModel.default
     return redirect_to(host_project_url(@host, @project), alert: "Enable a model on the Models page first", status: :see_other) unless model

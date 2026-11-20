@@ -34,6 +34,27 @@ RSpec.describe MessageComponent, type: :component do
     expect(render_inline(described_class.new(message:)).at_css(".message")["data-tools-only"]).to be_nil
   end
 
+  it "shows a compaction as a line, with its summary behind an eye once it's written, or as stopped" do
+    chat.messages.create!(role: "user", content: "Hi")
+    message = chat.messages.create!(role: "compaction", llm_model_name: "qwen3:30b")
+    page = render_inline(described_class.new(message:))
+    expect(page.at_css(".compaction").text.squish).to eq("Compacting by qwen3:30b")
+    expect(page.at_css(".compaction .loading")).to be_present
+    expect(page.at_css("[popover]")).to be_nil
+
+    message.update!(content: "The summary")
+    chat.compacted!(message)
+    page = render_inline(described_class.new(message: message.reload))
+    expect(page.at_css(".compaction").text.squish).to eq("Compacted by qwen3:30b")
+    expect(page.at_css("[popover] turbo-frame[loading=lazy]")).to be_present
+    expect(page.text).not_to include("The summary")
+
+    message.update!(interrupted: true, compacted: true)
+    page = render_inline(described_class.new(message: message.reload))
+    expect(page.at_css(".compaction").text.squish).to eq("Compaction stopped by qwen3:30b")
+    expect(page.at_css("[popover]")).to be_nil
+  end
+
   it "shows a reply that's just started as dots, and an interrupted one as such" do
     message = chat.messages.create!(role: "assistant", llm_model_name: "qwen3:30b")
     expect(render_inline(described_class.new(message:)).at_css(".loading")).to be_present

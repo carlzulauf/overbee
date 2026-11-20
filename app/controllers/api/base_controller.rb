@@ -25,6 +25,7 @@ module Api
     rescue_from(Error) { |error| render_error(error.message, error.status) }
     rescue_from(ActionController::ParameterMissing) { |error| render_error(error.message, :bad_request) }
     rescue_from(ActiveRecord::RecordInvalid) { |error| render_error(error.record.errors.full_messages.to_sentence, :unprocessable_content) }
+    rescue_from(Chat::CompactionError) { |error| render_error(error.message, :conflict) }
 
     private
 

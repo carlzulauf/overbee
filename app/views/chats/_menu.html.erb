@@ -2,9 +2,15 @@
 <% project = chat.project %>
 <button type="button" popovertarget="chat-menu" style="anchor-name: --chat-menu" aria-label="Chat actions" title="Chat actions"
         class="btn btn-ghost btn-sm btn-square text-lg">⋮</button>
-<ul popover id="chat-menu" style="position-anchor: --chat-menu"
+<ul popover id="chat-menu" style="position-anchor: --chat-menu" data-controller="hide-popover"
     class="dropdown dropdown-end menu mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 shadow-md">
   <li><%= link_to "New chat", host_project_path(project.host, project) %></li>
+  <% unless chat.archived? %>
+    <li>
+      <button type="submit" form="chat-compact" data-action="hide-popover#hide"
+              title="Give the model a summary of the chat so far in place of it. /compact, with instructions after it, does too.">Compact</button>
+    </li>
+  <% end %>
   <% if chat.slug %>
     <li class="menu-title pb-0">Resume in a terminal</li>
     <li data-controller="clipboard" class="px-3 pb-1">
@@ -25,3 +31,7 @@
 <%# Outside the menu, whose items daisyUI styles only as its li's direct children %>
 <%= form_with url: (chat.archived? ? unarchive_host_project_chat_path(project.host, project, chat) : archive_host_project_chat_path(project.host, project, chat)),
       id: "chat-archive", class: "hidden" do %><% end %>
+<% unless chat.archived? %>
+  <%= form_with url: host_project_chat_compactions_path(project.host, project, chat), id: "chat-compact", class: "hidden",
+        data: { turbo_confirm: "Compact this chat? The model will be given a summary of it in place of the conversation so far, which stays here." } do %><% end %>
+<% end %>

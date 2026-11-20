@@ -1,0 +1,51 @@
+# Compacting a chat (see Chat#compact!): what the model's asked, to write
+# a summary of the conversation that the next model can go on from, and how
+# that summary's given to the model in place of the conversation.
+module Compaction
+  # What I type to compact the chat: /compact, and anything after it, which
+  # the summary's to keep in mind
+  COMMAND = /\A\/compact(?:\s+(.*))?\z/m
+
+  PROMPT = <<~TEXT.freeze
+    The conversation so far is about to be compacted: everything above will be replaced by a summary that you write now, and that summary is all the next model will have of it, along with its usual instructions and tools. It will pick up from there with my next message.
+
+    Don't call any tools. Reply with the summary alone, with no preamble, in Markdown, under these headings:
+
+    1. Requests and intent: everything I've asked for in this conversation, and why, in enough detail that nothing needs to be asked again. Quote my own words where they matter.
+    2. Decisions and constraints: what's been decided, agreed or ruled out, conventions to follow, and any preferences I've given.
+    3. Files and code: each file read, created or changed, by its path, with what was done to it and why it matters. Include short code snippets where the exact code is needed to go on.
+    4. Commands and findings: what was run or looked up, and what came of it that's still relevant.
+    5. Errors and fixes: what went wrong, and how it was fixed or what's been tried.
+    6. Current state: where the work stands now, what's done and verified, and anything left half done.
+    7. Next steps: what was being worked on just now, and what's still to do, in order. Only what I've asked for, or what follows directly from it.
+
+    Be complete about specifics, such as names, paths, values and error messages, and brief about everything else. Leave out what no longer matters.
+  TEXT
+
+  module_function
+
+  # The instructions /compact was given, blank if none, or nil if content
+  # isn't /compact
+  def command(content)
+    match = COMMAND.match(content.to_s.strip) or return
+    match[1].to_s.strip
+  end
+
+  # What the model's asked, with my instructions for this compaction
+  def prompt(instructions = nil)
+    return PROMPT if instructions.blank?
+    "#{PROMPT}\nMy instructions for this summary, which come first:\n\n#{instructions.strip}\n"
+  end
+
+  # The summary, as the model's given it from then on, in place of what it
+  # summarizes
+  def context(summary)
+    <<~TEXT.strip
+      The conversation before this point was compacted. This is a summary of it, written by the model that had it, to go on from:
+
+      <compacted_context>
+      #{summary.to_s.strip}
+      </compacted_context>
+    TEXT
+  end
+end

@@ -143,6 +143,28 @@ RSpec.describe "the rbbot CLI's API", type: :request do
         expect(json["error"]).to eq("This chat is archived.")
       end
 
+      it "compacts it for /compact, with the summary left out, but not while the model works" do
+        expect { api(:post, "/chats/#{chat.slug}/messages", content: "/compact keep the counts") }.to have_enqueued_job(ChatReplyJob)
+        expect(response).to have_http_status(:created)
+        expect(json["message"]).to include("role" => "compaction", "content" => "", "instructions" => "keep the counts", "compacting" => true)
+        compaction = chat.messages.last
+        compaction.update!(content: "We counted the Ruby files")
+        chat.reload.compacted!(compaction)
+
+        api(:get, "/chats/#{chat.slug}")
+        shown = json["chat"]["messages"]
+        expect(shown.map { it.values_at("role", "compacted") }).to eq([["user", true], ["compaction", false]])
+        expect(shown.last).to include("content" => "", "compacting" => false)
+
+        chat.update!(status: "generating")
+        expect { api(:post, "/chats/#{chat.slug}/messages", content: "/compact") }.not_to change(QueuedMessage, :count)
+        expect(response).to have_http_status(:conflict)
+        expect(json["error"]).to eq("Wait until the model's done to compact the chat.")
+
+        api(:post, "/chats", here.merge(content: "/compact"))
+        expect(json["error"]).to eq("There's nothing to compact yet.")
+      end
+
       it "changes its model, effort and Auto, unarchives it, and stops it" do
         other = server.llm_models.create!(model_id: "gemma4:12b", enabled: true)
         chat.archive!

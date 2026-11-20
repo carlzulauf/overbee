@@ -2,7 +2,7 @@ module Api
   # My next message in a chat, which starts the model's reply, as the web's
   # does. One sent while a call waits on me rejects it, and one sent while
   # the model's replying is queued until the model can take it (see
-  # Chat#queue!).
+  # Chat#queue!). /compact compacts the chat, once the model's done.
   class MessagesController < BaseController
     before_action :find_chat
 
@@ -13,7 +13,10 @@ module Api
       raise Error, "This chat's model (#{@chat.llm_model_name}) can't be picked any more. Pick another with --model." unless @chat.usable_model
       require_enabled_host!
 
-      if @chat.status == "generating"
+      if (instructions = Compaction.command(content))
+        compaction = @chat.compact!(instructions)
+        render json: { message: ChatPayload.message(compaction), chat: ChatPayload.chat(@chat.reload) }, status: :created
+      elsif @chat.status == "generating"
         queued = @chat.queue!(content)
         render json: { queued_message: ChatPayload.queued_message(queued), chat: ChatPayload.chat(@chat.reload) }, status: :accepted
       else

@@ -378,7 +378,9 @@ from the terminal too, when its event comes.
 - Widths by `unicode-display_width`, so wide characters line up.
 - `/name` goes to the server as it does from the web, which activates the
   skill. The CLI has no slash commands of its own, so none can clash with a
-  skill's name.
+  skill's name. `/compact`, with any instructions after it, compacts the
+  chat the same way (see rbbot.md), which the transcript shows as a rule,
+  without the summary.
 
 **Keys**, whatever's typed:
 

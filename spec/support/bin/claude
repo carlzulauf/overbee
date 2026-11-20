@@ -11,7 +11,8 @@
 # or "hang" for one that never answers. With none, it's signed out.
 #
 # A reply (claude -p) has its arguments checked, aborting on anything a
-# reply's shouldn't be, reads my message from stdin, and replays a stream
+# reply's shouldn't be, reads my message, the first line of its stdin,
+# says it back (--replay-user-messages), and replays a stream
 # recorded from the real claude, spec/fixtures/files/claude/<stream>.jsonl,
 # named by fake.json's "stream". As Claude Code does, it starts the MCP
 # server in --mcp-config first, and lists its tools for init; and where the
@@ -37,6 +38,14 @@
 # with the user message it was given, and --resume <id> goes on in that
 # session, with its id in the stream, or fails as the real one does, with a
 # result and no init, when the file isn't there.
+#
+# Its stdin stays open, as the real one's does, for messages written while
+# it works. One written by the time a tool's result is given is said back
+# after it, as the model's given it with the round's results. Once the
+# stream's result is out, it waits on its stdin: it exits once that's
+# closed, and takes a message that comes instead as another turn, which
+# replays the stream again, with ids of its own. Each message after the
+# first is noted in stdin.jsonl, beside calls.jsonl.
 #
 # A call waits on the MCP server's answer for as long as it takes, as with
 # the server's day-long timeout, so one waiting on approval waits here too.
@@ -84,7 +93,7 @@ end
 # A reply's arguments, as ClaudeCli.reply_arguments gives them, checked
 # loudly, since a mistake there would be the real one doing something else
 class Arguments
-  SWITCHES = %w(-p --verbose --include-partial-messages --strict-mcp-config --disable-slash-commands)
+  SWITCHES = %w(-p --verbose --include-partial-messages --replay-user-messages --strict-mcp-config --disable-slash-commands)
   # Each flag with a value, and the value it must have, or nil for any
   VALUES = {
     "--input-format" => "stream-json", "--output-format" => "stream-json", "--model" => nil, "--effort" => nil, "--system-prompt" => nil,
@@ -240,7 +249,13 @@ class Turn
     trap("TERM") { raise Terminated }
     @mcp = McpClient.new(@arguments.mcp_server)
     @tools = @mcp.connect
-    events.each { |event| replay(event) }
+    turn = 1
+    loop do
+      events(turn).each { |event| replay(event) }
+      line = $stdin.gets or break
+      @message = Turn.written(line)
+      turn += 1
+    end
     @mcp.close
   rescue Terminated
     emit(tool_result(@calling, "Connection closed", error: true)) if @calling
@@ -249,8 +264,18 @@ class Turn
 
   private
 
-  def events
+  # A message written to its stdin after the first, noted
+  def self.written(line)
+    File.open(File.join(CONFIG_DIR, "stdin.jsonl"), "a") { |file| file.puts(line) }
+    message = JSON.parse(line, symbolize_names: true)
+    abort "fake claude: #{line.inspect} isn't a stream-json user message" unless message in { type: "user", message: { role: "user", content: String } }
+    message
+  end
+
+  # The stream, and in a turn after the first, the same with ids of its own
+  def events(turn = 1)
     lines = File.readlines(File.join(FIXTURES, "#{SCRIPT.fetch("stream")}.jsonl"))
+    lines = lines.map { |line| line.gsub(/"((?:toolu|msg)_\w+)"/) { "\"#{$1}_turn#{turn}\"" } } if turn > 1
     events = lines.map { |line| JSON.parse(line) }
     SCRIPT["rounds"] ? repeat_first_round(events, SCRIPT["rounds"]) : events
   end
@@ -273,17 +298,20 @@ class Turn
 
   def replay(event)
     case event["type"]
-    when "system" then init(event) if event["subtype"] == "init"
+    when "system" then return init(event) if event["subtype"] == "init"
     when "stream_event" then rename_tool_use(event.dig("event", "content_block"))
     when "assistant" then assistant(event)
-    when "user" then return emit(noted(results(event)))
+    when "user"
+      emit(noted(results(event)))
+      return steered
     when "rate_limit_event" then rate_limit(event["rate_limit_info"])
     when "result" then result(event)
     end
     emit(event)
   end
 
-  # The session's tools are the MCP server's, as Claude Code names them
+  # The session's tools are the MCP server's, as Claude Code names them.
+  # The turn's message is said back after it.
   def init(event)
     @session_id ||= event["session_id"]
     record_session
@@ -291,6 +319,21 @@ class Turn
     event["apiKeySource"] = SCRIPT.fetch("api_key_source", "none")
     event["model"] = @arguments["--model"]
     event["cwd"] = Dir.pwd
+    emit(event)
+    replay_message(@message)
+  end
+
+  # As --replay-user-messages says a message back
+  def replay_message(message)
+    emit({ "type" => "user", "message" => message[:message], "session_id" => @session_id, "isReplay" => true })
+  end
+
+  # Messages written to its stdin by now, which the model has with the
+  # round's results
+  def steered
+    while $stdin.wait_readable(0) && (line = $stdin.gets)
+      replay_message(Turn.written(line))
+    end
   end
 
   def assistant(event)
@@ -386,7 +429,7 @@ in ["auth", "status", "--json"]
   note
   auth_status
 in ["-p", *]
-  stdin = $stdin.read
+  stdin = $stdin.gets.to_s
   note(stdin: stdin)
   arguments = Arguments.new(ARGV)
   message = JSON.parse(stdin.lines.first.to_s, symbolize_names: true) rescue nil

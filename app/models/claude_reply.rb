@@ -20,6 +20,12 @@
 # and a message of mine instead answers it with the rejection, after which
 # this reply goes without a word, as the chat's the next reply's.
 #
+# claude's stdin stays open while it works, so a message I queue meanwhile
+# is written to it as each tool call ends, and Claude Code gives it to the
+# model with that round's results, or as a turn of its own once the model's
+# answered (see #steer). It says each message back as it's taken in, so the
+# reply knows when claude has had everything, and closes its stdin.
+#
 # A chat keeps its Claude Code session (see Chat), which the next reply on
 # the same account resumes, with the chat's model, whichever it is now, so
 # switching between Opus and Sonnet keeps it. What the session hasn't seen,
@@ -42,6 +48,8 @@ class ClaudeReply < ChatReply
     @calls_lock = Mutex.new
     @call_read = ConditionVariable.new
     @message_ids = []
+    @stdin_lock = Mutex.new
+    @steered_ids = []
   end
 
   # From another thread: stops the script that's running, or answers the
@@ -131,7 +139,7 @@ class ClaudeReply < ChatReply
   # A new session's API-equivalent cost starts again (see note_cost).
   def keep_session
     return unless @session_id
-    seen = [@asked&.id, @activation&.id, @last_message_id].compact.max
+    seen = [@asked&.id, @activation&.id, @last_message_id, @last_replayed_id].compact.max
     columns = { claude_session_id: @session_id, claude_model_server_id: @model.model_server_id, claude_session_message_id: seen }
     columns[:claude_session_cost_usd] = nil unless @session_id == chat.claude_session_id
     chat.update_columns(columns)
@@ -147,6 +155,10 @@ class ClaudeReply < ChatReply
   def start_claude
     arguments = ClaudeCli.reply_arguments(model: @model.model_id, effort: chat.effort, system_prompt: instructions, socket: @server.path, session_id: @resumed)
     @stdin, @stdout, @stderr, @wait = ClaudeCli.start(@model.model_server.config_dir, arguments, chdir: directory)
+    @stdin_lock.synchronize do
+      @written = []
+      @replayed = 0
+    end
     @errors = Thread.new do
       Thread.current.report_on_exception = false
       last_line(@stderr)
@@ -162,14 +174,69 @@ class ClaudeReply < ChatReply
     nil
   end
 
-  # My message, as one stream-json line. Claude Code goes on to the turn's
-  # end with its stdin closed, so it's closed at once.
+  # My message. claude's stdin is left open for any I queue meanwhile, and
+  # closed once it's had them all (see #another_turn?).
   def send_message
-    @stdin.puts({ type: "user", message: { role: "user", content: first_message } }.to_json)
-  rescue Errno::EPIPE
+    write_message(first_message, @asked&.id)
+  rescue Errno::EPIPE, IOError
     # claude's gone already, which its stream ending says
-  ensure
-    @stdin.close
+  end
+
+  # A message of mine, as one stream-json line, noted with its record's id,
+  # to be matched with claude saying it back (see #replayed)
+  def write_message(content, message_id)
+    @stdin_lock.synchronize do
+      raise IOError, "claude's stdin is closed" if @stdin.closed?
+      @stdin.puts({ type: "user", message: { role: "user", content: content } }.to_json)
+      @stdin.flush
+      @written << message_id
+    end
+  end
+
+  def close_stdin
+    @stdin_lock.synchronize { @stdin.close unless @stdin.closed? }
+  end
+
+  # Messages I've queued, written to claude where the model can take them:
+  # as a tool call ends, when Claude Code gives them to the model with the
+  # round's results, or once it's answered, when it answers them in another
+  # turn. Each is my message in the chat once it's written, and noted, so
+  # it doesn't count as one that came instead of an answer (see
+  # #superseded?); one claude can't be given stays queued. Says whether it
+  # wrote any.
+  def steer
+    return false if @failure || @stopped || superseded?
+    QueuedMessage.where(chat_id: chat.id).order(:id).to_a.count do |queued|
+      Chat.find(chat.id).steer!(queued) do |message|
+        write_message(queued.content, message.id)
+        @stdin_lock.synchronize { @steered_ids << message.id }
+      end
+    end.positive?
+  rescue Errno::EPIPE, IOError
+    false
+  end
+
+  # claude has taken in the next message written to it, and said it back
+  def replayed
+    @last_replayed_id = @stdin_lock.synchronize do
+      @replayed += 1
+      @written[@replayed - 1]
+    end || @last_replayed_id
+  end
+
+  # Whether claude has a message written to it that it hasn't taken in yet
+  def awaiting_replay?
+    @stdin_lock.synchronize { @replayed < @written.size }
+  end
+
+  # Once a turn's done, claude goes on to another if it's been given a
+  # message it hasn't taken in, as one written as the model answered is, or
+  # one's been queued since. Otherwise it's done, and the reply closes its
+  # stdin, so it exits.
+  def another_turn?
+    return false if @failure || @stopped || @superseded || !@session_id
+    return false if @result["is_error"] || @result["terminal_reason"] != "completed"
+    awaiting_replay? || steer
   end
 
   # My message, after what the session hasn't seen of the chat, and the
@@ -199,21 +266,23 @@ class ClaudeReply < ChatReply
     "I activated the #{call.arguments["name"]} skill for this message, which gave:\n\n#{call.result.to_s.strip}"
   end
 
-  # Until claude's done, or the reply's stopped or failed, when claude is
-  # told to go and the rest of what it says doesn't count. Once a message of
-  # mine has come instead of an answer, claude's stopped as soon as it has
-  # the rejection, which the next tool result it writes is, so its session
-  # keeps it, but the model can't go on with the turn: anything of the
-  # model's after it isn't recorded.
+  # Until claude's done, with its last turn, or the reply's stopped or
+  # failed, when claude is told to go and the rest of what it says doesn't
+  # count. Once a message of mine has come instead of an answer, claude's
+  # stopped as soon as it has the rejection, which the next tool result it
+  # writes is, so its session keeps it, but the model can't go on with the
+  # turn: anything of the model's after it isn't recorded.
   def read_stream
     @stdout.each_line do |line|
       break if @failure || @stopped
       event = parse(line) or next
       return terminate if @superseded && event["type"].in?(%w(stream_event assistant))
       record(event)
-      break if @result || @failure || @stopped
+      break if @failure || @stopped || (event["type"] == "result" && !another_turn?)
       return terminate if @superseded && event["type"] == "user"
     end
+  ensure
+    close_stdin
   end
 
   def parse(line)
@@ -231,7 +300,7 @@ class ClaudeReply < ChatReply
     when "rate_limit_event" then rate_limit(event["rate_limit_info"])
     when "stream_event" then stream_event(event["event"] || {})
     when "assistant" then assistant(event)
-    when "user" then tool_results(event)
+    when "user" then event["isReplay"] ? replayed : tool_results(event)
     when "result"
       finish_message
       @result = event
@@ -396,6 +465,8 @@ class ClaudeReply < ChatReply
   # closed meanwhile, as one waiting on me is by a message of mine instead,
   # keeps what closed it, which is what the model reads or the reply ends
   # with. One whose tool came back after Stop never reached the model.
+  # What I've queued meanwhile is written to claude before the result's
+  # given back, so the model has it with the round's results.
   def call_tool(name, arguments, meta)
     tool_use_id = meta["claudecode/toolUseId"]
     id = awaited_call(tool_use_id) if tool_use_id
@@ -408,6 +479,7 @@ class ClaudeReply < ChatReply
     return result unless call.reload.open?
     record_result(call, result, status: @stopped ? "stopped" : "done")
     count_bad_call(result)
+    steer
     result
   rescue
     end_call
@@ -468,10 +540,12 @@ class ClaudeReply < ChatReply
   end
 
   # Whether a message of mine has come since the one this reply answers,
-  # which only a message sent while a call waited on me can be, since
-  # there's no sending one while a reply's going. Once it has, it has.
+  # which only a message sent while a call waited on me can be, since one
+  # sent while the reply's going is queued, and those this reply gave the
+  # model as it went don't count. Once it has, it has.
   def superseded?
-    @superseded ||= !!@asked && Message.where(chat_id: chat.id, role: "user", id: (@asked.id + 1)..).exists?
+    @superseded ||= !!@asked && Message.where(chat_id: chat.id, role: "user", id: (@asked.id + 1)..)
+      .where.not(id: @stdin_lock.synchronize { @steered_ids.dup }).exists?
   end
 
   def unmatched_call(name, tool_use_id)
@@ -638,7 +712,7 @@ class ClaudeReply < ChatReply
   # claude's gone and reaped, and its pipes are closed, so another can start
   def close_claude
     return unless @wait
-    @stdin.close unless @stdin.closed?
+    close_stdin
     terminate
     @wait.join
     @killer&.join

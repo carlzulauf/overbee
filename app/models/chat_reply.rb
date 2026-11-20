@@ -97,6 +97,8 @@ class ChatReply
   def initialize(chat)
     @chat = chat
     @output_lock = Mutex.new
+    @steer_lock = Mutex.new
+    @steering = Set.new
   end
 
   # Unless the chat's stopped meanwhile. While another reply is still
@@ -202,6 +204,7 @@ class ChatReply
       .tap { |llm| rebuild(llm) }
       .after_message { |message| saved(message) }
       .before_tool_call { |call| running(call) }
+      .around_join { |queued, join| joined(queued, join) }
   end
 
   # What the model's given before the conversation: the instructions, and
@@ -268,12 +271,35 @@ class ChatReply
     @draft.broadcast_replace
   end
 
-  # Each message RubyLLM adds: the model's, or a tool's result
+  # Each message RubyLLM adds: the model's, or a tool's result, after which
+  # anything I've queued meanwhile is handed on. (My messages it adds are
+  # recorded as they join.)
   def saved(llm_message)
     case llm_message.role
     when :assistant then finish_message(llm_message)
     when :tool then tool_result(llm_message)
     end
+    steer_queued
+  end
+
+  # Messages I've queued, each handed once to RubyLLM's queue, which gives
+  # them to the model with the results of the round of tool calls that's
+  # going, or once it's answered, when it goes on to answer them too. One
+  # still in RubyLLM's queue when the reply ends, as one waiting on me does,
+  # is still queued here (see Chat#send_queued!).
+  def steer_queued
+    @steer_lock.synchronize do
+      QueuedMessage.where(chat_id: chat.id).where.not(id: @steering.to_a).order(:id).each do |queued|
+        @steering << queued.id
+        @llm.queue(queued.content, sender: queued)
+      end
+    end
+  end
+
+  # As RubyLLM gives the model a message I've queued: it's my message in the
+  # chat now, or, if I've cancelled it meanwhile, it's withdrawn
+  def joined(queued, join)
+    chat.steer!(queued.sender) { join.call }
   end
 
   def finish_message(llm_message)

@@ -114,6 +114,33 @@ RSpec.describe Chat do
       expect(chat.queued_messages.count).to eq(1)
     end
 
+    it "is given to the reply that's going, once, as my message in the chat" do
+      queued = chat.queue!("Lint it")
+      handed = nil
+      message = nil
+      expect { message = chat.steer!(queued) { handed = it } }
+        .to have_broadcasted_to(chat.to_gid_param).with(a_string_including(%(action="remove" target="queued_message_#{queued.id}")))
+        .and have_broadcasted_to(chat.to_gid_param).with(a_string_including(%(action="append"), "Lint it"))
+      expect(handed).to eq(message)
+      expect(chat.messages.sole).to have_attributes(id: message.id, role: "user", content: "Lint it")
+      expect(chat.queued_messages).to be_empty
+      expect(chat.reload.status).to eq("generating")
+
+      expect(chat.steer!(queued)).to be_nil
+      expect(chat.messages.count).to eq(1)
+    end
+
+    it "isn't given to the reply once I've cancelled it, or when the reply can't take it" do
+      cancelled = chat.queue!("Lint it")
+      cancelled.destroy!
+      expect(chat.steer!(cancelled) { raise "not handed over" }).to be_nil
+
+      queued = chat.queue!("Test it")
+      expect { chat.steer!(queued) { raise IOError, "claude's gone" } }.to raise_error(IOError)
+      expect(chat.queued_messages.sole.content).to eq("Test it")
+      expect(chat.messages).to be_empty
+    end
+
     it "is sent once the reply's job has ended" do
       chat.queue!("Lint it")
       allow_any_instance_of(ChatReply).to receive(:run) { chat.update!(status: "idle") }

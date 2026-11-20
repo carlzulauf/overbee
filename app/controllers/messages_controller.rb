@@ -1,5 +1,5 @@
 # My next message in a chat, which starts the model's reply, or, while the
-# model's replying, is queued until it's done (see Chat#queue!)
+# model's replying, is queued until the model can take it (see Chat#queue!)
 class MessagesController < ApplicationController
   include ChatScoped
 

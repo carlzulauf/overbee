@@ -102,11 +102,12 @@ class ClaudeCli
   # asking, and anything that would ask is refused. --mcp-config and
   # --allowedTools take several values, so each is given one, followed by
   # another flag. --thinking-display, which --help doesn't list, gives
-  # thinking its text. The effort is the chat's. A session id resumes that
-  # session.
+  # thinking its text. --replay-user-messages says each message written to
+  # claude back as the model's given it (see ClaudeReply#steer). The effort
+  # is the chat's. A session id resumes that session.
   def self.reply_arguments(model:, effort:, system_prompt:, socket:, session_id: nil)
     [
-      "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+      "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--replay-user-messages",
       "--model", model, "--effort", effort, "--system-prompt", system_prompt, "--thinking-display", "summarized",
       "--tools", "", "--mcp-config", mcp_config(socket), "--strict-mcp-config",
       "--allowedTools", "mcp__rbbot__*", "--permission-prompts", "none",

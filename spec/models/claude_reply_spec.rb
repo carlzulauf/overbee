@@ -215,6 +215,53 @@ RSpec.describe ClaudeReply do
     end
   end
 
+  describe "a message I queue while it replies" do
+    def queue_and_reply(content, stream)
+      claude_replies(config_dir, stream)
+      chat.ask!("What's Ruby's version?")
+      chat.queue!(content)
+      reply
+    end
+
+    def transcript = chat.messages.map { [it.role, it.content] }
+
+    # What was written to claude after my first message
+    def written = File.readlines(File.join(config_dir, "stdin.jsonl")).map { JSON.parse(it).dig("message", "content") }
+
+    it "is written to claude as a call ends, so the model has it with the round's results" do
+      queue_and_reply("Then lint it", :tool_call)
+
+      expect(chat).to have_attributes(status: "idle", error: nil)
+      expect(written).to eq(["Then lint it"])
+      expect(transcript).to eq([["user", "What's Ruby's version?"], ["assistant", ""], ["user", "Then lint it"], ["assistant", "Ruby version is 4.0.9."]])
+      expect(replies.first.tool_calls.sole).to have_attributes(status: "done")
+      expect(chat.queued_messages).to be_empty
+      expect(claude_runs.size).to eq(1)
+      expect(chat.claude_session_message_id).to eq(chat.messages.last.id)
+    end
+
+    it "is answered in another turn of the same claude, once the model's answered" do
+      queue_and_reply("And Spain's?", :plain)
+
+      expect(chat).to have_attributes(status: "idle", error: nil)
+      expect(written).to eq(["And Spain's?"])
+      expect(transcript).to eq([["user", "What's Ruby's version?"], ["assistant", "Paris."], ["user", "And Spain's?"], ["assistant", "Paris."]])
+      expect(chat.queued_messages).to be_empty
+      expect(claude_runs.size).to eq(1)
+    end
+
+    it "isn't written to claude once I've cancelled it" do
+      claude_replies(config_dir, :tool_call)
+      chat.ask!("What's Ruby's version?")
+      chat.queue!("Then lint it").destroy!
+      reply
+
+      expect(chat.status).to eq("idle")
+      expect(File.exist?(File.join(config_dir, "stdin.jsonl"))).to be(false)
+      expect(chat.messages.where(role: "user").count).to eq(1)
+    end
+  end
+
   describe "the init check" do
     it "stops claude when it offers a tool that isn't rbbot's" do
       ask("Hi", :plain, extra_tool: "Bash")

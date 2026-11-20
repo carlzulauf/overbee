@@ -126,17 +126,36 @@ class Chat < ApplicationRecord
     started(message)
   end
 
-  # Keeps a message I've sent while the model replies, to be sent once
-  # it's done, unless it's done already
+  # Keeps a message I've sent while the model replies, which the reply
+  # gives the model as soon as it can take it (see #steer!), or that's sent
+  # once the reply's done, unless it's done already
   def queue!(content)
     queued = queued_messages.create!(content: content)
     send_queued!
     queued
   end
 
+  # Gives the reply that's going a message I've queued, where the model can
+  # take one: after a round of tool calls, or once it's answered, when it
+  # goes on to answer that too. It's my message in the chat from then on,
+  # rather than queued, unless I've cancelled it meanwhile, when this is
+  # nil. The block, the reply handing it to the model, runs in the same
+  # transaction, so one it can't hand over stays queued. (The message isn't
+  # made through the chat's messages, which would keep one rolled back.)
+  def steer!(queued)
+    message = transaction do
+      next unless queued.take!
+      update!(last_message_at: Time.current)
+      Message.create!(chat: self, role: "user", content: queued.content).tap { yield it if block_given? }
+    end
+    message&.broadcast_append
+    message
+  end
+
   # Sends every message queued, together, as one message, once a reply's
-  # ended without waiting on me (ChatReplyJob). A reply that's stopped or
-  # failed leaves them queued, to go with my next message, or be cancelled.
+  # ended without waiting on me (ChatReplyJob), with any the model wasn't
+  # given as it went. A reply that's stopped or failed leaves them queued,
+  # to go with my next message, or be cancelled.
   # Checked and sent in one transaction, which SQLite runs one at a time, so
   # a reply ending as I queue one can't leave it behind, or send it twice.
   def send_queued!

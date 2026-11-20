@@ -97,6 +97,68 @@ RSpec.describe ChatReply do
     expect(chat.tool_calls.sole.script.stdout).to eq("first\nsecond\n")
   end
 
+  describe "a message I queue while it replies" do
+    let(:llm) { @llm }
+
+    before do
+      chat.update!(auto_run: true)
+      allow(ChatReply).to receive(:client).and_wrap_original { |original, *args| @llm = original.call(*args) }
+    end
+
+    def queue_and_reply(content)
+      chat.ask!("Go")
+      chat.queue!(content)
+      reply
+    end
+
+    def transcript = chat.messages.map { [it.role, it.content] }
+
+    it "is given to the model with the results of the round that's running" do
+      stub_replies tool_call(:execute_ruby, code: "puts 1"), "Ran it, and linted."
+      queue_and_reply("Then lint it")
+
+      expect(chat.status).to eq("idle")
+      expect(transcript).to eq([["user", "Go"], ["assistant", ""], ["user", "Then lint it"], ["assistant", "Ran it, and linted."]])
+      expect(chat.messages.second.tool_calls.sole).to have_attributes(status: "done")
+      expect(llm.messages.map(&:role)).to eq(%i[system user assistant tool user assistant])
+      expect(chat.queued_messages).to be_empty
+    end
+
+    it "is answered too, once the model's answered" do
+      stub_replies "Hello.", "Linted."
+      queue_and_reply("Then lint it")
+
+      expect(transcript).to eq([["user", "Go"], ["assistant", "Hello."], ["user", "Then lint it"], ["assistant", "Linted."]])
+      expect(chat.queued_messages).to be_empty
+    end
+
+    it "isn't given to the model once I've cancelled it" do
+      stub_replies tool_call(:execute_ruby, code: "puts 1"), "Ran it."
+      allow_any_instance_of(ChatReply).to receive(:running).and_wrap_original do |original, *args|
+        QueuedMessage.find_each(&:destroy!)
+        original.call(*args)
+      end
+      queue_and_reply("Then lint it")
+
+      expect(transcript).to eq([["user", "Go"], ["assistant", ""], ["assistant", "Ran it."]])
+      expect(llm.messages.map(&:role)).to eq(%i[system user assistant tool assistant])
+    end
+
+    it "stays queued while a call waits on me, and goes with the round once I've approved it" do
+      chat.update!(auto_run: false)
+      stub_replies tool_call(:execute_ruby, code: "puts 1"), "Ran it, and linted."
+      queue_and_reply("Then lint it")
+      expect(chat.status).to eq("waiting")
+      expect(chat.queued_messages.sole.content).to eq("Then lint it")
+
+      chat.decide!(chat.tool_calls.sole, "run")
+      reply
+      expect(chat.status).to eq("idle")
+      expect(transcript).to eq([["user", "Go"], ["assistant", ""], ["user", "Then lint it"], ["assistant", "Ran it, and linted."]])
+      expect(chat.queued_messages).to be_empty
+    end
+  end
+
   describe "a skill typed as /name" do
     let(:skill) { File.join(directory, "skills", "tidy") }
     let(:environment) do

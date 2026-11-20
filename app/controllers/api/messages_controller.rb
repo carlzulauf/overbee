@@ -1,7 +1,8 @@
 module Api
   # My next message in a chat, which starts the model's reply, as the web's
   # does. One sent while a call waits on me rejects it, and one sent while
-  # the model's replying is queued until it's done (see Chat#queue!).
+  # the model's replying is queued until the model can take it (see
+  # Chat#queue!).
   class MessagesController < BaseController
     before_action :find_chat
 

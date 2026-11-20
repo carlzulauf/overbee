@@ -92,7 +92,7 @@ RSpec.describe "the editor", type: :request do
         expect(EditorProxy).to receive(:start) do |_env, upstream:, path:, workbench:, script:|
           expect(path).to eq("/editors/local/?folder=%2Fsrc")
           expect(workbench["configurationDefaults"]).to include("workbench.colorTheme" => "Default Light Modern",
-            "workbench.startupEditor" => "none", "editor.rulers" => [80, 100, 120], "rubyLsp.customRubyCommand" => "ruby_lsp_activate")
+            "workbench.startupEditor" => "none", "editor.rulers" => [80, 100, 120], "rubyLsp.customRubyCommand" => 'eval "$(~/.local/bin/ruby_lsp_env)"')
           expect(workbench["productConfiguration"]).to eq("linkProtectionTrustedDomains" => ["https://overbee.invalid"])
           expect(script).to match(%r{\A/assets/editor_workbench-\h+\.js\z})
         end

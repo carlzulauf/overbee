@@ -31,8 +31,10 @@ The editor is openvscode-server with the extensions of the VSCodium set up in
 dotbox, built by `editor/default.nix` into one read-only store path, and
 the editor's default settings are in `editor/settings.json`, from dotbox's.
 Overbee adds its light, dark or auto theme, and every folder is trusted,
-without asking. ruby-lsp runs ruby through dotbox's `ruby_lsp_activate`,
-which loads the project's direnv.
+without asking. ruby-lsp runs ruby in the environment dotbox's
+`ruby_lsp_activate` gives the project (its direnv), through dotbox's
+`ruby_lsp_env`, which works from fish or the `/bin/sh` ruby-lsp sometimes
+starts with.
 
 There's one server per machine, left running across overbee restarts. A
 window that loses its connection keeps its session on the server for 24

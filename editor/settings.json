@@ -18,6 +18,11 @@
   // through ruby_lsp_activate (dotbox's fish function), which loads the
   // project's direnv. In VSCodium, each project opts into this.
   "rubyLsp.rubyVersionManager": { "identifier": "custom" },
+  // ruby-lsp runs this in the default terminal shell, or in /bin/sh when it
+  // starts before the editor knows that, so it isn't the fish function
+  // itself: dotbox's ruby_lsp_env runs it, and prints the environment it
+  // gives in the calling shell's syntax.
+  "rubyLsp.customRubyCommand": "eval \"$(~/.local/bin/ruby_lsp_env)\"",
 
   // From dotbox's home/.config/VSCodium/User/settings.json
   "files.trimTrailingWhitespace": true,
@@ -33,7 +38,6 @@
   "files.exclude": {
     "test/vcr_cassettes": true
   },
-  "rubyLsp.customRubyCommand": "ruby_lsp_activate",
   "rewrap.wrappingColumn": 80,
   "cSpell.checkOnlyEnabledFileTypes": true,
   "cSpell.enabledFileTypes": {

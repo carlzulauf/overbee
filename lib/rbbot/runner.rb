@@ -20,6 +20,11 @@ module Rbbot
     end
 
     TIMEOUT = 666
+    # What a NUL in a script's output becomes, ␀. Rails quotes values into the
+    # SQL when prepared statements are off, as query log tags turn them off
+    # in development, and SQLite reads the SQL only as far as a NUL, so one
+    # in output that's saved fails the save.
+    NUL = "\u2400"
     # How much of each stream is kept, in bytes. The model sees far less (see
     # Rbbot.truncate); this just keeps a runaway script from filling memory.
     KEEP = 4.megabytes
@@ -28,6 +33,9 @@ module Rbbot
     # How long output is read after the process ends. A backgrounded SSH
     # ControlMaster holds stderr open, so the end of it can't be waited for.
     READ_GRACE = 1
+
+    # A stream's bytes as text: what isn't UTF-8 becomes U+FFFD, and a NUL ␀
+    def self.text(bytes) = bytes.dup.force_encoding(Encoding::UTF_8).scrub.tr("\0", NUL)
 
     # Read from stdin by the ruby on the host, so the host needs nothing but
     # a ruby. Leftover processes the script started are killed with it, since
@@ -161,7 +169,7 @@ module Rbbot
         Thread.new do
           while (chunk = io.readpartial(16.kilobytes))
             keep(stream, chunk)
-            @on_output&.call(stream, chunk.dup.force_encoding(Encoding::UTF_8).scrub)
+            @on_output&.call(stream, Runner.text(chunk))
           end
         rescue IOError
         ensure
@@ -175,9 +183,7 @@ module Rbbot
         @output[stream] << chunk.byteslice(0, room) if room > 0
       end
 
-      def text(stream)
-        @output[stream].dup.force_encoding(Encoding::UTF_8).scrub
-      end
+      def text(stream) = Runner.text(@output[stream])
 
       def failed
         Result.new(stdout: "", stderr: @failure, exit_status: nil, duration: 0.0, status: :failed, truncated: false)

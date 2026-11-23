@@ -74,6 +74,11 @@ RSpec.describe Rbbot::Tools do
       expect(call("read_file", {"path" => "missing.txt"})).to start_with("Error: No such file or directory")
     end
 
+    it "won't read a binary file" do
+      File.binwrite(File.join(directory, "shot.png"), "\x89PNG\r\n\x1A\n\x00\x00\x00\rIHDR".b)
+      expect(call("read_file", {"path" => "shot.png"})).to eq("Error: shot.png is a binary file, not text, so read_file can't show it")
+    end
+
     it "runs as a recorded script" do
       call("read_file", {"path" => "notes.txt"})
       expect(Script.last).to have_attributes(tool: "read_file", status: "ran", directory:)

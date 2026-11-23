@@ -20,6 +20,10 @@ module Rbbot
     PARSE_ERROR = -32700
     INVALID_REQUEST = -32600
     METHOD_NOT_FOUND = -32601
+    INTERNAL_ERROR = -32603
+    # How much of an exception's message is passed on. One can carry a lot,
+    # as ActiveRecord's carry their whole SQL.
+    MESSAGE_LIMIT = 1000
     # How long #close waits for a call in progress before killing the thread
     CLOSE_WAIT = 5
 
@@ -92,7 +96,7 @@ module Rbbot
     def converse
       while (line = @connection.gets)
         reply = handle(line) unless line.strip.empty?
-        @connection.write(JSON.generate(reply), "\n") if reply
+        @connection.write(reply, "\n") if reply
       end
     rescue IOError, Errno::EPIPE, Errno::ECONNRESET
       # the connection's gone
@@ -107,10 +111,24 @@ module Rbbot
     # reload, which waits for the reply, which waits on this answer. So each
     # request just checks out a database connection, and gives it back. (A
     # call waiting on my approval gives it back while it waits.)
+    #
+    # The answer comes back as its line of JSON, or nil for a request that
+    # isn't answered. Anything that goes wrong answering one, writing its
+    # JSON included, is an internal error that request gets, and the server
+    # goes on to the next, so Claude Code doesn't lose rbbot for the rest of
+    # the reply.
     def handle(line)
-      ActiveRecord::Base.connection_pool.with_connection { respond(JSON.parse(line)) }
-    rescue JSON::ParserError
-      failure(nil, PARSE_ERROR, "Parse error")
+      request = begin
+        JSON.parse(line)
+      rescue JSON::ParserError
+        return JSON.generate(failure(nil, PARSE_ERROR, "Parse error"))
+      end
+      reply = ActiveRecord::Base.connection_pool.with_connection { respond(request) }
+      JSON.generate(reply) if reply
+    rescue => e
+      Rails.logger.error "#{log_prefix}'s answer failed: #{e.class}: #{e.message}\n#{e.backtrace&.first(10)&.join("\n")}"
+      id = request["id"] if request.is_a?(Hash)
+      JSON.generate(failure(id, INTERNAL_ERROR, "Internal error: #{message(e)}"))
     end
 
     # A notification has no id, and a message with no method is a response,
@@ -142,10 +160,20 @@ module Rbbot
         @handler.call(name, params["arguments"] || {}, params["_meta"] || {}).to_s
       rescue => e
         Rails.logger.error "#{log_prefix}'s #{name} call failed: #{e.class}: #{e.message}\n#{e.backtrace&.first(10)&.join("\n")}"
-        "Error: #{e.message}"
+        "Error: #{message(e)}"
       end
-      text = text.scrub
+      text = utf8(text)
       {content: [{type: "text", text:}], isError: text.start_with?("Error:")}
+    end
+
+    def message(error) = utf8(error.message).truncate(MESSAGE_LIMIT)
+
+    # Text JSON can carry. scrub alone won't do: it leaves a binary string,
+    # as an exception from a C extension can have for its message, as it is,
+    # and JSON can't write one with bytes past ASCII.
+    def utf8(string)
+      string = string.dup.force_encoding(Encoding::UTF_8) if string.encoding == Encoding::BINARY
+      string.encode(Encoding::UTF_8, invalid: :replace, undef: :replace).scrub
     end
 
     def failure(id, code, message)

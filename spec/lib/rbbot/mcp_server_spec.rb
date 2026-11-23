@@ -88,6 +88,43 @@ RSpec.describe Rbbot::McpServer do
     end
   end
 
+  # As ActiveRecord::StatementInvalid's can be, from SQLite, with the SQL in it
+  context "with a handler that raises with a binary message" do
+    let(:handler) { ->(*) { raise ArgumentError, "bad \xEF\xBF bytes \x89PNG #{"x" * 5000}".b } }
+
+    it "tells the model what it can of it, and goes on" do
+      allow(Rails.logger).to receive(:error)
+      text = request("tools/call", {name: "read_file"}).dig("result", "content", 0, "text")
+      expect(text).to start_with("Error: bad \uFFFD bytes \uFFFDPNG xxx").and(end_with("..."))
+      expect(text.length).to eq("Error: ".length + described_class::MESSAGE_LIMIT)
+      expect(request("ping", id: 2)["result"]).to eq({})
+      expect(server.error).to be_nil
+    end
+  end
+
+  context "with a handler that returns binary text" do
+    let(:handler) { ->(*) { "\x89PNG\r\n\x00".b } }
+
+    it "passes it on as UTF-8" do
+      expect(request("tools/call", {name: "read_file"}).dig("result", "content", 0, "text")).to eq("\uFFFDPNG\r\n\u0000")
+    end
+  end
+
+  it "answers a request it can't with an internal error, and goes on" do
+    allow(Rbbot::Tools).to receive(:available).and_raise(RuntimeError, "no tools")
+    expect(Rails.logger).to receive(:error).with(/MCP server's answer failed: RuntimeError: no tools/)
+    expect(request("tools/list", id: 3)).to eq("jsonrpc" => "2.0", "id" => 3, "error" => {"code" => -32603, "message" => "Internal error: no tools"})
+    expect(request("ping", id: 4)).to eq("jsonrpc" => "2.0", "id" => 4, "result" => {})
+    expect(server.error).to be_nil
+  end
+
+  it "answers a request whose answer can't be written as JSON with an internal error" do
+    allow(Rails.logger).to receive(:error)
+    allow(Rbbot::Tools).to receive(:available).and_return([double(to_mcp: {name: "\xEF".b})])
+    expect(request("tools/list")["error"]).to include("code" => -32603, "message" => a_string_starting_with("Internal error:"))
+    expect(request("ping", id: 2)["result"]).to eq({})
+  end
+
   it "calls rbbot's tools by default" do
     reply = request("tools/call", {name: "nope", arguments: {}})
     expect(reply.dig("result", "content", 0, "text")).to start_with("Error: there's no tool named \"nope\"")
@@ -128,10 +165,11 @@ RSpec.describe Rbbot::McpServer do
 
   it "keeps what went wrong when it fails" do
     allow(JSON).to receive(:generate).and_raise(RuntimeError, "unwritable")
-    expect(Rails.logger).to receive(:error).with(/MCP server failed: RuntimeError: unwritable/)
+    allow(Rails.logger).to receive(:error)
     send_line({jsonrpc: "2.0", id: 1, method: "ping"}.to_json)
     server.instance_variable_get(:@thread).join(5)
     expect(server.error).to have_attributes(message: "unwritable")
+    expect(Rails.logger).to have_received(:error).with(/MCP server failed: RuntimeError: unwritable/)
   end
 
   it "removes the socket when closed, whether connected or not, more than once" do

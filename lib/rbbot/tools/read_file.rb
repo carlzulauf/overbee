@@ -12,7 +12,12 @@ module Rbbot
         first = [args.fetch("offset").to_i, 1].max
         limit = args.fetch("limit")
 
+        # A NUL early on means a binary file, an image say, which as lines
+        # would only be noise to the model
         begin
+          if File.open(path, "rb") { |file| file.read(8192) }.to_s.include?("\0")
+            abort "#{args.fetch("path")} is a binary file, not text, so read_file can't show it"
+          end
           lines = File.foreach(path).with_index(1).lazy.drop(first - 1).first(limit + 1)
         rescue SystemCallError => e
           abort e.message
@@ -29,7 +34,7 @@ module Rbbot
 
       description <<~TEXT.squish
         Reads a text file on the host, relative to the project's directory, and returns
-        its lines, each numbered. Reads #{LIMIT} lines at most, from offset (the first
+        its lines, each numbered. It can't read binary files, such as images. Reads #{LIMIT} lines at most, from offset (the first
         line's number, 1 by default), or limit lines.
       TEXT
       parameters properties: {

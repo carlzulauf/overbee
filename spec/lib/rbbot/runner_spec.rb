@@ -25,6 +25,14 @@ RSpec.describe Rbbot::Runner do
     expect(chunks).to contain_exactly([:stdout, "1\n"], [:stderr, "2\n"])
   end
 
+  it "gives output as UTF-8, with ␀ for a NUL, which SQLite would end the SQL at" do
+    chunks = []
+    result = runner.run(%($stdout.write "a\\0b\\xFFc\\n")) { |_stream, text| chunks << text }
+    expect(result.stdout).to eq("a␀b\uFFFDc\n")
+    expect(result.stdout.encoding).to eq(Encoding::UTF_8)
+    expect(chunks.join).to eq("a␀b\uFFFDc\n")
+  end
+
   it "reads data after __END__" do
     expect(runner.run(%(puts DATA.read\n__END__\nhello\n)).stdout).to eq("hello\n")
   end

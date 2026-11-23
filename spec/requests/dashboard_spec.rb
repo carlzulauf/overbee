@@ -40,6 +40,23 @@ RSpec.describe "the dashboard", type: :request do
       expect(seconds.size).to eq(6)
       expect(seconds.map { |input| %w(value min max).map { |attribute| input[attribute] } }.uniq).to eq([%w(20 5 300)])
     end
+
+    it "packs each machine, then the disabled ones, whole into the full width's columns" do
+      expect_any_instance_of(Tmux).not_to receive(:sessions)
+      hosts(:remote).update!(enabled: false)
+      sign_in
+      get "/"
+
+      page = Nokogiri::HTML(response.body)
+      main = page.at_css("main")["class"].split
+      expect(main).to include("w-full")
+      expect(main).not_to include("max-w-3xl")
+      items = page.css(".machine-columns > *")
+      expect(items.size).to eq(2)
+      expect(items.first.at_css("turbo-frame")["src"]).to eq("/hosts/local")
+      expect(items.last.name).to eq("details")
+      expect(items.last.text).to include("Disabled machines (1)")
+    end
   end
 
   describe "GET /hosts/:host_name" do

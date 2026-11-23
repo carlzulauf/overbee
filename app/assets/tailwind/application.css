@@ -152,3 +152,28 @@ pre.highlight {
   .ge { font-style: italic; }
   .gs { font-weight: bold; }
 }
+
+/* The dashboard's machines, in as many columns of at least 28rem as the window fits: one on a phone,
+   more as it widens. Each machine stays whole in a column, and goes to the shortest one, where the
+   browser lays out masonry; or else they run down one column and on into the next. */
+.machine-columns {
+  --machine-gap: calc(var(--spacing) * 6);
+  columns: 28rem;
+  column-gap: var(--machine-gap);
+
+  & > * {
+    break-inside: avoid;
+    margin-block-end: var(--machine-gap);
+  }
+}
+@supports (display: grid-lanes) {
+  .machine-columns {
+    display: grid-lanes;
+    grid-template-columns: repeat(auto-fill, minmax(min(28rem, 100%), 1fr));
+    gap: var(--machine-gap);
+
+    & > * {
+      margin-block-end: 0;
+    }
+  }
+}

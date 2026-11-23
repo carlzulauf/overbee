@@ -1,4 +1,6 @@
 <% enabled, disabled = @hosts.partition(&:enabled?) %>
+<%# The window's full width, for as many columns of machines as fit %>
+<% content_for :main_class, "w-full" %>
 
 <div class="flex items-center gap-1"
      data-controller="refresh-all" data-refresh-all-poll-outlet="[data-controller~='poll']" data-action="poll:changed@window->refresh-all#sync">
@@ -22,12 +24,15 @@
   <% end %>
 </div>
 
-<% enabled.each do |host| %>
-  <%= render HostPanelComponent.new(host: host) %>
-<% end %>
+<%# Each machine stays whole in one column, and the disabled ones pack in after them %>
+<div class="machine-columns">
+  <% enabled.each do |host| %>
+    <%= render HostPanelComponent.new(host: host) %>
+  <% end %>
 
-<% if enabled.empty? %>
-  <p class="rounded-box bg-base-100 p-4 opacity-60">No machines are enabled. Add one, or enable one below.</p>
-<% end %>
+  <% if enabled.empty? %>
+    <p class="rounded-box bg-base-100 p-4 opacity-60">No machines are enabled. Add one, or enable a disabled one.</p>
+  <% end %>
 
-<%= render DisabledHostsComponent.new(hosts: disabled) %>
+  <%= render DisabledHostsComponent.new(hosts: disabled) %>
+</div>

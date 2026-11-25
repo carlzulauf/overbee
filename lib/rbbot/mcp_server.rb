@@ -14,7 +14,9 @@ module Rbbot
   # own thread, one at a time, so parallel calls run one after another, as
   # Rbbot::Context runs scripts anyway. A call goes to the handler, given its
   # name, arguments and _meta (which has Claude Code's "claudecode/toolUseId"),
-  # which returns the text the model reads. By default that's Tools.call.
+  # which returns the text the model reads, or an Rbbot::Image, which goes
+  # as MCP image content, after its line of text. By default that's
+  # Tools.call.
   class McpServer
     PROTOCOL_VERSION = "2025-06-18"
     PARSE_ERROR = -32700
@@ -156,13 +158,14 @@ module Rbbot
     # the end of the server
     def call_tool(params)
       name = params["name"].to_s
-      text = begin
-        @handler.call(name, params["arguments"] || {}, params["_meta"] || {}).to_s
+      result = begin
+        @handler.call(name, params["arguments"] || {}, params["_meta"] || {})
       rescue => e
         Rails.logger.error "#{log_prefix}'s #{name} call failed: #{e.class}: #{e.message}\n#{e.backtrace&.first(10)&.join("\n")}"
         "Error: #{message(e)}"
       end
-      text = utf8(text)
+      return {content: [{type: "text", text: utf8(result.to_s)}, result.to_mcp], isError: false} if result.is_a?(Image)
+      text = utf8(result.to_s)
       {content: [{type: "text", text:}], isError: text.start_with?("Error:")}
     end
 

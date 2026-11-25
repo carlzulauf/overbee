@@ -46,6 +46,13 @@ RSpec.describe Rbbot::Context do
     expect(asked).to eq(1)
   end
 
+  it "records what record_stdout keeps of the output, with all of it on the script it returns" do
+    script = context.run_ruby(%(puts "kept"\nputs "bul" + "ky"), tool: "probe", lint: false, approve: false, record_stdout: ->(stdout) { stdout.lines.first })
+    expect(script.full_stdout).to eq("kept\nbulky\n")
+    expect(script.reload.stdout).to eq("kept\n")
+    expect(Script.search("bulky")).to be_empty
+  end
+
   it "skips approval and linting for overbee's own scripts" do
     context.approver = ->(*) { raise "asked" }
     expect(context.run_ruby("puts 'x'", tool: "probe", lint: false, approve: false).stdout).to eq("x\n")

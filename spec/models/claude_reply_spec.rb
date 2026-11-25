@@ -144,6 +144,22 @@ RSpec.describe ClaudeReply do
       expect(answer.content).to eq("Ruby version is 4.0.9.")
     end
 
+    it "shows the model an image it reads, recording the call's result as its line of text" do
+      png = "\x89PNG\r\n\x1A\n\x00\x00\x00\rIHDR".b + [1100, 700].pack("NN") + "\x08\x02\x00\x00\x00 pixels".b
+      File.binwrite(File.join(directory, "shot.png"), png)
+      ask("What's in shot.png?", :tool_call, rename_tool_use: "mcp__rbbot__read_file", tool_input: { path: "shot.png" })
+
+      call = replies.first.tool_calls.sole
+      expect(call).to have_attributes(name: "read_file", status: "done", result: "Image: shot.png (PNG, 1100×700, 36 Bytes)")
+      expect(call.scripts.sole.stdout).to eq("IMAGE image/png 36 1100 700 [its base64 isn't kept]")
+      # Its blocks as they came, which claude_tool_results joins as text
+      given = JSON.parse(File.readlines(File.join(config_dir, "tool_results.jsonl")).sole)
+      expect(given["content"]).to eq([
+        { "type" => "text", "text" => "Image: shot.png (PNG, 1100×700, 36 Bytes)" },
+        { "type" => "image", "data" => [png].pack("m0"), "mimeType" => "image/png" },
+      ])
+    end
+
     it "runs parallel calls one after the other" do
       ask("Print 6*7 and the platform, at once", :parallel)
 

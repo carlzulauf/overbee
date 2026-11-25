@@ -170,7 +170,9 @@ end
   Required arguments are checked before `call`, and a missing one is an error
   the model reads.
 - **`call(arguments, context)`** gets the arguments with string keys, and
-  returns the text the model reads. Don't raise for something the model did
+  returns the text the model reads, or an `Rbbot::Image` for the model to
+  look at, when `context.images?` says it can be shown one (a Claude
+  chat's model, through MCP), as `read_file` does. Don't raise for something the model did
   wrong: return an `Error: ...` it can act on.
 - **Work on the host goes through `context.run_ruby`**, so it's recorded as a
   `Script` like everything else: Ruby that overbee writes, with the call's
@@ -179,7 +181,10 @@ end
   for overbee's own fixed scripts. Ruby built from the model's input should be
   linted and approved, as `execute_ruby`'s is. An edit, or anything else that
   should be shown before it happens, can ask with
-  `context.request_approval(kind, payload)`, as `edit_file` does.
+  `context.request_approval(kind, payload)`, as `edit_file` does. Output
+  that's data, which would only bloat the record and its search index,
+  can be left out of it with `record_stdout:`, a lambda from the output to
+  what's kept; the returned script still has it all in `full_stdout`.
 - **`available?(context)`** leaves the tool out of a chat, as
   `activate_skill` is when there are no skills. `description(context)` and
   `parameters(context)` can be overridden when they depend on the chat.

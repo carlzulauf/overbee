@@ -110,6 +110,17 @@ RSpec.describe Rbbot::McpServer do
     end
   end
 
+  context "with a handler that returns an image" do
+    let(:handler) { ->(*) { Rbbot::Image.new(path: "shot.png", media_type: "image/png", bytes: 28_238, width: 1100, height: 700, data: "iVBORw0KGgo=") } }
+
+    it "gives it as image content, after its line of text" do
+      expect(request("tools/call", {name: "read_file"})["result"]).to eq(
+        "content" => [{"type" => "text", "text" => "Image: shot.png (PNG, 1100×700, 27.6 KB)"}, {"type" => "image", "data" => "iVBORw0KGgo=", "mimeType" => "image/png"}],
+        "isError" => false
+      )
+    end
+  end
+
   it "answers a request it can't with an internal error, and goes on" do
     allow(Rbbot::Tools).to receive(:available).and_raise(RuntimeError, "no tools")
     expect(Rails.logger).to receive(:error).with(/MCP server's answer failed: RuntimeError: no tools/)

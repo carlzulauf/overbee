@@ -80,6 +80,8 @@ class ClaudeReply < ChatReply
     @asked = chat.messages.where(role: "user").last unless @compaction
     @model = chat.usable_model or return fail!(unusable_model)
     build_context(@model)
+    # Claude Code gives the model the images in MCP results
+    @context.images = true
     @tools = Rbbot::Tools.available(@context).map(&:name)
     return interrupt! if @stopped
     @activation = activate_typed_skill unless @compaction
@@ -494,8 +496,9 @@ class ClaudeReply < ChatReply
     result = Rbbot::Tools.call(name, arguments, @context)
     end_call
     return result unless call.reload.open?
-    record_result(call, result, status: @stopped ? "stopped" : "done")
-    count_bad_call(result)
+    # An image's recorded as its line of text
+    record_result(call, result.to_s, status: @stopped ? "stopped" : "done")
+    count_bad_call(result.to_s)
     steer
     result
   rescue

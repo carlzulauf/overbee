@@ -48,6 +48,13 @@ class Script < ApplicationRecord
     [stdout, stderr].compact_blank.join("\n")
   end
 
+  # All of what the script wrote to stdout, as it ran, which a tool may have
+  # kept only some of in the record (see Rbbot::Context#run_ruby's
+  # record_stdout). Once the record's loaded again, it's what was kept.
+  attr_writer :full_stdout
+
+  def full_stdout = @full_stdout || stdout
+
   private
 
   # with_connection, as Message#index_search is, so a reply's threads

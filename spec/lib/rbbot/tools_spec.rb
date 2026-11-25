@@ -75,8 +75,81 @@ RSpec.describe Rbbot::Tools do
     end
 
     it "won't read a binary file" do
-      File.binwrite(File.join(directory, "shot.png"), "\x89PNG\r\n\x1A\n\x00\x00\x00\rIHDR".b)
-      expect(call("read_file", {"path" => "shot.png"})).to eq("Error: shot.png is a binary file, not text, so read_file can't show it")
+      File.binwrite(File.join(directory, "data.bin"), "\x00\x01\x02 not text".b)
+      expect(call("read_file", {"path" => "data.bin"})).to eq("Error: data.bin is a binary file, not text, so read_file can't show it")
+    end
+
+    describe "an image" do
+      # Enough of each format for its type and size, which is all read_file
+      # reads of it
+      def png(width, height) = "\x89PNG\r\n\x1A\n\x00\x00\x00\rIHDR".b + [width, height].pack("NN") + "\x08\x02\x00\x00\x00 pixels".b
+      def gif(width, height) = "GIF89a".b + [width, height].pack("vv") + "\x00 pixels".b
+
+      # Its frame after an EXIF segment, as a camera's has
+      def jpeg(width, height)
+        exif = "Exif\x00\x00".b + ("\xFF\xC0".b * 100)
+        "\xFF\xD8".b + "\xFF\xE1".b + [exif.bytesize + 2].pack("n") + exif +
+          "\xFF\xC0".b + [17, 8, height, width, 3].pack("nCnnC") + "\x01\x22\x00".b * 3 + "\xFF\xDA pixels".b
+      end
+
+      def webp(chunk, header)
+        body = "WEBP".b + chunk + [header.bytesize].pack("V") + header
+        "RIFF".b + [body.bytesize].pack("V") + body
+      end
+
+      def write(name, bytes) = File.binwrite(File.join(directory, name), bytes)
+
+      context "in a chat whose model can be shown one" do
+        before { context.images = true }
+
+        it "comes back as the image, with its type and size" do
+          write("shot.png", png(1100, 700))
+          image = call("read_file", {"path" => "shot.png"})
+          expect(image).to be_a(Rbbot::Image).and have_attributes(path: "shot.png", media_type: "image/png", bytes: 36, width: 1100, height: 700)
+          expect(image.data.unpack1("m0")).to eq(png(1100, 700))
+          expect(image.to_s).to eq("Image: shot.png (PNG, 1100×700, 36 Bytes)")
+        end
+
+        it "keeps only its line about it in the script's record, not its base64" do
+          write("shot.png", png(1100, 700))
+          call("read_file", {"path" => "shot.png"})
+          expect(Script.last).to have_attributes(tool: "read_file", status: "ran", stdout: "IMAGE image/png 36 1100 700 [its base64 isn't kept]")
+        end
+
+        it "reads the size of each kind" do
+          {
+            "a.png" => png(640, 480), "b.gif" => gif(320, 200), "c.jpg" => jpeg(4032, 3024),
+            "d.webp" => webp("VP8 ", "\x00\x00\x00\x9D\x01\x2A".b + [800 | 0x4000, 600].pack("vv")),
+            "e.webp" => webp("VP8L", "\x2F".b + [(300 - 1) | ((150 - 1) << 14)].pack("V")),
+            "f.webp" => webp("VP8X", "\x00\x00\x00\x00".b + [1920 - 1].pack("V").byteslice(0, 3) + [1080 - 1].pack("V").byteslice(0, 3))
+          }.each { |name, bytes| write(name, bytes) }
+          sizes = %w[a.png b.gif c.jpg d.webp e.webp f.webp].map { |name| call("read_file", {"path" => name}).then { |image| [image.media_type, image.width, image.height] } }
+          expect(sizes).to eq([["image/png", 640, 480], ["image/gif", 320, 200], ["image/jpeg", 4032, 3024],
+            ["image/webp", 800, 600], ["image/webp", 300, 150], ["image/webp", 1920, 1080]])
+        end
+
+        it "won't show one that's too big, or too wide, or cut short" do
+          write("big.png", png(100, 100) + "x".b * 200)
+          write("wide.png", png(9000, 100))
+          write("cut.png", "\x89PNG\r\n\x1A\n\x00\x00".b)
+          stub_const("Rbbot::Tools::ReadFile::IMAGE_LIMIT", 100)
+          expect(call("read_file", {"path" => "big.png"})).to eq(
+            "Error: big.png is a 0.0 MB image, over the 0.0 MB read_file can show. Make a smaller copy of it (scaled down, or as a JPEG), and read that."
+          )
+          expect(call("read_file", {"path" => "wide.png"})).to start_with("Error: wide.png is 9000×100, and an image a model's shown can be 8000 pixels a side at most.")
+          expect(call("read_file", {"path" => "cut.png"})).to eq("Error: cut.png doesn't look like a whole PNG image")
+        end
+
+        it "says so in the tool's description" do
+          expect(Rbbot::Tools.find("read_file", context).description(context)).to include("An image (PNG, JPEG, GIF or WebP, up to 3 MB) comes back as the image itself")
+        end
+      end
+
+      it "is refused in a chat whose model can't be shown one" do
+        write("shot.png", png(1100, 700))
+        expect(call("read_file", {"path" => "shot.png"})).to eq("Error: shot.png is an image, which this chat's model can't be shown")
+        expect(Rbbot::Tools.find("read_file", context).description(context)).to include("It can't read binary files, such as images.")
+      end
     end
 
     it "runs as a recorded script" do

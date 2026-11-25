@@ -358,7 +358,7 @@ counts, for a running cost per chat.
 | Tool | Does |
 | - | - |
 | `execute_ruby` | Lints, then runs a script (see the pipeline below) |
-| `read_file` | Returns a file's lines, numbered, with an optional range |
+| `read_file` | Returns a file's lines, numbered, with an optional range, or an image for the model to look at |
 | `edit_file` | Replaces an exact string, which must occur once, or creates a file |
 | `search_scripts` | Full-text search over every script models have run |
 | `activate_skill` | Loads a skill's instructions (see Skills) |
@@ -367,6 +367,15 @@ counts, for a running cost per chat.
 directory, like `execute_ruby`. They're implemented as Ruby that overbee runs
 there, so they share its transport and logging. An edit goes through the same
 approval as a script, shown as a diff.
+
+`read_file` on an image (PNG, JPEG, GIF or WebP, up to 3 MB and 8000 pixels
+a side) gives the model the image itself in a Claude chat: the host sends
+its base64 after a line about it, and `Rbbot::McpServer` passes it on as
+MCP image content, after its line of text. The call's result, as the chat
+shows it, is that line (`Image: shot.png (PNG, 1100×700, 27.6 KB)`), and the
+script's record keeps only the host's line, not the base64. A RubyLLM
+chat's model is told it can't be shown the image, since overbee doesn't
+know which of those models take images.
 
 Built-in tools are written the same way extensions are (see Tool extensions),
 so there's one tool interface, not two.

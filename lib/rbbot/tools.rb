@@ -6,7 +6,8 @@ module Rbbot
   # A chat offers Tools.functions(context) to the model, and hands each call
   # it makes to Tools.call, which never raises: a bad call, of a tool that
   # doesn't exist or with arguments that aren't JSON, is an error the model
-  # reads, so it can try again.
+  # reads, so it can try again. What it returns is the text the model reads,
+  # or an Rbbot::Image, which only a context that takes images gets.
   module Tools
     DIRECTORY = Pathname(__dir__).join("tools")
 
@@ -35,7 +36,8 @@ module Rbbot
       arguments = arguments.stringify_keys
       missing = tool.missing(arguments, context)
       return "Error: #{name} needs #{missing.to_sentence}." if missing.any?
-      tool.call(arguments, context).to_s
+      result = tool.call(arguments, context)
+      result.is_a?(Image) ? result : result.to_s
     rescue JSON::ParserError => e
       "Error: the arguments aren't valid JSON (#{e.message.truncate(200)})."
     end

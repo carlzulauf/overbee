@@ -4,13 +4,7 @@
 # leaves that one out. The machines' list adds Kill, for an active project,
 # which submits the form kill_form names.
 class ToolSwitcherComponent < ViewComponent::Base
-  PATHS = {
-    terminal: "m6.75 7.5 3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0 0 21 18V6a2.25 2.25 0 0 0-2.25-2.25H5.25A2.25 2.25 0 0 0 3 6v12a2.25 2.25 0 0 0 2.25 2.25Z",
-    editor: "M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5",
-    kill: "m9.75 9.75 4.5 4.5m0-4.5-4.5 4.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
-  }
-  RBBOT_ICON = AppHeaderComponent.logo("rbbot-icon.svg", "size-4")
-  BUTTON = "btn btn-xs join-item px-2"
+  include ToolIcons
 
   def initialize(host:, project:, current: nil, kill_form: nil)
     @host, @project, @current, @kill_form = host, project, current, kill_form
@@ -30,21 +24,13 @@ class ToolSwitcherComponent < ViewComponent::Base
 
   def link(tool, name, path)
     current = tool == @current
-    link_to icon(tool), path, title: name, aria: { label: name, current: ("page" if current) },
+    link_to tool_icon(tool), path, title: name, aria: { label: name, current: ("page" if current) },
       class: [BUTTON, current ? "btn-primary" : "btn-soft"], data: { turbo: false }
   end
 
   def kill
     return unless @kill_form && @project.active?
-    tag.button(icon(:kill), type: "submit", form: @kill_form, title: "Kill", aria: { label: "Kill" },
+    tag.button(tool_icon(:kill), type: "submit", form: @kill_form, title: "Kill", aria: { label: "Kill" },
       class: "#{BUTTON} btn-soft btn-error")
-  end
-
-  private
-
-  def icon(tool)
-    return RBBOT_ICON if tool == :rbbot
-    tag.svg(tag.path(d: PATHS.fetch(tool)), class: "size-4", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
-      "stroke-width": "1.75", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true")
   end
 end

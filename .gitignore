@@ -46,3 +46,6 @@
 
 # nix build's out-link
 /result
+
+# Python bytecode, from running the desktop app from the checkout
+__pycache__/

@@ -490,7 +490,6 @@ class Window(Gtk.ApplicationWindow):
 
     def on_fullscreened(self, *_):
         full = self.is_fullscreen()
-        self.strip.set_visible(not full)
         surface = self.get_surface()
         if isinstance(surface, Gdk.Toplevel):
             # so the compositor's own shortcuts come here too, as a game's would

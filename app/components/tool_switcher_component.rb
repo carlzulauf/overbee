@@ -10,8 +10,10 @@ class ToolSwitcherComponent < ViewComponent::Base
     @host, @project, @current, @kill_form = host, project, current, kill_form
   end
 
+  # A tool's own pill isn't there in the desktop app, whose tab strip has
+  # the same buttons above it. The dashboard's rows keep theirs.
   def render?
-    @project.present?
+    @project.present? && !(@current && helpers.desktop?)
   end
 
   def tools

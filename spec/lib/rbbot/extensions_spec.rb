@@ -14,7 +14,7 @@ RSpec.describe Rbbot::Extensions do
     before { allow(described_class).to receive(:directory).and_return(Rails.root.join("lib/rbbot/ext")) }
 
     it "are each file in lib/rbbot/ext, with their gems and docs" do
-      expect(extensions.map(&:name)).to eq(%w[active_support faraday])
+      expect(extensions.map(&:name)).to eq(%w[active_support faraday open3])
       expect(described_class.gems).to eq([["activesupport", ["~> 8.1"]], ["faraday", ["~> 2.15"]]])
       expect(described_class.docs).to all(be_present)
       expect(described_class.docs.first).to start_with("ActiveSupport's core extensions and inflections are loaded, so Rails' conveniences")

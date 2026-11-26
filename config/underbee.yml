@@ -4,6 +4,12 @@ development:
   issuer: <%= ENV.fetch("UNDERBEE_ISSUER", "http://localhost:3333") %>
   recheck_minutes: 60
 
+# No one signs in to native (see Overbee.open?), but OmniAuth is set up all
+# the same
+native:
+  issuer: <%= ENV.fetch("UNDERBEE_ISSUER", "http://localhost:3333") %>
+  recheck_minutes: 60
+
 test:
   issuer: http://underbee.test
   recheck_minutes: 60

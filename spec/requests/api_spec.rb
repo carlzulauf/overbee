@@ -24,7 +24,7 @@ RSpec.describe "the rbbot CLI's API", type: :request do
 
   it "says its version, signed out, and turns a CLI too old away" do
     get "/api"
-    expect(json).to eq("name" => "overbee", "api" => 1, "min_cli" => "0.1.0")
+    expect(json).to eq("name" => "overbee", "api" => 1, "min_cli" => "0.1.0", "sign_in" => true)
     get "/api/models", headers: bearer.merge("X-Rbbot-Version" => "0.0.1")
     expect(response).to have_http_status(:upgrade_required)
     expect(json["error"]).to include("too old")

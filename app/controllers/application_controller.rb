@@ -30,9 +30,17 @@ class ApplicationController < ActionController::Base
 
   # A page asked for signed out is where signing in goes back to
   def require_sign_in!
+    sign_in_locally! if Overbee.open? && !signed_in?
     return if signed_in?
     session[:return_to] = request.fullpath if request.get? && request.format.html?
     redirect_to sign_in_url
+  end
+
+  # Development and native skip underbee: every browser is signed in as the
+  # local user (see Overbee.open?)
+  def sign_in_locally!
+    @current_session = Overbee.local_user.sessions.create!(user_agent: request.user_agent, ip_address: request.remote_ip, checked_at: Time.current)
+    cookies.signed.permanent[SESSION_COOKIE] = { value: @current_session.id, httponly: true, same_site: :lax }
   end
 
   def start_session!(user, credentials)
@@ -58,6 +66,7 @@ class ApplicationController < ActionController::Base
   # Signs the user out when underbee says access is gone, but not when it's
   # down or erroring: logins outlive network partitions.
   def recheck_if_due!
+    return if Overbee.open?
     return unless current_session&.recheck_due?
     if current_session.check! == :revoked
       current_user.cli_tokens.delete_all

@@ -9,6 +9,15 @@ development:
   default_emulator: wterm
   systemd_scope: false
 
+# The desktop app's own overbee, on this machine alone (bin/native)
+native:
+  urls:
+    - http://localhost:<%= ENV.fetch("PORT", 3337) %>
+    - http://127.0.0.1:<%= ENV.fetch("PORT", 3337) %>
+  default_emulator: wterm
+  # tmux servers it starts outlive it, and the desktop app that started it
+  systemd_scope: true
+
 test:
   urls:
     - http://overbee.test

@@ -40,6 +40,20 @@ pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
 
 # rbbot's replies run in this process, and stop with it. Once it's up again,
 # any that were going are marked interrupted.
+# The native environment has no sign in, so it only listens on this machine:
+# 127.0.0.1 unless told otherwise, and it stops when it's been told otherwise
+if ENV["RAILS_ENV"] == "native"
+  set_default_host "127.0.0.1"
+  after_booted do
+    exposed = ObjectSpace.each_object(TCPServer).reject(&:closed?).map(&:local_address)
+      .reject { |address| address.ipv4_loopback? || address.ipv6_loopback? }
+    if exposed.any?
+      warn "overbee: the native environment has no sign in, so it won't listen on #{exposed.map(&:inspect_sockaddr).join(", ")}. Bind it to 127.0.0.1."
+      Process.kill("TERM", Process.pid)
+    end
+  end
+end
+
 after_booted do
   Rails.application.executor.wrap { Chat.interrupt_unfinished! }
 end

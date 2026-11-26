@@ -60,8 +60,17 @@ only the desktop app can use.
 ## Desktop app
 
 `nix run .#desktop` (Linux) opens overbee in a GTK 4 window of WebKit tabs,
-`desktop/overbee_desktop.py`, with `OVERBEE_URL` or `--url` saying which
-(`http://localhost:3335` by default). The strip along the top, overbee's
+`desktop/overbee_desktop.py`: `OVERBEE_URL` or `--url`, or else this machine's
+own overbee, `bin/native`, which it starts from the checkout (`OVERBEE_ROOT`, the
+current directory, or `~/projects/overbee`) when nothing answers on
+`127.0.0.1:3337`, and leaves running. Its log is `log/native-server.log`.
+
+`bin/native` runs the `native` environment: as fast as production, with its
+own database (`storage/native.sqlite3`) and secret (`tmp/native_secret.txt`),
+but with no sign in, as in development. So it answers only this machine, and
+nothing that came through a proxy, and stops if it's bound anywhere but
+loopback. The rbbot CLI asks an overbee in either without a token
+(`rbbot --host http://localhost:3337`), as `/api` says it needs no sign in. The strip along the top, overbee's
 `/desktop/tabs`, has a tab for each open project, with its tools' pill:
 each tool keeps a tab of its own, so switching leaves a terminal or editor as
 it was. The window takes the desktop shortcuts (Ctrl+T, Ctrl+W, Ctrl+Tab,

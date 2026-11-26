@@ -8,14 +8,21 @@ its tools (rbbot, Terminal, Editor). Pages say which project and tool they
 are (app/javascript/desktop.js), and send the desktop shortcuts, which the
 window takes before any page sees them (Ctrl+W, Ctrl+Tab, F11...).
 
-    OVERBEE_URL=http://localhost:3335 overbee-desktop [--url URL]
+With no OVERBEE_URL or --url, it opens this machine's own overbee, the
+native environment (bin/native) on 127.0.0.1:3337, starting it from the
+checkout if it isn't running.
+
+    overbee-desktop [--url URL]
 """
 
 import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse, unquote
 
@@ -518,23 +525,95 @@ class Window(Gtk.ApplicationWindow):
         self.show_tab(self.tabs[index if index < len(self.tabs) else 0])
 
 
+NATIVE_PORT = int(os.environ.get("OVERBEE_NATIVE_PORT", "3337"))
+
+
+def answering(base):
+    """Whether an overbee answers at base."""
+    try:
+        with urllib.request.urlopen(f"{base}/up", timeout=0.4) as response:
+            return response.status == 200
+    except (OSError, ValueError):
+        return False
+
+
+def checkout():
+    """The overbee checkout to run the native server from: OVERBEE_ROOT, the
+    directory this was started in, or ~/projects/overbee."""
+    for candidate in (os.environ.get("OVERBEE_ROOT"), os.getcwd(), Path.home() / "projects/overbee"):
+        if candidate and (Path(candidate) / "bin/native").is_file():
+            return Path(candidate)
+    return None
+
+
+def start_native(root):
+    """bin/native in the checkout's dev shell, left running after the app
+    quits, as its terminals and rbbot's replies go on there."""
+    command = ["direnv", "exec", str(root), "bin/native"] if shutil.which("direnv") else \
+        ["nix", "develop", str(root), "--command", "bin/native"]
+    (root / "log").mkdir(exist_ok=True)
+    log = open(root / "log/native-server.log", "ab")
+    env = {**os.environ, "PORT": str(NATIVE_PORT)}
+    env.pop("FONTCONFIG_FILE", None)
+    return subprocess.Popen(command, cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                            env=env, start_new_session=True)
+
+
 class App(Gtk.Application):
-    def __init__(self, base):
+    def __init__(self, base, server=None, root=None):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.NON_UNIQUE)
         self.base = base
+        self.server = server  # the native server this started, until it answers
+        self.root = root
 
     def do_activate(self):
-        Window(self, self.base).present()
+        if not self.server:
+            Window(self, self.base).present()
+            return
+        # a window that waits for the server, then gives way to the real one
+        waiting = Gtk.ApplicationWindow(application=self, title="Overbee", default_width=1400, default_height=900)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
+        spinner = Gtk.Spinner(spinning=True, width_request=32, height_request=32)
+        label = Gtk.Label(label="Starting overbee on this machine…")
+        box.append(spinner)
+        box.append(label)
+        waiting.set_child(box)
+        waiting.present()
+        started = GLib.get_monotonic_time()
+
+        def check():
+            if answering(self.base):
+                Window(self, self.base).present()
+                waiting.destroy()
+                return False
+            if self.server.poll() is not None or GLib.get_monotonic_time() - started > 180_000_000:
+                spinner.set_spinning(False)
+                label.set_label(f"overbee didn't start. See {self.root}/log/native-server.log")
+                return False
+            return True
+
+        GLib.timeout_add(500, check)
 
 
 def main():
     parser = argparse.ArgumentParser(description="Overbee's desktop app")
-    parser.add_argument("--url", default=os.environ.get("OVERBEE_URL", "http://localhost:3335"),
-                        help="the overbee to open (OVERBEE_URL, or http://localhost:3335)")
+    parser.add_argument("--url", default=os.environ.get("OVERBEE_URL"),
+                        help=f"the overbee to open (OVERBEE_URL), or else this machine's own on port {NATIVE_PORT} "
+                             "(OVERBEE_NATIVE_PORT), started from the checkout (OVERBEE_ROOT) if it isn't running")
     args, rest = parser.parse_known_args()
     GLib.set_prgname("overbee-desktop")
     GLib.set_application_name("Overbee")
-    return App(args.url).run([sys.argv[0], *rest])
+    base, server, root = args.url, None, None
+    if not base:
+        base = f"http://localhost:{NATIVE_PORT}"
+        if not answering(base):
+            root = checkout()
+            if not root:
+                print("overbee-desktop: no overbee answers at", base, "and there's no checkout to start one from. "
+                      "Set OVERBEE_ROOT, or OVERBEE_URL.", file=sys.stderr)
+                return 1
+            server = start_native(root)
+    return App(base, server, root).run([sys.argv[0], *rest])
 
 
 if __name__ == "__main__":

@@ -26,6 +26,14 @@ RSpec.describe ApplicationCable::Connection, type: :channel do
     expect { connect "/cable", headers: {"Origin" => "http://other.test", "Host" => "overbee.test"} }.to have_rejected_connection
   end
 
+  it "takes the rbbot CLI with no token as the local user where there's no sign in, and only there" do
+    expect { connect "/cable" }.to have_rejected_connection
+    allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new("native"))
+    connect "/cable"
+    expect(connection.current_user).to have_attributes(sub: "development")
+    expect { connect "/cable", headers: {"Origin" => "http://other.test", "Host" => "overbee.test"} }.to have_rejected_connection
+  end
+
   describe "the rbbot CLI's" do
     it "identifies the user by a bearer token, from anywhere, and notes its use" do
       record, token = CliToken.issue!(user, "frix")

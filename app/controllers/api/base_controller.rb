@@ -33,6 +33,8 @@ module Api
 
     def authenticate!
       token = request.authorization.to_s[/\ABearer (\S+)\z/, 1]
+      # no sign in where there's none for the web either
+      return @current_user = Overbee.local_user if token.nil? && Overbee.open?
       @current_token = CliToken.authenticate(token)
       return render_error("Not signed in. Run rbbot --login.", :unauthorized) unless @current_token
       @current_user = @current_token.user
@@ -51,7 +53,7 @@ module Api
 
     def log_activity(action, **details)
       fields = details.map { |key, value| "#{key}=#{value}" }.join(" ")
-      Rails.logger.info "[overbee] cli #{action} user=#{current_user.display_name.inspect} machine=#{@current_token.machine.inspect} #{fields}"
+      Rails.logger.info "[overbee] cli #{action} user=#{current_user.display_name.inspect} machine=#{@current_token&.machine.inspect} #{fields}"
     end
 
     # The machine a session's on: --machine's, or else the CLI's own

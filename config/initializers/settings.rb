@@ -3,7 +3,7 @@
 OVERBEE = Rails.application.config_for(:overbee)
 UNDERBEE = Rails.application.config_for(:underbee)
 
-if Rails.env.development?
+if Overbee.open?
   UNDERBEE.merge!(client_id: ENV["UNDERBEE_CLIENT_ID"], client_secret: ENV["UNDERBEE_CLIENT_SECRET"])
 elsif !ENV["SECRET_KEY_BASE_DUMMY"]
   UNDERBEE.merge!(Rails.application.credentials.underbee || {})

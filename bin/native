@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+# overbee for this machine alone, for the desktop app (desktop/): the native
+# environment, as fast as production, with no sign in, on 127.0.0.1 only.
+# Run it in overbee's dev shell (direnv, or nix develop).
+set -e
+cd "$(dirname "$0")/.."
+
+export RAILS_ENV=native
+export PORT="${PORT:-3337}"
+
+bin/rails db:prepare
+bin/rails tailwindcss:build
+exec bin/rails server -b 127.0.0.1 -p "$PORT"

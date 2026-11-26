@@ -36,6 +36,19 @@ module Overbee
     false
   end
 
+  # Development, and native, the desktop app's own overbee on this machine,
+  # have no sign in: every browser and rbbot CLI is the local user. Native
+  # only answers this machine (Middleware::LoopbackOnly).
+  def self.open?
+    Rails.env.development? || Rails.env.native?
+  end
+
+  def self.local_user
+    User.find_or_create_by!(sub: "development") do |user|
+      user.assign_attributes(name: "Developer", email: "dev@localhost", role: "admin")
+    end
+  end
+
   def self.ours?(origin)
     OVERBEE[:urls].include?(origin) || (OVERBEE[:machine_names] && OVERBEE[:urls].include?(on_localhost(origin)))
   end
@@ -56,7 +69,7 @@ module Overbee
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    config.autoload_lib(ignore: %w[assets tasks rbbot/skills rbbot/ext])
+    config.autoload_lib(ignore: %w[assets tasks middleware rbbot/skills rbbot/ext])
 
     # Configuration for the application, engines, and railties goes here.
     #

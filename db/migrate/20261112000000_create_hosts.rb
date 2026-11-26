@@ -1,10 +1,7 @@
-# Machines move from config/hosts.yml into the database, which that file now
-# only seeds
+# Machines move from config/hosts.yml into the database. The file copied its
+# machines in here when this ran; it's gone, and a new database starts with
+# this machine instead (Host.ensure_this_machine!).
 class CreateHosts < ActiveRecord::Migration[8.1]
-  class SeedHost < ActiveRecord::Base
-    self.table_name = "hosts"
-  end
-
   def up
     create_table :hosts do |t|
       t.string :name, null: false
@@ -13,9 +10,6 @@ class CreateHosts < ActiveRecord::Migration[8.1]
       t.timestamps
     end
     add_index :hosts, :name, unique: true
-
-    SeedHost.reset_column_information
-    Rails.application.config_for(:hosts).each { |config| SeedHost.create!(config.slice(:name, :ssh)) }
   end
 
   def down

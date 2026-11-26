@@ -4,7 +4,7 @@ Web terminals for tmux. Lists, attaches to and creates tmux sessions on nax and
 other tailnet machines, launches `tproj` projects, and signs in through underbee.
 
 Machines are kept in the database, and added, disabled and deleted on the
-dashboard. `config/hosts.yml` seeds them when the database is created.
+dashboard. A new database starts with the machine overbee runs on.
 
 The dashboard lists each machine's projects. A project is a directory on a
 machine: a `tproj` project, or a tmux session that matches none, named after

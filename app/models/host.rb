@@ -4,8 +4,9 @@ require "shellwords"
 
 # A machine with tmux on it: the one overbee runs on, or one reached over SSH.
 # Everything that runs a command goes through here, always as an argv array.
-# config/hosts.yml seeds them; after that they're added, disabled and deleted
-# on the dashboard. Overbee never asks a disabled one for anything.
+# A new database starts with this machine (Host.ensure_this_machine!), and the
+# rest are added, disabled and deleted on the dashboard. Overbee never asks a
+# disabled one for anything.
 class Host < ApplicationRecord
   Result = Struct.new(:output, :success) do
     alias_method :success?, :success
@@ -56,10 +57,23 @@ class Host < ApplicationRecord
       (hosts.find(&:local?) if short.(own) == wanted)
   end
 
-  # Copies config/hosts.yml into an empty table, as when the database is created
-  def self.seed!
-    return if exists?
-    Rails.application.config_for(:hosts).each { |config| create!(config.slice(:name, :ssh)) }
+  # With no hosts at all, as in a new database, there's this machine: the one
+  # with no SSH target, by its hostname. It's for the dashboard and the CLI,
+  # what's first asked for hosts, so it only comes back when every host is
+  # deleted, and isn't asked again once a process has found one.
+  def self.ensure_this_machine!(hostname: Socket.gethostname)
+    return if @this_machine_ensured
+    unless exists?
+      name = hostname.to_s.split(".").first.to_s
+      create!(name: name.match?(NAME) ? name : "local")
+    end
+    @this_machine_ensured = true
+  rescue ActiveRecord::RecordNotUnique
+    @this_machine_ensured = true
+  end
+
+  def self.forget_this_machine_ensured
+    @this_machine_ensured = nil
   end
 
   def to_param

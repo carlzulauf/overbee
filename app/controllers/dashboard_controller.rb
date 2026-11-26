@@ -5,6 +5,7 @@ class DashboardController < ApplicationController
   end
 
   def show
+    Host.ensure_this_machine!
     @hosts = Host.ordered.to_a
   end
 

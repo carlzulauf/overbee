@@ -78,13 +78,21 @@ RSpec.describe Host do
 end
 
 RSpec.describe Host, "seeding" do
-  it "copies config/hosts.yml into an empty table, and only then" do
+  it "starts an empty table with this machine, by its short hostname, and leaves one with hosts alone" do
     Host.delete_all
-    Host.seed!
-    expect(Host.ordered.pluck(:name, :ssh)).to eq([["local", nil], ["remote", "carl@remote"]])
+    Host.ensure_this_machine!(hostname: "enix.example.com")
+    expect(Host.ordered.pluck(:name, :ssh)).to eq([["enix", nil]])
 
-    Host.find_by(name: "remote").destroy
-    Host.seed!
+    Host.forget_this_machine_ensured
+    Host.create!(name: "remote", ssh: "carl@remote")
+    Host.find_by(name: "enix").destroy
+    Host.ensure_this_machine!(hostname: "enix")
+    expect(Host.pluck(:name)).to eq(%w(remote))
+  end
+
+  it "names this machine local when its hostname won't do as a name" do
+    Host.delete_all
+    Host.ensure_this_machine!(hostname: "-odd")
     expect(Host.pluck(:name)).to eq(%w(local))
   end
 

@@ -58,6 +58,7 @@ module Api
 
     # The machine a session's on: --machine's, or else the CLI's own
     def find_host
+      Host.ensure_this_machine!
       if (name = params[:machine].presence)
         Host.enabled.find_by("lower(name) = ?", name.to_s.downcase) or
           raise Error.new("There's no machine #{name} in overbee. It knows #{Host.enabled.map(&:name).to_sentence}.", :not_found)

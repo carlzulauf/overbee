@@ -3,6 +3,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <%= csrf_meta_tags %>
 <%= tag.link rel: "manifest", href: "/manifest.json" if request.ssl? %>
-<link rel="icon" href="/icon.png" type="image/png">
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<%# A tool's page has its tool's icon, so its tab says where it is; every other page has overbee's %>
+<% if local_assigns[:icon] %>
+  <link rel="icon" href="<%= asset_path(icon) %>" type="image/svg+xml">
+<% else %>
+  <link rel="icon" href="/icon.png" type="image/png">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<% end %>
 <link rel="apple-touch-icon" href="/icon.png">

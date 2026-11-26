@@ -65,6 +65,13 @@ RSpec.describe "the terminal page", type: :request do
       ])
     end
 
+    it "has the project, host and tool in the tab, with the terminal's icon" do
+      get "/hosts/local/sessions/ob"
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("title").text).to eq("overbee · local · Terminal | overbee")
+      expect(page.css("link[rel=icon]").map { |icon| icon["href"] }).to contain_exactly(match(%r{\A/assets/tab-terminal-\w+\.svg\z}))
+    end
+
     it "goes to the rbbot, terminal and editor of the project the session is" do
       expect(menu_links("/hosts/local/sessions/ob"))
         .to eq([["rbbot", "/hosts/local/projects/overbee"], ["Terminal", "/hosts/local/projects/overbee/terminal"], ["Editor", "/hosts/local/projects/overbee/editor"]])

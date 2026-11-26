@@ -49,6 +49,8 @@ RSpec.describe "the editor", type: :request do
         .to eq([["‹ Projects", "/"], ["rbbot", "/hosts/local/projects/work"], ["Terminal", "/hosts/local/projects/work/terminal"], ["Editor", "/hosts/local/projects/work/editor"]])
       expect(page.at_css("[role=status] nav.join [aria-current=page]")["title"]).to eq("Editor")
       expect(page.at_css("header")).to be_nil
+      expect(page.at_css("title").text).to eq("work · local · Editor | overbee")
+      expect(page.css("link[rel=icon]").map { |icon| icon["href"] }).to contain_exactly(match(%r{\A/assets/tab-editor-\w+\.svg\z}))
     end
 
     it "opens an inactive tproj project's directory, and counts as an access" do

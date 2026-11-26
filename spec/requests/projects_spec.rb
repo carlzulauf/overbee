@@ -45,7 +45,8 @@ RSpec.describe "a project", type: :request do
         get "/hosts/local/projects/overbee"
 
         page = Nokogiri::HTML(response.body)
-        expect(page.at_css("title").text).to eq("overbee · rbbot")
+        expect(page.at_css("title").text).to eq("overbee · local · rbbot | overbee")
+        expect(page.css("link[rel=icon]").map { |icon| icon["href"] }).to contain_exactly(match(%r{\A/assets/rbbot-\w+\.svg\z}))
         navbar = page.at_css(".navbar")
         expect(navbar.at_css("a.btn").text).to eq("rbbot")
         expect(navbar.at_css("a[aria-label=rbbot] svg title").text).to eq("Robot frog")

@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" <%= tag.attributes(data: { theme: daisy_theme }) %> class="h-full overflow-hidden overscroll-none">
   <head>
-    <title><%= @project.name %> · <%= @host.name %></title>
-    <%= render "layouts/head" %>
+    <title><%= @project.name %> · <%= @host.name %> · Editor | overbee</title>
+    <%= render "layouts/head", icon: "tab-editor.svg" %>
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
     <%# The editor is a page of its own inside, which Turbo mustn't swap out %>
     <meta name="turbo-visit-control" content="reload">

@@ -2,7 +2,7 @@
 <html lang="en" <%= tag.attributes(data: { theme: daisy_theme }) %>>
   <head>
     <title><%= content_for(:title) || "Overbee" %></title>
-    <%= render "layouts/head" %>
+    <%= render "layouts/head", icon: content_for(:tab_icon).presence %>
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>

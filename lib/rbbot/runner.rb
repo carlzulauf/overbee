@@ -80,7 +80,8 @@ module Rbbot
     # Run as sh -c on the host, with the directory and rbbot-ruby's path
     # (empty when there's none) as $1 and $2, and ruby's arguments after.
     # A dev shell's PATH comes before the host's, so a ruby there that isn't
-    # the one the host's PATH had is the dev shell's own. nix develop gets
+    # the one the host's PATH had is the dev shell's own. A flake.nix git
+    # doesn't track yet is no flake, as nix won't read it. nix develop gets
     # --no-write-lock-file, so a flake with no lock is left without one, and
     # no warning about a dirty tree, which would be the script's stderr. On
     # one line, as any login shell passes it on.
@@ -90,6 +91,7 @@ module Rbbot
       flake="";
       if [ -f flake.nix ]; then flake="$PWD";
       elif root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f "$root/flake.nix" ]; then flake="$root"; fi;
+      if [ -n "$flake" ] && git -C "$flake" rev-parse --git-dir >/dev/null 2>&1 && ! git -C "$flake" ls-files --error-unmatch flake.nix >/dev/null 2>&1; then flake=""; fi;
       RBBOT_HOST_RUBY=$(command -v ruby); RBBOT_FALLBACK="$fallback"; export RBBOT_HOST_RUBY RBBOT_FALLBACK;
       pick='host="$RBBOT_HOST_RUBY"; fallback="$RBBOT_FALLBACK"; unset RBBOT_HOST_RUBY RBBOT_FALLBACK;
         r=$(command -v ruby);

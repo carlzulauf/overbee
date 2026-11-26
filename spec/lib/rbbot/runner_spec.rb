@@ -92,10 +92,10 @@ RSpec.describe Rbbot::Runner do
       File.chmod(0o755, path)
     end
 
-    def launch(project, host_ruby: true, shell_ruby: false, fallback: true, git_root: nil)
+    def launch(project, host_ruby: true, shell_ruby: false, fallback: true, git_root: nil, tracked: true)
       FileUtils.mkdir_p(project)
       stand_in("#{@dir}/tools/nix", %(while [ "$1" != --command ]; do shift; done; shift; PATH="#{@dir}/shell:$PATH" exec "$@"))
-      stand_in("#{@dir}/tools/git", git_root ? "echo #{git_root}" : "exit 128")
+      stand_in("#{@dir}/tools/git", git_root ? %{case "$*" in *ls-files*) exit #{tracked ? 0 : 1};; esac; echo #{git_root}} : "exit 128")
       FileUtils.rm_rf(%W(#{@dir}/host #{@dir}/shell #{@dir}/fallback))
       stand_in("#{@dir}/host/ruby", "echo host") if host_ruby
       stand_in("#{@dir}/shell/ruby", "echo devshell") if shell_ruby
@@ -126,6 +126,12 @@ RSpec.describe Rbbot::Runner do
       FileUtils.touch("#{@dir}/repo/flake.nix")
       expect(launch("#{@dir}/repo/app", shell_ruby: true, git_root: "#{@dir}/repo")).to eq(["devshell", 0])
       expect(launch("#{@dir}/repo/app", shell_ruby: true)).to eq(["host", 0])
+    end
+
+    it "leaves out a flake git doesn't track yet, which nix won't read" do
+      FileUtils.mkdir_p("#{@dir}/repo")
+      FileUtils.touch("#{@dir}/repo/flake.nix")
+      expect(launch("#{@dir}/repo", shell_ruby: true, git_root: "#{@dir}/repo", tracked: false)).to eq(["host", 0])
     end
   end
 end

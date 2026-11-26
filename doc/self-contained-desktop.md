@@ -443,9 +443,10 @@ a flake, on this machine or a remote one:
 - **Extension gems:** in a dev shell (`IN_NIX_SHELL`), the gems go into the
   project's `GEM_HOME`, or the user's gem directory when `GEM_HOME` is the
   store's. Without a flake they still go in `~/.cache/overbee/rbbot/gems`.
-- **Still to check:** a flake git doesn't track yet. nix refuses it, so the
-  script fails with nix's message. And a run over SSH, which the specs only
-  cover as a command.
+- **A flake git doesn't track yet** counts as no flake, since nix won't
+  read it.
+- **Still to check:** a run over SSH, which the specs only cover as a
+  command.
 
 ## 7. The desktop app
 

@@ -99,7 +99,7 @@ module RbbotCli
 
     # Subscribed to its events, which come in on the cable's thread
     def follow
-      @cable = Cable.new(@client.origin, @client.token, slug,
+      @cable = Cable.new(@client.origin, @client.token_to_send, slug,
         on_event: ->(event) { push([:event, event]) },
         on_state: ->(state) { push([:cable, state]) }).start
     end

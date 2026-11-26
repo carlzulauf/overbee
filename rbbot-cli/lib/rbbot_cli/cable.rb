@@ -80,7 +80,7 @@ module RbbotCli
       end
       url = "#{(uri.scheme == "https") ? "wss" : "ws"}://#{uri.host}:#{uri.port}/cable"
       driver = WebSocket::Driver.client(Socket.new(url, @io), protocols: ["actioncable-v1-json"])
-      driver.set_header("Authorization", "Bearer #{@token}")
+      driver.set_header("Authorization", "Bearer #{@token}") if @token
       driver.set_header("X-Rbbot-Version", VERSION)
       driver.on(:message) { |event| received(driver, JSON.parse(event.data)) }
       driver.on(:close) { @io.close rescue nil }

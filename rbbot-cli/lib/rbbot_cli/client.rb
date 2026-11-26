@@ -3,7 +3,9 @@ require "net/http"
 module RbbotCli
   # overbee's API, as JSON, on the token kept for the origin. A first
   # request with no token, or one the server turns away, signs in first
-  # (see Login), then goes again.
+  # (see Login), then goes again. An overbee with no sign in (development,
+  # or the desktop app's native one) says so in /api, and is asked without
+  # a token, as it takes anyone.
   class Client
     class HttpError < Error
       attr_reader :status
@@ -38,10 +40,17 @@ module RbbotCli
       send_request(method, path, body, token: nil)
     end
 
+    # Whether the overbee has no sign in, which check_version! finds out
+    def open? = @open
+
+    # The token to send: none to an overbee with no sign in
+    def token_to_send = open? ? nil : token
+
     # The API's version and the oldest CLI it takes, checked once
     def check_version!
       return if @checked
       info = anonymous(Net::HTTP::Get, "/api")
+      @open = info["sign_in"] == false
       if info["api"] != API
         raise Error, "This overbee speaks API #{info["api"]}, and this rbbot (#{VERSION}) speaks #{API}. Update #{(info["api"].to_i > API) ? "rbbot" : "overbee"}."
       end
@@ -55,8 +64,8 @@ module RbbotCli
 
     def request(method, path, body = nil)
       check_version!
-      @login.sign_in! unless token
-      send_request(method, path, body, token: token)
+      @login.sign_in! unless token || open?
+      send_request(method, path, body, token: token_to_send)
     rescue HttpError => e
       raise unless e.status == 401 && @login.interactive?
       @login.sign_in!(again: true)

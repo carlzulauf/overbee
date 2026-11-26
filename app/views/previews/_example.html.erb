@@ -1,0 +1,23 @@
+<%# One example: its block rendered, then the same markup as code to copy. A layout partial, so
+    whatever the block holds is both what shows and what the code says. %>
+<% source = yield.to_s.strip_heredoc.strip %>
+<div class="card card-sm bg-base-100 shadow-sm">
+  <div class="card-body gap-3">
+    <div>
+      <h3 class="font-medium"><%= title %></h3>
+      <% if local_assigns[:note] %>
+        <p class="text-sm opacity-70"><%= note %></p>
+      <% end %>
+    </div>
+    <div class="flex flex-wrap items-center gap-3 rounded-box border border-base-300 bg-base-200/40 p-4">
+      <%= source.html_safe %>
+    </div>
+    <details class="group" data-controller="clipboard">
+      <summary class="cursor-pointer text-sm opacity-70">Code</summary>
+      <div class="relative mt-2">
+        <pre class="overflow-x-auto rounded-box bg-neutral p-3 pr-16 text-xs text-neutral-content"><code data-clipboard-target="source"><%= source %></code></pre>
+        <button type="button" class="btn btn-xs absolute top-2 right-2" data-clipboard-target="button" data-action="clipboard#copy">Copy</button>
+      </div>
+    </details>
+  </div>
+</div>

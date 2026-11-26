@@ -17,6 +17,8 @@ Rails.application.routes.draw do
   resource :chat_tools, only: :update
   resource :project_action, only: :update
   get "stats" => "stats#show"
+  # Galleries of daisyUI styles, for picking from
+  get "preview/buttons" => "previews#buttons", as: :preview_buttons
 
   # the host comes from the form, whose CSRF token is tied to this one path
   post "sessions" => "terminals#create", as: :sessions

@@ -1,0 +1,460 @@
+<% content_for :title, "Buttons · Overbee" %>
+<% content_for :main_class, "w-full max-w-6xl" %>
+
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="text-lg font-semibold">Buttons</h1>
+    <p class="text-sm opacity-70">daisyUI 5's buttons and button groups. Open any example's code to copy it.</p>
+  </div>
+  <%# daisyUI's theme-controller: a checked radio sets the page's theme, for this visit only %>
+  <div class="join" aria-label="Preview theme">
+    <input type="radio" name="preview-theme" class="join-item btn btn-sm theme-controller" aria-label="Current" value="" checked>
+    <input type="radio" name="preview-theme" class="join-item btn btn-sm theme-controller" aria-label="Emerald" value="emerald">
+    <input type="radio" name="preview-theme" class="join-item btn btn-sm theme-controller" aria-label="Abyss" value="abyss">
+  </div>
+</div>
+
+<nav class="flex flex-wrap gap-2 text-sm">
+  <a class="btn btn-sm btn-ghost rounded-full" href="#basics">Basics</a>
+  <a class="btn btn-sm btn-ghost rounded-full" href="#pills">Pills</a>
+  <a class="btn btn-sm btn-ghost rounded-full" href="#joined">Joined groups</a>
+  <a class="btn btn-sm btn-ghost rounded-full" href="#tabs">Tabs</a>
+  <a class="btn btn-sm btn-ghost rounded-full" href="#filters">Filters & chips</a>
+  <a class="btn btn-sm btn-ghost rounded-full" href="#more">Dropdowns & toggles</a>
+</nav>
+
+<%# ---------------------------------------------------------------- Basics %>
+<section id="basics" class="flex scroll-mt-4 flex-col gap-4">
+  <h2 class="text-base font-semibold">Basics</h2>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <%= render layout: "previews/example", locals: { title: "Colors", note: "The theme's colors. With no color, a button is the neutral base." } do %>
+      <button class="btn">Default</button>
+      <button class="btn btn-neutral">Neutral</button>
+      <button class="btn btn-primary">Primary</button>
+      <button class="btn btn-secondary">Secondary</button>
+      <button class="btn btn-accent">Accent</button>
+      <button class="btn btn-info">Info</button>
+      <button class="btn btn-success">Success</button>
+      <button class="btn btn-warning">Warning</button>
+      <button class="btn btn-error">Error</button>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Styles", note: "Outline, dash, soft, ghost and link. Each works with any color." } do %>
+      <button class="btn btn-primary btn-outline">Outline</button>
+      <button class="btn btn-primary btn-dash">Dash</button>
+      <button class="btn btn-primary btn-soft">Soft</button>
+      <button class="btn btn-ghost">Ghost</button>
+      <button class="btn btn-link">Link</button>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Soft in every color", note: "Quieter than solid, but more visible than ghost. Good for secondary actions." } do %>
+      <button class="btn btn-soft">Default</button>
+      <button class="btn btn-soft btn-primary">Primary</button>
+      <button class="btn btn-soft btn-secondary">Secondary</button>
+      <button class="btn btn-soft btn-accent">Accent</button>
+      <button class="btn btn-soft btn-info">Info</button>
+      <button class="btn btn-soft btn-success">Success</button>
+      <button class="btn btn-soft btn-warning">Warning</button>
+      <button class="btn btn-soft btn-error">Error</button>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Outline in every color" } do %>
+      <button class="btn btn-outline">Default</button>
+      <button class="btn btn-outline btn-primary">Primary</button>
+      <button class="btn btn-outline btn-secondary">Secondary</button>
+      <button class="btn btn-outline btn-accent">Accent</button>
+      <button class="btn btn-outline btn-info">Info</button>
+      <button class="btn btn-outline btn-success">Success</button>
+      <button class="btn btn-outline btn-warning">Warning</button>
+      <button class="btn btn-outline btn-error">Error</button>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Sizes", note: "btn-xs to btn-xl. Responsive too, e.g. btn-sm md:btn-md." } do %>
+      <button class="btn btn-primary btn-xs">Extra small</button>
+      <button class="btn btn-primary btn-sm">Small</button>
+      <button class="btn btn-primary">Medium</button>
+      <button class="btn btn-primary btn-lg">Large</button>
+      <button class="btn btn-primary btn-xl">Extra large</button>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Shapes", note: "Square and circle for icon-only buttons, wide for extra padding, block for full width." } do %>
+      <button class="btn btn-square" aria-label="Add">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+      </button>
+      <button class="btn btn-circle btn-primary" aria-label="Add">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+      </button>
+      <button class="btn btn-circle btn-ghost" aria-label="Like">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" /></svg>
+      </button>
+      <button class="btn btn-wide">Wide</button>
+      <button class="btn btn-block btn-neutral">Block</button>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "States", note: "btn-active looks pressed. Disable with the attribute, or btn-disabled on a link." } do %>
+      <button class="btn btn-primary btn-active">Active</button>
+      <button class="btn btn-primary" disabled>Disabled</button>
+      <a class="btn btn-disabled" role="button" aria-disabled="true">Disabled link</a>
+      <button class="btn btn-primary">
+        <span class="loading loading-spinner loading-sm"></span>
+        Saving
+      </button>
+      <button class="btn btn-square" aria-label="Loading">
+        <span class="loading loading-dots loading-sm"></span>
+      </button>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "With icons and badges" } do %>
+      <button class="btn btn-primary">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+        New chat
+      </button>
+      <button class="btn btn-outline">
+        Options
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+      </button>
+      <button class="btn">
+        Inbox
+        <span class="badge badge-sm badge-secondary">12</span>
+      </button>
+      <div class="indicator">
+        <span class="indicator-item badge badge-xs badge-error">3</span>
+        <button class="btn btn-soft">Alerts</button>
+      </div>
+      <kbd class="kbd kbd-sm">⌘K</kbd>
+      <button class="btn btn-ghost btn-sm">
+        Search
+        <kbd class="kbd kbd-xs">/</kbd>
+      </button>
+    <% end %>
+  </div>
+</section>
+
+<%# ---------------------------------------------------------------- Pills %>
+<section id="pills" class="flex scroll-mt-4 flex-col gap-4">
+  <h2 class="text-base font-semibold">Pills</h2>
+  <p class="-mt-2 text-sm opacity-70">daisyUI's buttons are rounded by the theme's --radius-field. Add Tailwind's rounded-full to any of them for a pill.</p>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <%= render layout: "previews/example", locals: { title: "Solid pills" } do %>
+      <button class="btn rounded-full">Default</button>
+      <button class="btn btn-neutral rounded-full">Neutral</button>
+      <button class="btn btn-primary rounded-full">Primary</button>
+      <button class="btn btn-secondary rounded-full">Secondary</button>
+      <button class="btn btn-accent rounded-full">Accent</button>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Pill styles" } do %>
+      <button class="btn btn-primary btn-outline rounded-full">Outline</button>
+      <button class="btn btn-primary btn-dash rounded-full">Dash</button>
+      <button class="btn btn-primary btn-soft rounded-full">Soft</button>
+      <button class="btn btn-ghost rounded-full">Ghost</button>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Pill sizes" } do %>
+      <button class="btn btn-soft btn-xs rounded-full">Extra small</button>
+      <button class="btn btn-soft btn-sm rounded-full">Small</button>
+      <button class="btn btn-soft rounded-full">Medium</button>
+      <button class="btn btn-soft btn-lg rounded-full">Large</button>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Pills with icons", note: "Tighter padding on the icon's side (pl-3) keeps it balanced." } do %>
+      <button class="btn btn-primary rounded-full pl-3">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+        Create
+      </button>
+      <button class="btn btn-outline rounded-full pr-3">
+        Sort
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+      </button>
+      <button class="btn btn-soft btn-sm rounded-full">
+        Unread
+        <span class="badge badge-xs badge-primary rounded-full">4</span>
+      </button>
+    <% end %>
+  </div>
+</section>
+
+<%# ---------------------------------------------------------------- Joined groups %>
+<section id="joined" class="flex scroll-mt-4 flex-col gap-4">
+  <h2 class="text-base font-semibold">Joined groups</h2>
+  <p class="-mt-2 text-sm opacity-70">join replaces daisyUI 4's btn-group: its items lose their inner corners and borders, so only the group's outside is rounded.</p>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <%= render layout: "previews/example", locals: { title: "Basic join", note: "Mark the selected one with a color. btn-active only darkens a plain button slightly, so it looks like a glitch rather than a choice." } do %>
+      <div class="join">
+        <button class="btn join-item">Day</button>
+        <button class="btn join-item btn-neutral">Week</button>
+        <button class="btn join-item">Month</button>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Pill join", note: "Round the outer ends with rounded-l-full and rounded-r-full." } do %>
+      <div class="join">
+        <button class="btn join-item rounded-l-full">Day</button>
+        <button class="btn join-item btn-primary">Week</button>
+        <button class="btn join-item rounded-r-full">Month</button>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Segmented control (radio)", note: "Radio inputs with aria-label: one is checked at a time, with no JavaScript, and it submits with a form." } do %>
+      <div class="join">
+        <input class="join-item btn rounded-l-full" type="radio" name="range-1" aria-label="Day">
+        <input class="join-item btn" type="radio" name="range-1" aria-label="Week" checked>
+        <input class="join-item btn rounded-r-full" type="radio" name="range-1" aria-label="Month">
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Segmented, primary when checked", note: "Style the checked one with Tailwind's checked: variant." } do %>
+      <div class="join">
+        <input class="join-item btn btn-sm rounded-l-full checked:btn-primary" type="radio" name="range-2" aria-label="Auto" checked>
+        <input class="join-item btn btn-sm checked:btn-primary" type="radio" name="range-2" aria-label="Light">
+        <input class="join-item btn btn-sm rounded-r-full checked:btn-primary" type="radio" name="range-2" aria-label="Dark">
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Outline pill join" } do %>
+      <div class="join">
+        <input class="join-item btn btn-outline btn-primary rounded-l-full" type="radio" name="range-3" aria-label="List" checked>
+        <input class="join-item btn btn-outline btn-primary" type="radio" name="range-3" aria-label="Grid">
+        <input class="join-item btn btn-outline btn-primary rounded-r-full" type="radio" name="range-3" aria-label="Board">
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Soft pill join" } do %>
+      <div class="join">
+        <input class="join-item btn btn-soft rounded-l-full checked:btn-active" type="radio" name="range-4" aria-label="All" checked>
+        <input class="join-item btn btn-soft checked:btn-active" type="radio" name="range-4" aria-label="Open">
+        <input class="join-item btn btn-soft rounded-r-full checked:btn-active" type="radio" name="range-4" aria-label="Closed">
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Icon toolbar" } do %>
+      <div class="join">
+        <button class="btn btn-sm btn-square join-item font-bold" aria-label="Bold">B</button>
+        <button class="btn btn-sm btn-square join-item italic" aria-label="Italic">I</button>
+        <button class="btn btn-sm btn-square join-item underline" aria-label="Underline">U</button>
+      </div>
+      <div class="join">
+        <button class="btn btn-sm btn-circle join-item btn-ghost" aria-label="Like">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" /></svg>
+        </button>
+        <button class="btn btn-sm btn-circle join-item btn-ghost" aria-label="Add">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+        </button>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Pagination" } do %>
+      <div class="join">
+        <button class="join-item btn btn-sm">«</button>
+        <button class="join-item btn btn-sm">1</button>
+        <button class="join-item btn btn-sm btn-primary">2</button>
+        <button class="join-item btn btn-sm">3</button>
+        <button class="join-item btn btn-sm btn-disabled">…</button>
+        <button class="join-item btn btn-sm">9</button>
+        <button class="join-item btn btn-sm">»</button>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Previous / next pill" } do %>
+      <div class="join grid grid-cols-2">
+        <button class="join-item btn btn-outline rounded-l-full">Previous</button>
+        <button class="join-item btn btn-outline rounded-r-full">Next</button>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Search pill", note: "Inputs and selects join too." } do %>
+      <div class="join">
+        <input class="input join-item rounded-l-full" placeholder="Search chats">
+        <select class="select join-item w-28">
+          <option>All</option>
+          <option>Mine</option>
+          <option>Archived</option>
+        </select>
+        <button class="btn btn-primary join-item rounded-r-full">Go</button>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Vertical", note: "join-vertical, or join-vertical sm:join-horizontal to stack on small screens." } do %>
+      <div class="join join-vertical">
+        <button class="btn join-item">Top</button>
+        <button class="btn join-item">Middle</button>
+        <button class="btn join-item">Bottom</button>
+      </div>
+      <div class="join join-vertical sm:join-horizontal">
+        <button class="btn btn-soft join-item">Stacks</button>
+        <button class="btn btn-soft join-item">on</button>
+        <button class="btn btn-soft join-item">mobile</button>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Split button", note: "A main action joined to a dropdown of the others." } do %>
+      <div class="join">
+        <button class="btn btn-primary join-item rounded-l-full">Deploy</button>
+        <details class="dropdown dropdown-end join-item">
+          <summary class="btn btn-primary join-item rounded-r-full px-3" aria-label="More deploy options">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+          </summary>
+          <ul class="menu dropdown-content z-10 mt-1 w-44 rounded-box bg-base-100 p-2 shadow-sm">
+            <li><a>Deploy to staging</a></li>
+            <li><a>Deploy without tests</a></li>
+          </ul>
+        </details>
+      </div>
+    <% end %>
+  </div>
+</section>
+
+<%# ---------------------------------------------------------------- Tabs %>
+<section id="tabs" class="flex scroll-mt-4 flex-col gap-4">
+  <h2 class="text-base font-semibold">Tabs</h2>
+  <p class="-mt-2 text-sm opacity-70">Tabs look like segmented controls: tabs-box puts them on a track, with the active one raised.</p>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <%= render layout: "previews/example", locals: { title: "Box" } do %>
+      <div role="tablist" class="tabs tabs-box">
+        <a role="tab" class="tab">Day</a>
+        <a role="tab" class="tab tab-active">Week</a>
+        <a role="tab" class="tab">Month</a>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Pill box", note: "The iOS-style segmented control." } do %>
+      <div role="tablist" class="tabs tabs-box rounded-full">
+        <a role="tab" class="tab rounded-full">Day</a>
+        <a role="tab" class="tab tab-active rounded-full">Week</a>
+        <a role="tab" class="tab rounded-full">Month</a>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Pill box with radios", note: "Radio tabs switch with no JavaScript." } do %>
+      <div role="tablist" class="tabs tabs-box tabs-sm rounded-full">
+        <input type="radio" name="tabs-1" role="tab" class="tab rounded-full" aria-label="Chats" checked>
+        <input type="radio" name="tabs-1" role="tab" class="tab rounded-full" aria-label="Terminals">
+        <input type="radio" name="tabs-1" role="tab" class="tab rounded-full" aria-label="Editors">
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Border and lift" } do %>
+      <div role="tablist" class="tabs tabs-border">
+        <a role="tab" class="tab">Overview</a>
+        <a role="tab" class="tab tab-active">Activity</a>
+        <a role="tab" class="tab">Settings</a>
+      </div>
+      <div role="tablist" class="tabs tabs-lift">
+        <a role="tab" class="tab">Overview</a>
+        <a role="tab" class="tab tab-active">Activity</a>
+        <a role="tab" class="tab">Settings</a>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Tab sizes" } do %>
+      <div role="tablist" class="tabs tabs-box tabs-xs rounded-full">
+        <a role="tab" class="tab rounded-full tab-active">XS</a>
+        <a role="tab" class="tab rounded-full">Tabs</a>
+      </div>
+      <div role="tablist" class="tabs tabs-box tabs-sm rounded-full">
+        <a role="tab" class="tab rounded-full tab-active">SM</a>
+        <a role="tab" class="tab rounded-full">Tabs</a>
+      </div>
+      <div role="tablist" class="tabs tabs-box tabs-lg rounded-full">
+        <a role="tab" class="tab rounded-full tab-active">LG</a>
+        <a role="tab" class="tab rounded-full">Tabs</a>
+      </div>
+    <% end %>
+  </div>
+</section>
+
+<%# ---------------------------------------------------------------- Filters & chips %>
+<section id="filters" class="flex scroll-mt-4 flex-col gap-4">
+  <h2 class="text-base font-semibold">Filters & chips</h2>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <%= render layout: "previews/example", locals: { title: "Filter", note: "Choosing one hides the rest, and the reset button brings them back." } do %>
+      <form class="filter">
+        <input class="btn btn-square rounded-full" type="reset" value="×">
+        <input class="btn rounded-full" type="radio" name="filter-1" aria-label="Ruby">
+        <input class="btn rounded-full" type="radio" name="filter-1" aria-label="Rails">
+        <input class="btn rounded-full" type="radio" name="filter-1" aria-label="Tailwind">
+      </form>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Small soft filter" } do %>
+      <form class="filter">
+        <input class="btn btn-sm btn-square rounded-full" type="reset" value="×">
+        <input class="btn btn-sm btn-soft rounded-full checked:btn-primary" type="radio" name="filter-2" aria-label="Open">
+        <input class="btn btn-sm btn-soft rounded-full checked:btn-primary" type="radio" name="filter-2" aria-label="Merged">
+        <input class="btn btn-sm btn-soft rounded-full checked:btn-primary" type="radio" name="filter-2" aria-label="Closed">
+      </form>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Separate pills, pick one", note: "Radios in a flex row with a gap, rather than joined." } do %>
+      <div class="flex flex-wrap gap-2">
+        <input class="btn btn-sm rounded-full checked:btn-neutral" type="radio" name="chips-1" aria-label="Everything" checked>
+        <input class="btn btn-sm rounded-full checked:btn-neutral" type="radio" name="chips-1" aria-label="Today">
+        <input class="btn btn-sm rounded-full checked:btn-neutral" type="radio" name="chips-1" aria-label="This week">
+        <input class="btn btn-sm rounded-full checked:btn-neutral" type="radio" name="chips-1" aria-label="This month">
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Toggle chips, pick many", note: "Checkboxes instead of radios." } do %>
+      <div class="flex flex-wrap gap-2">
+        <input class="btn btn-sm btn-outline rounded-full checked:btn-primary" type="checkbox" aria-label="Chats" checked>
+        <input class="btn btn-sm btn-outline rounded-full checked:btn-primary" type="checkbox" aria-label="Terminals">
+        <input class="btn btn-sm btn-outline rounded-full checked:btn-primary" type="checkbox" aria-label="Editors" checked>
+        <input class="btn btn-sm btn-outline rounded-full checked:btn-primary" type="checkbox" aria-label="Models">
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Badge chips", note: "Badges are smaller than buttons, for tags that aren't controls." } do %>
+      <span class="badge rounded-full">Default</span>
+      <span class="badge badge-primary rounded-full">Primary</span>
+      <span class="badge badge-soft badge-secondary rounded-full">Soft</span>
+      <span class="badge badge-outline badge-accent rounded-full">Outline</span>
+      <span class="badge badge-dash rounded-full">Dash</span>
+      <span class="badge badge-ghost rounded-full">Ghost</span>
+    <% end %>
+  </div>
+</section>
+
+<%# ---------------------------------------------------------------- More %>
+<section id="more" class="flex scroll-mt-4 flex-col gap-4">
+  <h2 class="text-base font-semibold">Dropdowns & toggles</h2>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <%= render layout: "previews/example", locals: { title: "Dropdown button" } do %>
+      <details class="dropdown">
+        <summary class="btn btn-soft rounded-full">
+          Sort by
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+        </summary>
+        <ul class="menu dropdown-content z-10 mt-1 w-40 rounded-box bg-base-100 p-2 shadow-sm">
+          <li><a>Newest</a></li>
+          <li><a>Oldest</a></li>
+          <li><a>Name</a></li>
+        </ul>
+      </details>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Swap", note: "A checkbox that swaps the button's content." } do %>
+      <label class="btn swap rounded-full">
+        <input type="checkbox">
+        <span class="swap-on">Following</span>
+        <span class="swap-off">Follow</span>
+      </label>
+      <label class="btn btn-circle btn-ghost swap swap-rotate">
+        <input type="checkbox" aria-label="Menu">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="swap-off size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="swap-on size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+      </label>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Toggle buttons", note: "One checkbox as a button that stays pressed." } do %>
+      <input class="btn rounded-full checked:btn-success" type="checkbox" aria-label="Notifications on" checked>
+      <input class="btn btn-outline rounded-full checked:btn-warning" type="checkbox" aria-label="Pinned">
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Theme controller", note: "A segmented control that sets daisyUI's theme, as at the top of this page." } do %>
+      <div class="join">
+        <input type="radio" name="theme-demo" class="join-item btn btn-sm rounded-l-full theme-controller" aria-label="Light" value="emerald">
+        <input type="radio" name="theme-demo" class="join-item btn btn-sm rounded-r-full theme-controller" aria-label="Dark" value="abyss">
+      </div>
+    <% end %>
+  </div>
+</section>

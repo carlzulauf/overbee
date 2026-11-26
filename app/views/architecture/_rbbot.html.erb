@@ -10,7 +10,7 @@
 
   <figure class="arch-figure" data-controller="architecture-stepper">
     <div class="arch-figure-scroll">
-      <svg viewBox="0 0 1000 290" role="img" aria-labelledby="rbbot-pipeline-title">
+      <svg viewBox="0 -14 1000 304" role="img" aria-labelledby="rbbot-pipeline-title">
         <title id="rbbot-pipeline-title">The execute_ruby pipeline, from the model's tool call to its result</title>
         <%= arch_node x: 15, y: 30, w: 130, title: "The model", sub: ["execute_ruby", "{ code: … }"], kind: "model", steps: [1, 9] %>
         <%= arch_node x: 175, y: 30, w: 125, title: "Prism", sub: ["syntax, with", "line & column"], kind: "server", steps: 2 %>
@@ -31,7 +31,7 @@
         <%= arch_edge "M640 223 L 607 223" %>
         <%= arch_edge "M440 223 L 407 223" %>
         <%= arch_edge "M175 223 C 80 223, 80 140, 80 98" %>
-        <%= arch_edge "M397 28 C 397 4, 80 4, 80 26", steps: [2, 3], kind: "ssh", label: "rejected: what's left, by line and cop", at: [240, 14] %>
+        <%= arch_edge "M397 28 C 397 4, 80 4, 80 26", steps: [2, 3], kind: "ssh", label: "rejected: what's left, by line and cop", at: [240, -2] %>
 
         <%= arch_packet "M80 98 L 80 63 L 175 63", dur: 0.8, steps: 1, kind: "model" %>
         <%= arch_packet "M300 63 L 330 63", dur: 0.5, steps: 2 %>
@@ -129,9 +129,9 @@
 
   <div class="arch-grid">
     <div class="arch-card"><h4><code>execute_ruby</code></h4>The main tool. Everything above.</div>
-    <div class="arch-card"><h4><code>read_file</code></h4>Overbee's own Ruby, run on the host, for a file's lines, without a lint or an approval.</div>
+    <div class="arch-card"><h4><code>read_file</code></h4>Overbee's own Ruby, run on the host, for a file's lines, without a lint or an approval. An image comes back as an <code>Rbbot::Image</code> for a model that can see one.</div>
     <div class="arch-card"><h4><code>edit_file</code></h4>Reads the file on the host, makes the edit in overbee, asks for approval <em>with the diff</em>, and writes only if the file's SHA-256 hasn't changed since.</div>
-    <div class="arch-card"><h4><code>search_scripts</code></h4>Searches every script any model ever ran (FTS5, each word as a quoted prefix, bm25-ranked), or reads one whole by id, so a model can reuse what worked.</div>
+    <div class="arch-card"><h4><code>search_scripts</code></h4>Searches every script any model ever ran (FTS5, each word as a quoted prefix, bm25-ranked), or reads one whole by id, so a model can reuse what worked. The chat sidebar's search (<code>ChatSearch</code>) uses the same kind of index over messages and scripts together, archived chats included, and opens a chat at the hit.</div>
     <div class="arch-card"><h4><code>activate_skill</code></h4><%= arch_link "Agent Skills", "https://agentskills.io/specification" %> from <%= arch_file "lib/rbbot/skills/" %>, <code>~/.agents/skills</code> and the project's <code>.agents/skills</code>, by progressive disclosure: names and descriptions up front, a body when it's activated, or typed as <code>/name</code>.</div>
     <div class="arch-card"><h4>Your own</h4>Every class in <%= arch_file "lib/rbbot/tools/" %> is a tool, found by listing the directory. The <code>extend-rbbot</code> skill and <%= arch_file "doc/rbbot_extending.md" %> say how.</div>
   </div>
@@ -152,7 +152,7 @@
         #   as `Faraday.get(url).body`.
         autoload :Faraday, "faraday"
       <% end %>
-      <p>Gems a host lacks are installed by the probe, into <code>~/.cache/overbee/rbbot/gems/&lt;ruby version&gt;</code>, apart from the host's own gems,
+      <p>Gems a host lacks are installed by the probe, into <code>~/.cache/overbee/rbbot/gems/ruby-&lt;version&gt;</code>, apart from the host's own gems,
       or into the project's gems in its dev shell. An extension whose gem won't load is skipped with a warning on stderr, so it never stops a script.</p>
     </div>
   </details>

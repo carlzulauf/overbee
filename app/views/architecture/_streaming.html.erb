@@ -15,19 +15,19 @@
         <%= arch_node x: 15, y: 85, w: 190, title: "ChatReply", sub: ["a draft Message, saved", "every 0.25 s as it grows"], kind: "server" %>
         <%= arch_node x: 290, y: 20, w: 240, title: "Turbo::StreamsChannel", sub: "append / replace, as HTML", kind: "server" %>
         <%= arch_node x: 290, y: 150, w: 240, title: "ChatChannel", sub: "ChatPayload, as JSON, by slug", kind: "server" %>
-        <%= arch_node x: 620, y: 20, w: 170, title: "The chat page", sub: "Turbo applies it", kind: "client" %>
-        <%= arch_node x: 620, y: 150, w: 170, title: "rbbot (CLI)", sub: "tmux keeps the scrollback", kind: "client" %>
+        <%= arch_node x: 612, y: 20, w: 188, title: "The chat page", sub: "Turbo applies it", kind: "client" %>
+        <%= arch_node x: 612, y: 150, w: 188, title: "rbbot (CLI)", sub: "tmux keeps the scrollback", kind: "client" %>
         <%= arch_node x: 830, y: 85, w: 155, title: "/api · forms", sub: ["messages · Run ·", "Reject · Stop"], kind: "server" %>
         <% html = "M205 110 C 245 110, 250 50, 288 50" %>
         <% json = "M205 130 C 245 130, 250 180, 288 180" %>
         <%= arch_edge html %>
         <%= arch_edge json %>
-        <%= arch_edge "M530 50 L 618 50", label: "websocket", at: [574, 40] %>
-        <%= arch_edge "M530 180 L 618 180", label: "websocket", at: [574, 170] %>
-        <%= arch_edge "M790 50 C 815 50, 820 85, 870 85" %>
-        <%= arch_edge "M790 180 C 815 180, 820 145, 870 145" %>
-        <%= arch_packet "#{html} L 530 50 L 620 50", dur: 1.8 %>
-        <%= arch_packet "#{json} L 530 180 L 620 180", dur: 1.8, delay: 0.9, kind: "model" %>
+        <%= arch_edge "M530 50 L 610 50", label: "websocket", at: [570, 40] %>
+        <%= arch_edge "M530 180 L 610 180", label: "websocket", at: [570, 170] %>
+        <%= arch_edge "M800 50 C 822 50, 825 85, 870 85" %>
+        <%= arch_edge "M800 180 C 822 180, 825 145, 870 145" %>
+        <%= arch_packet "#{html} L 530 50 L 612 50", dur: 1.8 %>
+        <%= arch_packet "#{json} L 530 180 L 612 180", dur: 1.8, delay: 0.9, kind: "model" %>
       </svg>
     </div>
     <figcaption>A running script's output is broadcast every half second, the last 64 KB of each stream. Messages sent while the model is working wait in a queue below the chat, and go to the model at the next chance (see the engines' table).</figcaption>

@@ -56,6 +56,16 @@ module ArchitectureHelper
     link_to text, url, target: "_blank", rel: "noopener noreferrer", class: "arch-link"
   end
 
+  # The emulators there are, linked, as "a, b and c": from their own
+  # emulator.yml, as nothing outside emulators/ may name one
+  def arch_emulators(about: false)
+    links = Emulator.all.map do |emulator|
+      link = emulator.url ? arch_link(emulator.label, emulator.url) : emulator.label
+      about && emulator.about ? safe_join([link, " (#{emulator.about})"]) : link
+    end
+    to_sentence(links)
+  end
+
   # A file in this repository, as code
   def arch_file(path)
     tag.code(path, class: "arch-file")

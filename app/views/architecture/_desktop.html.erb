@@ -30,7 +30,7 @@
         <%= arch_packet http, dur: 1.2, delay: 0.6 %>
       </svg>
     </div>
-    <figcaption>Each page says which project and tool it is (a JSON script tag in its head) and which shortcuts are the shell's; <%= arch_file "desktop.js" %> posts both to <code>window.webkit.messageHandlers.overbee</code>. Following a link to a project's tool opens it in a tab of its own instead of letting Turbo swap it in, so switching leaves a terminal or editor exactly as it was.</figcaption>
+    <figcaption>Each page says which project and tool it is (a JSON script tag in its head) and which shortcuts are the shell's; <%= arch_file "app/javascript/desktop.js" %> posts both to <code>window.webkit.messageHandlers.overbee</code>. Following a link to a project's tool opens it in a tab of its own instead of letting Turbo swap it in, so switching leaves a terminal or editor exactly as it was.</figcaption>
   </figure>
 
   <div class="arch-grid">

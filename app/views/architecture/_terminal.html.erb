@@ -12,7 +12,7 @@
     <div class="arch-figure-scroll">
       <svg viewBox="0 0 1000 290" role="img" aria-labelledby="terminal-flow-title">
         <title id="terminal-flow-title">A keystroke's trip from the browser to tmux and back</title>
-        <%= arch_node x: 15, y: 110, w: 150, title: "Emulator", sub: ["xterm.js ·", "ghostty-web · wterm"], kind: "client", steps: [1, 4, 5, 7] %>
+        <%= arch_node x: 15, y: 110, w: 150, title: "Emulator", sub: Emulator.all.map(&:label).each_slice(2).map { it.join(" · ") }, kind: "client", steps: [1, 4, 5, 7] %>
         <%= arch_node x: 190, y: 110, w: 140, title: "connection.js", sub: ["binary: bytes", "text: JSON"], kind: "client", steps: [1, 4, 5, 6, 7] %>
         <%= arch_node x: 360, y: 110, w: 130, title: "Puma", sub: ["rack.hijack", "websocket-driver"], kind: "server", steps: [1, 2] %>
         <%= arch_node x: 505, y: 10, w: 200, h: 262, title: "TerminalConnection", kind: "frame", steps: [2, 3] %>
@@ -63,7 +63,7 @@
   </div>
 
   <div class="arch-grid">
-    <div class="arch-surprise"><strong>Scrolling happens in tmux.</strong> tmux owns the scrollback and its <code>mouse</code> option is off, so a swipe can't scroll anything by itself. <%= arch_file "terminal/scrolling.js" %> turns swipes and the wheel into line counts, flushed every 40 ms; the server sums what's queued and runs <code>tmux copy-mode -e</code> and <code>send-keys -X -N 12 scroll-up</code>.</div>
+    <div class="arch-surprise"><strong>Scrolling happens in tmux.</strong> tmux owns the scrollback and its <code>mouse</code> option is off, so a swipe can't scroll anything by itself. <%= arch_file "app/javascript/terminal/scrolling.js" %> turns swipes and the wheel into line counts, flushed every 40 ms; the server sums what's queued and runs <code>tmux copy-mode -e</code> and <code>send-keys -X -N 12 scroll-up</code>.</div>
     <div class="arch-surprise"><strong>The back button would leak a tmux client.</strong> A page kept in the back/forward cache keeps its WebSocket, and with it a <code>tmux attach</code>. So <code>pagehide</code> drops the socket, and <code>pageshow</code> reconnects.</div>
     <div class="arch-surprise"><strong>Phones vanish without saying goodbye.</strong> A socket that's heard nothing for 60 s is closed by the server, and the 25 s pings fit inside nginx's 60 s proxy timeout on the way to <code>overbee.mrks.io</code>.</div>
   </div>
@@ -73,9 +73,7 @@
     <div>
       <p>Each directory in <%= arch_file "emulators/" %> is one emulator, with its own importmap pins, vendored code and CSS, and nothing
       outside the directory names it (<%= arch_file "spec/emulators_spec.rb" %> checks). The terminal page only ever talks to one through
-      this contract, so switching between <%= arch_link "xterm.js", "https://xtermjs.org" %> (with its WebGL renderer),
-      <%= arch_link "ghostty-web", "https://github.com/coder/ghostty-web" %> (Ghostty's parser compiled to WASM) and
-      <%= arch_link "wterm", "https://github.com/vercel-labs/wterm" %> is a menu choice:</p>
+      this contract, so switching between <%= arch_emulators(about: true) %> is a menu choice:</p>
       <%= arch_code "javascript" do %>
         // theme: { background, foreground, cursor } as hex, plus the 16 ANSI colors
         export async function mount(element, { fontSize, fontFamily, theme }) {

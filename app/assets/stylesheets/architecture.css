@@ -216,6 +216,8 @@
     font-size: 0.92rem;
   }
   .arch-card h4 { font-weight: 700; margin-bottom: 0.25rem; }
+  /* A long path or flag breaks rather than spilling out of its card */
+  .arch-card code { overflow-wrap: anywhere; }
   .arch-stat { display: flex; flex-direction: column; gap: 0.1rem; }
   .arch-stat-figure { font-size: 2rem; font-weight: 800; line-height: 1.1; color: var(--color-primary); font-variant-numeric: tabular-nums; }
   .arch-stat-figure small { font-size: 0.9rem; font-weight: 600; color: var(--arch-soft); margin-left: 0.2rem; }

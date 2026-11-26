@@ -14,15 +14,15 @@
         <%= arch_node x: 20, y: 24, w: 270, title: "tmux list-sessions -F", sub: "name:windows:attached:activity:…:path", kind: "remote" %>
         <%= arch_node x: 20, y: 112, w: 270, title: "tproj --list --json", sub: "key · abbr · dir · session · windows", kind: "remote" %>
         <%= arch_node x: 20, y: 200, w: 270, title: "Project records", sub: "what overbee has opened here", kind: "store" %>
-        <%= arch_node x: 385, y: 100, w: 240, title: "HostProjects", sub: ["claims sessions by name or dir;", "leftover sessions are projects too"], kind: "server" %>
+        <%= arch_node x: 372, y: 100, w: 266, title: "HostProjects", sub: ["claims sessions by name or dir;", "leftover sessions are projects too"], kind: "server" %>
         <%= arch_node x: 720, y: 50, w: 260, title: "The dashboard", sub: ["active, then last opened, then", "5 tproj picks for the day"], kind: "client" %>
         <%= arch_node x: 720, y: 170, w: 260, title: "A terminal's window strip", sub: ["windows and agent badges,", "refreshed every 2 s"], kind: "client" %>
-        <% ["M290 49 C 340 49, 340 133, 383 133", "M290 137 L 383 137", "M290 225 C 340 225, 340 141, 383 141"].each_with_index do |path, index| %>
+        <% ["M290 49 C 335 49, 335 133, 370 133", "M290 137 L 370 137", "M290 225 C 335 225, 335 141, 370 141"].each_with_index do |path, index| %>
           <%= arch_edge path %>
           <%= arch_packet path, dur: 1.6, delay: index * 0.5, r: 4 %>
         <% end %>
-        <% to_dashboard = "M625 125 C 670 125, 670 83, 718 83" %>
-        <% to_strip = "M625 141 C 670 141, 670 203, 718 203" %>
+        <% to_dashboard = "M638 125 C 675 125, 670 83, 718 83" %>
+        <% to_strip = "M638 141 C 675 141, 670 203, 718 203" %>
         <%= arch_edge to_dashboard %>
         <%= arch_edge to_strip, label: "tmux list-windows", at: [672, 190] %>
         <%= arch_packet to_dashboard, dur: 1.4 %>

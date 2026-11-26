@@ -85,7 +85,7 @@
         <tr><th>Conversation state</th><td>Rebuilt from overbee's records every reply</td><td>Claude Code's session, <code>--resume</code>d; what it hasn't seen goes before the new message</td></tr>
         <tr><th>Parallel tool calls</th><td>Asked about together, per round</td><td>One at a time, in order, on the MCP thread</td></tr>
         <tr><th>A message sent mid-reply</th><td>Given to the model after the round that's running</td><td>Written to <code>claude</code>'s still-open stdin as each call ends (<code>--replay-user-messages</code> says when it's taken)</td></tr>
-        <tr><th>Outgrowing the context</th><td>Compaction: the model summarizes, the summary starts afresh</td><td>Claude Code compacts its session by itself</td></tr>
+        <tr><th>Outgrowing the context</th><td>Compaction, on request: the model summarizes, and the summary starts the conversation afresh</td><td>The same <code>/compact</code>: the session is resumed to ask for the summary, then left, and the next reply starts a new session seeded with it</td></tr>
         <tr><th>Paid with</th><td>Tokens, at the provider's prices, or your own GPUs</td><td>The subscription; the API-equivalent cost is kept per reply, not shown</td></tr>
         <tr><th>Switching to the other</th><td colspan="2">Nothing to convert: records are saved with rbbot's own tool names, so either engine picks up a chat the other started, and a new Claude session is given the history in a <code>&lt;previous_conversation&gt;</code> block.</td></tr>
       </tbody>
@@ -120,7 +120,7 @@
       <p data-architecture-stepper-target="caption"><strong>A tool use, in the stream.</strong> The model's <code>tool_use</code> becomes a pending <code>ToolCall</code>, registered by its <code>toolu_…</code> id, with the <code>mcp__rbbot__</code> prefix taken off its name.</p>
       <p data-architecture-stepper-target="caption"><strong>The same call, over MCP.</strong> <code>tools/call</code> carries the id in <code>_meta["claudecode/toolUseId"]</code>, which finds that exact <code>ToolCall</code>. It may arrive before the stream's line is read, so the MCP thread waits up to 10 s for the registration. Then it lints, asks for approval and waits.</p>
       <p data-architecture-stepper-target="caption"><strong>The answer.</strong> The tool's text goes back as one <code>text</code> block (an <code>Rbbot::Image</code> goes as MCP image content after it), with <code>isError</code> when it starts <code>Error:</code>. A tool that raises is a failed call the model hears about, never the end of the server.</p>
-      <p data-architecture-stepper-target="caption"><strong>The result.</strong> The reply closes <code>claude</code>'s stdin so it exits, keeps the <code>session_id</code> for the next <code>--resume</code>, learns the plan's real context window from <code>modelUsage</code>, and saves the rate-limit windows shown as <code>Session 19% · Week 32%</code>.</p>
+      <p data-architecture-stepper-target="caption"><strong>The result.</strong> The reply closes <code>claude</code>'s stdin so it exits, keeps the <code>session_id</code> for the next <code>--resume</code>, learns the plan's real context window from <code>modelUsage</code>, and records the cost. The rate-limit windows shown as <code>Session 19% · Week 32%</code> arrive earlier, as <code>rate_limit_event</code>s, and a rejected one stops the reply.</p>
     <% end %>
   </figure>
 
@@ -134,7 +134,7 @@
     <ul>
       <li><strong>Only rbbot's tools:</strong> <code>--tools ""</code> removes every built-in tool, <code>--strict-mcp-config</code> ignores every MCP server but rbbot's (the account's claude.ai connectors included), and rbbot does its own approvals, so its tools are allowed and anything that would prompt is refused.</li>
       <li><strong>Only rbbot's context:</strong> <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY</code>, <code>…_ADVISOR_TOOL</code> and <code>…_CLAUDE_MDS</code> are set, and <code>claude</code> runs in an empty directory of its own per chat, <code>~/.local/share/overbee/claude/chats/&lt;id&gt;</code>, with nothing of overbee's to read.</li>
-      <li><strong>Only the subscription:</strong> it gets <code>HOME</code>, <code>USER</code>, <code>LANG</code>, <code>PATH</code> and <code>CLAUDE_CONFIG_DIR</code>, and nothing else of overbee's environment: no <code>ANTHROPIC_API_KEY</code> to bill tokens with, no secrets. Overbee never sees a token: signing in is <code>claude auth login</code>, in a terminal, Anthropic's own flow, as the <%= arch_link "terms", "https://code.claude.com/docs/en/legal-and-compliance" %> ask.</li>
+      <li><strong>Only the subscription:</strong> it gets <code>HOME</code>, <code>USER</code>, <code>LANG</code>, <code>PATH</code> and <code>CLAUDE_CONFIG_DIR</code>, plus <code>DISABLE_AUTOUPDATER=1</code> and the switches above, and nothing else of overbee's environment: no <code>ANTHROPIC_API_KEY</code> to bill tokens with, no secrets. Overbee never sees a token: signing in is <code>claude auth login</code>, in a terminal, Anthropic's own flow, as the <%= arch_link "terms", "https://code.claude.com/docs/en/legal-and-compliance" %> ask.</li>
     </ul>
   </div>
 
@@ -182,7 +182,7 @@
     <div>
       <ul class="arch-prose">
         <li><strong>OpenAI-compatible:</strong> a base URL (an <%= arch_link "Ollama", "https://docs.ollama.com/api/openai-compatibility" %> like <code>http://frix:11434/v1</code>) and an optional key, encrypted with Active Record encryption and never shown again. It's only added once it lists its models, all disabled until switched on.</li>
-        <li><strong>OpenRouter:</strong> just a key. Its catalog of models and providers is fetched in the background, filterable by headquarters, data retention, context length and price, and a model can be configured several times with different providers pinned (<%= arch_link "provider routing", "https://openrouter.ai/docs/features/provider-routing" %>).</li>
+        <li><strong>OpenRouter:</strong> just a key. Its catalog of models and providers is fetched in the background, filterable by headquarters, data retention, context length and price, and a model can be configured several times with different providers pinned, or as a zero-data-retention (ZDR) variant that only routes to endpoints that keep nothing (<%= arch_link "provider routing", "https://openrouter.ai/docs/features/provider-routing" %>).</li>
         <li><strong>Claude:</strong> a config directory, the <code>CLAUDE_CONFIG_DIR</code> that <code>claude</code> keeps its login and sessions in, checked with <code>claude auth status --json</code>. Its models are a constant, as the CLI can't list them, and a plan's smaller context window is learned from its replies.</li>
         <li><strong>Ollama gotcha:</strong> its default context is small and it silently drops the start of a conversation that outgrows it, so the server needs <code>OLLAMA_CONTEXT_LENGTH</code> raised for tool-heavy chats.</li>
       </ul>

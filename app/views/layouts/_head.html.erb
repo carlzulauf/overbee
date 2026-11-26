@@ -11,3 +11,10 @@
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <% end %>
 <link rel="apple-touch-icon" href="/icon.png">
+<%# The keyboard shortcuts, for shortcuts.js, and which project and tool the page is, for the desktop app %>
+<% if signed_in? %>
+  <script type="application/json" id="overbee-shortcuts"><%= json_escape(current_user.shortcuts.payload(desktop? ? "desktop" : "web").to_json).html_safe %></script>
+<% end %>
+<% if (page = desktop_page_info) %>
+  <script type="application/json" id="overbee-page"><%= json_escape(page.to_json).html_safe %></script>
+<% end %>

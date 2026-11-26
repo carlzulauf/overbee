@@ -1,6 +1,7 @@
 // Configure your import map in config/importmap.rb. Read more: https://github.com/rails/importmap-rails
 import "@hotwired/turbo-rails"
 import "controllers"
+import "shortcuts"
 
 // Action Cable's async adapter can deliver broadcasts out of order, so one
 // carrying an older data-version than the element it would replace is

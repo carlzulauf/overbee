@@ -5,7 +5,7 @@ class ApplicationController < ActionController::Base
   before_action :require_sign_in!
   before_action :recheck_if_due!
 
-  helper_method :current_session, :current_user, :signed_in?, :current_emulator, :current_font, :current_theme, :daisy_theme, :theme_colors?, :chat_tools?, :current_project_action
+  helper_method :current_session, :current_user, :signed_in?, :current_emulator, :current_font, :current_theme, :daisy_theme, :theme_colors?, :chat_tools?, :current_project_action, :desktop?, :desktop_page_info
 
   # The daisyUI theme for each choice. Without one, the system's light or dark
   # setting picks between them, as application.css sets out.
@@ -93,6 +93,24 @@ class ApplicationController < ActionController::Base
   # What clicking a project on the dashboard opens, as this device chose
   def current_project_action
     ProjectAction.pick(cookies[:overbee_project_action])
+  end
+
+  # Whether the page is in the desktop app (desktop/), whose web views add
+  # OverbeeDesktop to their user agent
+  def desktop?
+    request.user_agent.to_s.include?("OverbeeDesktop")
+  end
+
+  # The project and tool a page is, which the desktop app groups its tabs by,
+  # with the ways to the project's other tools
+  def desktop_page_info
+    return unless @host && @project
+    tool = { "projects" => "rbbot", "chats" => "rbbot", "compactions" => "rbbot", "terminals" => "terminal", "editors" => "editor" }[controller_name]
+    return unless tool
+    tools = { "rbbot" => host_project_path(@host, @project) }
+    tools["terminal"] = host_project_terminal_path(@host, @project) if @project.terminal?
+    tools["editor"] = host_project_editor_path(@host, @project) if Editor.available?
+    { host: @host.name, key: @project.key, name: @project.name, tool:, tools: }
   end
 
   # Whether rbbot's chats show their tool calls (see ChatToolsController)

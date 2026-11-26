@@ -1,0 +1,17 @@
+<%# The app's project tabs, each with its tools as ToolSwitcherComponent's pill, drawn from what the shell sends %>
+<div class="flex h-screen items-center gap-2 overflow-x-auto overflow-y-hidden bg-base-300 px-2 select-none [scrollbar-width:none]"
+     data-controller="desktop-tabs">
+  <div class="flex min-w-0 items-center gap-2" data-desktop-tabs-target="groups"></div>
+  <button type="button" class="btn btn-ghost btn-xs btn-square shrink-0" title="New tab" aria-label="New tab"
+          data-action="desktop-tabs#newTab">+</button>
+  <span class="flex-1"></span>
+  <button type="button" class="btn btn-ghost btn-xs btn-square shrink-0" title="Full screen" aria-label="Full screen"
+          data-action="desktop-tabs#fullscreen">
+    <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/>
+    </svg>
+  </button>
+  <% %w(rbbot terminal editor).each do |tool| %>
+    <template data-desktop-tabs-target="icon" data-tool="<%= tool %>"><%= tool_icon(tool) %></template>
+  <% end %>
+</div>

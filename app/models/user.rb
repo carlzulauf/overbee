@@ -16,6 +16,11 @@ class User < ApplicationRecord
     role == "admin"
   end
 
+  # My keyboard shortcuts, with the defaults
+  def shortcuts
+    Keybindings.new(keybindings)
+  end
+
   def display_name
     name.presence || email.presence || sub
   end

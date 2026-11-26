@@ -16,6 +16,9 @@ Rails.application.routes.draw do
   resource :theme_colors, only: :update
   resource :chat_tools, only: :update
   resource :project_action, only: :update
+  resource :keybindings, only: :update
+  # The desktop app's tab strip (desktop/)
+  get "desktop/tabs" => "desktop#tabs", as: :desktop_tabs
   get "stats" => "stats#show"
   get "settings" => "settings#show"
   # Galleries of daisyUI styles, for picking from

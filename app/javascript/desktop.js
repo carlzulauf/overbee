@@ -1,0 +1,42 @@
+// The way to the desktop app's shell (desktop/), when a page is in it: its
+// web views set window.overbeeDesktop before any page script runs, and take
+// messages, as JSON, on the overbee handler.
+export const desktop = window.overbeeDesktop === true
+
+export function sendToShell(message) {
+  if (!desktop) return false
+  window.webkit?.messageHandlers?.overbee?.postMessage(JSON.stringify(message))
+}
+
+function json(id) {
+  const element = document.getElementById(id)
+  return element ? JSON.parse(element.textContent) : null
+}
+
+// Each page says which project and tool it is, which the shell groups its
+// tabs by, and the desktop shortcuts, which the shell takes for itself
+function announce() {
+  sendToShell({ type: "page", page: json("overbee-page"), title: document.title })
+  const shortcuts = json("overbee-shortcuts")
+  if (shortcuts?.platform === "desktop") sendToShell({ type: "bindings", bindings: shortcuts.bindings })
+}
+
+// A project's tool, or a terminal, gets a tab of its own, which the shell
+// opens as it sees the page go there, so Turbo doesn't swap it in here
+const TOOL_PATH = /^\/hosts\/[^/]+\/(projects|sessions)\//
+
+if (desktop) {
+  document.documentElement.dataset.desktop = ""
+  document.addEventListener("turbo:click", (event) => {
+    const url = new URL(event.detail.url, location.href)
+    if (url.origin !== location.origin || !TOOL_PATH.test(url.pathname)) return
+    // rbbot's own chats stay in its tab, as Turbo has them
+    const rbbot = json("overbee-page")?.tools?.rbbot
+    if (rbbot && (url.pathname === rbbot || url.pathname.startsWith(`${rbbot}/`))) return
+    event.preventDefault()
+  })
+  document.addEventListener("turbo:load", announce)
+  // The terminal and editor pages are full loads Turbo may not announce
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", announce, { once: true })
+  else announce()
+}

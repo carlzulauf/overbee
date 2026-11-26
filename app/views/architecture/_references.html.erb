@@ -1,0 +1,67 @@
+<%= render layout: "architecture/section", locals: { id:, number:, kicker: "Further reading",
+      title: "References",
+      lead: "What overbee is built on and talks to, grouped by what it's used for. Each section above links its own; this is the whole list in one place." } do %>
+
+  <% groups = {
+       "The app" => [
+         ["Ruby on Rails", "https://rubyonrails.org"], ["Puma", "https://puma.io"], ["SQLite", "https://www.sqlite.org"],
+         ["SQLite FTS5", "https://www.sqlite.org/fts5.html"], ["Turbo", "https://turbo.hotwired.dev"], ["Stimulus", "https://stimulus.hotwired.dev"],
+         ["importmap-rails", "https://github.com/rails/importmap-rails"], ["Propshaft", "https://github.com/rails/propshaft"],
+         ["Tailwind CSS", "https://tailwindcss.com"], ["daisyUI", "https://daisyui.com"], ["ViewComponent", "https://viewcomponent.org"],
+         ["Action Cable", "https://guides.rubyonrails.org/action_cable_overview.html"], ["Commonmarker", "https://github.com/gjtorikian/commonmarker"],
+         ["Rouge", "https://rouge.jneen.net"],
+       ],
+       "Terminals and tmux" => [
+         ["tmux", "https://github.com/tmux/tmux/wiki"], ["tmux formats", "https://github.com/tmux/tmux/wiki/Formats"],
+         *Emulator.all.filter_map { [it.label, it.url] if it.url },
+         ["websocket-driver", "https://github.com/faye/websocket-driver-ruby"], ["RFC 6455: WebSocket", "https://datatracker.ietf.org/doc/html/rfc6455"],
+         ["Rack SPEC: hijacking", "https://github.com/rack/rack/blob/main/SPEC.rdoc"], ["Ruby PTY", "https://docs.ruby-lang.org/en/master/PTY.html"],
+       ],
+       "Machines" => [
+         ["OpenSSH ssh_config(5)", "https://man.openbsd.org/ssh_config"], ["ssh(1)", "https://man.openbsd.org/ssh"],
+         ["Tailscale", "https://tailscale.com/kb/1151/what-is-tailscale"], ["systemd-run(1)", "https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html"],
+         ["systemd.kill(5)", "https://www.freedesktop.org/software/systemd/man/latest/systemd.kill.html"], ["cgroups v2", "https://docs.kernel.org/admin-guide/cgroup-v2.html"],
+       ],
+       "Nix" => [
+         ["Nix flakes", "https://nix.dev/concepts/flakes"], ["nix copy", "https://nix.dev/manual/nix/stable/command-ref/new-cli/nix3-copy"],
+         ["nix develop", "https://nix.dev/manual/nix/stable/command-ref/new-cli/nix3-develop"], ["bundix", "https://github.com/nix-community/bundix"],
+         ["nixpkgs Ruby", "https://nixos.org/manual/nixpkgs/stable/#sec-language-ruby"],
+       ],
+       "rbbot and models" => [
+         ["RubyLLM", "https://rubyllm.com"], ["Model Context Protocol", "https://modelcontextprotocol.io/specification/2025-06-18"],
+         ["JSON-RPC 2.0", "https://www.jsonrpc.org/specification"], ["Claude Code headless mode", "https://code.claude.com/docs/en/headless"],
+         ["Claude Code CLI reference", "https://code.claude.com/docs/en/cli-reference"], ["Claude Code legal & compliance", "https://code.claude.com/docs/en/legal-and-compliance"],
+         ["Ollama's OpenAI compatibility", "https://docs.ollama.com/api/openai-compatibility"], ["OpenRouter provider routing", "https://openrouter.ai/docs/features/provider-routing"],
+         ["Agent Skills", "https://agentskills.io"], ["Prism", "https://ruby.github.io/prism/"], ["Standard Ruby", "https://github.com/standardrb/standard"],
+         ["RuboCop", "https://rubocop.org"],
+       ],
+       "Editor and desktop" => [
+         ["openvscode-server", "https://github.com/gitpod-io/openvscode-server"], ["Open VSX", "https://open-vsx.org"], ["Ruby LSP", "https://shopify.github.io/ruby-lsp/"],
+         ["GTK 4", "https://docs.gtk.org/gtk4/"], ["WebKitGTK", "https://webkitgtk.org"], ["PyGObject", "https://pygobject.gnome.org"],
+       ],
+       "Sign-in and security" => [
+         ["OpenID Connect Core", "https://openid.net/specs/openid-connect-core-1_0.html"], ["RFC 7636: PKCE", "https://datatracker.ietf.org/doc/html/rfc7636"],
+         ["RFC 8628: Device Authorization Grant", "https://datatracker.ietf.org/doc/html/rfc8628"], ["OmniAuth", "https://github.com/omniauth/omniauth"],
+       ],
+     } %>
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <% groups.each do |group, links| %>
+      <div class="flex flex-col gap-2 rounded-box border border-base-300 bg-base-200 p-4">
+        <h3 class="font-semibold"><%= group %></h3>
+        <ul class="flex flex-col gap-1 text-sm">
+          <% links.each do |label, url| %>
+            <li><%= reference_link label, url %> <span class="text-xs opacity-50"><%= URI(url).host.delete_prefix("www.") %></span></li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+  </div>
+
+  <div class="alert alert-soft alert-info">
+    <span>
+      <strong>In the repository:</strong> the design notes, with every decision and what the spikes found, are in <code>doc/</code>
+      (<code>rbbot.md</code>, <code>claude_too.md</code>, <code>rbbot-cli.md</code>, <code>self-contained-desktop.md</code>,
+      <code>rbbot_extending.md</code>, <code>mcp_connectors.md</code> for what's planned next), and <code>emulators/README.md</code> has the adapter contract.
+    </span>
+  </div>
+<% end %>

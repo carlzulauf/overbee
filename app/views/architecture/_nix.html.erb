@@ -1,0 +1,112 @@
+<%= render layout: "architecture/section", locals: { id:, number:, kicker: "Packaging, shipping, deploying",
+      title: "Nix: why a remote machine needs nothing but nix",
+      lead: "Everything overbee runs somewhere else is a Nix store path it already has: the editor with its extensions, a Ruby with rbbot's gems and tproj, and the rbbot CLI. nix copy sends a machine only what it lacks, and the machine fetches whatever cache.nixos.org has itself. The same flake builds the production runtime, the self-contained server the desktop app runs, and the checks." } do %>
+
+  <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+    <div class="card card-sm border border-base-300 bg-base-200">
+      <div class="card-body">
+        <h3 class="card-title text-base">overbee-editor</h3>
+        <p class="text-sm opacity-80">openvscode-server and every extension, in a read-only extensions directory (<code>editor/default.nix</code>).</p>
+        <div class="flex flex-wrap gap-1"><span class="badge badge-sm badge-soft badge-accent">nix copy on first open</span><span class="badge badge-sm badge-soft">GC root ~/.cache/overbee/openvscode-server</span></div>
+      </div>
+    </div>
+    <div class="card card-sm border border-base-300 bg-base-200">
+      <div class="card-body">
+        <h3 class="card-title text-base">rbbot-ruby</h3>
+        <p class="text-sm opacity-80">Overbee's own ruby 4.0 with faraday and activesupport from a small lock, and tproj. A 118 MiB closure, mostly ruby and glibc.</p>
+        <div class="flex flex-wrap gap-1"><span class="badge badge-sm badge-soft badge-accent">nix copy, one at a time per host</span><span class="badge badge-sm badge-soft">retried after 60 s</span></div>
+      </div>
+    </div>
+    <div class="card card-sm border border-base-300 bg-base-200">
+      <div class="card-body">
+        <h3 class="card-title text-base">rbbot (the CLI)</h3>
+        <p class="text-sm opacity-80">Its own gemset, fetched by hash from <code>gemset.nix</code> (written by bundix from its lock), wrapped so only <code>rbbot</code> goes on PATH.</p>
+        <div class="flex flex-wrap gap-1"><span class="badge badge-sm badge-soft badge-accent">dotbox puts it on every machine</span></div>
+      </div>
+    </div>
+  </div>
+
+  <h3 class="text-lg font-semibold">What <code>bin/deploy</code> does</h3>
+  <%= render layout: "architecture/flow", locals: {
+        caption: "A deploy restarts Puma only. tmux, editors and their sessions are in their own scopes, and terminals reconnect by themselves.",
+        steps: [
+          ["Push", "git push origin main, from wherever I am."],
+          ["Pull on nax", "ssh nax, then git pull --ff-only in ~/projects/overbee: a deploy never merges."],
+          ["Build the runtime", "nix build .#runtime -o .runtime: overbee-env, a wrapper that pins the exact ruby the gems were built with, the libraries they link, and exports OVERBEE_EDITOR and OVERBEE_RBBOT_RUBY, the store paths remote hosts will be sent."],
+          ["Gems, assets, database", "bundle install and assets:precompile (Tailwind with daisyUI, Propshaft) in the dev shell, then db:prepare under the runtime."],
+          ["Restart the user service", "The unit is installed into ~/.config/systemd/user and restarted. Lingering keeps it up across logins, and no sudo is needed."],
+          ["Wait for /up", "curl http://localhost:3336/up, once a second, for 30 s; the journal's last 40 lines if it never answers."],
+          ["Serve", "https://overbee.mrks.io through dokku's proxy on blyt, and http://nax:3336 on the tailnet."],
+        ] } do %>
+    <svg viewBox="0 0 900 250" class="h-auto w-full min-w-[760px]" role="img" aria-label="bin/deploy from a push to a restarted service">
+      <g <%= flow_part("1") %>><%= svg_box 10, 30, 120, 70, "git push", ["origin main"], tone: :base, mono: true %></g>
+      <g <%= flow_part("1 2") %>><%= svg_box 160, 30, 120, 70, "origin", ["git@mrks.io"], tone: :muted, mono: true %></g>
+      <g <%= flow_part("1") %>><%= svg_arrow "M130 65 L160 65", tone: :primary, id: "dp-push" %></g>
+      <g <%= flow_part("2") %>><%= svg_arrow "M280 65 L330 65", tone: :primary, id: "dp-pull", label: "ssh nax", lx: 305, ly: 57 %></g>
+
+      <rect x="330" y="14" width="290" height="226" rx="14" class="fill-primary/5 stroke-primary" stroke-width="1.5"/>
+      <text x="475" y="36" text-anchor="middle" class="fill-base-content text-[12px] font-bold">nax · ~/projects/overbee</text>
+      <% [["git pull --ff-only", "2"], ["nix build .#runtime -o .runtime", "3"], ["bundle install · assets:precompile", "4"], ["db:prepare", "4"], ["install overbee.service · restart", "5"]].each_with_index do |(label, step), index| %>
+        <g <%= flow_part(step) %>>
+          <rect x="346" y="<%= 48 + index * 37 %>" width="258" height="29" rx="8" class="fill-base-100 stroke-base-content/25" stroke-width="1.2"/>
+          <text x="475" y="<%= 67 + index * 37 %>" text-anchor="middle" class="fill-base-content text-[11px] font-mono"><%= label %></text>
+        </g>
+      <% end %>
+
+      <g <%= flow_part("5 6") %>>
+        <%= svg_arrow "M620 120 L660 120", tone: :primary %>
+        <%= svg_box 660, 80, 100, 80, "Puma", [":3336"], tone: :primary, mono: true %>
+      </g>
+      <g <%= flow_part("6") %>>
+        <%= svg_arrow "M710 160 C 710 210, 640 210, 622 200", tone: :success, id: "dp-up", label: "GET /up → 200", lx: 690, ly: 222 %>
+        <%= svg_packet "dp-up", duration: 1, tone: "fill-success" %>
+      </g>
+      <g <%= flow_part("7") %>>
+        <%= svg_arrow "M760 100 L790 70", tone: :secondary %>
+        <%= svg_arrow "M760 140 L790 170", tone: :secondary %>
+        <%= svg_box 790, 40, 100, 56, "blyt · dokku", ["overbee.mrks.io"], tone: :secondary %>
+        <%= svg_box 790, 146, 100, 56, "tailnet", ["nax:3336"], tone: :secondary %>
+      </g>
+      <% %w[dp-push dp-pull].each do |path| %>
+        <g <%= flow_part(path == "dp-push" ? "1" : "2") %>><%= svg_packet path, duration: 0.8 %></g>
+      <% end %>
+    </svg>
+  <% end %>
+
+  <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+    <%= render layout: "architecture/detail", locals: { title: "The flake's outputs" } do %>
+      <table>
+        <thead><tr><th>Output</th><th>What it is</th></tr></thead>
+        <tbody>
+          <tr><td><code>packages.runtime</code></td><td>The production wrapper, <code>overbee-env</code>, that <code>bin/deploy</code> builds</td></tr>
+          <tr><td><code>packages.overbee</code></td><td>The whole server, read-only in the store: app, gems, built CSS, bootsnap's cache; <code>bin/overbee-server</code> and <code>bin/overbee-rails</code></td></tr>
+          <tr><td><code>packages.overbee-desktop</code></td><td>The desktop app, also <code>default</code> and <code>desktop</code></td></tr>
+          <tr><td><code>packages.rbbot-ruby</code>, <code>packages.rbbot</code></td><td>The ruby for hosts, and the CLI</td></tr>
+          <tr><td><code>checks.overbee</code></td><td>Boots the packaged server in the sandbox, against a fresh database, and expects <code>/up</code> to answer 200; runs tmux and tproj through <code>Host</code> in a sandbox that has neither</td></tr>
+          <tr><td><code>overlays.default</code></td><td>overbee, overbee-desktop, rbbot-ruby and rbbot, for other flakes</td></tr>
+        </tbody>
+      </table>
+    <% end %>
+
+    <%= render layout: "architecture/detail", locals: { title: "Packaging tricks worth knowing" } do %>
+      <ul>
+        <li><strong>tmux isn't in the runtime</strong>: a tmux client has to match the server it attaches to, which is the machine's. The package's tmux, git and diffutils (<code>OVERBEE_TOOLS</code>) go <em>last</em> on PATH, for a machine that has none.</li>
+        <li><strong>bootsnap in the store</strong>: its cache knows a file by mtime, and the store sets every mtime to 1, so the build touches every file to <code>@1</code> before the boot that fills the cache.</li>
+        <li><strong>tailwindcss-ruby's own binary</strong>, 100 MB that never runs in the package, is deleted; the CSS is built with nixpkgs' <code>tailwindcss_4</code>.</li>
+        <li><strong>An untracked flake.nix is invisible</strong> to Nix's git fetcher, which is why LAUNCH treats one as no flake at all.</li>
+        <li><strong>Unsigned paths</strong>: <code>nix copy --no-check-sigs</code> works because the remote user is trusted to add to its store; what's on cache.nixos.org comes from there, signed.</li>
+      </ul>
+    <% end %>
+  </div>
+
+  <%= render "architecture/built_on", links: [
+        ["Nix flakes", "https://nix.dev/concepts/flakes"],
+        ["nix copy", "https://nix.dev/manual/nix/stable/command-ref/new-cli/nix3-copy"],
+        ["nix build", "https://nix.dev/manual/nix/stable/command-ref/new-cli/nix3-build"],
+        ["bundix", "https://github.com/nix-community/bundix"],
+        ["nixpkgs Ruby", "https://nixos.org/manual/nixpkgs/stable/#sec-language-ruby"],
+        ["Bootsnap", "https://github.com/rails/bootsnap"],
+        ["Dokku", "https://dokku.com"],
+        ["systemd user services", "https://wiki.archlinux.org/title/Systemd/User"],
+      ] %>
+<% end %>

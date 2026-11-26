@@ -1,0 +1,258 @@
+<%= render layout: "architecture/section", locals: { id:, number:, kicker: "Two engines, one chat",
+      title: "Claude through MCP, and everyone else through RubyLLM",
+      lead: "A chat can switch models mid-conversation, between engines that couldn't work more differently. Ollama, OpenRouter and any OpenAI-compatible server are spoken to directly with RubyLLM, and overbee runs the agent loop. Claude is reached through the unmodified claude binary on your own subscription: Claude Code runs the loop, and rbbot's tools reach it over MCP, through a 40-line stdio bridge to a Unix socket in overbee. Both record the same Message and ToolCall rows, so the page, search and the next model never know which one replied." } do %>
+
+  <div class="tabs tabs-lift">
+    <%# ------------------------------------------------ Claude %>
+    <input type="radio" name="architecture-engines" class="tab" aria-label="Claude · claude -p + MCP" checked>
+    <div class="tab-content border-base-300 bg-base-100 p-4">
+      <%= render layout: "architecture/flow", locals: {
+            caption: "Two threads share a reply: the job's reads claude's stdout, and the MCP server's answers tools/call. They share nothing but ids.",
+            steps: [
+              ["Start a socket, then claude", "ClaudeReply opens a UNIXServer in $XDG_RUNTIME_DIR/overbee (0700), then spawns claude -p in a process group of its own, with a scrubbed environment, rbbot's system prompt, and every built-in tool off. My message goes to its stdin as one stream-json line."],
+              ["Text streams back", "claude passes the API's deltas through as stream_event lines: message_start begins a draft Message, text_delta and thinking_delta grow it, saved and broadcast every 0.25 s."],
+              ["The model asks for a tool", "An assistant event carries the tool_use block. The reader saves a pending ToolCall and registers it under Claude's own id, toolu_…, then wakes anyone waiting on that id."],
+              ["Claude Code calls it over MCP", "claude starts the bridge (ruby bin/rbbot-mcp-bridge <socket>) as a stdio MCP server, and sends tools/call. The bridge copies each JSON-RPC line onto the socket, unchanged."],
+              ["Match, approve, run", "The call's params._meta[\"claudecode/toolUseId\"] finds the ToolCall, after waiting up to 10 s on a ConditionVariable for the reader to get there. Approval blocks right here, inside tools/call, polling every 0.5 s, for up to a day. Then the execute_ruby pipeline runs."],
+              ["The result goes back", "{content: [{type: \"text\", …}], isError} goes back through the bridge, and Claude Code hands it to the model for the next round."],
+              ["The turn ends, the session stays", "A result event brings session_id, usage, cost, and rate-limit windows. claude exits; the chat keeps the session, and the next reply runs claude --resume, with whatever model the chat has now."],
+            ] } do %>
+        <svg viewBox="0 0 900 480" class="h-auto w-full min-w-[760px]" role="img" aria-label="A Claude reply as a sequence diagram">
+          <% lanes = { job: 80, mcp: 250, bridge: 420, claude: 600, api: 800 } %>
+          <% [[:job, "ClaudeReply", "the job's thread", :primary], [:mcp, "Rbbot::McpServer", "a thread of its own", :primary],
+              [:bridge, "rbbot-mcp-bridge", "plain Ruby, no gems", :warning], [:claude, "claude -p", "Claude Code, print mode", :accent],
+              [:api, "Anthropic", "your subscription", :accent]].each do |lane, title, line, tone| %>
+            <%= svg_box lanes[lane] - 78, 6, 156, 46, title, [line], tone: %>
+            <line x1="<%= lanes[lane] %>" y1="52" x2="<%= lanes[lane] %>" y2="474" class="stroke-base-content/25" stroke-dasharray="4 4"/>
+          <% end %>
+
+          <g <%= flow_part("1") %>>
+            <rect x="170" y="64" width="160" height="22" rx="11" class="fill-primary/15 stroke-primary" stroke-width="1.2"/>
+            <text x="250" y="79" text-anchor="middle" class="fill-base-content text-[10px] font-mono">listen mcp-3f9a….sock</text>
+            <%= svg_arrow "M80 104 L598 104", tone: :primary, id: "cl-spawn", label: "spawn claude -p · stdin: {\"type\":\"user\",…}", lx: 340, ly: 98 %>
+            <%= svg_arrow "M600 124 L798 124", tone: :accent, label: "request: rbbot's prompt + tools", lx: 700, ly: 118 %>
+            <%= svg_packet "cl-spawn", duration: 1.6 %>
+          </g>
+          <g <%= flow_part("2") %>>
+            <%= svg_arrow "M800 152 L602 152", tone: :accent, id: "cl-sse", label: "streamed deltas", lx: 700, ly: 146 %>
+            <%= svg_arrow "M600 172 L82 172", tone: :primary, id: "cl-delta", label: "stream_event · text_delta → draft Message", lx: 340, ly: 166 %>
+            <%= svg_packet "cl-delta", duration: 1.4, tone: "fill-accent" %>
+            <%= svg_packet "cl-delta", duration: 1.4, delay: 0.47, tone: "fill-accent" %>
+            <%= svg_packet "cl-delta", duration: 1.4, delay: 0.94, tone: "fill-accent" %>
+          </g>
+          <g <%= flow_part("3") %>>
+            <%= svg_arrow "M800 204 L602 204", tone: :accent, label: "tool_use: execute_ruby", lx: 700, ly: 198 %>
+            <%= svg_arrow "M600 224 L82 224", tone: :primary, label: "assistant · tool_use toolu_01… → pending ToolCall", lx: 340, ly: 218 %>
+          </g>
+          <g <%= flow_part("4") %>>
+            <%= svg_arrow "M600 256 L422 256", tone: :warning, id: "cl-call", label: "tools/call · stdio", lx: 510, ly: 250 %>
+            <%= svg_arrow "M420 276 L252 276", tone: :warning, id: "cl-sock", label: "same line · socket", lx: 336, ly: 270 %>
+            <%= svg_packet "cl-call", duration: 1.2, tone: "fill-warning" %>
+            <%= svg_packet "cl-sock", duration: 1.2, delay: 0.6, tone: "fill-warning" %>
+          </g>
+          <g <%= flow_part("5") %>>
+            <rect x="130" y="290" width="240" height="66" rx="10" class="fill-warning/15 stroke-warning" stroke-width="1.5"/>
+            <text x="250" y="309" text-anchor="middle" class="fill-base-content text-[11px] font-semibold">waits ≤ 10 s for toolu_01… to be read</text>
+            <text x="250" y="326" text-anchor="middle" class="fill-base-content/70 text-[10.5px]">asks me: Run / Reject (polls 0.5 s, ≤ 1 day)</text>
+            <text x="250" y="343" text-anchor="middle" class="fill-base-content/70 text-[10.5px]">runs the execute_ruby pipeline</text>
+          </g>
+          <g <%= flow_part("6") %>>
+            <%= svg_arrow "M250 378 L598 378", tone: :success, id: "cl-result", label: "result · {content: [{type: \"text\"}], isError}", lx: 424, ly: 372 %>
+            <%= svg_arrow "M600 398 L798 398", tone: :accent, label: "tool_result → next round", lx: 700, ly: 392 %>
+            <%= svg_packet "cl-result", duration: 1.5, tone: "fill-success" %>
+          </g>
+          <g <%= flow_part("7") %>>
+            <%= svg_arrow "M600 428 L82 428", tone: :primary, label: "result · session_id · usage · rate_limit_event", lx: 340, ly: 422 %>
+            <text x="90" y="458" class="fill-base-content/80 text-[10.5px] font-mono">session kept on the chat → next reply: claude --resume &lt;id&gt; --model …</text>
+          </g>
+        </svg>
+      <% end %>
+    </div>
+
+    <%# ------------------------------------------------ RubyLLM %>
+    <input type="radio" name="architecture-engines" class="tab" aria-label="Ollama · OpenRouter · RubyLLM">
+    <div class="tab-content border-base-300 bg-base-100 p-4">
+      <%= render layout: "architecture/flow", locals: {
+            caption: "Overbee owns this loop. Nothing waits in a thread while a call waits on me: the job ends, and a new one replays the round.",
+            steps: [
+              ["Rebuild the conversation", "Each reply rebuilds a plain RubyLLM::Chat from the chat's records, in a RubyLLM.context of its own with its server's base URL and key, so chats on different servers never share configuration across threads."],
+              ["Stream the reply", "Chat Completions with stream: true for Ollama and OpenAI-compatible servers, OpenRouter's native API with its provider routing in the body. Chunks grow a draft Message, broadcast every 0.25 s."],
+              ["The model calls a tool", "tool_calls come back; RubyLLM calls RubyLlmTool#execute, a thin adapter over the same Rbbot::Tool, which lints the script first."],
+              ["Ask, and let go", "Approval is RubyLLM's Tool#ask: the call pauses, the chat is waiting?, the ToolCall is saved waiting with its question, and the job ends. No thread or connection is held while I think."],
+              ["Decide, and replay", "Run or Reject calls Chat#decide!, which starts a new job. It rebuilds the conversation, runs the same round again to the same questions, and answers them from the records."],
+              ["Run and carry on", "Now approved, the tool runs through the pipeline, and its output goes back to the server as the tool's result for the next round."],
+              ["Done", "When the model answers without a tool call, the reply finishes, and the chat goes idle with its token rate and context figures."],
+            ] } do %>
+        <svg viewBox="0 0 900 480" class="h-auto w-full min-w-[760px]" role="img" aria-label="A RubyLLM reply as a sequence diagram">
+          <% lanes = { job: 100, chat: 320, server: 560, tools: 790 } %>
+          <% [[:job, "ChatReply", "a ChatReplyJob", :primary], [:chat, "RubyLLM::Chat", "rebuilt from records", :primary],
+              [:server, "Model server", "Ollama · OpenRouter · …", :accent], [:tools, "Rbbot::Tools", "the same pipeline", :secondary]].each do |lane, title, line, tone| %>
+            <%= svg_box lanes[lane] - 85, 6, 170, 46, title, [line], tone: %>
+            <line x1="<%= lanes[lane] %>" y1="52" x2="<%= lanes[lane] %>" y2="474" class="stroke-base-content/25" stroke-dasharray="4 4"/>
+          <% end %>
+
+          <g <%= flow_part("1") %>>
+            <%= svg_arrow "M100 90 L318 90", tone: :primary, label: "messages + tool calls from SQLite", lx: 210, ly: 84 %>
+            <%= svg_arrow "M320 110 L558 110", tone: :accent, id: "rl-post", label: "POST …/chat/completions · stream", lx: 440, ly: 104 %>
+            <%= svg_packet "rl-post", duration: 1.4, tone: "fill-accent" %>
+          </g>
+          <g <%= flow_part("2") %>>
+            <%= svg_arrow "M560 142 L322 142", tone: :accent, id: "rl-chunks", label: "SSE chunks", lx: 440, ly: 136 %>
+            <%= svg_arrow "M320 162 L102 162", tone: :primary, label: "→ draft Message", lx: 210, ly: 156 %>
+            <%= svg_packet "rl-chunks", duration: 1.2, tone: "fill-accent" %>
+            <%= svg_packet "rl-chunks", duration: 1.2, delay: 0.4, tone: "fill-accent" %>
+            <%= svg_packet "rl-chunks", duration: 1.2, delay: 0.8, tone: "fill-accent" %>
+          </g>
+          <g <%= flow_part("3") %>>
+            <%= svg_arrow "M560 196 L322 196", tone: :accent, label: "tool_calls: execute_ruby", lx: 440, ly: 190 %>
+            <%= svg_arrow "M320 216 L788 216", tone: :secondary, label: "RubyLlmTool#execute → lint", lx: 640, ly: 210 %>
+          </g>
+          <g <%= flow_part("4") %>>
+            <%= svg_arrow "M790 248 L322 248", tone: :warning, label: "Tool#ask → the call pauses", lx: 640, ly: 242 %>
+            <%= svg_arrow "M320 268 L102 268", tone: :warning, label: "waiting? → ToolCall waiting", lx: 210, ly: 262 %>
+            <rect x="20" y="280" width="160" height="26" rx="13" class="fill-warning/15 stroke-warning" stroke-width="1.2"/>
+            <text x="100" y="297" text-anchor="middle" class="fill-base-content text-[10.5px] font-semibold">the job ends · no thread held</text>
+          </g>
+          <g <%= flow_part("5") %>>
+            <rect x="20" y="318" width="430" height="26" rx="13" class="fill-info/15 stroke-info" stroke-width="1.2"/>
+            <text x="235" y="335" text-anchor="middle" class="fill-base-content text-[10.5px] font-semibold">I press Run → Chat#decide! → a new ChatReplyJob</text>
+            <%= svg_arrow "M100 360 L318 360", tone: :info, label: "rebuild · same round · answer from record", lx: 210, ly: 354 %>
+          </g>
+          <g <%= flow_part("6") %>>
+            <%= svg_arrow "M320 386 L788 386", tone: :secondary, id: "rl-run", label: "runs the script", lx: 640, ly: 380 %>
+            <%= svg_arrow "M790 404 L322 404", tone: :success, label: "output", lx: 640, ly: 418 %>
+            <%= svg_arrow "M320 424 L558 424", tone: :accent, label: "tool result · next round", lx: 440, ly: 418 %>
+            <%= svg_packet "rl-run", duration: 1.3, tone: "fill-secondary" %>
+          </g>
+          <g <%= flow_part("7") %>>
+            <%= svg_arrow "M560 456 L102 456", tone: :primary, label: "final answer → idle", lx: 330, ly: 450 %>
+          </g>
+        </svg>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="overflow-x-auto rounded-box border border-base-300">
+    <table class="table table-sm">
+      <thead>
+        <tr><th></th><th>Claude (subscription)</th><th>Ollama · OpenRouter · OpenAI-compatible</th></tr>
+      </thead>
+      <tbody>
+        <tr><th>Who runs the loop</th><td>Claude Code, inside <code>claude -p</code></td><td>Overbee: <code>ChatReply#converse</code></td></tr>
+        <tr><th>Client</th><td>A subprocess speaking stream-json on stdin and stdout</td><td>RubyLLM, a <code>RubyLLM.context</code> per chat</td></tr>
+        <tr><th>How tools arrive</th><td>MCP <code>tools/list</code>, as <code>mcp__rbbot__execute_ruby</code> etc.</td><td>JSON Schema functions in the request</td></tr>
+        <tr><th>A call waiting on me</th><td>Blocks inside <code>tools/call</code>; the reply's threads wait, giving their DB connections back</td><td>Pauses; the job ends; a new job replays the round</td></tr>
+        <tr><th>History</th><td>Claude Code's session file, resumed with <code>--resume</code>; what it missed goes in as <code>&lt;conversation_since&gt;</code></td><td>Rebuilt from overbee's records, every reply</td></tr>
+        <tr><th>A long chat</th><td>Claude Code compacts its session itself; overbee's compaction resumes the session to summarize it, then starts a new one from the summary</td><td>Overbee's compaction: the model summarizes, and the chat goes on from the summary</td></tr>
+        <tr><th>Images</th><td>MCP image content from <code>read_file</code></td><td>Text only</td></tr>
+        <tr><th>Messages typed mid-reply</th><td>Written to the still-open stdin; <code>--replay-user-messages</code> echoes each when it's taken</td><td>Queued, given to the model after the round of tool calls</td></tr>
+        <tr><th>Paid with</th><td>The Pro or Team plan's usage windows, shown as <code>Session 19% · Week 32%</code></td><td>Tokens, or a local GPU</td></tr>
+        <tr><th>Effort</th><td><code>--effort</code> low … max, per chat</td><td>The model's own defaults</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+    <%= render layout: "architecture/detail", locals: { title: "Locking Claude Code down to rbbot's tools" } do %>
+      <%= architecture_code do %>
+        ClaudeCli.reply_arguments(model:, effort:, system_prompt:, socket:, session_id:)
+        # =>
+        ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+         "--include-partial-messages", "--replay-user-messages",
+         "--model", model, "--effort", effort, "--system-prompt", system_prompt,
+         "--thinking-display", "summarized",              # not in --help, but gives thinking its text
+         "--tools", "",                                   # no Bash, Read, Edit, …
+         "--mcp-config", mcp_config(socket), "--strict-mcp-config",   # only rbbot, no claude.ai connectors
+         "--allowedTools", "mcp__rbbot__*", "--permission-prompts", "none",
+         "--setting-sources", "", "--disable-slash-commands",
+         *(["--resume", session_id] if session_id)]
+      <% end %>
+      <p>
+        The environment is rebuilt from nothing (<code>unsetenv_others</code>): <code>HOME</code>, <code>USER</code>, <code>LANG</code>,
+        <code>PATH</code>, <code>CLAUDE_CONFIG_DIR</code>, <code>DISABLE_AUTOUPDATER=1</code>, and three switches that keep Claude Code's own
+        context out: <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY</code>, <code>…_ADVISOR_TOOL</code> and <code>…_CLAUDE_MDS</code>. So an
+        <code>ANTHROPIC_API_KEY</code> in overbee's environment can never turn a subscription reply into a billed one. An init check
+        fails the reply if any tool other than rbbot's shows up.
+      </p>
+    <% end %>
+
+    <%= render layout: "architecture/detail", locals: { title: "The bridge, and why there is one" } do %>
+      <p>The MCP server lives in overbee, where the chat's records, approvals and Stop are. Claude Code wants a stdio server it can spawn. The bridge joins the two:</p>
+      <%= architecture_code do %>
+        socket = UNIXSocket.new(ARGV.fetch(0))
+        [$stdin, $stdout, socket].each(&:binmode)
+        done = Thread::Queue.new
+        [[$stdin, socket], [socket, $stdout]].each do |from, to|
+          Thread.new do
+            from.each_line { |line| to.write(line); to.flush }
+          rescue IOError, SystemCallError
+          ensure
+            done << true
+          end
+        end
+        done.pop
+      <% end %>
+      <p>Two alternatives were turned down:</p>
+      <ul>
+        <li><strong>An HTTP MCP endpoint in Rails</strong>: a Puma thread held for every call waiting on approval, possibly for hours, and a token per reply in a URL.</li>
+        <li><strong>The Agent SDK's in-process servers</strong> (<code>"type": "sdk"</code>): a private, undocumented protocol between the SDK and the CLI. The bridge uses only what's documented: stdio MCP and stream JSON.</li>
+      </ul>
+      <p>It's run with overbee's own ruby by absolute path (<code>RbConfig.ruby</code>), with no gems, so it starts in milliseconds on a machine with no ruby of its own.</p>
+    <% end %>
+
+    <%= render layout: "architecture/detail", locals: { title: "Timeouts the spikes found" } do %>
+      <ul>
+        <li><code>MCP_TOOL_TIMEOUT</code> alone isn't enough: a stdio call that says nothing is abandoned at exactly <strong>30 minutes</strong>. A server <code>"timeout": 86400000</code> in <code>--mcp-config</code> raises both limits, so a call can wait a day for my approval.</li>
+        <li>Parallel tool calls arrive <strong>one after another</strong> anyway: Claude Code sends the next <code>tools/call</code> only once the last is answered, unless a tool says it's <code>readOnlyHint</code>.</li>
+        <li>Claude Code may send <code>tools/call</code> before the reader thread has read the <code>tool_use</code> from stdout, hence the 10 s <code>ConditionVariable</code> wait. A call never read is answered with an error, and not run.</li>
+        <li>Stop is <code>TERM</code> to claude's process group, then <code>KILL</code> 3 s later; closing stdin doesn't stop a turn. Killed mid-call, Claude Code closes the call itself, and <code>--resume</code> tells the model its outcome is unknown.</li>
+      </ul>
+    <% end %>
+
+    <%= render layout: "architecture/detail", locals: { title: "Sessions, and switching models mid-chat" } do %>
+      <p>
+        A chat keeps <code>claude_session_id</code>, the account it belongs to, and the last message the session has seen.
+        A reply on the same account resumes it with <code>--resume</code> and the chat's current <code>--model</code>, so moving
+        from Sonnet to Opus keeps the session. Anything the session missed, like an Ollama model's replies in between,
+        goes in front of my message as <code>&lt;conversation_since&gt;</code>. A chat that never had a session gets the whole history
+        as <code>&lt;previous_conversation&gt;</code>, with each tool call's arguments and result, cut to 2,000 characters at each end.
+      </p>
+      <p>
+        <code>--resume</code> needs the session file, at <code>&lt;config&gt;/projects/&lt;slug&gt;/&lt;id&gt;.jsonl</code>. The slug is Claude
+        Code 2.1's own rule, reimplemented: every non-alphanumeric character becomes <code>-</code>, and a slug over 200 characters gets
+        JavaScript's <code>(h &lt;&lt; 5) - h + c | 0</code> string hash, in base 36, over the path's UTF-16 code units. Each chat
+        runs claude in an empty directory of its own, <code>~/.local/share/overbee/claude/chats/&lt;id&gt;</code>, so sessions never collide.
+      </p>
+    <% end %>
+
+    <%= render layout: "architecture/detail", locals: { title: "Staying within the subscription's terms" } do %>
+      <ul>
+        <li>The binary is Anthropic's, unmodified, from nixpkgs.</li>
+        <li>I sign in with Anthropic's own flow, <code>CLAUDE_CONFIG_DIR=… claude auth login</code>, in a terminal. Overbee never sees, stores or passes along a token; it only names the config directory.</li>
+        <li>No <code>--bare</code>: it never reads the OAuth login, so it only works with an API key.</li>
+        <li>One user, for my own work. Two accounts, the personal Pro plan and the work Team plan, are two "servers" with different config directories.</li>
+      </ul>
+    <% end %>
+
+    <%= render layout: "architecture/detail", locals: { title: "RubyLLM, Ollama and OpenRouter specifics" } do %>
+      <ul>
+        <li>Ollama and other OpenAI-compatible servers (DwarfStar, say) use RubyLLM's OpenAI provider with <code>protocol: :chat_completions</code>, and a placeholder key when the server doesn't need one.</li>
+        <li>An OpenRouter model can be configured several times, each with its own <strong>pinned providers</strong>, sent as OpenRouter's provider routing in the request body, so a request only goes to the providers chosen (filtered by headquarters, data retention and price).</li>
+        <li>The OpenRouter catalog is fetched in the background (<code>ModelCatalogJob</code>) into <code>catalog_models</code>, <code>catalog_providers</code> and <code>catalog_endpoints</code>.</li>
+        <li>Token rate counts from the first streamed token to the last, so prompt processing doesn't count; context comes from the response's <code>usage</code>.</li>
+      </ul>
+    <% end %>
+  </div>
+
+  <%= render "architecture/built_on", links: [
+        ["Model Context Protocol", "https://modelcontextprotocol.io/specification/2025-06-18"],
+        ["MCP stdio transport", "https://modelcontextprotocol.io/specification/2025-06-18/basic/transports"],
+        ["JSON-RPC 2.0", "https://www.jsonrpc.org/specification"],
+        ["Claude Code headless mode", "https://code.claude.com/docs/en/headless"],
+        ["Claude Code CLI reference", "https://code.claude.com/docs/en/cli-reference"],
+        ["Claude Code legal & compliance", "https://code.claude.com/docs/en/legal-and-compliance"],
+        ["RubyLLM", "https://rubyllm.com"],
+        ["Ollama's OpenAI compatibility", "https://docs.ollama.com/api/openai-compatibility"],
+        ["OpenRouter provider routing", "https://openrouter.ai/docs/features/provider-routing"],
+      ] %>
+<% end %>

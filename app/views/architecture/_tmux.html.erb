@@ -1,0 +1,138 @@
+<%= render layout: "architecture/section", locals: { id:, number:, kicker: "The source of truth",
+      title: "tmux: where the work actually lives",
+      lead: "Overbee keeps almost no state about terminals. It asks each machine's tmux, one format string at a time, and attaches to it when you open one. tmux servers that overbee starts go in a systemd scope of their own, so restarting or deploying overbee kills nothing you were running. A project is a directory: a tproj project, or any session that matches none." } do %>
+
+  <%= render layout: "architecture/flow", locals: {
+        caption: "The cgroup tree on nax, under systemd --user. The scope is why a deploy is invisible from inside tmux.",
+        steps: [
+          ["tmux starts in a scope of its own", "Tmux#create and tproj launches go through Host#scoped: systemd-run --user --scope --quiet tmux new-session -d -s … Started as overbee's child, it would otherwise land in overbee's cgroup."],
+          ["Overbee lives in its service", "Puma, the claude processes it spawns, ssh masters and editor tunnels all live in overbee.service's cgroup."],
+          ["bin/deploy restarts the service", "KillMode=mixed: TERM to Puma, then KILL to everything left in the cgroup. Puma doesn't track hijacked sockets, so it isn't waited on (TimeoutStopSec=10)."],
+          ["Nothing inside tmux noticed", "The scope is untouched: your shells, editors and agents carry on. Each open terminal reconnects within seconds, and tmux redraws its screen on attach."],
+        ] } do %>
+    <svg viewBox="0 0 800 310" class="h-auto w-full min-w-[640px]" role="img" aria-label="overbee.service and a tmux scope under systemd --user">
+      <%= svg_box 300, 8, 200, 40, "user@1000.service", [], tone: :muted %>
+      <g <%= flow_part("2 3") %>>
+        <%= svg_arrow "M360 48 C 360 70, 190 70, 190 90", tone: :base %>
+        <%= svg_box 40, 90, 300, 48, "overbee.service", ["KillMode=mixed · TimeoutStopSec=10"], tone: :primary %>
+        <%= svg_arrow "M90 138 L90 170", tone: :base %>
+        <%= svg_arrow "M190 138 L190 170", tone: :base %>
+        <%= svg_arrow "M290 138 L290 170", tone: :base %>
+        <%= svg_box 40, 170, 100, 44, "puma", ["one process"], tone: :base %>
+        <%= svg_box 145, 170, 90, 44, "claude -p", ["a reply"], tone: :base %>
+        <%= svg_box 240, 170, 100, 44, "ssh", ["masters, tunnels"], tone: :base %>
+      </g>
+      <g <%= flow_part("3") %>>
+        <% [90, 190, 290].each do |x| %>
+          <path d="M<%= x - 14 %> <%= 178 %> L<%= x + 14 %> <%= 206 %> M<%= x + 14 %> 178 L<%= x - 14 %> 206" class="stroke-error" stroke-width="4" stroke-linecap="round"/>
+        <% end %>
+        <rect x="40" y="232" width="300" height="28" rx="14" class="fill-error/15 stroke-error" stroke-width="1.2"/>
+        <text x="190" y="250" text-anchor="middle" class="fill-base-content text-[11px] font-mono">systemctl --user restart overbee</text>
+      </g>
+      <g <%= flow_part("1 4") %>>
+        <%= svg_arrow "M440 48 C 440 70, 610 70, 610 90", tone: :base %>
+        <%= svg_box 460, 90, 300, 48, "run-r8f3c1….scope, one each", ["systemd-run --user --scope"], tone: :success, mono: true %>
+        <%= svg_arrow "M530 138 L530 170", tone: :base %>
+        <%= svg_arrow "M690 138 L690 170", tone: :base %>
+        <%= svg_box 460, 170, 140, 44, "tmux server", ["sessions, windows"], tone: :secondary %>
+        <%= svg_box 620, 170, 140, 44, "openvscode-server", ["nax's editor, too"], tone: :secondary %>
+        <%= svg_arrow "M530 214 L530 232", tone: :base %>
+        <%= svg_box 460, 232, 140, 40, "fish · vim · claude", [], tone: :base %>
+      </g>
+      <g <%= flow_part("4") %>>
+        <rect x="610" y="240" width="180" height="26" rx="13" class="fill-success/15 stroke-success" stroke-width="1.2"/>
+        <text x="700" y="257" text-anchor="middle" class="fill-base-content text-[10.5px]">terminals reconnect · redraw</text>
+        <circle cx="530" cy="252" r="22" class="fill-none stroke-success/50 motion-reduce:hidden" stroke-width="1.5">
+          <animate attributeName="r" values="18;44" dur="1.8s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" values="0.9;0" dur="1.8s" repeatCount="indefinite"/>
+        </circle>
+      </g>
+      <text x="400" y="298" text-anchor="middle" class="fill-base-content/60 text-[10.5px]">On SSH machines tmux is the machine's own business: overbee only ever runs tmux commands there.</text>
+    </svg>
+  <% end %>
+
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-200 p-4">
+      <h3 class="font-semibold">One command per machine, every refresh</h3>
+      <%= architecture_code do %>
+        SESSION_FORMAT = "\#{session_name}:\#{session_windows}:\#{session_attached}:" \
+                         "\#{session_activity}:\#{session_created}:\#{session_path}"
+        WINDOW_FORMAT  = "\#{session_name}:\#{window_index}:\#{window_active}:" \
+                         "\#{@claude}:\#{@pi}:\#{window_name}"
+      <% end %>
+      <div class="flex items-center justify-center text-xl opacity-50" aria-hidden="true">↓</div>
+      <ul class="list rounded-box bg-base-100">
+        <li class="list-row items-center">
+          <span class="status status-success animate-pulse motion-reduce:animate-none" aria-label="attached"></span>
+          <div>
+            <div class="font-semibold">overbee</div>
+            <div class="text-xs opacity-60">3 windows · attached · active 2 min ago</div>
+          </div>
+          <div class="flex gap-1">
+            <span class="badge badge-sm badge-soft badge-warning">claude · waiting</span>
+            <span class="badge badge-sm badge-soft badge-info">pi · busy</span>
+          </div>
+        </li>
+      </ul>
+      <p class="text-sm leading-relaxed opacity-80">
+        <code>@claude</code> and <code>@pi</code> are tmux user options on a window, which Claude Code's and pi's hooks set to
+        <code>busy</code>, <code>waiting</code> or <code>idle</code>. So the dashboard shows which agent on which machine needs you,
+        with the most urgent state first, from the same <code>list-windows</code> it already runs.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-200 p-4">
+      <h3 class="font-semibold">Each machine's five</h3>
+      <div class="grid grid-cols-5 gap-2 text-center text-xs">
+        <div class="flex flex-col gap-1 rounded-box border border-success bg-success/10 p-2"><span class="font-semibold">active</span><span class="opacity-70">has a session</span></div>
+        <div class="flex flex-col gap-1 rounded-box border border-success bg-success/10 p-2"><span class="font-semibold">active</span><span class="opacity-70">all of them, however many</span></div>
+        <div class="flex flex-col gap-1 rounded-box border border-info bg-info/10 p-2"><span class="font-semibold">recent</span><span class="opacity-70">by accessed_at</span></div>
+        <div class="flex flex-col gap-1 rounded-box border border-accent bg-accent/10 p-2"><span class="font-semibold">tproj</span><span class="opacity-70">random</span></div>
+        <div class="flex flex-col gap-1 rounded-box border border-accent bg-accent/10 p-2"><span class="font-semibold">tproj</span><span class="opacity-70">random</span></div>
+      </div>
+      <div class="rounded-box border border-dashed border-base-300 p-2 text-center text-xs opacity-70">…the rest folded away below</div>
+      <p class="text-sm leading-relaxed opacity-80">
+        Every active project, then the inactive ones opened most recently, then launchable tproj projects, up to five. The random
+        ones are shuffled with a seed of the machine and the day, so the card doesn't reshuffle each time its Turbo frame polls and morphs.
+      </p>
+      <p class="text-sm leading-relaxed opacity-80">
+        Opening a project counts as an access: its page, terminal or editor, or a chat message. The <code>Project</code> record keeps
+        <code>host</code>, <code>directory</code>, <code>key</code> and <code>accessed_at</code>, and its chats.
+      </p>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+    <%= render layout: "architecture/detail", locals: { title: "Targets, scrolling and captures" } do %>
+      <ul>
+        <li>Every target is <code>=name</code>: tmux otherwise matches session names by prefix, so <code>-t api</code> could attach to <code>api-old</code>.</li>
+        <li>Scrolling up is <code>copy-mode -e</code>, then <code>send-keys -X -N &lt;lines&gt; scroll-up</code>. The <code>-e</code> makes copy mode leave by itself once you scroll back to the bottom.</li>
+        <li><code>/hosts/:host/sessions/:name/capture</code> is <code>capture-pane -p -J -S -2000</code>, the last 2,000 lines, joined, as plain text to copy from.</li>
+        <li><code>list-sessions</code> failing could mean no tmux server, or an unreachable host; a <code>true</code> over SSH tells them apart.</li>
+      </ul>
+    <% end %>
+
+    <%= render layout: "architecture/detail", locals: { title: "tproj, carried everywhere" } do %>
+      <p>
+        tproj is the tmux project launcher from dotbox, vendored in <code>vendor/tproj</code> and packaged into rbbot-ruby, so once rbbot-ruby
+        is on a host (<code>nix copy</code>), so is <code>…/bin/tproj</code>. It reads each machine's own <code>~/.config/tproj.yml</code>
+        and <code>tproj.&lt;hostname&gt;.yml</code>.
+      </p>
+      <ul>
+        <li><code>tproj --list --json</code> is asked at most once a minute per host, since config rarely changes and the dashboard refreshes often.</li>
+        <li>Launching runs <code>tproj &lt;name&gt;</code> <em>as the terminal's PTY command</em>, so tproj builds its windows and attaches, right there in the tab.</li>
+        <li>A session that matches no tproj project (one from New session, say) is still a project, keyed by its session's name, at its start directory.</li>
+      </ul>
+    <% end %>
+  </div>
+
+  <%= render "architecture/built_on", links: [
+        ["tmux", "https://github.com/tmux/tmux/wiki"],
+        ["tmux formats", "https://github.com/tmux/tmux/wiki/Formats"],
+        ["tmux(1)", "https://man7.org/linux/man-pages/man1/tmux.1.html"],
+        ["systemd-run(1)", "https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html"],
+        ["systemd.kill(5): KillMode", "https://www.freedesktop.org/software/systemd/man/latest/systemd.kill.html"],
+        ["cgroups v2", "https://docs.kernel.org/admin-guide/cgroup-v2.html"],
+        ["Turbo Frames", "https://turbo.hotwired.dev/handbook/frames"],
+      ] %>
+<% end %>

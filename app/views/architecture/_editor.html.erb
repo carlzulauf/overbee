@@ -1,0 +1,155 @@
+<%= render layout: "architecture/section", locals: { id:, number:, kicker: "A full IDE, behind one sign-in",
+      title: "How we stuffed VS Code in here",
+      lead: "A project's Editor is real VS Code: openvscode-server, built by Nix into one read-only store path with its extensions baked in, copied to the machine with nix copy, started on a Unix socket there, reached through an ssh -L tunnel, and proxied by overbee under /editors/<host> on a socket hijacked from Puma. Overbee rewrites the workbench's own page on the way through, to give it overbee's theme and settings, and a script that wires VS Code's title bar back to rbbot and the terminal." } do %>
+
+  <%= render layout: "architecture/flow", locals: {
+        caption: "One server per machine, shared by every project's editor there. It outlives overbee's restarts, and stops itself when nobody's using it.",
+        steps: [
+          ["The page asks for a server", "The editor page polls POST /hosts/frix/editor. Editor#status answers ready, starting (in a thread, since a first copy takes a while) or failed, with the error."],
+          ["The first time, nix copy", "A sh script on frix says \"missing\" when the store path isn't there. Overbee runs nix copy --substitute-on-destination --to ssh-ng://frix: frix fetches what cache.nixos.org has itself, and only the rest crosses from nax. A GC root keeps it."],
+          ["Start it on a socket", "setsid -f openvscode-server --socket-path …/editor-frix-<hash>.sock, the hash of the package and options, so an upgrade gets a fresh server and the old one is pkill'd."],
+          ["Tunnel to it", "ssh -N -L near.sock:far.sock frix, Unix socket to Unix socket. Overbee then sends HEAD /version, since a tunnel's near end accepts connections even when the far end is gone."],
+          ["Proxy, and rewrite the workbench", "Each request is hijacked from Puma and replayed as HTTP/1.0, so the server answers unchunked and closes. The workbench page is read whole: its settings <meta> gets overbee's theme and trust settings, and editor_workbench.js goes in ahead of VS Code's own scripts."],
+          ["WebSockets, and the way back", "VS Code's own WebSocket is piped both ways untouched. Its title bar gets overbee's buttons; links to overbee.invalid become postMessage calls to overbee's page around the iframe, which goes to rbbot or the terminal."],
+        ] } do %>
+    <svg viewBox="0 0 900 290" class="h-auto w-full min-w-[760px]" role="img" aria-label="The path from a browser to VS Code's server on frix">
+      <% chain = [
+           ["Browser", ["overbee's page,", "VS Code in an iframe"], :base, false, "1 5 6"],
+           ["Puma", ["/editors/frix/…", "rack.hijack"], :primary, true, "5 6"],
+           ["EditorProxy", ["HTTP/1.0 · WS pipe", "rewrites the page"], :primary, false, "5 6"],
+           ["near socket", ["editor-frix-….sock", "on nax, 0700"], :secondary, true, "4 5 6"],
+           ["ssh -L", ["a tunnel of its own", "socket to socket"], :warning, false, "4 5 6"],
+           ["VS Code server", ["openvscode-server", "on frix's socket"], :success, false, "3 4 5 6"],
+         ] %>
+      <% chain.each_with_index do |(title, lines, tone, mono, steps), index| %>
+        <% x = 10 + index * 148 %>
+        <g <%= flow_part(steps) %>><%= svg_box x, 50, 128, 80, title, lines, tone:, mono: %></g>
+        <% if index < chain.size - 1 %>
+          <g <%= flow_part(index < 3 ? "5 6" : "4 5 6") %>>
+            <%= svg_arrow "M#{x + 128} 90 L#{x + 148} 90", tone: :primary, id: "ed-hop-#{index}", both: true %>
+          </g>
+        <% end %>
+      <% end %>
+      <g <%= flow_part("5 6") %>>
+        <% 5.times do |hop| %>
+          <%= svg_packet "ed-hop-#{hop}", duration: 0.6, delay: hop * 0.3, radius: 3 %>
+        <% end %>
+      </g>
+
+      <g <%= flow_part("6") %>>
+        <%= svg_arrow "M40 50 C 40 14, 120 14, 120 50", tone: :accent, label: "postMessage({ overbee: \"terminal\" })", lx: 130, ly: 22, anchor: "start" %>
+      </g>
+      <g <%= flow_part("1") %>>
+        <rect x="10" y="144" width="270" height="26" rx="13" class="fill-info/15 stroke-info" stroke-width="1.2"/>
+        <text x="145" y="161" text-anchor="middle" class="fill-base-content text-[10.5px] font-mono">POST /hosts/frix/editor → starting… ready</text>
+      </g>
+      <g <%= flow_part("5") %>>
+        <rect x="200" y="178" width="300" height="26" rx="13" class="fill-primary/15 stroke-primary" stroke-width="1.2"/>
+        <text x="350" y="195" text-anchor="middle" class="fill-base-content text-[10.5px] font-mono">&lt;meta data-settings&gt; merged · &lt;script&gt; injected</text>
+      </g>
+
+      <g <%= flow_part("2") %>>
+        <%= svg_box 300, 222, 230, 56, "nax · /nix/store", ["overbee-editor: server + extensions"], tone: :muted %>
+        <%= svg_arrow "M530 250 L640 250", tone: :accent, id: "ed-copy", label: "nix copy · ssh-ng", lx: 585, ly: 242 %>
+        <%= svg_packet "ed-copy", duration: 1.2, tone: "fill-accent" %>
+      </g>
+      <g <%= flow_part("2 3") %>>
+        <%= svg_box 640, 222, 250, 56, "frix · /nix/store", ["GC root: ~/.cache/overbee/…"], tone: :muted %>
+      </g>
+      <g <%= flow_part("3") %>>
+        <%= svg_arrow "M814 222 L814 132", tone: :success, label: "setsid -f … --socket-path", lx: 806, ly: 180, anchor: "end" %>
+      </g>
+    </svg>
+  <% end %>
+
+  <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+    <%= render layout: "architecture/detail", locals: { title: "Rewriting the workbench page in flight" } do %>
+      <p>
+        openvscode-server puts its web configuration in a <code>&lt;meta id="vscode-workbench-web-configuration" data-settings="…"&gt;</code>.
+        For that one page the proxy drops <code>Accept-Encoding</code> and the conditional headers, so the answer comes back whole
+        and as text, then deep-merges overbee's options into it and fixes <code>Content-Length</code>:
+      </p>
+      <%= architecture_code do %>
+        {
+          "enableWorkspaceTrust" => false,             # every folder trusted, no restricted mode
+          "configurationDefaults" => Editor.settings.merge(THEMES.fetch(current_theme)),
+          "productConfiguration" => { "linkProtectionTrustedDomains" => ["https://overbee.invalid"] },
+        }
+      <% end %>
+      <p>
+        The theme follows overbee's Light, Dark or Auto choice, as <code>Default Light Modern</code>, <code>Default Dark Modern</code>, or
+        <code>window.autoDetectColorScheme</code>. These are <em>defaults</em>, so anything set in VS Code itself still wins.
+      </p>
+    <% end %>
+
+    <%= render layout: "architecture/detail", locals: { title: "The script in VS Code's page" } do %>
+      <p>
+        <code>editor_workbench.js</code> is injected right after <code>&lt;head&gt;</code>, served from overbee's own origin, which the page's
+        CSP allows. A <code>MutationObserver</code> puts overbee's buttons back beside VS Code's icon whenever the title bar is redrawn.
+        Overbee's extension (in <code>editor/extension</code>) can only open URLs, so its commands open <code>https://overbee.invalid/…</code>,
+        a domain that's never anyone's, and the script catches them:
+      </p>
+      <%= architecture_code("javascript") do %>
+        const open = window.open
+        window.open = function (url, ...rest) {
+          if (String(url).startsWith(LINKS)) {
+            go(String(url).slice(LINKS.length))   // postMessage to overbee's page around the iframe
+            return null
+          }
+          return open.call(this, url, ...rest)
+        }
+      <% end %>
+    <% end %>
+
+    <%= render layout: "architecture/detail", locals: { title: "The proxy's plumbing" } do %>
+      <ul>
+        <li><strong>Hijacked</strong>: <code>env["rack.hijack"]</code> hands the browser's socket to a thread, so neither a slow asset nor a WebSocket open for hours holds a Puma thread.</li>
+        <li><strong>HTTP/1.0 upstream</strong> for everything but WebSockets: the server answers without chunking and closes when it's done, so the proxy just copies bytes until EOF. No HTTP parser needed.</li>
+        <li><strong>Cookies</strong> named <code>overbee_*</code>, the session's above all, are stripped before anything reaches VS Code.</li>
+        <li><strong>Same origin</strong>: any WebSocket or write must come from overbee's own origin, since the editor's requests carry no CSRF token and a browser attaches the cookie whatever page makes them.</li>
+        <li><strong>A dead server</strong> is noticed on the workbench page and the WebSocket (<code>connect(check: true)</code>), which start it again, so an editor whose server stopped just reloads.</li>
+      </ul>
+    <% end %>
+
+    <%= render layout: "architecture/detail", locals: { title: "Lifecycle: who stops what" } do %>
+      <ul>
+        <li>A window that loses its connection keeps its session, with its extension host (search, language servers, VS Code's own terminals), for <code>--reconnection-grace-time</code> 24 hours.</li>
+        <li><code>--enable-remote-auto-shutdown</code>: the server exits 5 minutes after its last extension host goes. An editor left open past that is asked to reload, which starts it again.</li>
+        <li>On nax the server runs in a <code>systemd-run --user --scope</code>, so restarting overbee's service leaves it alone.</li>
+        <li><strong>Exit</strong>, in VS Code's title bar, <code>pkill</code>s the host's server and its tunnel, and any other editor there reloads.</li>
+        <li>Its own settings and state stay in <code>~/.openvscode-server</code> on each machine.</li>
+      </ul>
+    <% end %>
+
+    <%= render layout: "architecture/detail", locals: { title: "Building it with Nix" } do %>
+      <p>
+        <code>editor/default.nix</code> builds a wrapper around nixpkgs' <code>openvscode-server</code> that passes
+        <code>--extensions-dir</code> a <code>buildEnv</code> of every extension, laid out as <code>vscode-with-extensions</code> does,
+        with its <code>extensions.json</code> manifest. The directory is read-only, so VS Code can't install or update anything by itself.
+      </p>
+      <ul>
+        <li>nixpkgs' <code>vscode-extensions</code>: nix-ide, rewrap, the spell checker.</li>
+        <li>Open VSX extensions pinned with hashes in <code>editor/open-vsx.json</code>, ruby-lsp held at 0.10.6, the last for VS Code 1.109.</li>
+        <li>Overbee's own extension, the <code>Overbee:</code> commands.</li>
+      </ul>
+      <p>ruby-lsp runs in the project's environment through dotbox's <code>ruby_lsp_env</code>, which works from fish or the <code>/bin/sh</code> ruby-lsp sometimes starts with.</p>
+    <% end %>
+
+    <%= render layout: "architecture/detail", locals: { title: "Known limits" } do %>
+      <ul>
+        <li>Webviews, like the Markdown preview, need a <a href="https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts" target="_blank" rel="noopener noreferrer">secure context</a>, which <code>http://nax:3336</code> isn't. <code>https://overbee.mrks.io</code> and <code>localhost</code> are.</li>
+        <li>nixpkgs' openvscode-server trails VSCodium's version, which holds some extensions back.</li>
+      </ul>
+    <% end %>
+  </div>
+
+  <%= render "architecture/built_on", links: [
+        ["openvscode-server", "https://github.com/gitpod-io/openvscode-server"],
+        ["Open VSX", "https://open-vsx.org"],
+        ["nix copy", "https://nix.dev/manual/nix/stable/command-ref/new-cli/nix3-copy"],
+        ["ssh -L (Unix socket forwarding)", "https://man.openbsd.org/ssh#L"],
+        ["Rack hijacking (SPEC)", "https://github.com/rack/rack/blob/main/SPEC.rdoc"],
+        ["Ruby LSP", "https://shopify.github.io/ruby-lsp/"],
+        ["window.postMessage", "https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage"],
+      ] %>
+<% end %>

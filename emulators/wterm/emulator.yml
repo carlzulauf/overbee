@@ -1,1 +1,4 @@
 label: wterm
+# Where it comes from, and a line about it, for the architecture page
+url: https://www.npmjs.com/package/@wterm/dom
+about: wterm's DOM renderer, bundled once with esbuild.

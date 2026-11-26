@@ -1,1 +1,4 @@
 label: ghostty-web
+# Where it comes from, and a line about it, for the architecture page
+url: https://github.com/coder/ghostty-web
+about: Ghostty's terminal core compiled to WASM, inlined.

@@ -1,0 +1,92 @@
+<%= render layout: "architecture/section", locals: { id:, number:, kicker: "Native, without a rewrite",
+      title: "The desktop app: GTK 4 tabs onto overbee's own pages",
+      lead: "overbee-desktop is about 800 lines of Python: a GTK 4 window whose tabs are WebKitGTK web views onto the same overbee pages a browser gets. It takes the keys a browser keeps for itself (Ctrl+W, Ctrl+Tab, F11), keeps a tab per project tool, and runs its own overbee, the packaged server in the native environment, on 127.0.0.1:3337, with no sign-in and no checkout." } do %>
+
+  <%= render layout: "architecture/flow", locals: {
+        caption: "The shell knows almost nothing about overbee: pages tell it which project and tool they are.",
+        steps: [
+          ["Find or start a server", "Nothing answering on 127.0.0.1:3337? Start the overbee-server it was packaged with (OVERBEE_SERVER), or a checkout's bin/native when OVERBEE_ROOT names one. A server it finds running is left alone."],
+          ["Tie the server's life to the app", "PR_SET_PDEATHSIG sends the server SIGTERM if the app dies, and a watchdog holding a pipe only the app has open backs it up. Quitting stops the server; tmux sessions it started go on, in their own scopes."],
+          ["A web view per tab", "Each tab is a WebKit.WebView in a Gtk.Stack, so switching leaves a terminal or editor exactly as it was. The strip along the top is itself an overbee page, /desktop/tabs, in a web view of its own."],
+          ["Pages announce themselves", "desktop.js posts {type: \"page\", page: {host, key, tool, tools}} to the overbee script message handler, and the shell groups tabs by project, each with its tools' pill."],
+          ["Shortcuts before any page sees them", "The window handles my desktop bindings (from the settings page) before the web view does: new and close tab, next project, Alt+1–9, zoom every tab, full screen. A tap of Super asks GNOME Shell for its overview over D-Bus."],
+        ] } do %>
+    <svg viewBox="0 0 800 330" class="h-auto w-full min-w-[640px]" role="img" aria-label="The desktop app's window and its server">
+      <rect x="20" y="14" width="500" height="300" rx="14" class="fill-base-100 stroke-base-content/30" stroke-width="1.5"/>
+      <circle cx="40" cy="32" r="5" class="fill-error/70"/><circle cx="56" cy="32" r="5" class="fill-warning/70"/><circle cx="72" cy="32" r="5" class="fill-success/70"/>
+      <text x="270" y="36" text-anchor="middle" class="fill-base-content/70 text-[11px] font-semibold">Gtk.ApplicationWindow · io.mrks.Overbee</text>
+
+      <g <%= flow_part("3 4") %>>
+        <rect x="32" y="48" width="476" height="40" rx="8" class="fill-secondary/10 stroke-secondary" stroke-width="1.2"/>
+        <text x="44" y="64" class="fill-base-content/70 text-[9.5px] font-mono">/desktop/tabs</text>
+        <% [["overbee", 112], ["dotbox", 252], ["home", 392]].each do |name, x| %>
+          <rect x="<%= x %>" y="66" width="<%= name == "home" ? 60 : 130 %>" height="18" rx="9" class="fill-base-100 stroke-base-content/25" stroke-width="1"/>
+          <text x="<%= x + 8 %>" y="79" class="fill-base-content text-[10px] font-semibold"><%= name %></text>
+          <% unless name == "home" %>
+            <rect x="<%= x + 62 %>" y="69" width="62" height="12" rx="6" class="fill-primary/20"/>
+            <text x="<%= x + 93 %>" y="78" text-anchor="middle" class="fill-base-content text-[8px]">rbbot · ⌨ · ⟨⟩</text>
+          <% end %>
+        <% end %>
+      </g>
+
+      <g <%= flow_part("3") %>>
+        <% 3.times do |layer| %>
+          <rect x="<%= 44 + layer * 10 %>" y="<%= 120 - layer * 10 %>" width="440" height="176" rx="8"
+                class="<%= layer == 2 ? "fill-base-200 stroke-primary" : "fill-base-200/60 stroke-base-content/20" %>" stroke-width="1.2"/>
+        <% end %>
+        <text x="284" y="120" text-anchor="middle" class="fill-base-content text-[12px] font-semibold">Gtk.Stack of WebKit.WebViews</text>
+        <text x="284" y="140" text-anchor="middle" class="fill-base-content/70 text-[10.5px]">one per tab: rbbot, terminal, editor…</text>
+      </g>
+      <g <%= flow_part("4") %>>
+        <rect x="90" y="168" width="390" height="28" rx="14" class="fill-accent/15 stroke-accent" stroke-width="1.2"/>
+        <text x="285" y="186" text-anchor="middle" class="fill-base-content text-[10px] font-mono">messageHandlers.overbee.postMessage({type: "page", …})</text>
+      </g>
+      <g <%= flow_part("5") %>>
+        <rect x="90" y="208" width="390" height="28" rx="14" class="fill-warning/15 stroke-warning" stroke-width="1.2"/>
+        <text x="285" y="226" text-anchor="middle" class="fill-base-content text-[10px] font-mono">Ctrl+W · Ctrl+Tab · Alt+1–9 · Ctrl+= · F11 → the shell</text>
+      </g>
+
+      <g <%= flow_part("1 2") %>>
+        <%= svg_box 580, 110, 200, 96, "overbee-server", ["RAILS_ENV=native", "127.0.0.1:3337", "LoopbackOnly middleware"], tone: :primary, mono: true %>
+        <%= svg_arrow "M520 158 L580 158", tone: :primary, id: "dk-http", both: true %>
+        <%= svg_packet "dk-http", duration: 1 %>
+      </g>
+      <g <%= flow_part("2") %>>
+        <%= svg_box 580, 226, 200, 60, "lifetime", ["PR_SET_PDEATHSIG · watchdog pipe"], tone: :error %>
+      </g>
+      <g <%= flow_part("1") %>>
+        <%= svg_box 580, 30, 200, 60, "~/.local/share/overbee", ["database · secret"], tone: :muted %>
+      </g>
+    </svg>
+  <% end %>
+
+  <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+    <%= render layout: "architecture/detail", locals: { title: "The native environment: no sign-in, so loopback only" } do %>
+      <p>
+        <code>RAILS_ENV=native</code> runs as fast as production, but signs every browser in as the local user, as development does.
+        That's only safe for this machine, so <code>Middleware::LoopbackOnly</code> answers a request only when <code>REMOTE_ADDR</code> is a
+        loopback address <em>and</em> it carries none of <code>Forwarded</code>, <code>X-Forwarded-For</code>, <code>X-Forwarded-Host</code>
+        or <code>X-Real-IP</code>, so nothing that came through a proxy gets in either. The server also refuses to start bound anywhere
+        but loopback. The rbbot CLI talks to it with no token (<code>rbbot --host http://localhost:3337</code>).
+      </p>
+    <% end %>
+
+    <%= render layout: "architecture/detail", locals: { title: "State, and where it's kept" } do %>
+      <ul>
+        <li>The packaged server keeps its database and secret in <code>~/.local/share/overbee</code>, with its gems and bootsnap's cache from the store.</li>
+        <li>The app's sign-in, open tabs and zoom: <code>~/.local/share/overbee-desktop</code> and <code>~/.local/state/overbee-desktop/tabs.json</code>.</li>
+        <li>The server's log: <code>~/.local/state/overbee-desktop/server.log</code>, which the failure page points to.</li>
+        <li>One instance: launching it again presents the window there is, through GApplication's uniqueness on D-Bus, rather than starting a second server.</li>
+      </ul>
+    <% end %>
+  </div>
+
+  <%= render "architecture/built_on", links: [
+        ["GTK 4", "https://docs.gtk.org/gtk4/"],
+        ["WebKitGTK", "https://webkitgtk.org"],
+        ["PyGObject", "https://pygobject.gnome.org"],
+        ["prctl(2): PR_SET_PDEATHSIG", "https://man7.org/linux/man-pages/man2/prctl.2.html"],
+        ["XDG Base Directory", "https://specifications.freedesktop.org/basedir-spec/latest/"],
+        ["GApplication", "https://docs.gtk.org/gio/class.Application.html"],
+      ] %>
+<% end %>

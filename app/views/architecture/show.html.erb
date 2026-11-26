@@ -1,0 +1,66 @@
+<% content_for :title, "Architecture · Overbee" %>
+<% content_for :main_class, "w-full max-w-7xl" %>
+
+<%= render "architecture/markers" %>
+
+<%# ---------------------------------------------------------------- Hero %>
+<section class="card overflow-hidden bg-base-100 shadow-sm">
+  <div class="card-body gap-6">
+    <div class="flex flex-col gap-3">
+      <span class="text-xs font-semibold uppercase tracking-widest text-primary">Architecture · first draft</span>
+      <h1 class="text-3xl font-bold sm:text-4xl">How overbee works</h1>
+      <p class="max-w-4xl text-lg leading-relaxed opacity-80">
+        Overbee is <strong>one Puma process</strong> that runs terminals, editors and AI agents on any machine
+        it can <code class="font-mono">ssh</code> to, and installs nothing on those machines but Nix store paths.
+        Everything it does on a machine is an <strong>argv array</strong>, everything it streams goes over a
+        <strong>socket hijacked from Puma</strong>, and <strong>tmux is the source of truth</strong>, so a closed tab,
+        a dropped phone or a deploy loses nothing.
+      </p>
+    </div>
+
+    <div class="stats stats-vertical w-full border border-base-300 sm:stats-horizontal">
+      <div class="stat">
+        <div class="stat-title">A remote machine needs</div>
+        <div class="stat-value text-2xl">ssh + nix</div>
+        <div class="stat-desc">the editor and rbbot-ruby arrive by <code>nix copy</code></div>
+      </div>
+      <div class="stat">
+        <div class="stat-title">Server processes</div>
+        <div class="stat-value text-2xl">1</div>
+        <div class="stat-desc">Puma, Action Cable and Active Job, in process</div>
+      </div>
+      <div class="stat">
+        <div class="stat-title">rbbot's tools</div>
+        <div class="stat-value text-2xl">5</div>
+        <div class="stat-desc">mostly one: <code>execute_ruby</code></div>
+      </div>
+      <div class="stat">
+        <div class="stat-title">Claude tokens overbee handles</div>
+        <div class="stat-value text-2xl">0</div>
+        <div class="stat-desc">the unmodified <code>claude</code> binary keeps its own login</div>
+      </div>
+    </div>
+
+    <%= render "architecture/map" %>
+  </div>
+</section>
+
+<%# ---------------------------------------------------------------- Contents %>
+<nav class="sticky top-0 z-20 -mx-4 bg-base-200/90 px-4 py-2 backdrop-blur" aria-label="Sections" data-controller="contents">
+  <div class="relative flex gap-1 overflow-x-auto" data-contents-target="strip">
+    <% @sections.each do |id, title| %>
+      <a href="#<%= id %>" data-contents-target="link"
+         class="btn btn-sm btn-ghost shrink-0 rounded-full data-lit:btn-active data-lit:btn-primary"><%= title %></a>
+    <% end %>
+  </div>
+</nav>
+
+<% @sections.each_with_index do |(id, title), index| %>
+  <%= render "architecture/#{id.underscore}", id:, title:, number: format("%02d", index + 1) %>
+<% end %>
+
+<p class="text-center text-sm opacity-60">
+  This page is a first draft, kept by hand beside the code. The design notes behind it are in
+  <code>doc/</code>: <code>rbbot.md</code>, <code>claude_too.md</code>, <code>rbbot-cli.md</code>,
+  <code>self-contained-desktop.md</code> and <code>rbbot_extending.md</code>.
+</p>

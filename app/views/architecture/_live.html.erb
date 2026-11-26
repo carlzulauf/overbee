@@ -1,0 +1,98 @@
+<%= render layout: "architecture/section", locals: { id:, number:, kicker: "One chat, many windows",
+      title: "Live updates, and the rbbot CLI",
+      lead: "A reply runs in an Active Job thread inside Puma, never in a request, so it goes on with every tab closed. As it streams, each record broadcasts itself twice: as Turbo Stream HTML for pages, and as JSON on ChatChannel for the rbbot CLI. Both are thin clients of the same server, so a chat started in a terminal shows up streaming in the browser, and either can approve its scripts." } do %>
+
+  <%= render layout: "architecture/flow", locals: {
+        caption: "Action Cable's async adapter, in process: overbee runs one Puma, so it needs no Redis.",
+        steps: [
+          ["A reply updates a record", "ChatReply saves the draft Message at most every 0.25 s as tokens stream, and a running script's output every 0.5 s (its last 64 KB)."],
+          ["The page gets HTML", "A Turbo Stream replaces the message's element with freshly rendered HTML, carrying data-version, the record's updated_at in microseconds."],
+          ["Stale ones are dropped", "The async adapter can deliver broadcasts out of order, so application.js wraps Turbo's render, and drops one older than the element it would replace."],
+          ["The CLI gets JSON", "The same records go out as JSON on ChatChannel (ChatPayload), subscribed by the chat's slug, which the CLI renders as Markdown in the terminal."],
+          ["Either one answers", "Run, Reject, Stop and new messages go through the same models whichever client sends them: the page's forms, or the CLI's JSON API under /api."],
+        ] } do %>
+    <svg viewBox="0 0 800 300" class="h-auto w-full min-w-[640px]" role="img" aria-label="One record's update fanned out to a page and the CLI">
+      <g <%= flow_part("1 2 4") %>><%= svg_box 20, 110, 170, 80, "ChatReply", ["a job thread", "draft Message · Script"], tone: :primary %></g>
+      <g <%= flow_part("1 2 4 5") %>><%= svg_box 300, 110, 180, 80, "Action Cable", ["async adapter", "in Puma's process"], tone: :muted %></g>
+      <g <%= flow_part("1") %>>
+        <%= svg_arrow "M190 150 L300 150", tone: :primary, id: "lv-save", label: "save · broadcast", lx: 245, ly: 142 %>
+        <%= svg_packet "lv-save", duration: 0.8 %>
+      </g>
+      <g <%= flow_part("2 3") %>>
+        <%= svg_arrow "M480 130 C 530 130, 530 70, 580 70", tone: :secondary, id: "lv-html", label: "Turbo Stream · data-version", lx: 532, ly: 80, anchor: "end" %>
+        <%= svg_box 580, 30, 200, 80, "Browser", ["turbo-stream replace", "older version? dropped"], tone: :secondary %>
+        <%= svg_packet "lv-html", duration: 1.1, tone: "fill-secondary" %>
+      </g>
+      <g <%= flow_part("3") %>>
+        <rect x="596" y="116" width="168" height="24" rx="12" class="fill-error/15 stroke-error" stroke-width="1.2"/>
+        <text x="680" y="132" text-anchor="middle" class="fill-base-content text-[10.5px] font-mono">v1732… &lt; v1733… ✕</text>
+      </g>
+      <g <%= flow_part("4") %>>
+        <%= svg_arrow "M480 170 C 530 170, 530 230, 580 230", tone: :accent, id: "lv-json", label: "ChatChannel · JSON", lx: 520, ly: 226, anchor: "end" %>
+        <%= svg_box 580, 190, 200, 80, "rbbot CLI", ["websocket-driver client", "Bearer rbbot_…"], tone: :accent %>
+        <%= svg_packet "lv-json", duration: 1.1, tone: "fill-accent" %>
+      </g>
+      <g <%= flow_part("5") %>>
+        <%= svg_arrow "M680 30 C 680 4, 105 4, 105 110", tone: :info, label: "form POST · approve / reject / stop", lx: 390, ly: 16 %>
+        <%= svg_arrow "M680 270 C 680 296, 105 296, 105 190", tone: :info, label: "POST /api/chats/:slug/…", lx: 390, ly: 290 %>
+      </g>
+    </svg>
+  <% end %>
+
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-200 p-4">
+      <h3 class="font-semibold">Signing the CLI in, as a device flow</h3>
+      <ul class="steps steps-vertical">
+        <li class="step step-primary"><span class="text-left text-sm"><code>rbbot --login</code> POSTs <code>/cli/logins</code> and gets a code like <code>KTRV-BMXZ</code>, and a secret.</span></li>
+        <li class="step step-primary"><span class="text-left text-sm">It prints a link to <code>/cli/logins/KTRV-BMXZ</code>, which you open in a browser signed in through underbee as usual.</span></li>
+        <li class="step step-primary"><span class="text-left text-sm">You press Approve. The code's alphabet is consonants only, so it never spells anything.</span></li>
+        <li class="step step-primary"><span class="text-left text-sm">The CLI, polling every 2 s with its secret, gets an <code>rbbot_…</code> token, once. Only its SHA-256 is kept.</span></li>
+        <li class="step"><span class="text-left text-sm">Each token is listed under CLI sign-ins, revocable, and goes when underbee stops letting you in.</span></li>
+      </ul>
+    </div>
+
+    <div class="flex flex-col gap-3">
+      <%= render layout: "architecture/detail", locals: { title: "Why the CLI is a thin client" } do %>
+        <p>
+          Booting Rails in the CLI would mean the web couldn't see its replies (the async cable lives in Puma's process), Stop on the web couldn't
+          reach them (running replies are kept by chat id, in process), it would only work on nax where the database is, and closing it would
+          kill the reply. Over the server, none of that comes up.
+        </p>
+        <p>
+          So <code>rbbot-cli</code> is a gem of its own with no Rails: <code>websocket-driver</code> speaking Action Cable's JSON protocol as a
+          client, <code>rouge</code> and <code>kramdown</code> for Markdown, built by Nix's <code>bundlerApp</code> from its own lock. It never
+          uses the alternate screen: it writes like a REPL and leaves scrollback to tmux, redrawing only the bottom of the screen.
+        </p>
+      <% end %>
+
+      <%= render layout: "architecture/detail", locals: { title: "Typing while the model works" } do %>
+        <p>
+          A message sent mid-reply is a <code>QueuedMessage</code>, shown under the chat, cancellable until it's taken. A RubyLLM reply gives it to the
+          model after the round of tool calls that's running. A Claude reply writes it to <code>claude</code>'s stdin, which is kept open for exactly
+          this, and <code>--replay-user-messages</code> says each one back as the model takes it, so the reply knows when it can close stdin.
+          Taking one is a single <code>DELETE</code>, so a cancel and a reply racing for it get it once between them.
+        </p>
+      <% end %>
+
+      <%= render layout: "architecture/detail", locals: { title: "Database pools for threads that wait" } do %>
+        <p>
+          A Claude reply waiting on approval keeps its job thread, for hours if need be, so Active Job's async pool is
+          <code>RAILS_MAX_THREADS + 5</code>. A reply can have three threads that query (its own, its MCP server's, and the one rendering a script's
+          output), so the database pool is <code>RAILS_MAX_THREADS * 4 + 20</code>. Each thread checks a connection out per query with
+          <code>with_connection</code> and gives it back, so the pool is room for every thread at once, not connections held while waiting.
+        </p>
+      <% end %>
+    </div>
+  </div>
+
+  <%= render "architecture/built_on", links: [
+        ["Turbo Streams", "https://turbo.hotwired.dev/handbook/streams"],
+        ["Stimulus", "https://stimulus.hotwired.dev"],
+        ["Action Cable", "https://guides.rubyonrails.org/action_cable_overview.html"],
+        ["Active Job", "https://guides.rubyonrails.org/active_job_basics.html"],
+        ["RFC 8628: Device Authorization Grant", "https://datatracker.ietf.org/doc/html/rfc8628"],
+        ["kramdown", "https://kramdown.gettalong.org"],
+        ["Rouge", "https://rouge.jneen.net"],
+        ["ViewComponent", "https://viewcomponent.org"],
+      ] %>
+<% end %>

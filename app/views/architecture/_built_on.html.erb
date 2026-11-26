@@ -1,0 +1,7 @@
+<%# A section's "built on" strip: [label, url] pairs, as links out %>
+<div class="flex flex-wrap items-center gap-2 border-t border-base-300 pt-4">
+  <span class="text-xs font-semibold uppercase tracking-widest opacity-60">Built on</span>
+  <% links.each do |label, url| %>
+    <%= reference_link label, url, class: "badge badge-outline hover:badge-primary" %>
+  <% end %>
+</div>

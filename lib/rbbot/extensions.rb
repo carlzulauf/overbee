@@ -16,9 +16,9 @@ module Rbbot
   # A `rbbot-doc:` line, and the comment lines indented under it, is one line
   # of execute_ruby's description. A `rbbot-gem:` line is a gem, with
   # optional version requirements split by commas, which the environment
-  # probe installs on the host when it's missing there (into GEM_DIR, kept
-  # apart from the host's own gems), and which is activated before the
-  # extension runs.
+  # probe installs on the host when it's missing there (into GEM_DIR: the
+  # project's gems in its dev shell, and otherwise a directory apart from
+  # the host's own), and which is activated before the extension runs.
   #
   # The extensions go to the host as one file, PRELUDE, which ruby requires
   # before the script (see Rbbot::Runner), so the script's own line numbers
@@ -33,11 +33,19 @@ module Rbbot
     DIRECTIVE = /\A#\s*rbbot-(doc|gem):\s*(.*?)\s*\z/
     CONTINUATION = /\A#\s{2,}(\S.*?)\s*\z/
 
-    # Ruby, run on the host, that puts rbbot's own gem directory, one per
-    # Ruby version, ahead of the host's gem paths, in this process only:
-    # programs the script starts see the host's gems as they were.
+    # Ruby, run on the host, that puts the directory rbbot's gems go in ahead
+    # of the host's gem paths, in this process only. In a project's dev
+    # shell (see Rbbot::Runner), that's the project's own: the GEM_HOME the
+    # dev shell set, or the user's gem directory when it's the store's,
+    # which isn't writable. Otherwise it's rbbot's own, one per Ruby version,
+    # kept apart from the host's gems, so programs the script starts see
+    # those as they were.
     GEM_DIR = <<~'RUBY'
-      rbbot_gems = File.join(Dir.home, ".cache", "overbee", "rbbot", "gems", "#{RUBY_ENGINE}-#{RbConfig::CONFIG["ruby_version"]}")
+      rbbot_gems = if ENV["IN_NIX_SHELL"]
+        File.writable?(Gem.dir) ? Gem.dir : Gem.user_dir
+      else
+        File.join(Dir.home, ".cache", "overbee", "rbbot", "gems", "#{RUBY_ENGINE}-#{RbConfig::CONFIG["ruby_version"]}")
+      end
       Gem.paths = {"GEM_HOME" => Gem.dir, "GEM_PATH" => [rbbot_gems, *Gem.path].uniq.join(File::PATH_SEPARATOR)}
     RUBY
 

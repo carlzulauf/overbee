@@ -66,11 +66,18 @@ script pays for loading every extension:
 A gem an extension names is installed on each host the first time a chat
 there needs it: the environment probe, which runs when a chat starts, lists
 the gems the host hasn't got, and overbee then installs them on the host
-(recorded as an `install_gems` script). They go in
-`~/.cache/overbee/rbbot/gems/<ruby>-<version>/` there, apart from the host's
-own gems, and only rbbot's scripts see that directory. Programs a script
-starts see the host's gems as they were. Deleting the directory on a host
-just means they're installed again.
+(recorded as an `install_gems` script). Where they go depends on the ruby
+the script runs on (see `Rbbot::Runner`):
+
+- **A project's flake, with its own ruby:** into the project's gems, the
+  `GEM_HOME` its dev shell sets, or the user's gem directory when there's
+  none. The project's `Gemfile` isn't touched.
+- **rbbot-ruby,** when the flake's dev shell or the host has no ruby: it
+  comes with them (`nix/rbbot-ruby/`), so nothing's installed.
+- **The host's own ruby:** into `~/.cache/overbee/rbbot/gems/<ruby>-<version>/`
+  there, apart from the host's own gems, and only rbbot's scripts see that
+  directory. Programs a script starts see the host's gems as they were.
+  Deleting the directory on a host just means they're installed again.
 
 The gems it needs should be pure Ruby, or need nothing beyond what the
 host's Ruby already has. A host may have no compiler, and the dependencies
@@ -78,9 +85,10 @@ the host's Ruby has as default or bundled gems (json, bigdecimal, logger and
 so on) are used as they are, not installed again.
 
 Keep the requirements in step with overbee's own `Gemfile.lock`, which is
-what the specs run with: `spec/lib/rbbot/extensions_spec.rb` checks each
-requirement against overbee's bundle. Add the gem to the Gemfile if it isn't
-there.
+what the specs run with, and with rbbot-ruby's (`nix/rbbot-ruby/Gemfile`):
+`spec/lib/rbbot/extensions_spec.rb` checks each requirement against both. Add
+the gem to both Gemfiles if it isn't there, and run `bundle lock` in
+`nix/rbbot-ruby`.
 
 If a gem couldn't be installed, the chat's system prompt says so, and
 the extension is skipped with a warning on each script's stderr, so scripts

@@ -123,6 +123,8 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault()
     return
   }
+  // any other key while a hold has it open is a hold that's over
+  if (shownByHold && event.key !== "?" && event.key !== "Shift") cheatSheet.hide()
   if (event.key === "?" && !event.ctrlKey && !event.altKey && !event.metaKey && !inField) {
     if (!event.repeat && !holdTimer && !cheatSheet.open) {
       holdTimer = setTimeout(() => {
@@ -142,18 +144,24 @@ window.addEventListener("keydown", (event) => {
   event.stopPropagation()
 }, true)
 
-window.addEventListener("keyup", (event) => {
-  if (event.key !== "?" && event.code !== "Slash") return
+// Letting go of ?, or of Shift first (which makes it "/"), ends a hold. So
+// does anything that takes the keys elsewhere, as WebKitGTK may never send
+// the key up then.
+function endHold() {
   clearTimeout(holdTimer)
   holdTimer = null
   if (shownByHold) cheatSheet.hide()
-}, true)
+}
 
-window.addEventListener("blur", () => {
-  clearTimeout(holdTimer)
-  holdTimer = null
-  if (shownByHold) cheatSheet.hide()
-})
+window.addEventListener("keyup", (event) => {
+  if (event.key === "?" || event.key === "/" || event.code === "Slash" || event.key === "Shift") endHold()
+}, true)
+window.addEventListener("blur", endHold)
+window.addEventListener("pagehide", endHold)
+document.addEventListener("visibilitychange", () => document.hidden && endHold())
+document.addEventListener("pointerdown", (event) => {
+  if (cheatSheet.open && !cheatSheet.element.contains(event.target)) cheatSheet.hide()
+}, true)
 
 // The list of shortcuts, over the page
 const cheatSheet = {
@@ -168,7 +176,9 @@ const cheatSheet = {
     const element = document.createElement("div")
     element.popover = "manual"
     element.id = "overbee-cheat-sheet"
-    element.className = "card card-sm m-auto max-h-[80vh] w-[28rem] max-w-[calc(100vw-2rem)] overflow-y-auto border border-base-300 bg-base-100 text-base-content shadow-xl"
+    element.className = "card card-sm fixed inset-0 m-auto h-fit max-h-[80vh] w-[28rem] max-w-[calc(100vw-2rem)] overflow-y-auto border border-base-300 bg-base-100 text-base-content shadow-xl"
+    // fixed, as daisyUI's .card is relative, which would leave the popover at
+    // the bottom of the page, in its flow
     element.setAttribute("role", "dialog")
     element.setAttribute("aria-label", "Keyboard shortcuts")
     const rows = cheatSheetRows(bindings, labels).map(([label, combo]) => `
@@ -191,6 +201,9 @@ const cheatSheet = {
   hide() {
     shownByHold = false
     if (this.open) this.element.hidePopover()
+    // gone, whatever the popover did
+    this.element?.remove()
+    this.element = null
   },
 
   toggle() {

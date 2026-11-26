@@ -71,6 +71,23 @@
         # overbee, run with `nix run .#desktop`. wrapGAppsHook4 gives it the
         # typelibs, GSettings schemas and GIO modules (TLS) it needs.
         desktopPython = pkgs.python3.withPackages (ps: [ ps.pygobject3 ]);
+        # WebKit's web processes run in a bubblewrap sandbox that can't follow
+        # NixOS's /etc/fonts, so fontconfig there found no config and drew
+        # every page in DejaVu Sans, whose tall ascent puts text high in its
+        # boxes. This config carries the fonts Chromium settles on here
+        # (Liberation for Arial and friends), with fontconfig's own rules, and
+        # still takes the system's /etc/fonts/conf.d where it can read it.
+        desktopFonts = pkgs.writeText "overbee-desktop-fonts.conf" ''
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+          <fontconfig>
+            <include>${pkgs.fontconfig.out}/etc/fonts/fonts.conf</include>
+            <include ignore_missing="yes">${pkgs.fontconfig.out}/etc/fonts/conf.d</include>
+            <dir>${pkgs.liberation_ttf}</dir>
+            <dir>${pkgs.dejavu_fonts}</dir>
+            <dir>${pkgs.noto-fonts-color-emoji}</dir>
+          </fontconfig>
+        '';
         desktop = pkgs.stdenv.mkDerivation {
           pname = "overbee-desktop";
           version = "0.1.0";
@@ -82,7 +99,8 @@
             mkdir -p $out/bin $out/share/overbee-desktop $out/share/applications
             cp overbee_desktop.py $out/share/overbee-desktop/
             makeWrapper ${desktopPython}/bin/python3 $out/bin/overbee-desktop \
-              --add-flags $out/share/overbee-desktop/overbee_desktop.py
+              --add-flags $out/share/overbee-desktop/overbee_desktop.py \
+              --set FONTCONFIG_FILE ${desktopFonts}
             substitute overbee-desktop.desktop $out/share/applications/io.mrks.Overbee.desktop \
               --replace-fail "Exec=overbee-desktop" "Exec=$out/bin/overbee-desktop"
           '';

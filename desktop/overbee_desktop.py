@@ -19,12 +19,6 @@ import sys
 from pathlib import Path
 from urllib.parse import urlparse, unquote
 
-# Nix's fontconfig looks for its config in its own store path, which has
-# none; the system's has the fonts
-if "FONTCONFIG_FILE" not in os.environ and os.path.exists("/etc/fonts/fonts.conf"):
-    # by its real path, which the web processes' sandbox can see
-    os.environ["FONTCONFIG_FILE"] = os.path.realpath("/etc/fonts/fonts.conf")
-
 import gi  # noqa: E402
 
 gi.require_version("Gtk", "4.0")

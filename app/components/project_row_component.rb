@@ -1,6 +1,6 @@
 # One project in a host's list: a link to its page, terminal or editor, as
-# this device chose (see ProjectAction), and a ⋮ menu to open its rbbot
-# page, its terminal or its directory in the editor, or kill its session. An
+# this device chose (see ProjectAction), and its tools (see
+# ToolSwitcherComponent), with Kill for its session. An
 # active one shows its session's windows and agents, and an inactive one when
 # it was last accessed. Either is marked while one of its rbbot chats is
 # generating, or waiting on my approval.
@@ -40,9 +40,7 @@ class ProjectRowComponent < ViewComponent::Base
     end
   end
 
-  # Also the menu's anchor name, so it's a CSS ident, which host and project names may not be
-  def menu_id = "project-menu-#{key}"
-
+  # An id, which host and project names may not make
   def kill_form_id = "project-kill-#{key}"
 
   private

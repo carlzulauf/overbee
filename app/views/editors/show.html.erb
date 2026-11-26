@@ -23,10 +23,9 @@
         <div role="alert" class="alert alert-error alert-soft"><span data-editor-target="error"></span></div>
         <button type="button" class="btn" data-action="editor#retry">Try again</button>
       </div>
-      <div class="flex gap-2">
+      <div class="flex items-center gap-2">
         <%= link_to "‹ Projects", root_path, class: "btn btn-ghost btn-sm", data: { turbo: false } %>
-        <%= link_to "rbbot", host_project_path(@host, @project), class: "btn btn-ghost btn-sm", data: { turbo: false } %>
-        <%= link_to "Terminal", host_project_terminal_path(@host, @project), class: "btn btn-ghost btn-sm", data: { turbo: false } %>
+        <%= render ToolSwitcherComponent.new(host: @host, project: @project, current: :editor) %>
       </div>
     </div>
   </div>

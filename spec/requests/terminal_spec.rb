@@ -49,10 +49,10 @@ RSpec.describe "the terminal page", type: :request do
     expect(response).to have_http_status(:ok)
   end
 
-  describe "the menu's ways to the session's project" do
+  describe "the menu's tools for the session's project" do
     def menu_links(path)
       get path
-      Nokogiri::HTML(response.body).css("[data-terminal-target=menu] a.btn").map { |link| [link.text.squish, link["href"]] }
+      Nokogiri::HTML(response.body).css("[data-terminal-target=menu] nav.join a").map { |link| [link["title"], link["href"]] }
     end
 
     before do
@@ -65,14 +65,14 @@ RSpec.describe "the terminal page", type: :request do
       ])
     end
 
-    it "goes to the editor and rbbot of the project the session is" do
+    it "goes to the rbbot, terminal and editor of the project the session is" do
       expect(menu_links("/hosts/local/sessions/ob"))
-        .to eq([["Editor", "/hosts/local/projects/overbee/editor"], ["rbbot", "/hosts/local/projects/overbee"]])
+        .to eq([["rbbot", "/hosts/local/projects/overbee"], ["Terminal", "/hosts/local/projects/overbee/terminal"], ["Editor", "/hosts/local/projects/overbee/editor"]])
     end
 
     it "or of the tproj project it's launching" do
       expect(menu_links("/hosts/local/sessions/app-main?launch=app"))
-        .to eq([["Editor", "/hosts/local/projects/app/editor"], ["rbbot", "/hosts/local/projects/app"]])
+        .to eq([["rbbot", "/hosts/local/projects/app"], ["Terminal", "/hosts/local/projects/app/terminal"], ["Editor", "/hosts/local/projects/app/editor"]])
     end
   end
 

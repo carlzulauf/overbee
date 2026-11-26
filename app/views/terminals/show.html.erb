@@ -9,7 +9,7 @@
      data-terminal-font-value="<%= current_font.stack %>"
      data-terminal-theme-colors-value="<%= theme_colors? %>"
      style="--terminal-font: <%= current_font.stack %>">
-  <%= render TerminalHeaderComponent.new(host: @host, session: @session) %>
+  <%= render TerminalHeaderComponent.new(host: @host, session: @session, project: @project) %>
 
   <%# terminal-screen is what the emulators' stylesheets select %>
   <main class="terminal-screen min-h-0 flex-1 touch-pan-x overflow-hidden bg-(--terminal-background)" data-terminal-target="screen"></main>
@@ -34,7 +34,9 @@
 
   <%= render SheetComponent.new(data: { terminal_target: "menu" }) do |sheet| %>
     <div class="grid grid-cols-2 gap-2">
-      <%= render TerminalLinksComponent.new(host: @host, project: @project) %>
+      <% if @project %>
+        <div class="col-span-2"><%= render ToolSwitcherComponent.new(host: @host, project: @project, current: :terminal) %></div>
+      <% end %>
       <button type="button" class="btn" data-action="terminal#openCompose terminal#closeMenu">Compose</button>
       <button type="button" class="btn" data-action="terminal#openCopy terminal#closeMenu">Copy text</button>
       <button type="button" class="btn" data-action="terminal#toggleKeybar">Key bar</button>

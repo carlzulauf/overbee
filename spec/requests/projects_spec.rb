@@ -40,7 +40,7 @@ RSpec.describe "a project", type: :request do
     before { sign_in }
 
     describe "its page" do
-      it "has rbbot's navbar, the project's name and host, and its Terminal and Editor" do
+      it "has rbbot's navbar, the project's name and host, and its tools" do
         stub_const("ENV", ENV.to_h.merge("OVERBEE_EDITOR" => "/nix/store/abcdefgh12-openvscode-server-1.0"))
         get "/hosts/local/projects/overbee"
 
@@ -51,8 +51,8 @@ RSpec.describe "a project", type: :request do
         expect(navbar.at_css("a[aria-label=rbbot] svg title").text).to eq("Robot frog")
         expect(navbar.css("a").map { |link| link["href"] }.uniq.first).to eq("/")
         expect(page.at_css("section header h1").text.squish).to eq("overbee@local")
-        expect(page.css("section header a").map { |link| [link.text.strip, link["href"]] })
-          .to eq([["Terminal", "/hosts/local/projects/overbee/terminal"], ["Editor", "/hosts/local/projects/overbee/editor"]])
+        expect(page.css("section header nav.join a").map { |link| [link["title"], link["href"]] })
+          .to eq([["rbbot", "/hosts/local/projects/overbee"], ["Terminal", "/hosts/local/projects/overbee/terminal"], ["Editor", "/hosts/local/projects/overbee/editor"]])
         expect(page.at_css("#project-chat")).to be_present
       end
 

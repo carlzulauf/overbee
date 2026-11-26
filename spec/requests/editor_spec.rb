@@ -45,8 +45,9 @@ RSpec.describe "the editor", type: :request do
       expect(editor["data-editor-projects-url-value"]).to eq("/")
       expect(editor["data-editor-terminal-url-value"]).to eq("/hosts/local/projects/work/terminal")
       expect(editor["data-editor-project-url-value"]).to eq("/hosts/local/projects/work")
-      expect(page.css("[role=status] a").map { |link| [link.text, link["href"]] })
-        .to eq([["‹ Projects", "/"], ["rbbot", "/hosts/local/projects/work"], ["Terminal", "/hosts/local/projects/work/terminal"]])
+      expect(page.css("[role=status] a").map { |link| [link["title"] || link.text, link["href"]] })
+        .to eq([["‹ Projects", "/"], ["rbbot", "/hosts/local/projects/work"], ["Terminal", "/hosts/local/projects/work/terminal"], ["Editor", "/hosts/local/projects/work/editor"]])
+      expect(page.at_css("[role=status] nav.join [aria-current=page]")["title"]).to eq("Editor")
       expect(page.at_css("header")).to be_nil
     end
 

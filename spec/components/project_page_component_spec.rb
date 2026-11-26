@@ -14,9 +14,10 @@ RSpec.describe ProjectPageComponent, type: :component do
     expect(render_inline(described_class.new(project:)).at_css("header h1").text.squish).to eq("overbee")
   end
 
-  it "leaves out Editor without an editor" do
+  it "has the tools, rbbot active, leaving out Editor without an editor" do
     page = render_inline(described_class.new(project:))
-    expect(page.css("header a").map { |link| link.text.strip }).to eq(%w(Terminal))
+    expect(page.css("header nav.join a").map { |link| link["title"] }).to eq(%w(rbbot Terminal))
+    expect(page.at_css("header nav.join a[aria-current=page]")["title"]).to eq("rbbot")
   end
 
   it "holds a place for the chat, and takes one" do

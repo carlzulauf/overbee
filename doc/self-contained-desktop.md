@@ -498,6 +498,12 @@ a flake, on this machine or a remote one:
   - The apps that go with them, and `overlays.default`.
 - **`meta`:** description, `mainProgram` and platforms. A license gets
   chosen if it's ever released.
+- **As built:** `packages.overbee` (with `bin/overbee-server` and
+  `bin/overbee-rails`, a console or runner on the packaged database),
+  `packages.overbee-desktop` (also `desktop` and `default`),
+  `packages.rbbot-ruby`, and `overlays.default` with all three and
+  `rbbot`. `nix flake check` passes on x86_64-linux. aarch64-linux
+  evaluates, but nothing's been built for it.
 - **Nothing at build time or run time reads the checkout.** State lives in
   XDG directories, and tools are store paths or the machine's.
 - **Later, perhaps:** a NixOS or home-manager module that runs

@@ -7,6 +7,16 @@
   };
 
   outputs = { self, nixpkgs, flake-utils }:
+    {
+      # overbee, overbee-desktop and rbbot-ruby, as this flake builds them,
+      # with its own nixpkgs and ruby
+      overlays.default = final: prev:
+        let packages = self.packages.${prev.stdenv.hostPlatform.system};
+        in {
+          inherit (packages) overbee overbee-desktop rbbot-ruby;
+          rbbot = packages.rbbot;
+        };
+    } //
     flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = import nixpkgs { inherit system; };

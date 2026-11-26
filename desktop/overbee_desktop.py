@@ -9,8 +9,9 @@ are (app/javascript/desktop.js), and send the desktop shortcuts, which the
 window takes before any page sees them (Ctrl+W, Ctrl+Tab, F11...).
 
 With no OVERBEE_URL or --url, it opens this machine's own overbee, the
-native environment (bin/native) on 127.0.0.1:3337, starting it from the
-checkout if it isn't running.
+native environment on 127.0.0.1:3337, starting it if it isn't running: the
+package's overbee-server (OVERBEE_SERVER), or a checkout's bin/native when
+OVERBEE_ROOT names one. The server it started stops when it quits.
 
     overbee-desktop [--url URL]
 """
@@ -628,30 +629,52 @@ def answering(base):
         return False
 
 
-def checkout():
-    """The overbee checkout to run the native server from: OVERBEE_ROOT, the
-    directory this was started in, or ~/projects/overbee."""
-    for candidate in (os.environ.get("OVERBEE_ROOT"), os.getcwd(), Path.home() / "projects/overbee"):
-        if candidate and (Path(candidate) / "bin/native").is_file():
-            return Path(candidate)
+SERVER_LOG = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "overbee-desktop" / "server.log"
+
+
+def server_command():
+    """How to run this machine's own overbee: from a checkout when OVERBEE_ROOT
+    names one, for working on overbee, in its dev shell, or else the packaged
+    server the wrapper names (OVERBEE_SERVER). The command, and the directory
+    it runs in, or None."""
+    root = os.environ.get("OVERBEE_ROOT")
+    if root:
+        root = Path(root)
+        if not (root / "bin/native").is_file():
+            return None
+        if shutil.which("direnv"):
+            return ["direnv", "exec", str(root), "bin/native"], root
+        return ["nix", "develop", str(root), "--command", "bin/native"], root
+    server = os.environ.get("OVERBEE_SERVER")
+    if server and os.access(server, os.X_OK):
+        return [server], Path.home()
     return None
 
 
-def start_native(root):
-    """bin/native in the checkout's dev shell, in a process group of its own,
-    which the app stops when it quits (App.do_shutdown). tmux sessions it
-    started outlive it, in their own systemd scopes."""
-    command = ["direnv", "exec", str(root), "bin/native"] if shutil.which("direnv") else \
-        ["nix", "develop", str(root), "--command", "bin/native"]
-    (root / "log").mkdir(exist_ok=True)
-    log = open(root / "log/native-server.log", "ab")
+def die_with_parent():
+    """The server gets SIGTERM if this process dies, before the watchdog
+    notices. Not through direnv exec or nix develop, which don't pass it on."""
+    try:
+        import ctypes
+        ctypes.CDLL(None, use_errno=True).prctl(1, signal.SIGTERM)  # PR_SET_PDEATHSIG
+    except (OSError, AttributeError):
+        pass
+
+
+def start_native(command, cwd):
+    """The server, in a process group of its own, which the app stops when it
+    quits (App.do_shutdown). tmux sessions it started outlive it, in their own
+    systemd scopes. Its output goes to SERVER_LOG."""
+    SERVER_LOG.parent.mkdir(parents=True, exist_ok=True)
+    log = open(SERVER_LOG, "ab")
     env = {**os.environ, "PORT": str(NATIVE_PORT)}
     env.pop("FONTCONFIG_FILE", None)
-    server = subprocess.Popen(command, cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-                              env=env, start_new_session=True)
+    server = subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                              env=env, start_new_session=True, preexec_fn=die_with_parent)
+    log.close()
     # A watchdog with the read end of a pipe only this process holds, which
-    # stops the server when the app dies however it dies, as the pipe closes.
-    # (PR_SET_PDEATHSIG doesn't survive direnv exec.)
+    # stops the server's whole group when the app dies however it dies, as
+    # the pipe closes.
     server.watchdog = subprocess.Popen(
         ["sh", "-c", f"read _; kill -TERM -{server.pid} 2>/dev/null; sleep 10; kill -KILL -{server.pid} 2>/dev/null"],
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -659,11 +682,15 @@ def start_native(root):
 
 
 class App(Gtk.Application):
-    def __init__(self, base, server=None, root=None):
-        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.NON_UNIQUE)
+    """One instance: launching it again presents the window of the one that's
+    running, which owns the server, if it started one."""
+
+    def __init__(self, base, native=False):
+        super().__init__(application_id=APP_ID)
         self.base = base
-        self.server = server  # the native server this started, until it answers
-        self.root = root
+        self.native = native  # whether base is this machine's own, to start if it isn't up
+        self.server = None  # the native server this started
+        self.failure = None  # why there's no server to wait for
 
     def do_shutdown(self):
         # the native server this started goes with it; one it found running stays
@@ -685,20 +712,36 @@ class App(Gtk.Application):
         if icons.is_dir():
             Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(icons))
         Gtk.Window.set_default_icon_name(APP_ID)
+        # Only the primary instance gets here, so only it starts a server
+        if self.native and not answering(self.base):
+            found = server_command()
+            if found:
+                self.server = start_native(*found)
+            else:
+                self.failure = ("No overbee answers here, and there's none to start. "
+                                "Set OVERBEE_ROOT to a checkout, or OVERBEE_URL.")
 
     def do_activate(self):
-        if not self.server:
+        window = self.get_active_window() or next(iter(self.get_windows()), None)
+        if window:
+            window.present()
+            return
+        if not self.server and not self.failure:
             Window(self, self.base).present()
             return
         # a window that waits for the server, then gives way to the real one
         waiting = Gtk.ApplicationWindow(application=self, title="Overbee", default_width=1400, default_height=900)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
         spinner = Gtk.Spinner(spinning=True, width_request=32, height_request=32)
-        label = Gtk.Label(label="Starting overbee on this machine…")
+        label = Gtk.Label(label="Starting overbee on this machine…", wrap=True, max_width_chars=60)
         box.append(spinner)
         box.append(label)
         waiting.set_child(box)
         waiting.present()
+        if self.failure:
+            spinner.set_spinning(False)
+            label.set_label(self.failure)
+            return
         started = GLib.get_monotonic_time()
 
         def check():
@@ -708,18 +751,19 @@ class App(Gtk.Application):
                 return False
             if self.server.poll() is not None or GLib.get_monotonic_time() - started > 180_000_000:
                 spinner.set_spinning(False)
-                label.set_label(f"overbee didn't start. See {self.root}/log/native-server.log")
+                label.set_label(f"overbee didn't start. See {SERVER_LOG}")
                 return False
             return True
 
-        GLib.timeout_add(500, check)
+        GLib.timeout_add(250, check)
 
 
 def main():
     parser = argparse.ArgumentParser(description="Overbee's desktop app")
     parser.add_argument("--url", default=os.environ.get("OVERBEE_URL"),
                         help=f"the overbee to open (OVERBEE_URL), or else this machine's own on port {NATIVE_PORT} "
-                             "(OVERBEE_NATIVE_PORT), started from the checkout (OVERBEE_ROOT) if it isn't running")
+                             "(OVERBEE_NATIVE_PORT), started if it isn't running: the packaged server "
+                             "(OVERBEE_SERVER), or a checkout's (OVERBEE_ROOT)")
     args, rest = parser.parse_known_args()
     GLib.set_prgname("overbee-desktop")
     app_holder = []
@@ -727,17 +771,7 @@ def main():
     for signum in (signal.SIGTERM, signal.SIGINT):
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signum, lambda: (app_holder and app_holder[0].quit(), False)[1])
     GLib.set_application_name("Overbee")
-    base, server, root = args.url, None, None
-    if not base:
-        base = f"http://localhost:{NATIVE_PORT}"
-        if not answering(base):
-            root = checkout()
-            if not root:
-                print("overbee-desktop: no overbee answers at", base, "and there's no checkout to start one from. "
-                      "Set OVERBEE_ROOT, or OVERBEE_URL.", file=sys.stderr)
-                return 1
-            server = start_native(root)
-    app = App(base, server, root)
+    app = App(args.url or f"http://localhost:{NATIVE_PORT}", native=not args.url)
     app_holder.append(app)
     return app.run([sys.argv[0], *rest])
 

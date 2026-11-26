@@ -61,15 +61,19 @@ only the desktop app can use.
 
 `nix run .#desktop` (Linux) opens overbee in a GTK 4 window of WebKit tabs,
 `desktop/overbee_desktop.py`: `OVERBEE_URL` or `--url`, or else this machine's
-own overbee, `bin/native`, which it starts from the checkout (`OVERBEE_ROOT`, the
-current directory, or `~/projects/overbee`) when nothing answers on
-`127.0.0.1:3337`, and stops when it quits, or dies (a server it found running is
-left alone). tmux sessions it started go on, in their own systemd scopes. Its
-log is `log/native-server.log`.
+own overbee. When nothing answers on `127.0.0.1:3337`, it starts the server it
+was packaged with, `packages.overbee`, which needs no checkout, or a
+checkout's `bin/native` when `OVERBEE_ROOT` names one. It stops that server
+when it quits, or dies (a server it found running is left alone). tmux
+sessions it started go on, in their own systemd scopes. The server's log is
+`~/.local/state/overbee-desktop/server.log`. It's one instance: launching it
+again brings up the window it has.
 
-`bin/native` runs the `native` environment: as fast as production, with its
-own database (`storage/native.sqlite3`) and secret (`tmp/native_secret.txt`),
-but with no sign in, as in development. So it answers only this machine, and
+The server runs the `native` environment (`bin/server`): as fast as
+production, but with no sign in, as in development. The package keeps its
+database and secret in `~/.local/share/overbee`, built from the store with
+its gems and bootsnap's cache, and a checkout's `bin/native` keeps them in
+`storage/native.sqlite3` and `tmp/native_secret.txt`. So it answers only this machine, and
 nothing that came through a proxy, and stops if it's bound anywhere but
 loopback. The rbbot CLI asks an overbee in either without a token
 (`rbbot --host http://localhost:3337`), as `/api` says it needs no sign in. The strip along the top, overbee's

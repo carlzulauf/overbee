@@ -85,8 +85,10 @@
         '';
 
         # The desktop app (desktop/): a GTK 4 window of WebKit tabs onto an
-        # overbee, run with `nix run .#desktop`. wrapGAppsHook4 gives it the
-        # typelibs, GSettings schemas and GIO modules (TLS) it needs.
+        # overbee, run with `nix run .#desktop`, which starts the packaged
+        # server (OVERBEE_SERVER) when this machine's isn't running.
+        # wrapGAppsHook4 gives it the typelibs, GSettings schemas and GIO
+        # modules (TLS) it needs.
         desktopPython = pkgs.python3.withPackages (ps: [ ps.pygobject3 ]);
         # WebKit's web processes run in a bubblewrap sandbox that can't follow
         # NixOS's /etc/fonts, so fontconfig there found no config and drew
@@ -124,18 +126,24 @@
               ${./app/assets/images/bee.svg} > $out/share/icons/hicolor/scalable/apps/io.mrks.Overbee.svg
             makeWrapper ${desktopPython}/bin/python3 $out/bin/overbee-desktop \
               --add-flags $out/share/overbee-desktop/overbee_desktop.py \
-              --set FONTCONFIG_FILE ${desktopFonts}
+              --set FONTCONFIG_FILE ${desktopFonts} \
+              --set-default OVERBEE_SERVER ${overbee}/bin/overbee-server
             substitute overbee-desktop.desktop $out/share/applications/io.mrks.Overbee.desktop \
               --replace-fail "Exec=overbee-desktop" "Exec=$out/bin/overbee-desktop"
           '';
-          meta.mainProgram = "overbee-desktop";
-          meta.platforms = pkgs.lib.platforms.linux;
+          meta = {
+            description = "Overbee's desktop app: tabs onto this machine's own overbee, which it runs";
+            mainProgram = "overbee-desktop";
+            platforms = pkgs.lib.platforms.linux;
+          };
         };
       in {
         packages.runtime = runtime;
         packages.gems = gems;
         packages.overbee = overbee;
+        packages.overbee-desktop = desktop;
         packages.desktop = desktop;
+        packages.default = desktop;
 
         apps.desktop = {
           type = "app";

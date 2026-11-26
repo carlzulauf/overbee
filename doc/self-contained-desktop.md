@@ -19,8 +19,9 @@ can be, so it fits a nix workflow and could be released. Two things about it
 aren't normal: it's a Rails app, and it ships a daemon (the editor) to other
 machines.
 
-Status: steps 1, 3 and 4 are done. The `overbee` package boots from the
-store with its state under XDG, and a flake check proves it.
+Status: steps 1, 3, 4 and 7 are done. The desktop app runs the `overbee`
+package, which boots from the store with its state under XDG, and a flake
+check proves it.
 
 ## Progress
 
@@ -31,7 +32,7 @@ store with its state under XDG, and a flake check proves it.
 - [x] 4. The `overbee` package: the app, its bundle, CSS built, a read-only root, `overbee-server`
 - [ ] 5. Tools: tmux, the MCP bridge's ruby, git and diff, systemd-run
 - [ ] 6. rbbot scripts run in the project's flake, locally and over SSH
-- [ ] 7. Desktop: starts the packaged server, single instance, logs under XDG
+- [x] 7. Desktop: starts the packaged server, single instance, logs under XDG
 - [ ] 8. A flake check that boots the packaged server (done, `checks.overbee`), and a fresh machine with no clone
 - [ ] 9. Docs: README, and this doc's "As built"
 
@@ -401,6 +402,22 @@ a flake, on this machine or a remote one:
   server under another. The server belongs to that one process.
 - A server already answering on 3337 is used as it is, as today. That's how
   the checkout's `bin/native` can still stand in.
+
+### As built
+
+- **`OVERBEE_SERVER`** is set by the wrapper, with `--set-default`, so it
+  can still be pointed elsewhere. `OVERBEE_ROOT` wins when it's set, and
+  runs the checkout's `bin/native` in its dev shell as before.
+- **Single instance:** the server starts in `do_startup`, which only the
+  primary instance runs, and `do_activate` presents the window there is.
+  It's one window, since the tabs' state (`tabs.json`) is one.
+- **Stopping:** the server gets `PR_SET_PDEATHSIG` as well as the pipe
+  watchdog. Tested: quitting, SIGTERM, and SIGKILL of the app each stop
+  it, and a second launch hands off to the first without a second server.
+- **With nothing to start,** the window says so rather than the app
+  exiting with a message on stderr.
+- `packages.overbee-desktop` and `packages.default` are the desktop app;
+  `packages.desktop` stays as their old name.
 
 ## 8. Checks
 

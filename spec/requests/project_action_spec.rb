@@ -13,8 +13,13 @@ RSpec.describe "what clicking a project opens", type: :request do
     get "/auth/underbee/callback"
   end
 
+  def picker
+    get "/settings"
+    Nokogiri::HTML(response.body).at_css("[aria-label='Projects open in']")
+  end
+
   def pressed
-    get "/"
+    get "/settings"
     Nokogiri::HTML(response.body).at_css("[aria-label='Projects open in'] [aria-pressed=true]")["value"]
   end
 
@@ -35,6 +40,19 @@ RSpec.describe "what clicking a project opens", type: :request do
     sign_in
     expect(pressed).to eq("rbbot")
     expect(project_link).to eq("/hosts/local/projects/work")
+  end
+
+it "is picked on the settings page, with the tools pill, not in the account menu" do
+    sign_in
+    expect(picker.css("button").map { |button| [button["title"], button["value"]] }).to eq([%w(rbbot rbbot), %w(Terminal terminal), %w(Editor editor)])
+    expect(picker.ancestors("form").first["action"]).to eq("/project_action")
+    expect(picker["class"]).to include("join")
+
+    allow(Editor).to receive(:available?).and_return(false)
+    expect(picker.css("button").map { |button| button["title"] }).to eq(%w(rbbot Terminal))
+
+    get "/"
+    expect(Nokogiri::HTML(response.body).at_css("[aria-label='Projects open in']")).to be_nil
   end
 
   it "keeps the chosen action on this device" do

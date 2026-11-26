@@ -12,4 +12,13 @@ RSpec.describe PickerComponent, type: :component do
     expect(buttons.map { |button| [button.text, button["value"]] }).to eq([%w(Auto auto), %w(Light light), %w(Dark dark)])
     expect(buttons.select { |button| button["aria-pressed"] == "true" }.map { |button| button["value"] }).to eq(%w(dark))
   end
+
+  it "is a pill, the others soft, when asked" do
+    page = render_inline(described_class.new(url: "/emulator", label: "Terminal emulator",
+      choices: [["A", "a"], ["B", "b"]], current: "a", pill: true))
+
+    expect(page.at_css("[role=group]")["class"]).to eq(ToolIcons::PILL)
+    expect(page.at_css("button[value=a]")["class"]).to include("btn-primary")
+    expect(page.at_css("button[value=b]")["class"]).to include("btn-soft")
+  end
 end

@@ -15,9 +15,6 @@
       <h2 class="card-title"><%= @user.display_name %></h2>
       <p>Theme</p>
       <%= render PickerComponent.new(url: theme_path, label: "Theme", choices: ApplicationController::THEME_CHOICES, current: @theme || "auto") %>
-      <p>Projects open in</p>
-      <%= render ToolPickerComponent.new(url: project_action_path, label: "Projects open in",
-            choices: ProjectAction.choices, current: @project_action) %>
       <div class="card-actions mt-2">
         <%= link_to "Settings", settings_path, class: "btn btn-sm" %>
         <%= link_to "Models", models_path, class: "btn btn-sm" %>

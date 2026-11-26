@@ -20,8 +20,8 @@ class AppHeaderComponent < ViewComponent::Base
     rbbot: [logo("rbbot.svg", "block size-12"), "absolute top-1/2 left-1/2 z-10 -translate-1/2"],
   }
 
-  def initialize(user:, theme:, project_action: ProjectAction::DEFAULT, logo: :bee, title: "Overbee")
-    @user, @theme, @project_action = user, theme, project_action
+  def initialize(user:, theme:, logo: :bee, title: "Overbee")
+    @user, @theme = user, theme
     @logo, @title = logo, title
   end
 

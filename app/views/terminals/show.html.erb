@@ -48,7 +48,7 @@
     </div>
     <p class="mt-4 mb-2 text-sm opacity-60">Terminal emulator</p>
     <%= render PickerComponent.new(url: emulator_path, label: "Terminal emulator",
-          choices: Emulator.choices, current: current_emulator.id) %>
+          choices: Emulator.choices, current: current_emulator.id, pill: true) %>
     <p class="mt-4 mb-2 text-sm opacity-60">Theme</p>
     <div class="flex flex-wrap items-center gap-4">
       <%= render PickerComponent.new(url: theme_path, label: "Theme",

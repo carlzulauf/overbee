@@ -17,17 +17,11 @@ RSpec.describe AppHeaderComponent, type: :component do
     expect(page.at_css(".avatar span").text).to eq("CZ")
   end
 
-  it "picks what clicking a project opens, rbbot by default, with Editor only where there's an editor" do
-    allow(Editor).to receive(:available?).and_return(true)
-    picker = header.at_css("[aria-label='Projects open in']")
-    expect(picker.css("button").map { |button| [button["title"], button["value"]] }).to eq([%w(rbbot rbbot), %w(Terminal terminal), %w(Editor editor)])
-    expect(picker.at_css("[aria-pressed=true]")["value"]).to eq("rbbot")
-    expect(picker.ancestors("form").first["action"]).to eq("/project_action")
+  it "links to settings, where what projects open in is picked" do
+    page = header
 
-    expect(header(project_action: "terminal").at_css("[aria-label='Projects open in'] [aria-pressed=true]")["value"]).to eq("terminal")
-
-    allow(Editor).to receive(:available?).and_return(false)
-    expect(header.css("[aria-label='Projects open in'] button").map { |button| button["title"] }).to eq(%w(rbbot Terminal))
+    expect(page.at_css("a[href='/settings']").text).to eq("Settings")
+    expect(page.at_css("[aria-label='Projects open in']")).to be_nil
   end
 
   it "takes another logo and title" do

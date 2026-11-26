@@ -5,7 +5,6 @@
 @source "../../components";
 @source "../../javascript";
 @source "../../models";
-@source "../../helpers";
 @plugin "./daisyui.mjs" {
   themes: emerald --default, abyss --prefersdark;
 }

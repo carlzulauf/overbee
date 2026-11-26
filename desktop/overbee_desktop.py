@@ -44,8 +44,14 @@ STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "
 FALLBACK_BINDINGS = {
     "new_tab": "Ctrl+T", "close_tab": "Ctrl+W", "next_tab": "Ctrl+Tab", "prev_tab": "Ctrl+Shift+Tab",
     "next_project": "Ctrl+PageDown", "prev_project": "Ctrl+PageUp", "fullscreen": "F11", "reload": "F5",
+    "zoom_in": "Ctrl+=", "zoom_out": "Ctrl+-", "zoom_reset": "Ctrl+0",
     **{f"project_{n}": f"Alt+{n}" for n in range(1, 10)},
 }
+# A browser's zoom steps
+ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
+# Keys that are another's too, as a browser takes them: Ctrl++ (Shift+=, or the
+# keypad's) zooms in as Ctrl+= does
+ALIASES = {"Ctrl++": "Ctrl+=", "Ctrl+_": "Ctrl+-"}
 # What the shell does itself; the rest a page does, sent there
 PAGE_ACTIONS = {"cheat_sheet", "focus_search"}
 
@@ -136,6 +142,7 @@ class Window(Gtk.ApplicationWindow):
         self.bindings = dict(FALLBACK_BINDINGS)
         self.recording = False
         self.strip_ready = False
+        self.zoom = 1.0  # every tab's, as a browser's is the site's; the strip stays as it is
 
         DATA.mkdir(parents=True, exist_ok=True)
         CACHE.mkdir(parents=True, exist_ok=True)
@@ -193,6 +200,7 @@ class Window(Gtk.ApplicationWindow):
         tab.view.connect("notify::title", lambda *_: self.changed(tab))
         tab.view.connect("load-changed", lambda _v, event: self.on_load(tab, event))
         tab.view.connect("close", lambda *_: self.close_tab(tab))
+        tab.view.set_zoom_level(self.zoom)
         # beside the rest of its project's tabs, or after the one it came from
         group = tab.group
         index = max((i for i, t in enumerate(self.tabs) if t.group == group and group != "home"), default=None)
@@ -475,6 +483,8 @@ class Window(Gtk.ApplicationWindow):
             self.begin_move()
         elif action == "fullscreen":
             self.unfullscreen() if self.is_fullscreen() else self.fullscreen()
+        elif action in ("zoom_in", "zoom_out", "zoom_reset"):
+            self.set_zoom(action)
         elif action == "reload" and current:
             current.view.reload()
         elif action == "dashboard":
@@ -484,6 +494,18 @@ class Window(Gtk.ApplicationWindow):
         elif action in PAGE_ACTIONS and current:
             current.view.evaluate_javascript(
                 f"window.overbeeShortcuts && window.overbeeShortcuts.run({json.dumps(action)})", -1, None, None, None, None, None)
+
+    def set_zoom(self, action):
+        if action == "zoom_reset":
+            zoom = 1.0
+        elif action == "zoom_in":
+            zoom = next((z for z in ZOOMS if z > self.zoom + 0.001), ZOOMS[-1])
+        else:
+            zoom = next((z for z in reversed(ZOOMS) if z < self.zoom - 0.001), ZOOMS[0])
+        self.zoom = zoom
+        for tab in self.tabs:
+            tab.view.set_zoom_level(zoom)
+        self.save()
 
     def begin_move(self):
         """Moves the window with the pointer, from the press on the strip that asked."""
@@ -517,7 +539,7 @@ class Window(Gtk.ApplicationWindow):
         combo = combo_for(keyval, state)
         if not combo or plain(combo):
             return False
-        action = next((a for a, c in self.bindings.items() if c == combo), None)
+        action = next((a for a, c in self.bindings.items() if c in (combo, ALIASES.get(combo))), None)
         if not action:
             return False
         self.run(action)
@@ -542,7 +564,7 @@ class Window(Gtk.ApplicationWindow):
             STATE.parent.mkdir(parents=True, exist_ok=True)
             current = self.current
             tabs = [t.uri for t in self.tabs if t.uri.startswith(self.origin)]
-            STATE.write_text(json.dumps({"base": self.base, "tabs": tabs,
+            STATE.write_text(json.dumps({"base": self.base, "tabs": tabs, "zoom": self.zoom,
                                          "current": self.tabs.index(current) if current in self.tabs else 0}))
         except OSError:
             pass
@@ -552,6 +574,9 @@ class Window(Gtk.ApplicationWindow):
             state = json.loads(STATE.read_text())
         except (OSError, ValueError):
             state = {}
+        zoom = state.get("zoom")
+        if isinstance(zoom, (int, float)) and ZOOMS[0] <= zoom <= ZOOMS[-1]:
+            self.zoom = float(zoom)
         uris = state.get("tabs") if state.get("base") == self.base else None
         if not uris:
             self.open_tab(f"{self.base}/")

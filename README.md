@@ -75,8 +75,8 @@ loopback. The rbbot CLI asks an overbee in either without a token
 (`rbbot --host http://localhost:3337`), as `/api` says it needs no sign in. The strip along the top, overbee's
 `/desktop/tabs`, has a tab for each open project, with its tools' pill:
 each tool keeps a tab of its own, so switching leaves a terminal or editor as
-it was, and the tools' own pills are left out of their pages. The strip stays in
-full screen. The window takes the desktop shortcuts (Ctrl+T, Ctrl+W, Ctrl+Tab,
+it was, and the tools' own pills are left out of their pages. A project's name,
+or a home tab, drags its tab along the strip. The strip stays in full screen. The window takes the desktop shortcuts (Ctrl+T, Ctrl+W, Ctrl+Tab,
 Alt+1–9, F11 for full screen...) before any page sees them, and full screen
 asks the compositor for its shortcuts too. Its sign-in and open tabs are kept
 in `~/.local/share/overbee-desktop` and `~/.local/state/overbee-desktop`.

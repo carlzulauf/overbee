@@ -5,7 +5,8 @@ const TOOLS = [["rbbot", "rbbot"], ["terminal", "Terminal"], ["editor", "Editor"
 
 // The desktop app's tab strip. The shell calls window.overbeeTabStrip.update
 // with its tabs, grouped by project, and each click asks the shell to switch,
-// open or close one.
+// open or close one. A project's name, or a home tab, drags its group along
+// the strip, and the shell keeps the order it's dropped in.
 //
 // state: { groups: [{ id, number, title, subtitle, home, active, tools: { tool => url },
 //          tabs: [{ id, title, tool, active }] }] }
@@ -53,8 +54,9 @@ export default class extends Controller {
   group(group) {
     const box = element("div", `flex shrink-0 items-center gap-1 rounded-field px-1 py-0.5 ${group.active ? "bg-base-100 shadow-sm" : ""}`)
     if (group.active) box.dataset.active = ""
+    box.dataset.group = group.id
     if (group.home) {
-      for (const tab of group.tabs) box.append(this.homeTab(tab))
+      for (const tab of group.tabs) box.append(this.homeTab(tab, box))
       return box
     }
 
@@ -63,6 +65,7 @@ export default class extends Controller {
     name.title = group.number ? `${group.number}. ${group.title}@${group.subtitle}` : `${group.title}@${group.subtitle}`
     name.textContent = group.title
     name.addEventListener("click", () => sendToShell({ type: "action", action: "switch_group", group: group.id }))
+    name.addEventListener("mousedown", (event) => this.reorder(event, box))
     box.append(name)
 
     const pill = element("div", "join shrink-0 [--radius-field:9999px]")
@@ -84,13 +87,46 @@ export default class extends Controller {
     return box
   }
 
-  homeTab(tab) {
+  // Drags a group along the strip, moving it among the others as the pointer
+  // passes their middles; a press that doesn't move is still a click
+  reorder(event, box) {
+    if (event.button !== 0) return
+    const startX = event.clientX
+    let moved = false
+    const move = (e) => {
+      if (!moved && Math.abs(e.clientX - startX) < 5) return
+      moved = true
+      box.classList.add("opacity-60")
+      const others = [...this.groupsTarget.children].filter((child) => child !== box)
+      const before = others.find((child) => {
+        const rect = child.getBoundingClientRect()
+        return e.clientX < rect.left + rect.width / 2
+      })
+      if ((before ?? null) !== box.nextElementSibling) this.groupsTarget.insertBefore(box, before ?? null)
+    }
+    const up = () => {
+      window.removeEventListener("mousemove", move)
+      if (!moved) return
+      box.classList.remove("opacity-60")
+      if (!box.isConnected) return // the strip was drawn again under it
+      const swallow = (e) => { e.stopPropagation(); e.preventDefault() }
+      window.addEventListener("click", swallow, { capture: true, once: true })
+      setTimeout(() => window.removeEventListener("click", swallow, { capture: true }))
+      const index = [...this.groupsTarget.children].indexOf(box)
+      sendToShell({ type: "action", action: "move_group", group: box.dataset.group, index })
+    }
+    window.addEventListener("mousemove", move)
+    window.addEventListener("mouseup", up, { once: true })
+  }
+
+  homeTab(tab, group) {
     const box = element("div", "flex items-center")
     const button = element("button", `btn btn-xs max-w-48 truncate normal-case ${tab.active ? "btn-primary" : "btn-ghost"}`)
     button.type = "button"
     button.textContent = tab.title || "Overbee"
     button.title = tab.title
     button.addEventListener("click", () => sendToShell({ type: "action", action: "switch", tab: tab.id }))
+    button.addEventListener("mousedown", (event) => this.reorder(event, group))
     box.append(button, this.closeButton(`Close ${tab.title}`, { type: "action", action: "close", tab: tab.id }))
     return box
   }

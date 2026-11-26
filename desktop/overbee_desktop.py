@@ -439,6 +439,12 @@ class Window(Gtk.ApplicationWindow):
         elif action == "close_group":
             for tab in dict(groups).get(message.get("group"), []):
                 self.close_tab(tab)
+        elif action == "move_group" and message.get("group") in dict(groups):
+            # the strip's order, as a group was dropped in it
+            ids = [gid for gid, _ in groups if gid != message["group"]]
+            ids.insert(max(0, min(int(message.get("index") or 0), len(ids))), message["group"])
+            self.tabs = [t for gid in ids for t in self.groups()[gid]]
+            self.changed()
         elif action == "open" and message.get("url"):
             url = message["url"]
             self.navigate(url if url.startswith("http") else self.base + url)

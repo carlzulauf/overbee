@@ -98,6 +98,8 @@
           installPhase = ''
             mkdir -p $out/bin $out/share/overbee-desktop $out/share/applications
             cp overbee_desktop.py $out/share/overbee-desktop/
+            # overbee's logo, as the app's icon under its app id
+            install -Dm644 ${./public/icon.svg} $out/share/icons/hicolor/scalable/apps/io.mrks.Overbee.svg
             makeWrapper ${desktopPython}/bin/python3 $out/bin/overbee-desktop \
               --add-flags $out/share/overbee-desktop/overbee_desktop.py \
               --set FONTCONFIG_FILE ${desktopFonts}

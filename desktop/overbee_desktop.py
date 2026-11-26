@@ -648,6 +648,15 @@ class App(Gtk.Application):
                 pass
         Gtk.Application.do_shutdown(self)
 
+    def do_startup(self):
+        Gtk.Application.do_startup(self)
+        # the icon installed beside this script (share/icons), found even when
+        # run with nix run, before anything put it in the icon theme's path
+        icons = Path(__file__).resolve().parent.parent / "icons"
+        if icons.is_dir():
+            Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(icons))
+        Gtk.Window.set_default_icon_name(APP_ID)
+
     def do_activate(self):
         if not self.server:
             Window(self, self.base).present()

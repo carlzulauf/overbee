@@ -25,6 +25,22 @@ export default class extends Controller {
     sendToShell({ type: "action", action: "new_tab" })
   }
 
+  quit() {
+    sendToShell({ type: "action", action: "quit" })
+  }
+
+  // The strip's own empty space, not its buttons, is the title bar's
+  drag(event) {
+    if (event.button !== 0 || event.target.closest("button")) return
+    event.preventDefault()
+    sendToShell({ type: "action", action: "move_window", x: event.screenX, y: event.screenY })
+  }
+
+  maximize(event) {
+    if (event.target.closest("button")) return
+    sendToShell({ type: "action", action: "maximize" })
+  }
+
   fullscreen() {
     sendToShell({ type: "action", action: "fullscreen" })
   }

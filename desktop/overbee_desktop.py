@@ -122,6 +122,12 @@ class Tab:
 class Window(Gtk.ApplicationWindow):
     def __init__(self, app, base):
         super().__init__(application=app, title="Overbee", default_width=1400, default_height=900)
+        # No title bar: the strip is the window's, with its own Quit, and
+        # moves the window when it's dragged. A hidden titlebar widget rather
+        # than no decorations, so the window keeps client-side decorations:
+        # its shadow and resize edges.
+        titlebar = Gtk.Box(visible=False)
+        self.set_titlebar(titlebar)
         self.base = base.rstrip("/")
         self.origin = urlparse(self.base)._replace(path="", query="", fragment="").geturl()
         self.tabs = []
@@ -454,6 +460,12 @@ class Window(Gtk.ApplicationWindow):
                 self.show_tab(last_shown(projects[n][1]))
         elif action in ("next_tool", "prev_tool") and current and current.ident:
             self.switch_tool(current, 1 if action == "next_tool" else -1)
+        elif action == "quit":
+            self.get_application().quit()
+        elif action == "maximize":
+            self.unmaximize() if self.is_maximized() else self.maximize()
+        elif action == "move_window":
+            self.begin_move()
         elif action == "fullscreen":
             self.unfullscreen() if self.is_fullscreen() else self.fullscreen()
         elif action == "reload" and current:
@@ -465,6 +477,16 @@ class Window(Gtk.ApplicationWindow):
         elif action in PAGE_ACTIONS and current:
             current.view.evaluate_javascript(
                 f"window.overbeeShortcuts && window.overbeeShortcuts.run({json.dumps(action)})", -1, None, None, None, None, None)
+
+    def begin_move(self):
+        """Moves the window with the pointer, from the press on the strip that asked."""
+        surface = self.get_surface()
+        seat = self.get_display().get_default_seat()
+        pointer = seat.get_pointer() if seat else None
+        if not isinstance(surface, Gdk.Toplevel) or pointer is None:
+            return
+        _, x, y, _ = surface.get_device_position(pointer)
+        surface.begin_move(pointer, 1, x, y, Gdk.CURRENT_TIME)
 
     def switch_tool(self, current, step):
         """The project's next tool, opening it when it has no tab yet."""

@@ -1,4 +1,5 @@
 require "rails_helper"
+require "support/host_ruby"
 require "ruby_llm/test_helper"
 
 # A chat's reply, with the model's replies scripted by RubyLLM::TestHelper
@@ -66,7 +67,7 @@ RSpec.describe ChatReply do
     chat.update!(environment: nil)
     stub_replies "OK"
     ask("Hi")
-    expect(chat.environment).to include("directory" => directory, "ruby" => RUBY_DESCRIPTION)
+    expect(chat.environment).to include("directory" => directory, "ruby" => HostRuby.description)
     expect(chat.scripts.map(&:tool)).to eq(["probe"])
 
     ask("Again")

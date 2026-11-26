@@ -1,4 +1,5 @@
 require "rails_helper"
+require "support/host_ruby"
 require "support/claude_stubs"
 
 # A Claude chat's reply, end to end: the fake claude replays a stream
@@ -138,8 +139,8 @@ RSpec.describe ClaudeReply do
       call = asking.tool_calls.sole
       expect(call).to have_attributes(call_id: "toolu_01Di52AcjakZWoMLkU8Ckxgq", name: "execute_ruby", status: "done",
         arguments: { "code" => "puts RUBY_VERSION" })
-      expect(call.result).to include("Exit status 0", RUBY_VERSION)
-      expect(call.scripts.sole).to have_attributes(status: "ran", stdout: "#{RUBY_VERSION}\n", chat_id: chat.id, model: "claude-sonnet-5-5")
+      expect(call.result).to include("Exit status 0", HostRuby.version)
+      expect(call.scripts.sole).to have_attributes(status: "ran", stdout: "#{HostRuby.version}\n", chat_id: chat.id, model: "claude-sonnet-5-5")
       expect(asking).to have_attributes(output_tokens: 69, input_tokens: 2 + 662 + 703, cached_tokens: 703)
       expect(answer.content).to eq("Ruby version is 4.0.9.")
     end
@@ -349,9 +350,9 @@ RSpec.describe ClaudeReply do
       finish
 
       expect(chat).to have_attributes(status: "idle", error: nil)
-      expect(call.reload).to have_attributes(status: "done", decision: "run", result: include("Exit status 0", RUBY_VERSION))
-      expect(call.scripts.sole).to have_attributes(status: "ran", stdout: "#{RUBY_VERSION}\n")
-      expect(claude_tool_results(config_dir).sole["content"]).to include(RUBY_VERSION)
+      expect(call.reload).to have_attributes(status: "done", decision: "run", result: include("Exit status 0", HostRuby.version))
+      expect(call.scripts.sole).to have_attributes(status: "ran", stdout: "#{HostRuby.version}\n")
+      expect(claude_tool_results(config_dir).sole["content"]).to include(HostRuby.version)
       expect(replies.last.content).to eq("Ruby version is 4.0.9.")
     end
 

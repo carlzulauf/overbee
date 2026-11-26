@@ -550,7 +550,7 @@ RSpec.describe ClaudeReply do
         </message>
 
         <message role="assistant">
-        <tool_call name="execute_ruby">
+        <tool_call name="mcp__rbbot__execute_ruby">
         <arguments>{"code":"puts RUBY_VERSION"}</arguments>
         <result>
         #{"a" * 1500}#{"b" * 500}
@@ -744,7 +744,7 @@ RSpec.describe ClaudeReply do
       File.delete(session_file)
       ask("Again", :plain)
       expect(sent.scan(%(<skill_content name="tidy">)).size).to eq(1)
-      expect(sent).to include(%(<tool_call name="activate_skill">\n<arguments>{"name":"tidy"}</arguments>))
+      expect(sent).to include(%(<tool_call name="mcp__rbbot__activate_skill">\n<arguments>{"name":"tidy"}</arguments>))
     end
   end
 

@@ -6,7 +6,10 @@
 # be given what it's told, not calls it didn't make.
 #
 # Each message is a <message> with its role, and each of its tool calls a
-# <tool_call> with the tool's name, its arguments as JSON, and its result.
+# <tool_call> with the tool's name as Claude Code offers it to the model
+# (mcp__rbbot__execute_ruby), its arguments as JSON, and its result. A bare
+# name, such as the records keep, is one the model copies, and Claude Code
+# has no tool by it, so the reply's stopped.
 # Thinking is left out, as RubyLLM leaves it out of a rebuilt conversation.
 # A compaction is its summary, in <compacted_context>, as RubyLLM gives it.
 # A long result, or long arguments, keeps only its start and end, saying how
@@ -47,7 +50,7 @@ class ClaudeHistory
   def tool_call_text(call)
     result = call.result.nil? ? "(none: it didn't finish)" : cut(call.result.strip)
     <<~TEXT.chomp
-      <tool_call name="#{call.name}">
+      <tool_call name="#{ClaudeReply::TOOL_PREFIX}#{call.name}">
       <arguments>#{cut(call.arguments.to_json)}</arguments>
       <result>
       #{result}

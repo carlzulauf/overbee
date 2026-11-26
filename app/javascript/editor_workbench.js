@@ -1,7 +1,9 @@
 // Runs in the editor's own page, VS Code's workbench, which overbee's proxy
 // adds it to ahead of VS Code's scripts. It's how the editor gets back to
-// overbee: buttons beside VS Code's icon in the title bar (and one for full
-// screen, as VS Code goes with a double click on its title bar), and the commands
+// overbee: buttons beside VS Code's icon in the title bar, among them the
+// pill of tools overbee's pages have (rbbot, Terminal and Editor, see
+// ToolSwitcherComponent), and one for full screen, as VS Code goes with a
+// double click on its title bar, and the commands
 // of overbee's extension (Overbee: Back to Projects, Open the Project's
 // rbbot, Open the Project's Terminal, and Exit), which can only open URLs,
 // and send them to overbee.invalid. Exit goes back too, stopping the host's
@@ -70,6 +72,23 @@
     return link
   }
 
+  // overbee's tools, as on its pages: rbbot, Terminal and Editor, the editor
+  // active
+  const tools = () => {
+    const pill = document.createElement("span")
+    pill.className = "overbee-tools"
+    pill.role = "navigation"
+    pill.ariaLabel = "Tools"
+    const editor = button("code", "Editor", () => {})
+    editor.setAttribute("aria-current", "page")
+    pill.append(
+      button(RBBOT, "rbbot", () => go("project")),
+      button("terminal", "Terminal", () => go("terminal")),
+      editor,
+    )
+    return pill
+  }
+
   const fullScreenButton = button("screen-full", "Full screen", fullScreen)
   page.addEventListener("fullscreenchange", () => {
     const full = !!page.fullscreenElement
@@ -100,6 +119,23 @@
     .monaco-workbench .part.titlebar .titlebar-left .overbee-link:hover {
       opacity: 1; background-color: var(--vscode-toolbar-hoverBackground);
     }
+    .monaco-workbench .part.titlebar .titlebar-left .overbee-tools {
+      display: flex; flex: none; align-self: center; height: 22px; margin: 0 4px;
+      position: relative; z-index: 2500; overflow: hidden; border-radius: 9999px;
+      border: 1px solid var(--vscode-widget-border, var(--vscode-contrastBorder, rgba(128, 128, 128, 0.35)));
+      -webkit-app-region: no-drag; app-region: no-drag;
+    }
+    .monaco-workbench .part.titlebar .titlebar-left .overbee-tools .overbee-link {
+      width: 28px; height: 100%; font-size: 14px;
+    }
+    .monaco-workbench .part.titlebar .titlebar-left .overbee-tools .overbee-link + .overbee-link {
+      border-left: 1px solid var(--vscode-widget-border, var(--vscode-contrastBorder, rgba(128, 128, 128, 0.35)));
+    }
+    .monaco-workbench .part.titlebar .titlebar-left .overbee-tools .overbee-link svg { width: 14px; height: 14px; }
+    .monaco-workbench .part.titlebar .titlebar-left .overbee-tools .overbee-link[aria-current] {
+      opacity: 1; cursor: default;
+      background-color: var(--vscode-button-background); color: var(--vscode-button-foreground);
+    }
   `
 
   // The title bar comes and goes with VS Code's layout, so they're put back
@@ -109,8 +145,7 @@
     if (!icon || icon.parentElement.querySelector(".overbee-link")) return
     icon.after(
       button("arrow-left", "Back to projects", () => go("projects")),
-      button(RBBOT, "The project's rbbot", () => go("project")),
-      button("terminal", "The project's terminal", () => go("terminal")),
+      tools(),
       button("sign-out", "Exit, stopping the editor on this machine", () => go("exit")),
       fullScreenButton,
     )

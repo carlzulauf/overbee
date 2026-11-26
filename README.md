@@ -63,7 +63,9 @@ only the desktop app can use.
 `desktop/overbee_desktop.py`: `OVERBEE_URL` or `--url`, or else this machine's
 own overbee, `bin/native`, which it starts from the checkout (`OVERBEE_ROOT`, the
 current directory, or `~/projects/overbee`) when nothing answers on
-`127.0.0.1:3337`, and leaves running. Its log is `log/native-server.log`.
+`127.0.0.1:3337`, and stops when it quits, or dies (a server it found running is
+left alone). tmux sessions it started go on, in their own systemd scopes. Its
+log is `log/native-server.log`.
 
 `bin/native` runs the `native` environment: as fast as production, with its
 own database (`storage/native.sqlite3`) and secret (`tmp/native_secret.txt`),

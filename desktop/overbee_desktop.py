@@ -20,6 +20,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import urllib.request
@@ -577,16 +578,24 @@ def checkout():
 
 
 def start_native(root):
-    """bin/native in the checkout's dev shell, left running after the app
-    quits, as its terminals and rbbot's replies go on there."""
+    """bin/native in the checkout's dev shell, in a process group of its own,
+    which the app stops when it quits (App.do_shutdown). tmux sessions it
+    started outlive it, in their own systemd scopes."""
     command = ["direnv", "exec", str(root), "bin/native"] if shutil.which("direnv") else \
         ["nix", "develop", str(root), "--command", "bin/native"]
     (root / "log").mkdir(exist_ok=True)
     log = open(root / "log/native-server.log", "ab")
     env = {**os.environ, "PORT": str(NATIVE_PORT)}
     env.pop("FONTCONFIG_FILE", None)
-    return subprocess.Popen(command, cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-                            env=env, start_new_session=True)
+    server = subprocess.Popen(command, cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                              env=env, start_new_session=True)
+    # A watchdog with the read end of a pipe only this process holds, which
+    # stops the server when the app dies however it dies, as the pipe closes.
+    # (PR_SET_PDEATHSIG doesn't survive direnv exec.)
+    server.watchdog = subprocess.Popen(
+        ["sh", "-c", f"read _; kill -TERM -{server.pid} 2>/dev/null; sleep 10; kill -KILL -{server.pid} 2>/dev/null"],
+        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return server
 
 
 class App(Gtk.Application):
@@ -595,6 +604,18 @@ class App(Gtk.Application):
         self.base = base
         self.server = server  # the native server this started, until it answers
         self.root = root
+
+    def do_shutdown(self):
+        # the native server this started goes with it; one it found running stays
+        if self.server and self.server.poll() is None:
+            try:
+                os.killpg(self.server.pid, signal.SIGTERM)
+                self.server.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                os.killpg(self.server.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        Gtk.Application.do_shutdown(self)
 
     def do_activate(self):
         if not self.server:
@@ -632,6 +653,10 @@ def main():
                              "(OVERBEE_NATIVE_PORT), started from the checkout (OVERBEE_ROOT) if it isn't running")
     args, rest = parser.parse_known_args()
     GLib.set_prgname("overbee-desktop")
+    app_holder = []
+    # SIGTERM or Ctrl+C quits as the X does, stopping the server this started
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signum, lambda: (app_holder and app_holder[0].quit(), False)[1])
     GLib.set_application_name("Overbee")
     base, server, root = args.url, None, None
     if not base:
@@ -643,7 +668,9 @@ def main():
                       "Set OVERBEE_ROOT, or OVERBEE_URL.", file=sys.stderr)
                 return 1
             server = start_native(root)
-    return App(base, server, root).run([sys.argv[0], *rest])
+    app = App(base, server, root)
+    app_holder.append(app)
+    return app.run([sys.argv[0], *rest])
 
 
 if __name__ == "__main__":

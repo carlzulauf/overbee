@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Overbee
+Comment=Web terminals for tmux, in tabs
+Exec=overbee-desktop
+Icon=utilities-terminal
+Categories=Development;TerminalEmulator;
+StartupWMClass=io.mrks.Overbee

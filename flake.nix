@@ -66,8 +66,37 @@
           makeWrapper ${(rbbotGems [ "default" ]).wrappedRuby}/bin/ruby $out/bin/rbbot \
             --add-flags $out/share/rbbot-cli/exe/rbbot
         '';
+
+        # The desktop app (desktop/): a GTK 4 window of WebKit tabs onto an
+        # overbee, run with `nix run .#desktop`. wrapGAppsHook4 gives it the
+        # typelibs, GSettings schemas and GIO modules (TLS) it needs.
+        desktopPython = pkgs.python3.withPackages (ps: [ ps.pygobject3 ]);
+        desktop = pkgs.stdenv.mkDerivation {
+          pname = "overbee-desktop";
+          version = "0.1.0";
+          src = ./desktop;
+          nativeBuildInputs = [ pkgs.wrapGAppsHook4 pkgs.gobject-introspection pkgs.makeWrapper ];
+          buildInputs = [ pkgs.gtk4 pkgs.webkitgtk_6_0 pkgs.glib-networking pkgs.gsettings-desktop-schemas ];
+          dontBuild = true;
+          installPhase = ''
+            mkdir -p $out/bin $out/share/overbee-desktop $out/share/applications
+            cp overbee_desktop.py $out/share/overbee-desktop/
+            makeWrapper ${desktopPython}/bin/python3 $out/bin/overbee-desktop \
+              --add-flags $out/share/overbee-desktop/overbee_desktop.py
+            substitute overbee-desktop.desktop $out/share/applications/io.mrks.Overbee.desktop \
+              --replace-fail "Exec=overbee-desktop" "Exec=$out/bin/overbee-desktop"
+          '';
+          meta.mainProgram = "overbee-desktop";
+          meta.platforms = pkgs.lib.platforms.linux;
+        };
       in {
         packages.runtime = runtime;
+        packages.desktop = desktop;
+
+        apps.desktop = {
+          type = "app";
+          program = "${desktop}/bin/overbee-desktop";
+        };
         packages.rbbot = rbbot;
 
         apps.rbbot = {

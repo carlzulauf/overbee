@@ -40,6 +40,23 @@ DATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "ov
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "overbee-desktop"
 STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "overbee-desktop" / "tabs.json"
 
+SUPER_KEYS = (Gdk.KEY_Super_L, Gdk.KEY_Super_R)
+
+
+def show_overview():
+    """GNOME Shell's overview, as a tap of Super opens it; nothing elsewhere."""
+    Gio.bus_get_sync(Gio.BusType.SESSION).call(
+        "org.gnome.Shell", "/org/gnome/Shell", "org.freedesktop.DBus.Properties", "Set",
+        GLib.Variant("(ssv)", ("org.gnome.Shell", "OverviewActive", GLib.Variant("b", True))),
+        None, Gio.DBusCallFlags.NONE, -1, None, _overview_shown)
+
+
+def _overview_shown(bus, result):
+    try:
+        bus.call_finish(result)
+    except GLib.Error:
+        pass  # no GNOME Shell here
+
 # Until the first page sends my bindings (Keybindings' desktop defaults)
 FALLBACK_BINDINGS = {
     "new_tab": "Ctrl+T", "close_tab": "Ctrl+W", "next_tab": "Ctrl+Tab", "prev_tab": "Ctrl+Shift+Tab",
@@ -167,7 +184,9 @@ class Window(Gtk.ApplicationWindow):
         keys = Gtk.EventControllerKey()
         keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         keys.connect("key-pressed", self.on_key)
+        keys.connect("key-released", self.on_key_released)
         self.add_controller(keys)
+        self.super_tap = False
         self.connect("notify::fullscreened", self.on_fullscreened)
 
         self.restored = False
@@ -534,6 +553,8 @@ class Window(Gtk.ApplicationWindow):
     # Keys: the desktop shortcuts are the window's, before any page sees them
 
     def on_key(self, controller, keyval, keycode, state):
+        # Super pressed alone, so far: a tap, unless another key comes first
+        self.super_tap = keyval in SUPER_KEYS
         if self.recording:
             return False
         combo = combo_for(keyval, state)
@@ -544,6 +565,14 @@ class Window(Gtk.ApplicationWindow):
             return False
         self.run(action)
         return True
+
+    def on_key_released(self, controller, keyval, keycode, state):
+        # Full screen holds the compositor's shortcuts, Super's overview with
+        # them, and can't hand a key back, so a tap of Super asks GNOME Shell
+        # for its overview itself. Anywhere else the compositor never sent it.
+        if keyval in SUPER_KEYS and self.super_tap and self.is_fullscreen():
+            show_overview()
+        self.super_tap = False
 
     def on_fullscreened(self, *_):
         full = self.is_fullscreen()

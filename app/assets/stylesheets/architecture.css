@@ -1,0 +1,345 @@
+/* The /architecture page (app/views/architecture), all under .arch-page, as every page loads this
+   stylesheet. Colours are the daisyUI theme's, so it follows light and dark. */
+.arch-page {
+  --arch-line: color-mix(in oklab, var(--color-base-content) 28%, transparent);
+  --arch-soft: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+  --arch-glow: color-mix(in oklab, var(--color-primary) 22%, transparent);
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: minmax(0, 1fr);
+  line-height: 1.6;
+  scroll-padding-top: 4rem;
+
+  @media (min-width: 1024px) {
+    grid-template-columns: 13.5rem minmax(0, 1fr);
+  }
+
+  /* The contents: a row of chips on a narrow screen, a column beside the chapters on a wide one */
+  .arch-toc {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin-inline: -1rem;
+    padding: 0.5rem 1rem;
+    background: color-mix(in oklab, var(--color-base-200) 88%, transparent);
+    backdrop-filter: blur(8px);
+
+    ol {
+      display: flex;
+      gap: 0.25rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    a {
+      display: block;
+      white-space: nowrap;
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      color: var(--arch-soft);
+      transition: background 0.2s, color 0.2s;
+
+      &:hover { color: var(--color-base-content); }
+      &[aria-current] { background: var(--color-primary); color: var(--color-primary-content); }
+    }
+
+    @media (min-width: 1024px) {
+      top: 1rem;
+      align-self: start;
+      margin: 0;
+      padding: 0;
+      background: none;
+      backdrop-filter: none;
+
+      ol { flex-direction: column; overflow: visible; }
+      a { border-radius: var(--radius-field); white-space: normal; }
+    }
+  }
+
+  .arch-chapters { display: flex; flex-direction: column; gap: 4.5rem; min-width: 0; }
+
+  .arch-chapter {
+    scroll-margin-top: 4rem;
+    transition: opacity 0.6s ease, translate 0.6s ease;
+  }
+
+  &[data-js] .arch-chapter:not(.is-visible) {
+    opacity: 0;
+    translate: 0 1.5rem;
+  }
+
+  .arch-kicker {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-primary);
+    code { text-transform: none; letter-spacing: 0; }
+  }
+
+  h1 {
+    font-size: clamp(2.2rem, 5vw, 3.6rem);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    background: linear-gradient(100deg, var(--color-primary), var(--color-secondary) 55%, var(--color-accent));
+    background-clip: text;
+    color: transparent;
+  }
+
+  h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; }
+  h3 { font-size: 1.15rem; font-weight: 700; margin-top: 1.5rem; }
+  .arch-lede { font-size: 1.1rem; color: var(--arch-soft); max-width: 46rem; }
+  .arch-prose { max-width: 48rem; }
+  .arch-prose > * + * { margin-top: 0.75rem; }
+  .arch-prose ul { list-style: disc; padding-left: 1.3rem; }
+  .arch-prose ul > li + li { margin-top: 0.35rem; }
+  .arch-prose ol { list-style: decimal; padding-left: 1.3rem; }
+  .arch-chapter > * + * { margin-top: 1rem; }
+
+  code:not(pre code) {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.85em;
+    padding: 0.05em 0.35em;
+    border-radius: 0.3rem;
+    background: color-mix(in oklab, var(--color-base-content) 9%, transparent);
+  }
+
+  .arch-file { color: var(--color-secondary); }
+
+  .arch-link {
+    color: var(--color-primary);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+    &:hover { text-decoration-thickness: 2px; }
+  }
+
+  /* A diagram, on a card that scrolls sideways on a phone rather than shrinking to nothing */
+  .arch-figure {
+    border: 1px solid var(--color-base-300);
+    border-radius: var(--radius-box);
+    background:
+      radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--color-base-content) 10%, transparent) 1px, transparent 0) 0 0 / 22px 22px,
+      var(--color-base-100);
+    overflow: hidden;
+  }
+
+  .arch-figure-scroll { overflow-x: auto; }
+  .arch-figure svg { display: block; width: 100%; min-width: 640px; height: auto; font-family: inherit; }
+  .arch-figure figcaption { padding: 0.75rem 1rem; border-top: 1px solid var(--color-base-300); font-size: 0.9rem; }
+
+  .arch-node rect {
+    fill: var(--color-base-100);
+    stroke: var(--arch-line);
+    stroke-width: 1.5;
+    transition: fill 0.35s, stroke 0.35s, opacity 0.35s;
+  }
+  .arch-node-title { font-size: 14px; font-weight: 700; fill: var(--color-base-content); }
+  .arch-node-sub { font-size: 11.5px; fill: var(--arch-soft); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .arch-node-client rect { fill: color-mix(in oklab, var(--color-info) 12%, var(--color-base-100)); }
+  .arch-node-server rect { fill: color-mix(in oklab, var(--color-primary) 10%, var(--color-base-100)); }
+  .arch-node-remote rect { fill: color-mix(in oklab, var(--color-secondary) 11%, var(--color-base-100)); }
+  .arch-node-model rect { fill: color-mix(in oklab, var(--color-accent) 13%, var(--color-base-100)); }
+  .arch-node-store rect { fill: color-mix(in oklab, var(--color-warning) 13%, var(--color-base-100)); }
+  .arch-node-frame rect { fill: color-mix(in oklab, var(--color-primary) 4%, transparent); stroke-dasharray: 6 5; }
+  .arch-node-frame .arch-node-title { fill: var(--color-primary); font-size: 13px; letter-spacing: 0.04em; }
+  .arch-node-link { cursor: pointer; }
+  .arch-node-link:hover rect, a:focus-visible .arch-node rect { stroke: var(--color-primary); stroke-width: 2.5; }
+
+  .arch-edge { fill: none; stroke: var(--arch-line); stroke-width: 2; transition: stroke 0.35s, opacity 0.35s; }
+  .arch-edge-flow { stroke-dasharray: 7 6; animation: arch-dash 1.2s linear infinite; }
+  .arch-edge-ssh { stroke: color-mix(in oklab, var(--color-secondary) 70%, transparent); }
+  .arch-edge-thick { stroke-width: 7; stroke-linecap: round; }
+  .arch-arrowhead { fill: var(--arch-soft); }
+  .arch-label {
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    fill: var(--arch-soft);
+    paint-order: stroke;
+    stroke: var(--color-base-100);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+  }
+  .arch-zone { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; fill: var(--arch-soft); text-transform: uppercase; }
+
+  .arch-packet { fill: var(--color-primary); filter: drop-shadow(0 0 4px var(--color-primary)); }
+  .arch-packet-ssh { fill: var(--color-secondary); filter: drop-shadow(0 0 4px var(--color-secondary)); }
+  .arch-packet-model { fill: var(--color-accent); filter: drop-shadow(0 0 4px var(--color-accent)); }
+  .arch-packet-warn { fill: var(--color-warning); filter: drop-shadow(0 0 4px var(--color-warning)); }
+  .arch-packet-error { fill: var(--color-error); filter: drop-shadow(0 0 4px var(--color-error)); }
+
+  /* A stepper's states: what its step is about is lit, the rest fades back */
+  .is-dim { opacity: 0.32; }
+  .arch-packet.is-dim, text.is-dim { opacity: 0; }
+  .is-lit.arch-node rect { stroke: var(--color-primary); stroke-width: 2.5; fill: color-mix(in oklab, var(--color-primary) 16%, var(--color-base-100)); }
+  .is-lit .arch-edge { stroke: var(--color-primary); stroke-width: 2.5; }
+  /* A log's lines, hidden until their step (with JS: without it, they all show) */
+  [data-from] { transition: opacity 0.4s, translate 0.4s; }
+  &[data-js] [data-from]:not(.is-shown) { opacity: 0; translate: 0 0.4rem; }
+
+  .arch-stepper-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--color-base-300);
+    background: var(--color-base-100);
+  }
+  .arch-caption { flex: 1 1 18rem; min-height: 3.2em; font-size: 0.92rem; }
+  /* Every caption in the same cell, so the bar is as tall as the longest and doesn't jump between steps */
+  &[data-js] .arch-caption { display: grid; }
+  &[data-js] .arch-caption > * { grid-area: 1 / 1; }
+  .arch-caption > .is-off { visibility: hidden; }
+  .arch-caption strong { color: var(--color-primary); }
+  .arch-dots { display: flex; gap: 0.3rem; }
+  .arch-dots button {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 999px;
+    background: var(--color-base-300);
+    transition: background 0.2s, width 0.2s;
+    &[aria-current] { background: var(--color-primary); width: 1.4rem; }
+  }
+  .arch-play[aria-pressed="true"] .arch-play-off, .arch-play[aria-pressed="false"] .arch-play-on { display: none; }
+  .arch-counter { font-variant-numeric: tabular-nums; font-size: 0.8rem; color: var(--arch-soft); min-width: 3rem; text-align: right; }
+
+  /* Small cards of facts, figures and surprises */
+  .arch-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); }
+  .arch-card {
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--color-base-300);
+    border-radius: var(--radius-box);
+    background: var(--color-base-100);
+    font-size: 0.92rem;
+  }
+  .arch-card h4 { font-weight: 700; margin-bottom: 0.25rem; }
+  .arch-stat { display: flex; flex-direction: column; gap: 0.1rem; }
+  .arch-stat-figure { font-size: 2rem; font-weight: 800; line-height: 1.1; color: var(--color-primary); font-variant-numeric: tabular-nums; }
+  .arch-stat-figure small { font-size: 0.9rem; font-weight: 600; color: var(--arch-soft); margin-left: 0.2rem; }
+  .arch-stat-label { font-size: 0.85rem; color: var(--arch-soft); }
+
+  .arch-surprise {
+    position: relative;
+    padding: 0.9rem 1rem 0.9rem 3rem;
+    border-radius: var(--radius-box);
+    border: 1px solid color-mix(in oklab, var(--color-warning) 45%, transparent);
+    background: color-mix(in oklab, var(--color-warning) 9%, var(--color-base-100));
+    &::before { content: "⚡"; position: absolute; left: 1rem; top: 0.8rem; font-size: 1.2rem; }
+    strong:first-child { display: block; }
+  }
+
+  /* Under the hood: closed until someone asks */
+  .arch-drill {
+    border: 1px solid var(--color-base-300);
+    border-radius: var(--radius-box);
+    background: var(--color-base-100);
+
+    > summary {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.7rem 1rem;
+      cursor: pointer;
+      font-weight: 600;
+      list-style: none;
+      &::-webkit-details-marker { display: none; }
+      &::before { content: "▸"; color: var(--color-primary); transition: rotate 0.2s; }
+      &:hover { color: var(--color-primary); }
+    }
+    &[open] > summary::before { rotate: 90deg; }
+    > div { padding: 0 1rem 1rem; }
+    > div > * + * { margin-top: 0.75rem; }
+    pre.highlight { font-size: 0.78rem; }
+  }
+  .arch-drill + .arch-drill { margin-top: 0.5rem; }
+
+  .arch-table { width: 100%; font-size: 0.88rem; border-collapse: collapse; }
+  .arch-table th, .arch-table td { text-align: left; vertical-align: top; padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--color-base-300); }
+  .arch-table thead th { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--arch-soft); }
+  .arch-table tbody th { font-weight: 600; white-space: nowrap; }
+  .arch-table-wrap { overflow-x: auto; border: 1px solid var(--color-base-300); border-radius: var(--radius-box); background: var(--color-base-100); }
+
+  .arch-tabs { display: inline-flex; padding: 0.25rem; gap: 0.25rem; border-radius: 999px; background: var(--color-base-300); flex-wrap: wrap; }
+  .arch-tabs button {
+    padding: 0.35rem 1rem;
+    border-radius: 999px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--arch-soft);
+    &[aria-selected="true"] { background: var(--color-base-100); color: var(--color-base-content); box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }
+  }
+
+  /* A wire tap: lines of a protocol arriving one by one */
+  .arch-wire {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.76rem;
+    line-height: 1.5;
+    padding: 0.75rem 1rem;
+    background: var(--color-neutral);
+    color: var(--color-neutral-content);
+    overflow-x: auto;
+    min-height: 15rem;
+  }
+  .arch-wire > div { white-space: pre-wrap; overflow-wrap: anywhere; padding-left: 1.2em; text-indent: -1.2em; }
+  .arch-wire .arch-wire-out { color: color-mix(in oklab, var(--color-info) 70%, var(--color-neutral-content)); }
+  .arch-wire .arch-wire-in { color: color-mix(in oklab, var(--color-success) 70%, var(--color-neutral-content)); }
+  .arch-wire .arch-wire-note { color: color-mix(in oklab, var(--color-neutral-content) 55%, transparent); font-style: italic; }
+
+  /* The bytes on a script's stdin */
+  .arch-bytes { display: flex; flex-wrap: wrap; gap: 0.35rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; }
+  .arch-bytes span { padding: 0.35rem 0.6rem; border-radius: 0.4rem; border: 1px solid var(--color-base-300); }
+  .arch-bytes .arch-bytes-header { background: color-mix(in oklab, var(--color-info) 18%, var(--color-base-100)); }
+  .arch-bytes .arch-bytes-script { background: color-mix(in oklab, var(--color-primary) 16%, var(--color-base-100)); flex: 3 1 10rem; }
+  .arch-bytes .arch-bytes-prelude { background: color-mix(in oklab, var(--color-secondary) 16%, var(--color-base-100)); flex: 2 1 8rem; }
+  .arch-bytes .arch-bytes-open {
+    flex: 1 1 8rem;
+    border-style: dashed;
+    background: repeating-linear-gradient(90deg, var(--arch-glow) 0 10px, transparent 10px 20px);
+    background-size: 40px 100%;
+    animation: arch-slide 1s linear infinite;
+  }
+
+  .arch-hero-bee { font-size: 22px; }
+
+  .arch-refs { columns: 20rem; column-gap: 1.5rem; }
+  .arch-refs section { break-inside: avoid; margin-bottom: 1.25rem; }
+  .arch-refs h3 { margin-top: 0; margin-bottom: 0.35rem; font-size: 1rem; }
+  .arch-refs li { font-size: 0.9rem; margin-top: 0.3rem; }
+  .arch-refs li span { color: var(--arch-soft); }
+
+  .arch-pill-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .arch-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.78rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid var(--color-base-300);
+    background: var(--color-base-100);
+  }
+
+  .arch-agent { display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; border-radius: 999px; font-weight: 800; }
+  .arch-agent-cycle { animation: arch-agent 6s steps(1) infinite; }
+  .arch-agent-cycle::after { content: "●"; animation: arch-agent-mark 6s steps(1) infinite; }
+}
+
+@keyframes arch-dash { to { stroke-dashoffset: -26; } }
+@keyframes arch-slide { to { background-position: 40px 0; } }
+@keyframes arch-agent {
+  0% { background: color-mix(in oklab, var(--color-info) 25%, transparent); color: var(--color-info); }
+  33% { background: color-mix(in oklab, var(--color-error) 25%, transparent); color: var(--color-error); }
+  66% { background: color-mix(in oklab, var(--color-success) 25%, transparent); color: var(--color-success); }
+}
+@keyframes arch-agent-mark {
+  0% { content: "●"; }
+  33% { content: "?"; }
+  66% { content: "✓"; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arch-page .arch-edge-flow, .arch-page .arch-bytes-open, .arch-page .arch-agent-cycle, .arch-page .arch-agent-cycle::after { animation: none; }
+  .arch-page .arch-chapter { transition: none; }
+  .arch-page[data-js] .arch-chapter:not(.is-visible) { opacity: 1; translate: none; }
+}

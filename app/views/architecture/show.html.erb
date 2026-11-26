@@ -1,0 +1,21 @@
+<% content_for :title, "Architecture · Overbee" %>
+<% content_for :main_class, "max-w-7xl" %>
+
+<%# The arrowhead the diagrams' edges share, in an SVG that's never hidden %>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><%= arch_defs %></svg>
+
+<div class="arch-page" data-controller="architecture">
+  <nav class="arch-toc" aria-label="Chapters">
+    <ol>
+      <% @chapters.each do |id, name| %>
+        <li><a href="#<%= id %>" data-architecture-target="link"><%= name %></a></li>
+      <% end %>
+    </ol>
+  </nav>
+
+  <div class="arch-chapters">
+    <% @chapters.each do |id, _name| %>
+      <%= render "architecture/#{id}" %>
+    <% end %>
+  </div>
+</div>

@@ -1,0 +1,68 @@
+<section id="streaming" class="arch-chapter" data-architecture-target="chapter">
+  <p class="arch-kicker">Chapter 7 · <%= arch_file "app/channels/chat_channel.rb" %> · <%= arch_file "app/controllers/api/" %> · <%= arch_file "rbbot-cli/" %></p>
+  <h2>Streaming, and the same chat in a terminal</h2>
+  <p class="arch-lede">
+    A reply runs in a job thread inside Puma, not in any browser or terminal, so closing the tab leaves it going. As it streams, every
+    change is broadcast twice over <%= arch_link "Action Cable", "https://guides.rubyonrails.org/action_cable_overview.html" %>: as
+    <%= arch_link "Turbo Streams", "https://turbo.hotwired.dev/handbook/streams" %> of rendered HTML for the page, and as JSON for the
+    <code>rbbot</code> CLI. Either can send the next message, approve a script, or press Stop, and both see it.
+  </p>
+
+  <figure class="arch-figure">
+    <div class="arch-figure-scroll">
+      <svg viewBox="0 0 1000 230" role="img" aria-labelledby="streaming-title">
+        <title id="streaming-title">One reply, broadcast to the web page and the CLI</title>
+        <%= arch_node x: 15, y: 85, w: 190, title: "ChatReply", sub: ["a draft Message, saved", "every 0.25 s as it grows"], kind: "server" %>
+        <%= arch_node x: 290, y: 20, w: 240, title: "Turbo::StreamsChannel", sub: "append / replace, as HTML", kind: "server" %>
+        <%= arch_node x: 290, y: 150, w: 240, title: "ChatChannel", sub: "ChatPayload, as JSON, by slug", kind: "server" %>
+        <%= arch_node x: 620, y: 20, w: 170, title: "The chat page", sub: "Turbo applies it", kind: "client" %>
+        <%= arch_node x: 620, y: 150, w: 170, title: "rbbot (CLI)", sub: "tmux keeps the scrollback", kind: "client" %>
+        <%= arch_node x: 830, y: 85, w: 155, title: "/api · forms", sub: ["messages · Run ·", "Reject · Stop"], kind: "server" %>
+        <% html = "M205 110 C 245 110, 250 50, 288 50" %>
+        <% json = "M205 130 C 245 130, 250 180, 288 180" %>
+        <%= arch_edge html %>
+        <%= arch_edge json %>
+        <%= arch_edge "M530 50 L 618 50", label: "websocket", at: [574, 40] %>
+        <%= arch_edge "M530 180 L 618 180", label: "websocket", at: [574, 170] %>
+        <%= arch_edge "M790 50 C 815 50, 820 85, 870 85" %>
+        <%= arch_edge "M790 180 C 815 180, 820 145, 870 145" %>
+        <%= arch_packet "#{html} L 530 50 L 620 50", dur: 1.8 %>
+        <%= arch_packet "#{json} L 530 180 L 620 180", dur: 1.8, delay: 0.9, kind: "model" %>
+      </svg>
+    </div>
+    <figcaption>A running script's output is broadcast every half second, the last 64 KB of each stream. Messages sent while the model is working wait in a queue below the chat, and go to the model at the next chance (see the engines' table).</figcaption>
+  </figure>
+
+  <h3>Signing the CLI in: a device flow</h3>
+  <figure class="arch-figure" data-controller="architecture-stepper">
+    <div class="arch-figure-scroll">
+      <svg viewBox="0 0 1000 210" role="img" aria-labelledby="cli-login-title">
+        <title id="cli-login-title">The rbbot CLI signs in by a code you approve in the browser</title>
+        <%= arch_node x: 15, y: 90, w: 210, title: "rbbot --login", sub: ["POST /cli/logins,", "then polls every 2 s"], kind: "client", steps: [1, 2, 4, 5] %>
+        <%= arch_node x: 395, y: 90, w: 210, title: "CliLogin", sub: ["a code, a secret's digest,", "10 minutes to live"], kind: "server", steps: [1, 3, 4] %>
+        <%= arch_node x: 775, y: 90, w: 210, title: "You, in a browser", sub: ["/cli/logins/BCDF-GHJK", "Approve"], kind: "client", steps: [2, 3] %>
+        <%= arch_edge "M225 115 L 393 115", steps: 1, label: "machine name", at: [309, 106] %>
+        <%= arch_edge "M120 90 C 120 30, 880 30, 880 88", steps: 2, label: "prints the URL and code", at: [500, 40] %>
+        <%= arch_edge "M775 130 L 607 130", steps: 3, label: "approve", at: [690, 148] %>
+        <%= arch_edge "M395 140 L 227 140", steps: [4, 5], label: "the token, once", at: [309, 158] %>
+        <%= arch_packet "M225 115 L 395 115", dur: 0.9, steps: 1 %>
+        <%= arch_packet "M120 90 C 120 30, 880 30, 880 90", dur: 1.4, steps: 2 %>
+        <%= arch_packet "M775 130 L 605 130", dur: 0.9, steps: 3 %>
+        <%= arch_packet "M395 140 L 225 140", dur: 0.9, steps: 4, kind: "warn" %>
+      </svg>
+    </div>
+    <%= render layout: "architecture/stepper_bar", locals: { count: 5 } do %>
+      <p data-architecture-stepper-target="caption"><strong>Ask.</strong> The CLI posts its machine's name and gets back a code and a secret. The code is 8 consonants in two halves (<code>BCDF-GHJK</code>), from an alphabet with none that look alike, so it never spells anything. Only a digest of the secret is stored.</p>
+      <p data-architecture-stepper-target="caption"><strong>Show.</strong> It prints the approval URL and the code. You open it in a browser where you're signed in to overbee, as yourself.</p>
+      <p data-architecture-stepper-target="caption"><strong>Approve.</strong> The page names the machine that's asking. Approving ties the login to you.</p>
+      <p data-architecture-stepper-target="caption"><strong>Redeem.</strong> The CLI's next poll, with its secret, gets a <code>CliToken</code>, exactly once: the login is deleted in the same transaction, so two polls can't both win. Unapproved, it expires after 10 minutes.</p>
+      <p data-architecture-stepper-target="caption"><strong>Use.</strong> The token is a bearer for <code>/api</code> and Action Cable, kept per server in <code>~/.config/rbbot/credentials.json</code>, and listed under <strong>CLI sign-ins</strong>, where each can be revoked. Where overbee has no sign-in at all (development and the desktop app's server), the API needs none either.</p>
+    <% end %>
+  </figure>
+
+  <div class="arch-grid">
+    <div class="arch-card"><h4>A client, not a second rbbot</h4>The CLI holds no models, tools or database: replies run in overbee. It's a gem of its own, <%= arch_file "rbbot-cli/" %>, with its own lock, built by the flake with <%= arch_link "bundix", "https://github.com/nix-community/bundix" %> and put on every machine by dotbox.</div>
+    <div class="arch-card"><h4>It knows where it is</h4>Started in a directory, it finds the host by its hostname (<code>Host.for_cli</code>) and the project the directory is in, the nearest above it, or a new one named after it.</div>
+    <div class="arch-card"><h4>Versions are checked</h4>The CLI sends <code>X-Rbbot-Version</code>, and one older than the server's minimum is told to update rather than half working.</div>
+  </div>
+</section>

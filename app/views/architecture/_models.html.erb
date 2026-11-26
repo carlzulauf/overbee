@@ -1,0 +1,191 @@
+<section id="models" class="arch-chapter" data-architecture-target="chapter">
+  <p class="arch-kicker">Chapter 6 · <%= arch_file "app/models/chat_reply.rb" %> · <%= arch_file "app/models/claude_reply.rb" %> · <%= arch_file "lib/rbbot/mcp_server.rb" %></p>
+  <h2>Ollama vs Claude Code: two engines, one chat</h2>
+  <p class="arch-lede">
+    rbbot talks to two very different kinds of model server. Anything with an <strong>OpenAI-compatible API</strong>
+    (Ollama, OpenRouter, DwarfStar) is called directly through <%= arch_link "RubyLLM", "https://rubyllm.com" %>, and overbee runs
+    the tool loop. A <strong>Claude subscription</strong> is reached through Anthropic's own <code>claude</code> binary in print mode, which runs the
+    loop itself and gets rbbot's tools from an <%= arch_link "MCP", "https://modelcontextprotocol.io/specification/2025-06-18" %> server overbee
+    starts for each reply. Both write the same <code>Message</code> and <code>ToolCall</code> records, so a chat can move between them mid-conversation.
+  </p>
+
+  <div data-controller="architecture-tabs">
+    <div class="arch-tabs" role="tablist" aria-label="Engines">
+      <button type="button" role="tab" aria-selected="true" data-architecture-tabs-target="tab" data-action="architecture-tabs#choose keydown->architecture-tabs#key">OpenAI-compatible, via RubyLLM</button>
+      <button type="button" role="tab" aria-selected="false" data-architecture-tabs-target="tab" data-action="architecture-tabs#choose keydown->architecture-tabs#key">Claude, via <code>claude -p</code> and MCP</button>
+    </div>
+
+    <figure class="arch-figure" role="tabpanel" data-architecture-tabs-target="panel" style="margin-top: 0.75rem">
+      <div class="arch-figure-scroll">
+        <svg viewBox="0 0 1000 250" role="img" aria-labelledby="models-rubyllm-title">
+          <title id="models-rubyllm-title">A reply through RubyLLM</title>
+          <%= arch_node x: 15, y: 100, w: 150, title: "ChatReplyJob", sub: ["one per chat, in", "Puma's job threads"], kind: "server" %>
+          <%= arch_node x: 200, y: 100, w: 175, title: "ChatReply", sub: ["rebuilds a RubyLLM::Chat", "from the chat's records"], kind: "server" %>
+          <%= arch_node x: 415, y: 20, w: 200, title: "RubyLLM.context", sub: ["base URL and key, per", "chat, safe across threads"], kind: "server" %>
+          <%= arch_node x: 660, y: 20, w: 320, title: "Ollama · OpenRouter · DwarfStar", sub: ["POST /v1/chat/completions", "stream: true, tools: [execute_ruby, …]"], kind: "model" %>
+          <%= arch_node x: 415, y: 170, w: 200, title: "RubyLlmTool", sub: ["each Rbbot::Tool, wrapped;", "Tool#ask pauses for approval"], kind: "server" %>
+          <%= arch_node x: 660, y: 170, w: 320, title: "Rbbot::Context", sub: ["lint · approve · run · record", "the same for both engines"], kind: "store", href: "#rbbot" %>
+          <% ask = "M375 120 C 395 120, 395 53, 413 53" %>
+          <% http = "M615 53 L 658 53" %>
+          <% calls = "M820 86 C 820 130, 515 120, 515 168" %>
+          <% run = "M615 203 L 658 203" %>
+          <%= arch_edge "M165 133 L 198 133" %>
+          <%= arch_edge ask %>
+          <%= arch_edge http, label: "HTTPS, SSE", at: [636, 42] %>
+          <%= arch_edge calls, label: "tool_calls", at: [680, 128] %>
+          <%= arch_edge run %>
+          <%= arch_packet ask, dur: 1.2 %>
+          <%= arch_packet http, dur: 0.8, delay: 0.4, kind: "model" %>
+          <%= arch_packet calls, dur: 1.6, delay: 0.8, kind: "model" %>
+          <%= arch_packet run, dur: 0.8, delay: 1.2 %>
+        </svg>
+      </div>
+      <figcaption>The conversation is rebuilt from overbee's own records on every reply, into a plain <code>RubyLLM::Chat</code>, rather than kept by RubyLLM's <code>acts_as_chat</code>. When a call needs approval, <code>Tool#ask</code> pauses it, the call is saved as waiting, and <em>the job ends</em>. Once every waiting call is answered, a new job rebuilds the conversation, replays the round to the same questions, answers them from the records, and carries on. No thread waits on a person.</figcaption>
+    </figure>
+
+    <figure class="arch-figure" role="tabpanel" data-architecture-tabs-target="panel" hidden style="margin-top: 0.75rem">
+      <div class="arch-figure-scroll">
+        <svg viewBox="0 0 1000 250" role="img" aria-labelledby="models-claude-title">
+          <title id="models-claude-title">A reply through Claude Code</title>
+          <%= arch_node x: 15, y: 100, w: 150, title: "ChatReplyJob", sub: ["one per chat, in", "Puma's job threads"], kind: "server" %>
+          <%= arch_node x: 200, y: 100, w: 175, title: "ClaudeReply", sub: ["spawns claude per reply,", "records its stream"], kind: "server" %>
+          <%= arch_node x: 430, y: 20, w: 230, title: "claude -p", sub: ["stream-json in and out", "--resume <session id>"], kind: "model" %>
+          <%= arch_node x: 720, y: 20, w: 260, title: "Claude, on a subscription", sub: ["Opus · Sonnet, signed in", "with claude auth login"], kind: "model" %>
+          <%= arch_node x: 430, y: 170, w: 230, title: "bin/rbbot-mcp-bridge", sub: ["stdio ⇄ Unix socket, plain", "Ruby: no Rails, no gems"] %>
+          <%= arch_node x: 720, y: 170, w: 260, title: "Rbbot::McpServer", sub: ["a thread of the reply: JSON-RPC", "→ Rbbot::Tools.call → Context"], kind: "server" %>
+          <% message = "M375 120 C 400 120, 405 53, 428 53" %>
+          <% events = "M430 70 C 410 70, 400 140, 377 140" %>
+          <% api = "M660 53 L 718 53" %>
+          <% spawn = "M545 86 L 545 168" %>
+          <% socket = "M660 203 L 718 203" %>
+          <%= arch_edge "M165 133 L 198 133" %>
+          <%= arch_edge message, label: "stdin", at: [405, 40] %>
+          <%= arch_edge events, label: "stdout", at: [396, 165] %>
+          <%= arch_edge api, label: "HTTPS", at: [689, 42] %>
+          <%= arch_edge spawn, label: "spawns · stdio", at: [590, 132] %>
+          <%= arch_edge socket, label: "0700 socket", at: [689, 192] %>
+          <%= arch_packet message, dur: 1 %>
+          <%= arch_packet api, dur: 0.8, delay: 0.3, kind: "model" %>
+          <%= arch_packet spawn, dur: 0.9, delay: 0.6, kind: "model" %>
+          <%= arch_packet socket, dur: 0.8, delay: 0.9, kind: "model" %>
+          <%= arch_packet events, dur: 1.2, delay: 0.5, kind: "model" %>
+        </svg>
+      </div>
+      <figcaption>Claude Code runs the loop: it calls the model, calls tools, and keeps the conversation in its session file. Overbee writes the new message to <code>claude</code>'s stdin, turns each event on its stdout into records as it streams, and answers the tool calls over MCP. A call that needs approval <em>blocks inside</em> <code>tools/call</code>, in the MCP server's thread, for as long as it takes.</figcaption>
+    </figure>
+  </div>
+
+  <div class="arch-table-wrap">
+    <table class="arch-table">
+      <thead><tr><th></th><th>OpenAI-compatible (RubyLLM)</th><th>Claude subscription (<code>claude -p</code>)</th></tr></thead>
+      <tbody>
+        <tr><th>Who runs the loop</th><td>Overbee, through RubyLLM</td><td>Claude Code</td></tr>
+        <tr><th>Tools offered as</th><td>Chat completions <code>tools</code> (JSON Schema), from <code>Rbbot::Tools.functions</code></td><td>MCP <code>tools/list</code>, the same schemas, named <code>mcp__rbbot__…</code> by Claude Code</td></tr>
+        <tr><th>Approval</th><td>The job ends; a new one replays the round with the answers</td><td>The call blocks in <code>tools/call</code>; the MCP entry's timeout is a day</td></tr>
+        <tr><th>Conversation state</th><td>Rebuilt from overbee's records every reply</td><td>Claude Code's session, <code>--resume</code>d; what it hasn't seen goes before the new message</td></tr>
+        <tr><th>Parallel tool calls</th><td>Asked about together, per round</td><td>One at a time, in order, on the MCP thread</td></tr>
+        <tr><th>A message sent mid-reply</th><td>Given to the model after the round that's running</td><td>Written to <code>claude</code>'s still-open stdin as each call ends (<code>--replay-user-messages</code> says when it's taken)</td></tr>
+        <tr><th>Outgrowing the context</th><td>Compaction: the model summarizes, the summary starts afresh</td><td>Claude Code compacts its session by itself</td></tr>
+        <tr><th>Paid with</th><td>Tokens, at the provider's prices, or your own GPUs</td><td>The subscription; the API-equivalent cost is kept per reply, not shown</td></tr>
+        <tr><th>Switching to the other</th><td colspan="2">Nothing to convert: records are saved with rbbot's own tool names, so either engine picks up a chat the other started, and a new Claude session is given the history in a <code>&lt;previous_conversation&gt;</code> block.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Wire tap: one Claude reply, as it happens</h3>
+  <p class="arch-prose">Two streams at once: Claude Code's stdout (newline-delimited stream JSON, read by the reply's thread) and the MCP connection
+  (JSON-RPC 2.0, a message per line, through the bridge to the reply's socket). <span style="color: var(--color-success)">←</span> is what arrives at overbee, and <span style="color: var(--color-info)">→</span> is overbee's answer. Abridged, with made-up ids.</p>
+
+  <figure class="arch-figure" data-controller="architecture-stepper" data-architecture-stepper-interval-value="4200">
+    <div class="arch-wire" aria-label="Protocol log">
+      <div class="arch-wire-note" data-from="1"># MCP, over the bridge</div>
+      <div class="arch-wire-in" data-from="1">← {"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18",…}}</div>
+      <div class="arch-wire-out" data-from="1">→ {"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"rbbot","version":"1"}}}</div>
+      <div class="arch-wire-in" data-from="2">← {"jsonrpc":"2.0","id":1,"method":"tools/list"}</div>
+      <div class="arch-wire-out" data-from="2">→ {"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"execute_ruby","description":"Runs a Ruby script…","inputSchema":{…}},…]}}</div>
+      <div class="arch-wire-note" data-from="3"># claude's stdout</div>
+      <div class="arch-wire-in" data-from="3">← {"type":"system","subtype":"init","tools":["mcp__rbbot__execute_ruby",…],"apiKeySource":"none",…}</div>
+      <div class="arch-wire-in" data-from="4">← {"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_01Hx…","name":"mcp__rbbot__execute_ruby","input":{"code":"puts RUBY_VERSION"}}]}}</div>
+      <div class="arch-wire-note" data-from="5"># MCP</div>
+      <div class="arch-wire-in" data-from="5">← {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"execute_ruby","arguments":{"code":"puts RUBY_VERSION"},"_meta":{"claudecode/toolUseId":"toolu_01Hx…"}}}</div>
+      <div class="arch-wire-note" data-from="5">  … waiting on Run, for up to a day …</div>
+      <div class="arch-wire-out" data-from="6">→ {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Exit status 0, in 0.09s.\n\n4.0.1"}],"isError":false}}</div>
+      <div class="arch-wire-note" data-from="7"># claude's stdout</div>
+      <div class="arch-wire-in" data-from="7">← {"type":"result","subtype":"success","session_id":"5d0c…","usage":{…},"modelUsage":{"claude-opus-5-5":{"contextWindow":1000000,…}}}</div>
+    </div>
+    <%= render layout: "architecture/stepper_bar", locals: { count: 7 } do %>
+      <p data-architecture-stepper-target="caption"><strong>Handshake.</strong> Claude Code starts the bridge from <code>--mcp-config</code>; the bridge connects to the reply's socket, and <code>Rbbot::McpServer</code> answers <code>initialize</code> with the protocol version asked for and the <code>tools</code> capability.</p>
+      <p data-architecture-stepper-target="caption"><strong>The tools.</strong> <code>tools/list</code> is <code>Rbbot::Tools.available(context)</code>, each as <code>name</code>, <code>description</code> and <code>inputSchema</code>: the same tools, descriptions and JSON Schemas RubyLLM's chats get.</p>
+      <p data-architecture-stepper-target="caption"><strong>The init check.</strong> <code>system/init</code> lists the session's tools and where its key came from. Anything but rbbot's tools, or an <code>apiKeySource</code> other than <code>"none"</code> (an API key leaked in, billing tokens), stops the reply and fails it, saying why.</p>
+      <p data-architecture-stepper-target="caption"><strong>A tool use, in the stream.</strong> The model's <code>tool_use</code> becomes a pending <code>ToolCall</code>, registered by its <code>toolu_…</code> id, with the <code>mcp__rbbot__</code> prefix taken off its name.</p>
+      <p data-architecture-stepper-target="caption"><strong>The same call, over MCP.</strong> <code>tools/call</code> carries the id in <code>_meta["claudecode/toolUseId"]</code>, which finds that exact <code>ToolCall</code>. It may arrive before the stream's line is read, so the MCP thread waits up to 10 s for the registration. Then it lints, asks for approval and waits.</p>
+      <p data-architecture-stepper-target="caption"><strong>The answer.</strong> The tool's text goes back as one <code>text</code> block (an <code>Rbbot::Image</code> goes as MCP image content after it), with <code>isError</code> when it starts <code>Error:</code>. A tool that raises is a failed call the model hears about, never the end of the server.</p>
+      <p data-architecture-stepper-target="caption"><strong>The result.</strong> The reply closes <code>claude</code>'s stdin so it exits, keeps the <code>session_id</code> for the next <code>--resume</code>, learns the plan's real context window from <code>modelUsage</code>, and saves the rate-limit windows shown as <code>Session 19% · Week 32%</code>.</p>
+    <% end %>
+  </figure>
+
+  <h3>Locking Claude Code down to rbbot</h3>
+  <div class="arch-pill-row" aria-label="claude's flags">
+    <% ["-p", "--input-format stream-json", "--output-format stream-json", "--include-partial-messages", "--replay-user-messages", "--tools \"\"", "--mcp-config {rbbot: bridge}", "--strict-mcp-config", "--allowedTools mcp__rbbot__*", "--permission-prompts none", "--setting-sources \"\"", "--disable-slash-commands", "--system-prompt <rbbot's>", "--thinking-display summarized", "--effort <the chat's>"].each do |flag| %>
+      <span class="arch-pill"><%= flag %></span>
+    <% end %>
+  </div>
+  <div class="arch-prose">
+    <ul>
+      <li><strong>Only rbbot's tools:</strong> <code>--tools ""</code> removes every built-in tool, <code>--strict-mcp-config</code> ignores every MCP server but rbbot's (the account's claude.ai connectors included), and rbbot does its own approvals, so its tools are allowed and anything that would prompt is refused.</li>
+      <li><strong>Only rbbot's context:</strong> <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY</code>, <code>…_ADVISOR_TOOL</code> and <code>…_CLAUDE_MDS</code> are set, and <code>claude</code> runs in an empty directory of its own per chat, <code>~/.local/share/overbee/claude/chats/&lt;id&gt;</code>, with nothing of overbee's to read.</li>
+      <li><strong>Only the subscription:</strong> it gets <code>HOME</code>, <code>USER</code>, <code>LANG</code>, <code>PATH</code> and <code>CLAUDE_CONFIG_DIR</code>, and nothing else of overbee's environment: no <code>ANTHROPIC_API_KEY</code> to bill tokens with, no secrets. Overbee never sees a token: signing in is <code>claude auth login</code>, in a terminal, Anthropic's own flow, as the <%= arch_link "terms", "https://code.claude.com/docs/en/legal-and-compliance" %> ask.</li>
+    </ul>
+  </div>
+
+  <div class="arch-grid">
+    <div class="arch-surprise"><strong>Why a bridge, and not MCP over HTTP in Rails?</strong> A call waiting on approval can wait for hours. Over HTTP that's a Puma thread held the whole time, and a token in a URL. The bridge is a few dozen lines of plain Ruby that copy lines between stdio and a socket in a <code>0700</code> directory, with a random name that's gone when the reply is.</div>
+    <div class="arch-surprise"><strong>Overbee re-implements a JavaScript hash, in Ruby.</strong> To check a session's file still exists before <code>--resume</code>, it needs Claude Code's directory name for the working directory: every non-alphanumeric character becomes <code>-</code>, and past 200 characters a hash is added, <code>(hash &lt;&lt; 5) - hash + unit</code> over UTF-16 code units, kept to 32 signed bits as JavaScript's <code>| 0</code> does.</div>
+  </div>
+
+  <details class="arch-drill">
+    <summary>Under the hood: the bridge, whole</summary>
+    <div>
+      <%= arch_code do %>
+        path = ARGV.fetch(0) { abort "usage: rbbot-mcp-bridge <socket>" }
+        socket = UNIXSocket.new(path)
+
+        # Each line goes on as soon as it's whole, since the other side waits on it
+        def copy(from, to)
+          from.each_line do |line|
+            to.write(line)
+            to.flush
+          end
+        rescue IOError, SystemCallError
+          # the other side went away, which ends the bridge either way
+        end
+
+        [$stdin, $stdout, socket].each(&:binmode)
+        done = Thread::Queue.new
+        [[$stdin, socket], [socket, $stdout]].each do |from, to|
+          Thread.new do
+            copy(from, to)
+          ensure
+            done << true
+          end
+        end
+        done.pop
+        socket.close
+      <% end %>
+      <p>It's started with overbee's own ruby, by its path, since the machine may have no other. The other side's <code>McpServer</code> takes one connection at a time
+      and another after it closes, as Claude Code starts the bridge again if it exits mid-session.</p>
+    </div>
+  </details>
+
+  <details class="arch-drill">
+    <summary>Under the hood: adding model servers</summary>
+    <div>
+      <ul class="arch-prose">
+        <li><strong>OpenAI-compatible:</strong> a base URL (an <%= arch_link "Ollama", "https://docs.ollama.com/api/openai-compatibility" %> like <code>http://frix:11434/v1</code>) and an optional key, encrypted with Active Record encryption and never shown again. It's only added once it lists its models, all disabled until switched on.</li>
+        <li><strong>OpenRouter:</strong> just a key. Its catalog of models and providers is fetched in the background, filterable by headquarters, data retention, context length and price, and a model can be configured several times with different providers pinned (<%= arch_link "provider routing", "https://openrouter.ai/docs/features/provider-routing" %>).</li>
+        <li><strong>Claude:</strong> a config directory, the <code>CLAUDE_CONFIG_DIR</code> that <code>claude</code> keeps its login and sessions in, checked with <code>claude auth status --json</code>. Its models are a constant, as the CLI can't list them, and a plan's smaller context window is learned from its replies.</li>
+        <li><strong>Ollama gotcha:</strong> its default context is small and it silently drops the start of a conversation that outgrows it, so the server needs <code>OLLAMA_CONTEXT_LENGTH</code> raised for tool-heavy chats.</li>
+      </ul>
+    </div>
+  </details>
+</section>

@@ -1,0 +1,24 @@
+<section id="trust" class="arch-chapter" data-architecture-target="chapter">
+  <p class="arch-kicker">Chapter 9 · <%= arch_file "config/initializers/sign_in.rb" %> · <%= arch_file "app/models/underbee_client.rb" %></p>
+  <h2>Sign-in &amp; trust boundaries</h2>
+  <p class="arch-lede">
+    Overbee is a single-user tool that can type into any of your terminals and run code on any of your machines, so where it draws its lines
+    matters more than usual. Here they are, from the edge inwards.
+  </p>
+
+  <div class="arch-table-wrap">
+    <table class="arch-table">
+      <thead><tr><th>Boundary</th><th>How it's held</th></tr></thead>
+      <tbody>
+        <tr><th>Who may use it</th><td>Sign-in is <%= arch_link "OpenID Connect", "https://openid.net/specs/openid-connect-core-1_0.html" %> against underbee, the authorization code flow with <%= arch_link "PKCE", "https://datatracker.ietf.org/doc/html/rfc7636" %>, through <%= arch_link "omniauth_openid_connect", "https://github.com/omniauth/omniauth_openid_connect" %>. Sessions are rechecked against underbee's session API every few minutes, refreshing the token on a 401, and only a global admin gets in.</td></tr>
+        <tr><th>No sign-in at all</th><td>Development and the desktop's <code>native</code> environment sign every browser in as the local user, so the native server answers loopback only, refusing anything forwarded by a proxy.</td></tr>
+        <tr><th>The CLI</th><td>Bearer tokens from the <%= arch_link "device-style", "https://datatracker.ietf.org/doc/html/rfc8628" %> flow above, stored as digests, revocable one by one. The API reads no cookies, so there's nothing for CSRF to protect.</td></tr>
+        <tr><th>Raw sockets</th><td>The terminal's WebSocket and the editor's sockets and writes skip Rails' CSRF tokens, so each checks the request's <code>Origin</code> is overbee's own.</td></tr>
+        <tr><th>The editor</th><td>VS Code runs without a connection token behind overbee's sign-in, and never sees overbee's cookies: <code>overbee_*</code> are stripped from every proxied request.</td></tr>
+        <tr><th>What children inherit</th><td>Terminals, scripts, ssh and <code>claude</code> start with a short allowlist of environment variables, so no secret of the app's reaches them.</td></tr>
+        <tr><th>Claude Code</th><td>Only rbbot's tools, checked against the session's init and every <code>tool_use</code>; no API key; a config directory you signed in with Anthropic's own flow. Its MCP socket is in a <code>0700</code> directory, which is refused if it's a link or someone else's.</td></tr>
+        <tr><th>What the model may do</th><td>Scripts run as you, unsandboxed, on real machines, which is why each one waits for Run by default, shown linted and readable. <code>edit_file</code> shows its diff. Sandboxing with <code>bwrap</code> is written up in <%= arch_file "doc/rbbot.md" %> for later.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

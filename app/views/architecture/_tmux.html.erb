@@ -1,0 +1,95 @@
+<section id="tmux" class="arch-chapter" data-architecture-target="chapter">
+  <p class="arch-kicker">Chapter 2 · <%= arch_file "app/models/tmux.rb" %> · <%= arch_file "app/models/host_projects.rb" %></p>
+  <h2>tmux as the database</h2>
+  <p class="arch-lede">
+    Overbee doesn't keep sessions, windows or scrollback. tmux does, on each machine, and overbee asks it, with
+    <code>-F</code> format strings that turn tmux's state into lines it can split. That's why a deploy is harmless: terminals
+    reconnect, tmux redraws, and nothing was ever overbee's to lose.
+  </p>
+
+  <figure class="arch-figure">
+    <div class="arch-figure-scroll">
+      <svg viewBox="0 0 1000 280" role="img" aria-labelledby="tmux-merge-title">
+        <title id="tmux-merge-title">A machine's projects, merged from tmux, tproj and overbee's records</title>
+        <%= arch_node x: 20, y: 24, w: 270, title: "tmux list-sessions -F", sub: "name:windows:attached:activity:…:path", kind: "remote" %>
+        <%= arch_node x: 20, y: 112, w: 270, title: "tproj --list --json", sub: "key · abbr · dir · session · windows", kind: "remote" %>
+        <%= arch_node x: 20, y: 200, w: 270, title: "Project records", sub: "what overbee has opened here", kind: "store" %>
+        <%= arch_node x: 385, y: 100, w: 240, title: "HostProjects", sub: ["claims sessions by name or dir;", "leftover sessions are projects too"], kind: "server" %>
+        <%= arch_node x: 720, y: 50, w: 260, title: "The dashboard", sub: ["active, then last opened, then", "5 tproj picks for the day"], kind: "client" %>
+        <%= arch_node x: 720, y: 170, w: 260, title: "A terminal's window strip", sub: ["windows and agent badges,", "refreshed every 2 s"], kind: "client" %>
+        <% ["M290 49 C 340 49, 340 133, 383 133", "M290 137 L 383 137", "M290 225 C 340 225, 340 141, 383 141"].each_with_index do |path, index| %>
+          <%= arch_edge path %>
+          <%= arch_packet path, dur: 1.6, delay: index * 0.5, r: 4 %>
+        <% end %>
+        <% to_dashboard = "M625 125 C 670 125, 670 83, 718 83" %>
+        <% to_strip = "M625 141 C 670 141, 670 203, 718 203" %>
+        <%= arch_edge to_dashboard %>
+        <%= arch_edge to_strip, label: "tmux list-windows", at: [672, 190] %>
+        <%= arch_packet to_dashboard, dur: 1.4 %>
+        <%= arch_packet to_strip, dur: 1.4, delay: 0.7 %>
+      </svg>
+    </div>
+    <figcaption>A tproj project claims the session tproj names for it, or one started in its directory. Any session left over is a project of its own, named after it. A project overbee once opened stays listed as inactive after its session ends.</figcaption>
+  </figure>
+
+  <h3>The agent badges: Claude Code and pi, reported through tmux</h3>
+  <p class="arch-prose">Overbee shows what the coding agent in each window is doing (busy ●, waiting ?, idle ✓) without installing
+  anything on the machine or talking to the agent. The agent writes its state onto its own tmux window, and overbee reads it back
+  with everything else.</p>
+
+  <figure class="arch-figure" data-controller="architecture-stepper">
+    <div class="arch-figure-scroll">
+      <svg viewBox="0 0 1000 200" role="img" aria-labelledby="tmux-agent-title">
+        <title id="tmux-agent-title">How an agent's state gets from Claude Code to overbee's dashboard</title>
+        <% nodes = [
+          [20, 175, "Claude Code", ["its lifecycle hooks,", "in dotbox's settings"], "model"],
+          [230, 180, "claude-tmux-state.sh", ["busy | waiting |", "idle | clear"], nil],
+          [445, 170, "tmux window", ["set -w @claude busy", "(pi's extension: @pi)"], "remote"],
+          [650, 160, "Tmux#windows", ["…:\#{@claude}:\#{@pi}:…", "most urgent wins"], "server"],
+          [845, 135, "The page", ["● busy ? waiting", "✓ idle"], "client"],
+        ] %>
+        <% nodes.each_with_index do |(x, w, title, sub, kind), index| %>
+          <%= arch_node x:, y: 60, w:, title:, sub:, kind:, steps: [index + 1, (6 if index == 2 || index == 3 || index == 4)].compact %>
+        <% end %>
+        <% [[195, 228], [410, 443], [615, 648], [810, 843]].each_with_index do |(from, to), index| %>
+          <% path = "M#{from} 93 L #{to} 93" %>
+          <%= arch_edge path, steps: [index + 2, (6 if index >= 2)].compact %>
+          <%= arch_packet path, dur: 0.9, steps: index + 2 %>
+        <% end %>
+        <text class="arch-label" x="532" y="170" text-anchor="middle" data-steps="6">pi writes @pi, so neither agent's exit wipes the other's state</text>
+      </svg>
+    </div>
+    <%= render layout: "architecture/stepper_bar", locals: { count: 6 } do %>
+      <p data-architecture-stepper-target="caption"><strong>Claude Code fires a hook.</strong> Its settings (kept in dotbox, the dotfiles) run a small script on its lifecycle events: working, waiting on you, done.</p>
+      <p data-architecture-stepper-target="caption"><strong>The script sets a tmux option.</strong> It sets the window option <code>@claude</code> to <code>busy</code>, <code>waiting</code> or <code>idle</code> on <code>$TMUX_PANE</code>'s window, or unsets it on <code>clear</code>. <code>$TMUX_PANE</code> is how it knows which window it's in.</p>
+      <p data-architecture-stepper-target="caption"><strong>tmux holds it.</strong> Any <code>@name</code> is a user option tmux keeps per window. It's also what dotbox's tmux status bar shows, through <code>@claude-indicator</code>.</p>
+      <p data-architecture-stepper-target="caption"><strong>Overbee reads it with the windows.</strong> <code>Tmux::WINDOW_FORMAT</code> includes <code>#{@claude}:#{@pi}</code>, and <code>Tmux.agent_state</code> keeps the most urgent: waiting, then busy, then idle.</p>
+      <p data-architecture-stepper-target="caption"><strong>The page shows a badge.</strong> Dashboard rows show each session's agents, and the terminal's window strip is refreshed over its WebSocket every 2 seconds, only when something changed.</p>
+      <p data-architecture-stepper-target="caption"><strong>pi does the same, separately.</strong> pi's own status protocol (OSC 7501) doesn't get through tmux, so a pi extension writes <code>@pi</code> instead, a separate option so Claude's session end can't wipe pi's state, or the other way round.</p>
+    <% end %>
+  </figure>
+
+  <div class="arch-grid">
+    <div class="arch-card"><h4><code>=name</code>, always</h4>tmux matches <code>-t api</code> against prefixes, so it could hit <code>api-v2</code>. Every target overbee builds is <code>-t =name</code>, an exact match.</div>
+    <div class="arch-card"><h4>Sessions outlive overbee</h4>On this machine, new tmux servers start under <code>systemd-run --user --scope</code>, so restarting the overbee service leaves them, and everything in them, running.</div>
+    <div class="arch-card"><h4>Launching is attaching</h4>Opening a tproj project that isn't running points the terminal's PTY at <code>tproj &lt;name&gt;</code> rather than <code>tmux attach</code>, on the first connection only. tproj builds the session; reconnects attach to it.</div>
+    <div class="arch-card"><h4>tproj comes along</h4>A copy of tproj (<%= arch_file "vendor/tproj" %>) is part of rbbot-ruby, which overbee copies to each host, so hosts need no tproj of their own. It reads each host's own <code>~/.config/tproj.yml</code>.</div>
+    <div class="arch-card"><h4>Copy is a capture</h4>The terminal's Copy reads <code>tmux capture-pane -p -J -S -2000</code>: tmux's scrollback, joined lines and all, not what the emulator happens to hold.</div>
+    <div class="arch-card"><h4>Cached, briefly</h4>tproj's config rarely changes, so its answer is kept for 60 s per host, by name, across requests (<code>Host.tproj_cache</code>, a <code>Concurrent::Map</code>).</div>
+  </div>
+
+  <details class="arch-drill">
+    <summary>Under the hood: the format strings</summary>
+    <div>
+      <%= arch_code do %>
+        SESSION_FORMAT = "\#{session_name}:\#{session_windows}:\#{session_attached}:\#{session_activity}:\#{session_created}:\#{session_path}"
+        WINDOW_FORMAT = "\#{session_name}:\#{window_index}:\#{window_active}:\#{@claude}:\#{@pi}:\#{window_name}"
+
+        name, windows, attached, activity, created, path = line.split(":", 6)
+      <% end %>
+      <p>The last field is split off whole (<code>split(":", 6)</code>), since a path or window name may hold colons, and session names can't
+      (tmux forbids <code>:</code> and <code>.</code> in them). <code>Tmux#sessions</code> answers <code>nil</code> when the host can't be
+      reached and <code>[]</code> when tmux just isn't running, telling them apart with an <code>ssh host true</code>.</p>
+    </div>
+  </details>
+</section>

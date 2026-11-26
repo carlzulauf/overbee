@@ -1,0 +1,15 @@
+<%# A stepper's controls, around its captions (the block), one per step. Without JS, every caption shows. %>
+<div class="arch-stepper-bar">
+  <button type="button" class="btn btn-sm btn-circle btn-ghost arch-play" data-architecture-stepper-target="play" data-action="architecture-stepper#toggle" aria-pressed="false" aria-label="Play or pause"><span class="arch-play-off">▶</span><span class="arch-play-on">❚❚</span></button>
+  <div class="arch-caption" aria-live="polite">
+    <%= yield %>
+  </div>
+  <div class="arch-dots">
+    <% count.times do |index| %>
+      <button type="button" data-architecture-stepper-target="dot" data-action="architecture-stepper#go" data-architecture-stepper-index-param="<%= index %>" aria-label="Step <%= index + 1 %>"></button>
+    <% end %>
+  </div>
+  <button type="button" class="btn btn-sm btn-ghost" data-action="architecture-stepper#previous" aria-label="Previous step">←</button>
+  <button type="button" class="btn btn-sm btn-ghost" data-action="architecture-stepper#next" aria-label="Next step">→</button>
+  <span class="arch-counter" data-architecture-stepper-target="counter"></span>
+</div>

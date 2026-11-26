@@ -1,0 +1,115 @@
+<section id="ssh" class="arch-chapter" data-architecture-target="chapter">
+  <p class="arch-kicker">Chapter 1 · <%= arch_file "app/models/host.rb" %></p>
+  <h2>SSH: one argv, any machine</h2>
+  <p class="arch-lede">
+    A <code>Host</code> is a row in the database with a name and, unless it's the machine overbee runs on, an SSH target
+    like <code>frix</code> or <code>carl@build-box</code>. Every command overbee runs anywhere goes through
+    <code>Host#run</code> as an <em>argv array</em>. On this machine, it's spawned as is. Anywhere else, it becomes
+    <code>ssh [options] target -- &lt;argv, shell-quoted&gt;</code>. Nothing is installed on the far side but nix,
+    and there's no agent or daemon of overbee's own to keep running there.
+  </p>
+
+  <figure class="arch-figure">
+    <div class="arch-figure-scroll">
+      <svg viewBox="0 0 1000 340" role="img" aria-labelledby="ssh-mux-title">
+        <title id="ssh-mux-title">Many commands share one multiplexed SSH connection</title>
+        <text class="arch-zone" x="20" y="22">Host#run(*argv)</text>
+        <text class="arch-zone" x="760" y="22">The SSH host</text>
+        <% commands = ["tmux list-sessions -F …", "tmux list-windows -a -F …", "tproj --list --json", "sh -c PLACE rbbot-ruby …", "sh -c LAUNCH … ruby -e …"] %>
+        <% commands.each_with_index do |command, index| %>
+          <% y = 36 + index * 58 %>
+          <%= arch_node x: 20, y:, w: 240, title: command, kind: "server" %>
+          <% path = "M260 #{y + 20} C 320 #{y + 20}, 320 163, 378 163" %>
+          <%= arch_edge path %>
+          <%= arch_packet path, dur: 1.8, delay: index * 0.55, kind: "ssh", r: 4 %>
+        <% end %>
+        <%= arch_node x: 380, y: 130, w: 210, title: "ControlMaster", sub: ["~/.ssh/overbee-%C", "ControlPersist=60s"], kind: "frame" %>
+        <% pipe = "M590 163 L 756 163" %>
+        <%= arch_edge pipe, kind: %w[ssh thick], arrow: false %>
+        <text class="arch-label" x="673" y="148" text-anchor="middle">one TCP connection</text>
+        <%= arch_packet pipe, dur: 0.9, kind: "ssh", r: 4 %>
+        <%= arch_packet pipe, dur: 0.9, delay: 0.45, kind: "ssh", r: 4 %>
+        <%= arch_node x: 760, y: 124, w: 220, title: "sshd → login shell", sub: ["sh -c '…' with $1, $2 …", "tmux · nix · ruby"], kind: "remote" %>
+        <text class="arch-label" x="985" y="230" text-anchor="end">BatchMode=yes: never a prompt</text>
+        <text class="arch-label" x="985" y="248" text-anchor="end">ConnectTimeout=3 · ServerAliveInterval=15</text>
+      </svg>
+    </div>
+    <figcaption>The dashboard refreshes often and asks each machine several things. With <code>ControlMaster=auto</code> the first command opens a master connection and the rest ride it, so a query costs a round trip, not a handshake.</figcaption>
+  </figure>
+
+  <div class="arch-table-wrap">
+    <table class="arch-table">
+      <thead><tr><th>Shape</th><th>Used for</th><th>The command</th></tr></thead>
+      <tbody>
+        <tr><th>Run to completion</th><td>tmux queries, tproj, scripts that place packages</td><td><code>ssh -o BatchMode=yes … host -- 'tmux' 'list-sessions' …</code> (<code>Host#run</code>, 5 s timeout, then <code>KILL</code>)</td></tr>
+        <tr><th>Interactive</th><td>The terminal's <code>tmux attach</code></td><td><code>ssh -tt … host -- tmux -u attach -t =name</code>, on a PTY (<code>Host#attach_command</code>)</td></tr>
+        <tr><th>Streamed script</th><td>rbbot's <code>execute_ruby</code></td><td><code>ssh … host -- sh -c LAUNCH rbbot dir ruby -e WRAPPER</code>, stdin held open as a kill switch (<a class="arch-link" href="#rbbot">rbbot</a>)</td></tr>
+        <tr><th>Tunnel</th><td>VS Code's socket</td><td><code>ssh -N -L local.sock:remote.sock -o ControlMaster=no -o ExitOnForwardFailure=yes …</code> (<a class="arch-link" href="#editor">editor</a>)</td></tr>
+        <tr><th>Store copy</th><td>Shipping the editor and rbbot-ruby</td><td><code>nix copy --substitute-on-destination --to ssh-ng://host /nix/store/…</code>, with <code>NIX_SSHOPTS</code> set to the same options (<a class="arch-link" href="#nix">nix</a>)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="arch-surprise">
+    <strong>ssh's stderr is never read.</strong>
+    A ControlMaster that ssh backgrounds keeps the stderr it inherited open for as long as it lives, so waiting for EOF on it
+    would hang for the full 60 seconds. <code>Host#run</code> sends stderr to <code>/dev/null</code>, and the script runner
+    reads output for just one second after the process exits instead of waiting for the pipes to close.
+  </div>
+
+  <details class="arch-drill">
+    <summary>Under the hood: the options, and why each is there</summary>
+    <div>
+      <%= arch_code do %>
+        SSH_OPTIONS = %w(
+          -o BatchMode=yes -o ConnectTimeout=3 -o ServerAliveInterval=15
+          -o ControlMaster=auto -o ControlPath=~/.ssh/overbee-%C -o ControlPersist=60s
+        )
+
+        # The argv that runs a command on this host: as it is here, or over SSH
+        def command(*argv)
+          local? ? argv : ["ssh", *SSH_OPTIONS, ssh, "--", Shellwords.join(argv)]
+        end
+      <% end %>
+      <ul class="arch-prose">
+        <li><code>BatchMode=yes</code>: a missing key or an unknown host key fails at once instead of waiting on a prompt nobody will see.</li>
+        <li><code>ConnectTimeout=3</code> plus an offline backoff: a host that doesn't answer is skipped for 30 seconds (<code>Host#mark_offline!</code>), so one dead machine doesn't stall every dashboard refresh.</li>
+        <li><code>ControlPath=~/.ssh/overbee-%C</code>: <code>%C</code> is a hash of the connection's host, port and user, so each target gets a master of its own, apart from your interactive ssh's.</li>
+        <li>The SSH target is validated against <code>/\A(?:[A-Za-z0-9_][A-Za-z0-9_.-]*@)?[A-Za-z0-9_][A-Za-z0-9_.-]*\z/</code>: it can't start with <code>-</code>, which ssh would read as an option.</li>
+      </ul>
+    </div>
+  </details>
+
+  <details class="arch-drill">
+    <summary>Under the hood: quoting, and scripts written on one line</summary>
+    <div>
+      <p>An argv never meets a shell on this machine: it's handed to <code>Process.spawn</code> or <code>Open3</code> as an array.
+      Over SSH, the remote side always runs it through the user's login shell, so <code>Shellwords.join</code> quotes each word
+      for a POSIX shell, and anything shell-shaped overbee needs on the far side is a small <code>sh -c</code> script with its inputs
+      as positional arguments, never interpolated.</p>
+      <p>Those scripts (<code>RbbotRuby::PLACE</code>, <code>Editor::REMOTE_START</code>, <code>Rbbot::Runner::LAUNCH</code>) are
+      written as heredocs and <code>squish</code>ed onto one line, because some login shells, fish among them, pass a multi-line
+      command on differently. Here's the one that puts rbbot-ruby on a host:</p>
+      <%= arch_code "sh" do %>
+        [ -x "$1/bin/ruby" ] || { echo missing; exit 0; };
+        root="$HOME/.cache/overbee/rbbot-ruby";
+        [ "$(readlink "$root")" = "$1" ] || { mkdir -p "$HOME/.cache/overbee"; nix-store --realise "$1" --add-root "$root" >/dev/null 2>&1; };
+        echo ok
+      <% end %>
+      <p>It answers <code>missing</code> when the store path isn't there; overbee then runs <code>nix copy</code> and asks again. The
+      <code>--add-root</code> makes a GC root in <code>~/.cache/overbee</code>, so the host's garbage collector leaves it alone.</p>
+    </div>
+  </details>
+
+  <details class="arch-drill">
+    <summary>Under the hood: what a child process gets to see</summary>
+    <div>
+      <p>Everything overbee starts, terminals, scripts, ssh itself, runs with <code>unsetenv_others: true</code> and
+      <code>Host.child_env</code>: a short list of inherited variables (<code>HOME USER LANG XDG_RUNTIME_DIR SSH_AUTH_SOCK TZDIR</code>…),
+      <code>TERM=xterm-256color</code>, <code>COLORTERM=truecolor</code>, and a <code>PATH</code> with overbee's own ruby, gems,
+      <code>/nix/store</code> dev shell entries and checkout taken out. So a shell in the terminal behaves as one over SSH would, and
+      none of the app's secrets (<code>SECRET_KEY_BASE</code>, API keys) leak into anything it runs. The packaged app adds
+      <code>OVERBEE_TOOLS</code> (its own tmux, git and diff) at the end of the path, for a machine that has none.</p>
+    </div>
+  </details>
+</section>

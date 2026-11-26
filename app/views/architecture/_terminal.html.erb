@@ -1,0 +1,119 @@
+<section id="terminal" class="arch-chapter" data-architecture-target="chapter">
+  <p class="arch-kicker">Chapter 3 · <%= arch_file "app/models/terminal_connection.rb" %> · <%= arch_file "app/javascript/terminal/connection.js" %></p>
+  <h2>The terminal</h2>
+  <p class="arch-lede">
+    A terminal page is an emulator in the browser joined to a pseudo-terminal on the server, which runs
+    <code>tmux attach</code>. Between them is one WebSocket: <strong>binary frames carry terminal bytes</strong> both ways,
+    and <strong>text frames carry JSON control messages</strong>. There's no Action Cable here, and no Puma thread held:
+    the socket is taken out of Puma's hands and given three threads of its own.
+  </p>
+
+  <figure class="arch-figure" data-controller="architecture-stepper">
+    <div class="arch-figure-scroll">
+      <svg viewBox="0 0 1000 290" role="img" aria-labelledby="terminal-flow-title">
+        <title id="terminal-flow-title">A keystroke's trip from the browser to tmux and back</title>
+        <%= arch_node x: 15, y: 110, w: 150, title: "Emulator", sub: ["xterm.js ·", "ghostty-web · wterm"], kind: "client", steps: [1, 4, 5, 7] %>
+        <%= arch_node x: 190, y: 110, w: 140, title: "connection.js", sub: ["binary: bytes", "text: JSON"], kind: "client", steps: [1, 4, 5, 6, 7] %>
+        <%= arch_node x: 360, y: 110, w: 130, title: "Puma", sub: ["rack.hijack", "websocket-driver"], kind: "server", steps: [1, 2] %>
+        <%= arch_node x: 505, y: 10, w: 200, h: 262, title: "TerminalConnection", kind: "frame", steps: [2, 3] %>
+        <%= arch_node x: 520, y: 50, w: 170, title: "input thread", kind: "server", steps: 4 %>
+        <%= arch_node x: 520, y: 130, w: 170, title: "output thread", kind: "server", steps: 5 %>
+        <%= arch_node x: 520, y: 210, w: 170, title: "control thread", kind: "server", steps: 6 %>
+        <%= arch_node x: 725, y: 110, w: 100, title: "PTY", sub: ["PTY.spawn", "winsize"], steps: [3, 4, 5] %>
+        <%= arch_node x: 855, y: 110, w: 130, title: "tmux", sub: ["-u attach", "-t =name"], kind: "remote", steps: [3, 4, 5, 6, 7] %>
+
+        <%= arch_edge "M165 143 L 188 143" %>
+        <%= arch_edge "M330 143 L 358 143", label: "wss://…/socket", at: [345, 100] %>
+        <%= arch_edge "M490 136 C 505 136, 500 70, 518 70" %>
+        <%= arch_edge "M490 150 L 518 150" %>
+        <%= arch_edge "M490 160 C 505 160, 500 230, 518 230" %>
+        <%= arch_edge "M690 70 C 712 70, 705 130, 723 130" %>
+        <%= arch_edge "M723 155 L 692 155" %>
+        <%= arch_edge "M825 143 L 853 143", label: "ssh -tt", at: [840, 100] %>
+        <%= arch_edge "M690 230 C 800 230, 900 230, 920 178", label: "select-window · copy-mode · list-windows", at: [800, 254] %>
+
+        <%= arch_packet "M165 143 L 358 143", dur: 0.9, steps: 1 %>
+        <%= arch_packet "M490 150 L 520 150 L 520 70 L 520 230", dur: 1.2, steps: 2 %>
+        <%= arch_packet "M725 143 L 853 143", dur: 0.8, steps: 3, kind: "ssh" %>
+        <%= arch_packet "M165 140 L 490 140 C 505 140, 505 70, 520 70 L 690 70 C 712 70, 705 130, 723 130 L 853 140", dur: 1.6, steps: 4 %>
+        <%= arch_packet "M853 150 L 725 155 L 690 155 L 520 150 L 165 150", dur: 1.6, steps: 5, kind: "model" %>
+        <%= arch_packet "M690 230 C 800 230, 900 230, 920 178", dur: 1.1, steps: 6, kind: "warn" %>
+        <%= arch_packet "M330 143 L 358 143", dur: 0.6, steps: 7, kind: "error" %>
+      </svg>
+    </div>
+    <%= render layout: "architecture/stepper_bar", locals: { count: 7 } do %>
+      <p data-architecture-stepper-target="caption"><strong>Open.</strong> The page connects to <code>/hosts/:host/sessions/:name/socket?cols=…&amp;rows=…</code>. A raw socket has no CSRF token, so an <code>Origin</code> check (<code>same_origin?</code>) stands in for one.</p>
+      <p data-architecture-stepper-target="caption"><strong>Hijack.</strong> <code>TerminalsController#socket</code> takes the TCP socket from Puma with <code>rack.hijack</code> and returns. websocket-driver speaks RFC 6455 over it; overbee writes the bytes itself, non-blocking, with <code>TCP_NODELAY</code> on and the <code>TCP_CORK</code> Puma left behind taken off, as keystrokes can't wait for a full packet.</p>
+      <p data-architecture-stepper-target="caption"><strong>Spawn.</strong> <code>PTY.spawn</code> runs <code>tmux -u attach -t =name</code> here, or <code>ssh -tt host -- tmux -u attach …</code>, sized to the browser's grid. Three threads start, each owning one direction of work.</p>
+      <p data-architecture-stepper-target="caption"><strong>A keystroke.</strong> It arrives as a binary frame; the input thread parses it and writes it to the PTY with <code>syswrite</code>. The time is noted, to measure the echo.</p>
+      <p data-architecture-stepper-target="caption"><strong>The echo.</strong> The output thread reads up to 16 KiB from the PTY and sends it as a binary frame. The first bytes after a keystroke record its latency (p50 and p99 at <code>/stats</code>). The send blocks when the browser is slow, which is the backpressure: tmux slows down rather than overbee filling memory.</p>
+      <p data-architecture-stepper-target="caption"><strong>Control.</strong> Anything that shells out to tmux runs on the control thread, so it never stalls the bytes: a ping every 25 s, scroll requests (summed while they queue, clamped to ±200 lines), window switches, and the window list every 2 s, sent only when it changed.</p>
+      <p data-architecture-stepper-target="caption"><strong>Drop and reconnect.</strong> A closed socket closes the PTY (<code>HUP</code>, then <code>KILL</code>), and the session carries on in tmux. The page retries from 250 ms, doubling to 5 s, at once on coming back to the tab or onto a network, and tmux redraws the whole screen on attach. A ping every 20 s, with a 4 s limit, catches sockets that look open but aren't.</p>
+    <% end %>
+  </figure>
+
+  <div class="arch-table-wrap">
+    <table class="arch-table">
+      <thead><tr><th>Frame</th><th>Browser → server</th><th>Server → browser</th></tr></thead>
+      <tbody>
+        <tr><th>Binary</th><td>Keyboard, paste and mouse input, as UTF-8 bytes</td><td>PTY output, exactly as tmux wrote it</td></tr>
+        <tr><th>Text (JSON)</th><td><code>resize {cols, rows}</code> · <code>ping {id}</code> · <code>scroll {lines}</code> · <code>select_window {index}</code></td><td><code>pong {id}</code> · <code>windows [{index, active, agent, name}]</code> · <code>exit {session_alive}</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="arch-grid">
+    <div class="arch-surprise"><strong>Scrolling happens in tmux.</strong> tmux owns the scrollback and its <code>mouse</code> option is off, so a swipe can't scroll anything by itself. <%= arch_file "terminal/scrolling.js" %> turns swipes and the wheel into line counts, flushed every 40 ms; the server sums what's queued and runs <code>tmux copy-mode -e</code> and <code>send-keys -X -N 12 scroll-up</code>.</div>
+    <div class="arch-surprise"><strong>The back button would leak a tmux client.</strong> A page kept in the back/forward cache keeps its WebSocket, and with it a <code>tmux attach</code>. So <code>pagehide</code> drops the socket, and <code>pageshow</code> reconnects.</div>
+    <div class="arch-surprise"><strong>Phones vanish without saying goodbye.</strong> A socket that's heard nothing for 60 s is closed by the server, and the 25 s pings fit inside nginx's 60 s proxy timeout on the way to <code>overbee.mrks.io</code>.</div>
+  </div>
+
+  <details class="arch-drill">
+    <summary>Under the hood: emulators are plugins</summary>
+    <div>
+      <p>Each directory in <%= arch_file "emulators/" %> is one emulator, with its own importmap pins, vendored code and CSS, and nothing
+      outside the directory names it (<%= arch_file "spec/emulators_spec.rb" %> checks). The terminal page only ever talks to one through
+      this contract, so switching between <%= arch_link "xterm.js", "https://xtermjs.org" %> (with its WebGL renderer),
+      <%= arch_link "ghostty-web", "https://github.com/coder/ghostty-web" %> (Ghostty's parser compiled to WASM) and
+      <%= arch_link "wterm", "https://github.com/vercel-labs/wterm" %> is a menu choice:</p>
+      <%= arch_code "javascript" do %>
+        // theme: { background, foreground, cursor } as hex, plus the 16 ANSI colors
+        export async function mount(element, { fontSize, fontFamily, theme }) {
+          return {
+            write(bytes) {},       // Uint8Array from the PTY
+            onInput(callback) {},  // keyboard, paste and mouse input
+            onResize(callback) {}, // ({ cols, rows }) whenever the grid changes
+            fit() {},              // recalculates the grid, returning { cols, rows }
+            focus() {},
+            setFontSize(px) {},
+            setTheme(theme) {},    // optional: recolors a running terminal
+          }
+        }
+      <% end %>
+      <p>The fonts are Nerd Font builds of Fira Code and Ubuntu Mono, served by overbee, so every device gets the same icons in its prompt.</p>
+    </div>
+  </details>
+
+  <details class="arch-drill">
+    <summary>Under the hood: shutting down from any thread</summary>
+    <div>
+      <p>Any of the three threads may find the connection gone, and so may the driver's close callback. <code>shutdown</code> is safe to
+      call any number of times from any of them: it flips a flag under a mutex, closes the control queue, then closes the socket and the PTY.
+      Closing the IOs is what wakes the other threads, blocked in <code>readpartial</code> or <code>Queue#pop</code>, so nothing ever waits on
+      a socket nobody's reading. The child gets <code>HUP</code>, and <code>KILL</code> two seconds later if it's still there.</p>
+      <%= arch_code do %>
+        def shutdown
+          @close_lock.synchronize do
+            return if @closed
+            @closed = true
+          end
+          self.class.unregister(self)
+          @control.close
+          [@socket, @pty_read, @pty_write].compact.each { |io| io.close rescue nil }
+          reap
+        end
+      <% end %>
+      <p><code>/stats</code> reports open connections, threads, file descriptors and child processes, for checking that nothing leaks.</p>
+    </div>
+  </details>
+</section>

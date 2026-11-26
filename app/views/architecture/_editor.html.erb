@@ -1,0 +1,91 @@
+<section id="editor" class="arch-chapter" data-architecture-target="chapter">
+  <p class="arch-kicker">Chapter 4 · <%= arch_file "app/models/editor.rb" %> · <%= arch_file "app/models/editor_proxy.rb" %> · <%= arch_file "editor/" %></p>
+  <h2>VS Code, stuffed inside</h2>
+  <p class="arch-lede">
+    Each project opens in a real VS Code, <%= arch_link "openvscode-server", "https://github.com/gitpod-io/openvscode-server" %>,
+    running on the project's machine and served under overbee's own URL, behind overbee's sign-in. There's one server per machine,
+    listening on a Unix socket, reached through an <code>ssh -L</code> tunnel when it's remote, and every byte of it goes through a
+    hand-written reverse proxy on a hijacked socket.
+  </p>
+
+  <figure class="arch-figure" data-controller="architecture-stepper">
+    <div class="arch-figure-scroll">
+      <svg viewBox="0 0 1000 300" role="img" aria-labelledby="editor-flow-title">
+        <title id="editor-flow-title">How a browser reaches a VS Code server on another machine</title>
+        <%= arch_node x: 15, y: 40, w: 185, title: "The editor page", sub: ["polls the start", "workbench in an iframe"], kind: "client", steps: [1, 5, 6] %>
+        <%= arch_node x: 240, y: 40, w: 185, title: "EditorsController", sub: ["#start → Editor#status", "#proxy, for /editors/*"], kind: "server", steps: [1, 2, 4] %>
+        <%= arch_node x: 240, y: 175, w: 185, title: "EditorProxy", sub: ["hijacked socket", "HTTP/1.0 · WS piped"], kind: "server", steps: [4, 5, 6] %>
+        <%= arch_node x: 465, y: 105, w: 200, title: "Unix socket", sub: ["$XDG_RUNTIME_DIR/overbee/", "editor-frix-1a2b3c4d.sock"], kind: "store", steps: [3, 4] %>
+        <%= arch_node x: 700, y: 105, w: 120, title: "ssh tunnel", sub: ["-N -L", "local:remote"], kind: "remote", steps: [3, 4] %>
+        <%= arch_node x: 850, y: 105, w: 135, title: "VS Code", sub: ["openvscode-server", "on the host"], kind: "remote", steps: [2, 3, 4, 7] %>
+        <%= arch_node x: 700, y: 225, w: 285, title: "nix copy, the first time", sub: "--substitute-on-destination", kind: "remote", steps: 2 %>
+
+        <%= arch_edge "M200 73 L 238 73", label: "POST editor", at: [219, 62] %>
+        <%= arch_edge "M332 106 L 332 173" %>
+        <%= arch_edge "M425 208 C 445 208, 440 138, 463 138" %>
+        <%= arch_edge "M665 138 L 698 138" %>
+        <%= arch_edge "M820 138 L 848 138" %>
+        <%= arch_edge "M425 80 C 560 80, 600 250, 698 250", label: "a start thread", at: [575, 200] %>
+        <%= arch_edge "M917 225 L 917 173" %>
+        <%= arch_edge "M240 220 C 150 220, 110 160, 107 108", label: "workbench + script", at: [150, 200] %>
+
+        <%= arch_packet "M200 73 L 240 73", dur: 0.7, steps: 1 %>
+        <%= arch_packet "M425 80 C 560 80, 600 250, 698 250 L 917 250 L 917 173", dur: 2, steps: 2, kind: "ssh" %>
+        <%= arch_packet "M665 138 L 850 138", dur: 0.9, steps: 3, kind: "ssh" %>
+        <%= arch_packet "M332 106 L 332 175 L 425 208 C 445 208, 440 138, 465 138 L 850 138", dur: 1.8, steps: 4 %>
+        <%= arch_packet "M240 220 C 150 220, 110 160, 107 108", dur: 1.1, steps: 5, kind: "model" %>
+        <%= arch_packet "M107 108 L 107 60", dur: 0.6, steps: 6, kind: "warn" %>
+      </svg>
+    </div>
+    <%= render layout: "architecture/stepper_bar", locals: { count: 7 } do %>
+      <p data-architecture-stepper-target="caption"><strong>Ask for it.</strong> The editor page posts to <code>/hosts/:host/editor</code>, and <code>Editor#status</code> answers <code>ready</code>, <code>starting</code> or <code>failed</code>. Starting runs in a thread the page polls, as the first start on a new machine copies a whole VS Code there.</p>
+      <p data-architecture-stepper-target="caption"><strong>Place it.</strong> On an SSH host, a one-line <code>sh</code> script reuses a server that's running, or says <code>missing</code> when the store path isn't there. Overbee then runs <code>nix copy</code>, which lets the host fetch what it can from cache.nixos.org itself, and asks again. The server starts with <code>setsid -f</code>, on a socket in a <code>0700</code> directory.</p>
+      <p data-architecture-stepper-target="caption"><strong>Tunnel it.</strong> <code>ssh -N -L local.sock:remote.sock</code> joins a local socket to the remote one, Unix socket to Unix socket, no TCP port anywhere. The socket's name ends in 8 hex digits of a SHA-256 over the package and the server's options, so a new build or a changed option gets a new server, and the old one is put away.</p>
+      <p data-architecture-stepper-target="caption"><strong>Proxy everything.</strong> Every request under <code>/editors/&lt;host&gt;</code> is hijacked from Puma. Plain requests go upstream as HTTP/1.0, so the server answers without chunking and closes when it's done, and the proxy just pipes to the close. WebSockets are upgraded and piped both ways. overbee's own <code>overbee_*</code> cookies are stripped on the way.</p>
+      <p data-architecture-stepper-target="caption"><strong>Rewrite one page.</strong> The workbench's HTML is the one response read whole. Overbee merges its settings (the light, dark or auto theme) into VS Code's <code>&lt;meta id="vscode-workbench-web-configuration" data-settings&gt;</code>, and adds its own <code>&lt;script&gt;</code> right after <code>&lt;head&gt;</code>, ahead of VS Code's.</p>
+      <p data-architecture-stepper-target="caption"><strong>Find the way back.</strong> Overbee's VS Code extension can only open URLs, so its commands open <code>https://overbee.invalid/&lt;where&gt;</code>. The injected script wraps <code>window.open</code>, catches those, and <code>postMessage</code>s the overbee page around the iframe, which goes to the project's rbbot, terminal or dashboard.</p>
+      <p data-architecture-stepper-target="caption"><strong>Let it go.</strong> Servers outlive overbee's restarts. A window that drops off keeps its session for 24 hours (<code>--reconnection-grace-time</code>), and <code>--enable-remote-auto-shutdown</code> stops the server 5 minutes after its last window's session has gone. An editor left open longer reloads, and that starts the server again.</p>
+    <% end %>
+  </figure>
+
+  <div class="arch-grid">
+    <div class="arch-surprise"><strong>"Accepts a connection" isn't "running".</strong> An ssh tunnel's near end accepts connections even after the server it leads to has gone, then closes them unanswered. So <code>Editor#running?</code> writes <code>HEAD /editors/&lt;host&gt;/version HTTP/1.0</code> and checks that the first five bytes back are <code>HTTP/</code>.</div>
+    <div class="arch-card"><h4>One store path, every extension</h4><%= arch_file "editor/default.nix" %> builds openvscode-server with the Open VSX extensions of the VSCodium set up in dotbox, and overbee's own, into one read-only directory: the editor can't install or update anything itself, and every machine gets exactly the same editor.</div>
+    <div class="arch-card"><h4>ruby-lsp in the project's environment</h4>ruby-lsp runs ruby in the environment dotbox's <code>ruby_lsp_activate</code> gives the project, its direnv, through <code>ruby_lsp_env</code>, which works whether it's started from fish or <code>/bin/sh</code>.</div>
+    <div class="arch-card"><h4>Trusted, themed, quiet</h4>Every folder is trusted without asking, telemetry is off, there's no connection token (overbee's sign-in is the gate), and <%= arch_file "editor/settings.json" %> holds the defaults.</div>
+  </div>
+
+  <details class="arch-drill">
+    <summary>Under the hood: the server's command line</summary>
+    <div>
+      <%= arch_code do %>
+        def server_options
+          ["--server-base-path", base_path, "--without-connection-token", "--accept-server-license-terms",
+            "--telemetry-level", "off", "--enable-remote-auto-shutdown", "--reconnection-grace-time", GRACE.to_i.to_s]
+        end
+
+        def tunnel_command(remote_socket)
+          ["ssh", *SSH_TUNNEL_OPTIONS, "-L", "#{socket_path}:#{remote_socket}", host.ssh]
+        end
+      <% end %>
+      <p><code>--server-base-path /editors/&lt;host&gt;</code> makes VS Code generate every URL under the proxy's prefix, so nothing has to be
+      rewritten but the one page. The tunnel uses <code>ControlMaster=no</code>, as it lives as long as the editor does, and
+      <code>StreamLocalBindUnlink=yes</code>, so a socket file left behind doesn't block the next one.</p>
+    </div>
+  </details>
+
+  <details class="arch-drill">
+    <summary>Under the hood: the proxy's rules</summary>
+    <div>
+      <ul class="arch-prose">
+        <li><strong>Hop-by-hop headers</strong> (<code>Connection</code>, <code>Keep-Alive</code>, <code>Transfer-Encoding</code>, <code>Upgrade</code>…) are dropped, and put back for a WebSocket.</li>
+        <li><strong>The <code>Host</code> header stays the browser's</strong>, which the workbench takes as the server's address.</li>
+        <li><strong>For the workbench page</strong>, <code>Accept-Encoding</code> and conditional headers are dropped, so it arrives whole, uncompressed, and can be rewritten, with its <code>Content-Length</code> fixed up after.</li>
+        <li><strong>Reading is harmless</strong>; a WebSocket, or anything but GET and HEAD, must come from overbee's own origin.</li>
+        <li><strong>Idle connections</strong> time out after 120 s; VS Code sends keep-alives every few seconds.</li>
+        <li><strong>A failed connection</strong> starts the server or tunnel again (<code>Editor#reconnect</code>) and waits up to 15 s, so an editor whose server stopped comes back by itself.</li>
+      </ul>
+      <p>Webviews, like the Markdown preview, need a secure context: they work at <code>https://overbee.mrks.io</code> and <code>localhost</code>, not at <code>http://nax:3336</code>.</p>
+    </div>
+  </details>
+</section>

@@ -3,11 +3,12 @@
 class Emulator
   ROOT = Rails.root.join("emulators")
 
-  attr_reader :id, :label
+  attr_reader :id, :label, :url, :about
 
   def self.all
     ROOT.glob("*/emulator.yml").sort.map do |path|
-      new(id: path.dirname.basename.to_s, label: YAML.safe_load_file(path).fetch("label"))
+      config = YAML.safe_load_file(path)
+      new(id: path.dirname.basename.to_s, label: config.fetch("label"), url: config["url"], about: config["about"])
     end
   end
 
@@ -26,8 +27,8 @@ class Emulator
     [*choices, OVERBEE[:default_emulator]].filter_map { |id| find(id) }.first || all.first
   end
 
-  def initialize(id:, label:)
-    @id, @label = id, label
+  def initialize(id:, label:, url: nil, about: nil)
+    @id, @label, @url, @about = id, label, url, about
   end
 
   def to_param

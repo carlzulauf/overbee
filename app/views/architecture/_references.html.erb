@@ -1,0 +1,84 @@
+<section id="references" class="arch-chapter" data-architecture-target="chapter">
+  <p class="arch-kicker">Appendix</p>
+  <h2>Built on</h2>
+  <p class="arch-lede">The libraries, projects, standards and references overbee stands on, by the part of it that uses them. For overbee's own design notes, with the decisions and the dead ends, see <%= arch_file "doc/rbbot.md" %>, <%= arch_file "doc/claude_too.md" %>, <%= arch_file "doc/rbbot-cli.md" %>, <%= arch_file "doc/self-contained-desktop.md" %>, <%= arch_file "doc/pi_too.md" %> and <%= arch_file "doc/mcp_connectors.md" %> (planned).</p>
+
+  <div class="arch-refs">
+    <section>
+      <h3>The app</h3>
+      <ul>
+        <li><%= arch_link "Ruby on Rails 8.1", "https://rubyonrails.org" %> <span>with SQLite, Propshaft and import maps</span></li>
+        <li><%= arch_link "Puma", "https://puma.io" %> <span>one process, whose sockets are hijacked</span></li>
+        <li><%= arch_link "Rack's SPEC", "https://github.com/rack/rack/blob/main/SPEC.rdoc" %> <span>rack.hijack, for terminals and the editor</span></li>
+        <li><%= arch_link "Turbo", "https://turbo.hotwired.dev" %> and <%= arch_link "Stimulus", "https://stimulus.hotwired.dev" %> <span>Hotwire</span></li>
+        <li><%= arch_link "ViewComponent", "https://viewcomponent.org" %>, <%= arch_link "Tailwind CSS", "https://tailwindcss.com" %>, <%= arch_link "daisyUI", "https://daisyui.com" %></li>
+        <li><%= arch_link "Action Cable", "https://guides.rubyonrails.org/action_cable_overview.html" %> <span>chat streaming</span></li>
+      </ul>
+    </section>
+    <section>
+      <h3>SSH and tmux</h3>
+      <ul>
+        <li><%= arch_link "ssh_config(5)", "https://man.openbsd.org/ssh_config" %> <span>ControlMaster, ControlPersist, BatchMode, StreamLocalBindUnlink</span></li>
+        <li><%= arch_link "tmux(1)", "https://man.openbsd.org/tmux.1" %> <span>formats, user options, copy mode</span> · <%= arch_link "tmux wiki", "https://github.com/tmux/tmux/wiki" %></li>
+        <li><%= arch_link "systemd-run", "https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html" %> <span>--user --scope, so sessions outlive the service</span></li>
+        <li><%= arch_link "Claude Code hooks", "https://code.claude.com/docs/en/hooks" %> and <%= arch_link "pi", "https://github.com/badlogic/pi-mono" %> <span>the agents whose state shows as badges</span></li>
+      </ul>
+    </section>
+    <section>
+      <h3>The terminal</h3>
+      <ul>
+        <li><%= arch_link "RFC 6455: The WebSocket Protocol", "https://datatracker.ietf.org/doc/html/rfc6455" %></li>
+        <li><%= arch_link "websocket-driver", "https://github.com/faye/websocket-driver-ruby" %> <span>framing, on a hijacked socket</span></li>
+        <li><%= arch_link "Ruby's PTY", "https://docs.ruby-lang.org/en/master/PTY.html" %> · <%= arch_link "tcp(7)", "https://man7.org/linux/man-pages/man7/tcp.7.html" %> <span>TCP_NODELAY and TCP_CORK</span></li>
+        <li><%= arch_emulators %> <span>the emulators</span></li>
+      </ul>
+    </section>
+    <section>
+      <h3>The editor</h3>
+      <ul>
+        <li><%= arch_link "openvscode-server", "https://github.com/gitpod-io/openvscode-server" %></li>
+        <li><%= arch_link "Open VSX", "https://open-vsx.org" %> <span>where its extensions come from</span></li>
+        <li><%= arch_link "ruby-lsp", "https://github.com/Shopify/ruby-lsp" %></li>
+      </ul>
+    </section>
+    <section>
+      <h3>rbbot</h3>
+      <ul>
+        <li><%= arch_link "RubyLLM", "https://rubyllm.com" %> <span>the client for OpenAI-compatible servers</span></li>
+        <li><%= arch_link "Prism", "https://github.com/ruby/prism" %> <span>syntax checks</span></li>
+        <li><%= arch_link "standard", "https://github.com/standardrb/standard" %> and <%= arch_link "RuboCop", "https://rubocop.org" %> <span>lint and autocorrect, in process</span></li>
+        <li><%= arch_link "SQLite FTS5", "https://www.sqlite.org/fts5.html" %> <span>script search, bm25-ranked</span></li>
+        <li><%= arch_link "Agent Skills specification", "https://agentskills.io/specification" %></li>
+        <li><%= arch_link "Commonmarker", "https://github.com/gjtorikian/commonmarker" %> and <%= arch_link "Rouge", "https://github.com/rouge-ruby/rouge" %> <span>the model's Markdown, and every code block on this page</span></li>
+      </ul>
+    </section>
+    <section>
+      <h3>Models</h3>
+      <ul>
+        <li><%= arch_link "Ollama's OpenAI compatibility", "https://docs.ollama.com/api/openai-compatibility" %></li>
+        <li><%= arch_link "OpenRouter provider routing", "https://openrouter.ai/docs/features/provider-routing" %></li>
+        <li><%= arch_link "Claude Code, headless (print mode)", "https://code.claude.com/docs/en/headless" %> · <%= arch_link "CLI reference", "https://code.claude.com/docs/en/cli-reference" %> · <%= arch_link "MCP in Claude Code", "https://code.claude.com/docs/en/mcp" %></li>
+        <li><%= arch_link "Claude Code legal and compliance", "https://code.claude.com/docs/en/legal-and-compliance" %> <span>why it's the CLI, signed in as you</span></li>
+        <li><%= arch_link "Model Context Protocol, 2025-06-18", "https://modelcontextprotocol.io/specification/2025-06-18" %> · <%= arch_link "its transports", "https://modelcontextprotocol.io/specification/2025-06-18/basic/transports" %></li>
+        <li><%= arch_link "JSON-RPC 2.0", "https://www.jsonrpc.org/specification" %></li>
+      </ul>
+    </section>
+    <section>
+      <h3>Sign-in</h3>
+      <ul>
+        <li><%= arch_link "OpenID Connect Core 1.0", "https://openid.net/specs/openid-connect-core-1_0.html" %></li>
+        <li><%= arch_link "RFC 7636: PKCE", "https://datatracker.ietf.org/doc/html/rfc7636" %></li>
+        <li><%= arch_link "RFC 8628: Device Authorization Grant", "https://datatracker.ietf.org/doc/html/rfc8628" %> <span>the shape of the CLI's sign-in</span></li>
+        <li><%= arch_link "omniauth_openid_connect", "https://github.com/omniauth/omniauth_openid_connect" %></li>
+      </ul>
+    </section>
+    <section>
+      <h3>Desktop and packaging</h3>
+      <ul>
+        <li><%= arch_link "GTK 4", "https://docs.gtk.org/gtk4/" %>, <%= arch_link "WebKitGTK", "https://webkitgtk.org" %>, <%= arch_link "PyGObject", "https://pygobject.gnome.org" %></li>
+        <li><%= arch_link "Nix flakes", "https://nix.dev/concepts/flakes" %> · <%= arch_link "nix copy", "https://nix.dev/manual/nix/latest/command-ref/new-cli/nix3-copy" %> · <%= arch_link "nix develop", "https://nix.dev/manual/nix/latest/command-ref/new-cli/nix3-develop" %></li>
+        <li><%= arch_link "bundix", "https://github.com/nix-community/bundix" %> <span>Gemfile.lock to gemset.nix, for the CLI</span></li>
+      </ul>
+    </section>
+  </div>
+</section>

@@ -1,0 +1,96 @@
+<section id="overview" class="arch-chapter" data-architecture-target="chapter">
+  <p class="arch-kicker">Architecture · first draft</p>
+  <h1>How overbee works</h1>
+  <p class="arch-lede">
+    Overbee is one Rails app that puts every machine's tmux sessions, a VS Code for each project, and rbbot,
+    an AI that works by writing Ruby, behind a single web page. Three ideas carry most of it:
+    <strong>everything that runs on another machine is an argv sent through <code>ssh</code></strong>,
+    <strong>everything that has to be installed there goes with <code>nix copy</code></strong>,
+    and <strong>the state lives in tmux, not in overbee</strong>, so a restart, a deploy or a dropped phone
+    connection loses nothing.
+  </p>
+
+  <figure class="arch-figure">
+    <div class="arch-figure-scroll">
+      <svg viewBox="0 0 1040 600" role="img" aria-labelledby="overview-map-title">
+        <title id="overview-map-title">Overbee's parts: clients on the left, the Rails app in the middle, machines and model servers on the right</title>
+        <text class="arch-zone" x="20" y="34">Clients</text>
+        <text class="arch-zone" x="800" y="34">Machines &amp; services</text>
+
+        <%= arch_node x: 290, y: 40, w: 420, h: 530, title: "overbee · Rails 8.1 on one Puma", kind: "frame" %>
+
+        <%= arch_node x: 20, y: 60, w: 190, title: "Browser", sub: ["Turbo · Stimulus", "an emulator · VS Code"], kind: "client", href: "#terminal" %>
+        <%= arch_node x: 20, y: 200, w: 190, title: "Desktop app", sub: ["GTK 4 · WebKitGTK", "127.0.0.1:3337"], kind: "client", href: "#desktop" %>
+        <%= arch_node x: 20, y: 340, w: 190, title: "rbbot CLI", sub: ["JSON API · Action Cable"], kind: "client", href: "#streaming" %>
+
+        <%= arch_node x: 315, y: 80, w: 370, title: "TerminalConnection", sub: "rack.hijack · WebSocket ⇄ PTY", kind: "server", href: "#terminal" %>
+        <%= arch_node x: 315, y: 150, w: 370, title: "EditorProxy", sub: "/editors/:host → a Unix socket", kind: "server", href: "#editor" %>
+        <%= arch_node x: 315, y: 220, w: 370, title: "ChatReplyJob", sub: "RubyLLM or ClaudeReply", kind: "server", href: "#models" %>
+        <%= arch_node x: 315, y: 290, w: 370, title: "Rbbot::Context", sub: "lint → approve → run → record", kind: "server", href: "#rbbot" %>
+        <%= arch_node x: 315, y: 360, w: 370, title: "Turbo Streams · Action Cable", sub: "HTML for pages · JSON for the CLI", kind: "server", href: "#streaming" %>
+        <%= arch_node x: 315, y: 430, w: 370, title: "Host · Tmux", sub: "argv → ssh -o ControlMaster=auto", kind: "server", href: "#ssh" %>
+        <%= arch_node x: 315, y: 500, w: 370, title: "SQLite", sub: "chats · scripts (FTS5) · hosts", kind: "store", href: "#rbbot" %>
+
+        <%= arch_node x: 800, y: 60, w: 220, title: "tmux servers", sub: "nax · frix · any SSH host", kind: "remote", href: "#tmux" %>
+        <%= arch_node x: 800, y: 150, w: 220, title: "openvscode-server", sub: "one per host, on a socket", kind: "remote", href: "#editor" %>
+        <%= arch_node x: 800, y: 240, w: 220, title: "ruby on the host", sub: "project flake · rbbot-ruby", kind: "remote", href: "#rbbot" %>
+        <%= arch_node x: 800, y: 330, w: 220, title: "Ollama · OpenRouter", sub: "OpenAI-compatible HTTP", kind: "model", href: "#models" %>
+        <%= arch_node x: 800, y: 420, w: 220, title: "claude -p", sub: "Claude Code, tools over MCP", kind: "model", href: "#models" %>
+        <%= arch_node x: 800, y: 510, w: 220, title: "underbee", sub: "OpenID Connect", href: "#trust" %>
+
+        <% terminal = "M210 85 C 262 85, 262 105, 313 105" %>
+        <% editor = "M210 100 C 262 100, 262 175, 313 175" %>
+        <% cable = "M210 365 C 262 365, 262 385, 313 385" %>
+        <% desktop = "M210 233 C 262 233, 262 245, 313 245" %>
+        <% attach = "M685 105 C 740 105, 740 85, 798 85" %>
+        <% tunnel = "M685 175 L 798 175" %>
+        <% script = "M685 315 C 740 315, 740 265, 798 265" %>
+        <% http = "M685 240 C 745 240, 740 355, 798 355" %>
+        <% stream = "M685 252 C 760 252, 740 445, 798 445" %>
+        <% ssh = "M685 455 C 750 455, 745 95, 798 95" %>
+        <% oidc = "M685 525 C 740 525, 740 535, 798 535" %>
+
+        <%= arch_edge terminal, label: "WebSocket", at: [262, 82] %>
+        <%= arch_edge editor %>
+        <%= arch_edge desktop, label: "the same pages", at: [262, 228] %>
+        <%= arch_edge cable, label: "ws + Bearer", at: [262, 360] %>
+        <%= arch_edge attach, label: "PTY: tmux attach", at: [742, 122] %>
+        <%= arch_edge tunnel, label: "ssh -L", at: [742, 170] %>
+        <%= arch_edge script, label: "ruby -", at: [706, 334] %>
+        <%= arch_edge http, label: "HTTPS", at: [774, 346] %>
+        <%= arch_edge stream, label: "stdio", at: [768, 420] %>
+        <%= arch_edge ssh, kind: "ssh", flow: true %>
+        <%= arch_edge oidc, label: "sign in", at: [742, 522] %>
+
+        <%= arch_packet terminal, dur: 1.6 %>
+        <%= arch_packet attach, dur: 1.4, delay: 0.5 %>
+        <%= arch_packet editor, dur: 2.2, delay: 0.3 %>
+        <%= arch_packet tunnel, dur: 1.2, delay: 0.8, kind: "ssh" %>
+        <%= arch_packet ssh, dur: 3.2, kind: "ssh" %>
+        <%= arch_packet script, dur: 2.4, delay: 1, kind: "ssh" %>
+        <%= arch_packet http, dur: 2.6, kind: "model" %>
+        <%= arch_packet stream, dur: 3, delay: 1.2, kind: "model" %>
+        <%= arch_packet cable, dur: 2, delay: 0.6 %>
+
+        <text class="arch-hero-bee" aria-hidden="true">🐝<animateMotion dur="40s" repeatCount="indefinite" path="M 286 30 H 712 V 582 H 286 Z" /></text>
+      </svg>
+    </div>
+    <figcaption>Every box is a link to its chapter. The dashed line is SSH; dots are traffic. One Puma process does all of this, with a handful of threads per terminal, editor request and reply.</figcaption>
+  </figure>
+
+  <div class="arch-grid" aria-label="Figures">
+    <div class="arch-card arch-stat"><span class="arch-stat-figure"><span data-architecture-target="count" data-value="3">3</span></span><span class="arch-stat-label">threads per terminal: output, input and control, so no direction waits on another</span></div>
+    <div class="arch-card arch-stat"><span class="arch-stat-figure"><span data-architecture-target="count" data-value="60">60</span><small>s</small></span><span class="arch-stat-label">an SSH ControlMaster lingers, so the dashboard's dozens of tmux queries share one connection</span></div>
+    <div class="arch-card arch-stat"><span class="arch-stat-figure"><span data-architecture-target="count" data-value="666">666</span><small>s</small></span><span class="arch-stat-label">before an <code>execute_ruby</code> script is stopped, with 4 MB of each stream kept</span></div>
+    <div class="arch-card arch-stat"><span class="arch-stat-figure"><span data-architecture-target="count" data-value="24">24</span><small>h</small></span><span class="arch-stat-label">a VS Code window can drop off and come back to the same session</span></div>
+    <div class="arch-card arch-stat"><span class="arch-stat-figure"><span data-architecture-target="count" data-value="86400000">86,400,000</span><small>ms</small></span><span class="arch-stat-label">Claude Code is told to wait on one tool call, as it may wait on a human's approval</span></div>
+    <div class="arch-card arch-stat"><span class="arch-stat-figure"><span data-architecture-target="count" data-value="1">1</span></span><span class="arch-stat-label">thing a new SSH host needs installed: nix. Overbee copies the rest there</span></div>
+  </div>
+
+  <div class="arch-prose">
+    <p><strong>How to read this page.</strong> Each chapter starts with a diagram. The ones with a ▶&#xFE0E; bar walk through a flow
+    step by step and play by themselves while they're on screen; click a dot or the arrows to take over. The <strong>▸ Under the hood</strong>
+    panels open the details: the code, the flags, the reasons. File paths are relative to the repository root, and the
+    long-form design notes are in <%= arch_file "doc/" %>.</p>
+  </div>
+</section>

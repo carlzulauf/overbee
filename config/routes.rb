@@ -21,6 +21,8 @@ Rails.application.routes.draw do
   get "desktop/tabs" => "desktop#tabs", as: :desktop_tabs
   get "stats" => "stats#show"
   get "settings" => "settings#show"
+  # How overbee works, for developers
+  get "architecture" => "architecture#show"
   # Galleries of daisyUI styles, for picking from
   get "preview/buttons" => "previews#buttons", as: :preview_buttons
 

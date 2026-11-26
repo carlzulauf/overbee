@@ -1,1 +1,4 @@
 label: ghostty-web
+# Its home, and a few words on it, for the /architecture page
+url: https://github.com/coder/ghostty-web
+about: Ghostty's parser compiled to WASM

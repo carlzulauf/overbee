@@ -1,0 +1,58 @@
+<section id="nix" class="arch-chapter" data-architecture-target="chapter">
+  <p class="arch-kicker">Chapter 10 · <%= arch_file "flake.nix" %> · <%= arch_file "nix/" %> · <%= arch_file "bin/deploy" %></p>
+  <h2>Shipping it with Nix</h2>
+  <p class="arch-lede">
+    One <%= arch_link "flake", "https://nix.dev/concepts/flakes" %> builds everything overbee runs or hands out. The trick that makes the
+    multi-machine features cheap is that a store path is the same path everywhere: build it once here, and
+    <%= arch_link "nix copy", "https://nix.dev/manual/nix/latest/command-ref/new-cli/nix3-copy" %> puts the identical thing on any SSH host,
+    where the host fetches whatever it can from the binary cache itself.
+  </p>
+
+  <figure class="arch-figure">
+    <div class="arch-figure-scroll">
+      <svg viewBox="0 0 1000 320" role="img" aria-labelledby="nix-title">
+        <title id="nix-title">What the flake builds, and where each package goes</title>
+        <%= arch_node x: 15, y: 130, w: 170, title: "flake.nix", sub: ["nixpkgs-unstable,", "ruby 4.0"], kind: "store" %>
+        <% outputs = [
+          ["packages.overbee", "app · gems · CSS · bootsnap cache", "the desktop app's own server", "#desktop"],
+          ["packages.overbee-desktop", "GTK 4 · WebKitGTK · Python", "nix run .#desktop", "#desktop"],
+          ["packages.rbbot", "the CLI, gems by bundix", "every machine, via dotbox", "#streaming"],
+          ["rbbot-ruby", "ruby + extension gems + tproj", "nix copy → each SSH host", "#rbbot"],
+          ["editor", "openvscode-server + extensions", "nix copy → each SSH host", "#editor"],
+          ["packages.runtime", "overbee-env: ruby, pins", "production on nax", "#nix"],
+        ] %>
+        <% outputs.each_with_index do |(name, what, where, href), index| %>
+          <% y = 12 + index * 50 %>
+          <%= arch_node x: 260, y:, w: 300, h: 42, title: name, href:, kind: "server" %>
+          <text class="arch-label" x="575" y="<%= y + 18 %>"><%= what %></text>
+          <text class="arch-node-sub" x="575" y="<%= y + 34 %>">→ <%= where %></text>
+          <% path = "M185 163 C 220 163, 225 #{y + 21}, 258 #{y + 21}" %>
+          <%= arch_edge path %>
+          <%= arch_packet path, dur: 1.4, delay: index * 0.35, kind: index.between?(3, 4) ? "ssh" : nil, r: 4 %>
+        <% end %>
+      </svg>
+    </div>
+    <figcaption><code>overlays.default</code> offers overbee, overbee-desktop, rbbot-ruby and rbbot to other flakes, as this flake builds them. The server package leaves out the specs, the docs and the other packages' sources, and boots once during the build to fill bootsnap's cache, read-only.</figcaption>
+  </figure>
+
+  <div class="arch-grid">
+    <div class="arch-surprise"><strong>A host needs only nix, and to trust you.</strong> <code>nix copy --no-check-sigs --substitute-on-destination --to ssh-ng://host</code> sends only what the host can't fetch from cache.nixos.org itself. Paths built here aren't signed, so the host's nix has to trust the user adding them. A GC root in <code>~/.cache/overbee</code> keeps each one from being collected.</div>
+    <div class="arch-surprise"><strong>A flake git doesn't track is no flake.</strong> nix reads a flake from git's view of the tree, so a <code>flake.nix</code> you just created and haven't <code>git add</code>ed doesn't exist to it. The script runner checks <code>git ls-files --error-unmatch flake.nix</code> before trying <code>nix develop</code>, and runs without one otherwise.</div>
+  </div>
+
+  <details class="arch-drill">
+    <summary>Under the hood: a deploy, line by line</summary>
+    <div>
+      <ol class="arch-prose">
+        <li><code>git push origin main</code>, then over ssh to nax:</li>
+        <li><code>git pull --ff-only</code> in the checkout, cloning it the first time.</li>
+        <li><code>nix build .#runtime</code>, the ruby and libraries the service runs with.</li>
+        <li><code>bundle install</code> and <code>assets:precompile</code> inside <code>nix develop</code>; <code>db:prepare</code> with the runtime.</li>
+        <li>Install <%= arch_file "config/deploy/overbee.service" %> as a systemd <em>user</em> unit, and restart it.</li>
+        <li>Poll <code>/up</code> for 30 seconds, or print the journal.</li>
+      </ol>
+      <p>Terminals reconnect by themselves and tmux sessions aren't touched, so a deploy mid-session costs a redraw. The unit's
+      <code>KillMode=mixed</code> takes along any <code>claude</code> a reply left behind; tmux servers live in their own scopes and stay.</p>
+    </div>
+  </details>
+</section>

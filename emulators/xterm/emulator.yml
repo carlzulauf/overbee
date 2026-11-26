@@ -1,1 +1,4 @@
 label: xterm.js
+# Its home, and a few words on it, for the /architecture page
+url: https://xtermjs.org
+about: with its WebGL renderer

@@ -62,9 +62,18 @@ def _overview_shown(bus, result):
 FALLBACK_BINDINGS = {
     "new_tab": "Ctrl+T", "close_tab": "Ctrl+W", "next_tab": "Ctrl+Tab", "prev_tab": "Ctrl+Shift+Tab",
     "next_project": "Ctrl+PageDown", "prev_project": "Ctrl+PageUp", "fullscreen": "F11", "reload": "F5",
-    "zoom_in": "Ctrl+=", "zoom_out": "Ctrl+-", "zoom_reset": "Ctrl+0",
+    "zoom_in": "Ctrl+=", "zoom_out": "Ctrl+-", "zoom_reset": "Ctrl+0", "quit": "Ctrl+Q",
     **{f"project_{n}": f"Alt+{n}" for n in range(1, 10)},
 }
+def page_bindings(sent):
+    """The bindings a page sent, with the defaults for actions it doesn't
+    know, as an overbee older than this app sends. One it sent empty is
+    unbound."""
+    sent = sent if isinstance(sent, dict) else {}
+    merged = {**{k: v for k, v in FALLBACK_BINDINGS.items() if k not in sent}, **sent}
+    return {k: v for k, v in merged.items() if v}
+
+
 # A browser's zoom steps
 ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
 # Keys that are another's too, as a browser takes them: Ctrl++ (Shift+=, or the
@@ -360,7 +369,7 @@ class Window(Gtk.ApplicationWindow):
             self.regroup(tab)
             self.changed()
         elif kind == "bindings":
-            self.bindings = {k: v for k, v in (message.get("bindings") or {}).items() if v}
+            self.bindings = page_bindings(message.get("bindings"))
         elif kind == "recording":
             self.recording = bool(message.get("on"))
         elif kind == "action":
@@ -372,7 +381,7 @@ class Window(Gtk.ApplicationWindow):
             self.strip_ready = True
             self.changed()
         elif message.get("type") == "bindings":
-            self.bindings = {k: v for k, v in (message.get("bindings") or {}).items() if v}
+            self.bindings = page_bindings(message.get("bindings"))
         elif message.get("type") == "action":
             self.run(message.get("action"), message)
 

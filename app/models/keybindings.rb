@@ -40,6 +40,7 @@ class Keybindings
     Action.new("zoom_in", "Zoom in", nil, "Ctrl+="),
     Action.new("zoom_out", "Zoom out", nil, "Ctrl+-"),
     Action.new("zoom_reset", "Actual size", nil, "Ctrl+0"),
+    Action.new("quit", "Quit", nil, "Ctrl+Q"),
   ].index_by(&:id)
 
   # What browsers keep for themselves, which a page never sees, so they can't

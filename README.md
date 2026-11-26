@@ -49,6 +49,26 @@ settings and state are kept in `~/.openvscode-server` on each machine.
 Webviews, like the Markdown preview, need a secure context, which
 `http://nax:3336` isn't.
 
+## Keyboard shortcuts
+
+Every page takes keyboard shortcuts, and holding `?` for a second (outside a
+text field) lists them. The settings page rebinds each one, by pressing the
+keys, separately for a browser and for the desktop app, and keeps them for me.
+A browser keeps some keys for itself, like Ctrl+W, Ctrl+Tab and F11, which
+only the desktop app can use.
+
+## Desktop app
+
+`nix run .#desktop` (Linux) opens overbee in a GTK 4 window of WebKit tabs,
+`desktop/overbee_desktop.py`, with `OVERBEE_URL` or `--url` saying which
+(`http://localhost:3335` by default). The strip along the top, overbee's
+`/desktop/tabs`, has a tab for each open project, with its tools' pill:
+each tool keeps a tab of its own, so switching leaves a terminal or editor as
+it was. The window takes the desktop shortcuts (Ctrl+T, Ctrl+W, Ctrl+Tab,
+Alt+1–9, F11 for full screen...) before any page sees them, and full screen
+asks the compositor for its shortcuts too. Its sign-in and open tabs are kept
+in `~/.local/share/overbee-desktop` and `~/.local/state/overbee-desktop`.
+
 ## Models
 
 The account menu's **Models** page (`/models`) keeps the model servers rbbot

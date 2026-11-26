@@ -39,7 +39,7 @@ class ModelServerClient
     data = get_json("#{@base_url}/models")["data"]
     raise Error, "#{@base_url}/models isn't an OpenAI-compatible model list" unless data.is_a?(Array)
     listings = data.filter_map { |model| listing(model) if model.is_a?(Hash) && model["id"].present? }
-    @kind == "ollama" ? with_ollama_lengths(listings) : listings
+    (@kind == "ollama") ? with_ollama_lengths(listings) : listings
   end
 
   # The version from Ollama's native API, or nil when it isn't one
@@ -71,7 +71,7 @@ class ModelServerClient
       listing.with(
         context_length: loaded[listing.id] || num_ctx(root, listing.id),
         max_context_length: tag.dig("details", "context_length"),
-        supports_tools: tag["capabilities"]&.include?("tools"),
+        supports_tools: tag["capabilities"]&.include?("tools")
       )
     end
   end

@@ -10,7 +10,7 @@ RSpec.describe "signing in, by environment", type: :request do
 
   before { allow_any_instance_of(Tmux).to receive(:exists?).and_return(true) }
 
-  %w(development native).each do |name|
+  %w[development native].each do |name|
     context "in #{name}" do
       before { in_env(name) }
 
@@ -33,7 +33,7 @@ RSpec.describe "signing in, by environment", type: :request do
     end
   end
 
-  %w(production test).each do |name|
+  %w[production test].each do |name|
     context "in #{name}" do
       before { in_env(name) }
 

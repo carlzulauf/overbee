@@ -14,7 +14,7 @@ class ArchitectureController < ApplicationController
     ["desktop", "The desktop app"],
     ["trust", "Sign-in & trust boundaries"],
     ["nix", "Shipping it with Nix"],
-    ["references", "Built on"],
+    ["references", "Built on"]
   ].freeze
 
   def show

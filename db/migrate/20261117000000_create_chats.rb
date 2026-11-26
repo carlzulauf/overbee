@@ -3,9 +3,9 @@
 class CreateChats < ActiveRecord::Migration[8.1]
   def change
     create_table :chats do |t|
-      t.references :project, null: false, foreign_key: { on_delete: :cascade }
+      t.references :project, null: false, foreign_key: {on_delete: :cascade}
       # Kept as a name too, since deleting a server deletes its models
-      t.references :llm_model, foreign_key: { on_delete: :nullify }
+      t.references :llm_model, foreign_key: {on_delete: :nullify}
       t.string :llm_model_name
       t.string :title
       # idle, generating, waiting (on an approval), interrupted or failed
@@ -22,7 +22,7 @@ class CreateChats < ActiveRecord::Migration[8.1]
     add_index :chats, [:project_id, :archived_at, :last_message_at]
 
     create_table :messages do |t|
-      t.references :chat, null: false, foreign_key: { on_delete: :cascade }
+      t.references :chat, null: false, foreign_key: {on_delete: :cascade}
       # user or assistant. A tool's result is kept on its tool call.
       t.string :role, null: false
       t.text :content, null: false, default: ""
@@ -43,7 +43,7 @@ class CreateChats < ActiveRecord::Migration[8.1]
     end
 
     create_table :tool_calls do |t|
-      t.references :message, null: false, foreign_key: { on_delete: :cascade }
+      t.references :message, null: false, foreign_key: {on_delete: :cascade}
       # The provider's id for the call, which its result answers
       t.string :call_id, null: false
       t.string :name, null: false

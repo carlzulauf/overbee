@@ -25,9 +25,9 @@ RSpec.describe "the Models page's components", type: :component do
 
     it "marks a length set by hand, the model's maximum when that's all that's known, and nothing known" do
       [
-        [{ context_length: 32768, context_length_override: 65536 }, "64k*"],
-        [{ max_context_length: 262144 }, "max 256k"],
-        [{}, "—"],
+        [{context_length: 32768, context_length_override: 65536}, "64k*"],
+        [{max_context_length: 262144}, "max 256k"],
+        [{}, "—"]
       ].each_with_index do |(attributes, label), index|
         model = server.llm_models.create!(model_id: "m#{index}", **attributes)
         expect(render_inline(LlmModelRowComponent.new(model: model)).at_css("button[popovertarget^=context_]").text.squish).to eq(label)
@@ -54,7 +54,7 @@ RSpec.describe "the Models page's components", type: :component do
       expect(page.at_css("[title]").text).to include("Ollama · http://frix:11434/v1")
       expect(page.css("form").map { |form| form["action"] }).to include("/models/servers/#{server.id}/refresh", "/models/servers/#{server.id}")
       expect(page.at_css("input[type=search][data-action='input->model-list#filter']")).to be_present
-      expect(page.css("li.list-row .font-medium").map(&:text)).to eq(%w(a b))
+      expect(page.css("li.list-row .font-medium").map(&:text)).to eq(%w[a b])
       expect(page.at_css("[popover]#edit-model-server:not([data-controller])")).to be_present
     end
 
@@ -116,7 +116,7 @@ RSpec.describe "the Models page's components", type: :component do
     it "counts an OpenRouter server's configured models" do
       openrouter = ModelServer.new(name: "OpenRouter", base_url: "https://openrouter.ai/api/v1", kind: "openrouter").tap { |s| s.save!(validate: false) }
       openrouter.llm_models.create!(model_id: "a/b", enabled: true)
-      openrouter.llm_models.create!(model_id: "a/b", enabled: true, providers: %w(deepinfra))
+      openrouter.llm_models.create!(model_id: "a/b", enabled: true, providers: %w[deepinfra])
       page = render_inline(ModelServerListComponent.new(servers: [openrouter], current: nil))
       expect(page.at_css("ul.menu a").css("span").map(&:text)).to eq(["OpenRouter", "OpenRouter", "2"])
     end
@@ -129,7 +129,7 @@ RSpec.describe "the Models page's components", type: :component do
   end
 
   describe "Claude" do
-    let(:account) { { "loggedIn" => true, "subscriptionType" => "pro", "email" => "me@example.com", "orgName" => "Example", "loginExpiresAt" => 3.days.ago.iso8601 } }
+    let(:account) { {"loggedIn" => true, "subscriptionType" => "pro", "email" => "me@example.com", "orgName" => "Example", "loginExpiresAt" => 3.days.ago.iso8601} }
     let(:claude) do
       ModelServer.new(name: "Claude", kind: "claude", config_dir: "/home/me/.config/claude-personal", account: account)
         .tap { |server| server.save!(validate: false) }
@@ -167,9 +167,9 @@ RSpec.describe "the Models page's components", type: :component do
       claude.update_columns(usage_limits_at: 5.minutes.ago, usage_limits: {
         "status" => "allowed", "window" => "five_hour", "resets_at" => 2.hours.from_now.utc.iso8601,
         "windows" => {
-          "seven_day" => { "used" => 0.85, "resets_at" => 3.days.from_now.utc.iso8601, "status" => "allowed_warning" },
-          "five_hour" => { "used" => 0.19, "resets_at" => (2.hours + 30.seconds).from_now.utc.iso8601, "status" => "allowed" },
-        },
+          "seven_day" => {"used" => 0.85, "resets_at" => 3.days.from_now.utc.iso8601, "status" => "allowed_warning"},
+          "five_hour" => {"used" => 0.19, "resets_at" => (2.hours + 30.seconds).from_now.utc.iso8601, "status" => "allowed"}
+        }
       })
       section = render_inline(ClaudeAccountComponent.new(server: claude)).at_css("#usage_limits_model_server_#{claude.id}")
 
@@ -216,12 +216,12 @@ RSpec.describe "the Models page's components", type: :component do
     end
 
     it "shows the configured models, with their providers, and the catalog to configure more from" do
-      openrouter.llm_models.create!(model_id: "deepseek/deepseek-v3.2", name: "DeepSeek V3.2", enabled: true, providers: %w(deepinfra), context_length: 163840, output_price: 0.38)
+      openrouter.llm_models.create!(model_id: "deepseek/deepseek-v3.2", name: "DeepSeek V3.2", enabled: true, providers: %w[deepinfra], context_length: 163840, output_price: 0.38)
       openrouter.llm_models.create!(model_id: "deepseek/deepseek-v3.2", name: "DeepSeek V3.2", enabled: true, zero_retention: true, missing: true)
       page = render_inline(LlmModelListComponent.new(server: openrouter))
 
       rows = page.css("#configured_model_server_#{openrouter.id} li")
-      expect(rows.map { |row| row.css(".badge").map(&:text) }).to eq([%w(DeepInfra), %w(any\ provider ZDR missing)])
+      expect(rows.map { |row| row.css(".badge").map(&:text) }).to eq([%w[DeepInfra], %w[any\ provider ZDR missing]])
       expect(rows.first.text.squish).to include("160k", "$0.38/M out")
       expect(rows.first.at_css("form[action='/models/#{rows.first["id"][/\d+/]}'] input[name=_method][value=delete]")).to be_present
       catalog = page.at_css("[data-controller=openrouter-catalog]")

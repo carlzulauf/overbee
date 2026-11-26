@@ -10,7 +10,7 @@ class RefreshSettingsComponent < ViewComponent::Base
   end
 
   def target(name)
-    { "#{@controller}-target": name }
+    {"#{@controller}-target": name}
   end
 
   def seconds_action
@@ -18,6 +18,6 @@ class RefreshSettingsComponent < ViewComponent::Base
   end
 
   def seconds_options
-    { min: MIN_SECONDS, max: MAX_SECONDS, step: 1, id: nil, aria: { label: "Seconds between refreshes of #{@name}" } }
+    {min: MIN_SECONDS, max: MAX_SECONDS, step: 1, id: nil, aria: {label: "Seconds between refreshes of #{@name}"}}
   end
 end

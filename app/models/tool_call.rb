@@ -9,17 +9,17 @@
 #
 # The scripts it ran, and any it was refused, are its Scripts.
 class ToolCall < ApplicationRecord
-  STATUSES = %w(pending running waiting done stopped)
-  OPEN = %w(pending running waiting)
-  DECISIONS = %w(run reject)
+  STATUSES = %w[pending running waiting done stopped]
+  OPEN = %w[pending running waiting]
+  DECISIONS = %w[run reject]
 
   belongs_to :message
   has_one :chat, through: :message
   has_many :scripts, -> { order(:id) }, dependent: :nullify
 
   validates :call_id, :name, presence: true
-  validates :status, inclusion: { in: STATUSES }
-  validates :decision, inclusion: { in: DECISIONS }, allow_nil: true
+  validates :status, inclusion: {in: STATUSES}
+  validates :decision, inclusion: {in: DECISIONS}, allow_nil: true
 
   def open? = status.in?(OPEN)
   def pending? = status == "pending"
@@ -29,13 +29,13 @@ class ToolCall < ApplicationRecord
   # The script it ran, for execute_ruby: the last, since a call that waited
   # on approval runs again from the top once answered
   def script
-    scripts.select { |script| script.tool == name }.last
+    scripts.to_a.rfind { |script| script.tool == name }
   end
 
   # Itself while its script runs, with the output so far, which isn't saved
   # until the script ends
   def broadcast_live_output(output)
-    broadcast_replace_to message.chat, target: self, partial: "tool_calls/tool_call", locals: { tool_call: self, live_output: output }
+    broadcast_replace_to message.chat, target: self, partial: "tool_calls/tool_call", locals: {tool_call: self, live_output: output}
     ChatChannel.broadcast_to(message.chat, ChatPayload.output_event(self, output))
   end
 end

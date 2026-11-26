@@ -16,14 +16,14 @@ require "shellwords"
 # account is what `claude auth status` last said, and its usage limits what
 # its replies' rate_limit_events last said.
 class ModelServer < ApplicationRecord
-  KINDS = { "ollama" => "Ollama", "openai" => "OpenAI-compatible", "openrouter" => "OpenRouter", "claude" => "Claude subscription" }
+  KINDS = {"ollama" => "Ollama", "openai" => "OpenAI-compatible", "openrouter" => "OpenRouter", "claude" => "Claude subscription"}
   # What's kept of `claude auth status`, for the page
-  ACCOUNT_KEYS = %w(loggedIn subscriptionType email orgName loginExpiresAt)
+  ACCOUNT_KEYS = %w[loggedIn subscriptionType email orgName loginExpiresAt]
   OPENROUTER_URL = "https://openrouter.ai/api/v1"
   # A catalog refresh that's said nothing for this long was cut short, by a restart
   CATALOG_STALE = 10.minutes
   # Claude's usage windows as people know them, in the order they're shown
-  USAGE_WINDOWS = { "five_hour" => "Session", "seven_day" => "Week" }
+  USAGE_WINDOWS = {"five_hour" => "Session", "seven_day" => "Week"}
   # Past this share of a usage window, it's a warning
   USAGE_WARNING = 0.8
 
@@ -41,7 +41,7 @@ class ModelServer < ApplicationRecord
       return "soon" unless resets_at
       local = resets_at.localtime
       clock = local.strftime("%-l:%M %p")
-      day = local.to_date == Time.now.to_date ? "at #{clock}" : "on #{local.strftime("%A")} at #{clock}"
+      day = (local.to_date == Time.now.to_date) ? "at #{clock}" : "on #{local.strftime("%A")} at #{clock}"
       "#{day}, in #{ActionController::Base.helpers.distance_of_time_in_words(Time.current, resets_at)}"
     end
   end
@@ -63,12 +63,12 @@ class ModelServer < ApplicationRecord
   # ~ is left as typed, and expanded when claude's run
   normalizes :config_dir, with: ->(dir) { dir.strip.sub(%r{(?<=.)/+\z}, "").presence }
 
-  validates :name, presence: true, uniqueness: { case_sensitive: false }, length: { maximum: 63 }
-  validates :base_url, presence: true, length: { maximum: 255 },
-    format: { with: %r{\Ahttps?://[^\s/]+(/\S*)?\z}, message: "is an http:// or https:// URL" }, unless: :claude?
-  validates :config_dir, presence: true, length: { maximum: 255 },
-    format: { with: %r{\A(/|~/|~\z)}, message: "is a path from / or ~", allow_blank: true }, if: :claude?
-  validates :kind, inclusion: { in: KINDS.keys }, allow_nil: true
+  validates :name, presence: true, uniqueness: {case_sensitive: false}, length: {maximum: 63}
+  validates :base_url, presence: true, length: {maximum: 255},
+    format: {with: %r{\Ahttps?://[^\s/]+(/\S*)?\z}, message: "is an http:// or https:// URL"}, unless: :claude?
+  validates :config_dir, presence: true, length: {maximum: 255},
+    format: {with: %r{\A(/|~/|~\z)}, message: "is a path from / or ~", allow_blank: true}, if: :claude?
+  validates :kind, inclusion: {in: KINDS.keys}, allow_nil: true
   # A new server, or one whose URL, key or kind changed, has to answer with its models
   validate :fetch_models, if: -> { !claude? && errors.none? && (new_record? || will_save_change_to_base_url? || will_save_change_to_api_key? || will_save_change_to_kind?) }
   # A new Claude server, or one whose directory changed, has to be signed in
@@ -233,13 +233,13 @@ class ModelServer < ApplicationRecord
     {
       providers: catalog_providers.select { |provider| offering.key?(provider.slug) }.map do |provider|
         offers = offering[provider.slug]
-        { slug: provider.slug, name: provider.name, headquarters: provider.headquarters,
-          models: offers.size, zero_retention: offers.count(&:last) }
+        {slug: provider.slug, name: provider.name, headquarters: provider.headquarters,
+         models: offers.size, zero_retention: offers.count(&:last)}
       end,
       models: catalog_models.map do |model|
-        { id: model.model_id, name: model.name, context_length: model.context_length, input_price: model.input_price,
-          output_price: model.output_price, tools: model.supports_tools, endpoints: endpoints.fetch(model.model_id, []).map { |row| row.drop(1) } }
-      end,
+        {id: model.model_id, name: model.name, context_length: model.context_length, input_price: model.input_price,
+         output_price: model.output_price, tools: model.supports_tools, endpoints: endpoints.fetch(model.model_id, []).map { |row| row.drop(1) }}
+      end
     }
   end
 
@@ -314,7 +314,7 @@ class ModelServer < ApplicationRecord
         model.update!(
           name: listing.name, missing: false, supports_tools: listing.supports_tools,
           context_length: synced_context_length(listing, model),
-          max_context_length: listing.max_context_length || model.max_context_length,
+          max_context_length: listing.max_context_length || model.max_context_length
         )
       end
       existing.each_value { |model| model.update!(missing: true) }
@@ -339,7 +339,7 @@ class ModelServer < ApplicationRecord
 
   def replace_catalog(catalog)
     [catalog_providers, catalog_models, catalog_endpoints].each(&:delete_all)
-    { CatalogProvider => catalog.providers, CatalogModel => catalog.models, CatalogEndpoint => catalog.endpoints }.each do |model, rows|
+    {CatalogProvider => catalog.providers, CatalogModel => catalog.models, CatalogEndpoint => catalog.endpoints}.each do |model, rows|
       model.insert_all!(rows.map { |row| row.to_h.merge(model_server_id: id) }) if rows.any?
     end
     @provider_names = nil
@@ -356,6 +356,6 @@ class ModelServer < ApplicationRecord
 
   def broadcast_catalog_status
     broadcast_replace_to self, target: ActionView::RecordIdentifier.dom_id(self, :catalog_status),
-      partial: "model_servers/catalog_status", locals: { server: self }
+      partial: "model_servers/catalog_status", locals: {server: self}
   end
 end

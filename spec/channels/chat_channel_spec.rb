@@ -22,7 +22,7 @@ RSpec.describe ChatChannel, type: :channel do
       .with(hash_including("type" => "message", "message" => hash_including("id" => message.id, "content" => "Hi", "version" => message.broadcast_version)))
     expect { chat.broadcast_status }.to have_broadcasted_to(chat).from_channel(ChatChannel)
       .with(hash_including("type" => "status", "chat" => hash_including("slug" => "lint-it", "status" => "idle")))
-    call = message.tool_calls.create!(call_id: "c1", name: "execute_ruby", arguments: { code: "puts 1" }, status: "running")
+    call = message.tool_calls.create!(call_id: "c1", name: "execute_ruby", arguments: {code: "puts 1"}, status: "running")
     expect { call.broadcast_live_output("1\n") }.to have_broadcasted_to(chat).from_channel(ChatChannel)
       .with(hash_including("type" => "output", "tool_call_id" => call.id, "output" => "1\n"))
     expect { chat.update!(auto_run: true) }.to have_broadcasted_to(chat).from_channel(ChatChannel)

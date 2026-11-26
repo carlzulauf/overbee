@@ -12,7 +12,7 @@ class Project < ApplicationRecord
 
   attr_accessor :session, :tproj
 
-  validates :key, presence: true, uniqueness: { scope: :host_id }
+  validates :key, presence: true, uniqueness: {scope: :host_id}
   validates :directory, presence: true
 
   def to_param

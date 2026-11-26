@@ -3,8 +3,9 @@
 CI.run do
   step "Setup", "bin/setup --skip-server"
 
-  step "Security: Importmap vulnerability audit", "bin/importmap audit"
+  step "Style: Ruby", "bundle exec standardrb"
 
+  step "Security: Importmap vulnerability audit", "bin/importmap audit"
 
   # Optional: set a green GitHub commit status to unblock PR merge.
   # Requires the `gh` CLI and `gh extension install basecamp/gh-signoff`.

@@ -11,12 +11,12 @@ module RbbotCli
       "\e[H" => :home, "\e[F" => :end, "\eOH" => :home, "\eOF" => :end,
       "\e[1~" => :home, "\e[4~" => :end, "\e[7~" => :home, "\e[8~" => :end, "\e[3~" => :delete,
       "\e[13;2u" => :newline, "\e[13;2~" => :newline, "\e\r" => :newline, "\e\n" => :newline,
-      "\e[1;5C" => :word_right, "\e[1;5D" => :word_left, "\ef" => :word_right, "\eb" => :word_left,
+      "\e[1;5C" => :word_right, "\e[1;5D" => :word_left, "\ef" => :word_right, "\eb" => :word_left
     }
     CONTROLS = {
       "\r" => :enter, "\n" => :newline, "\x7f" => :backspace, "\b" => :backspace, "\x03" => :ctrl_c, "\x04" => :ctrl_d,
       "\x0f" => :ctrl_o, "\x0c" => :ctrl_l, "\x01" => :home, "\x05" => :end, "\x15" => :kill_line, "\x17" => :kill_word,
-      "\x02" => :left, "\x06" => :right, "\x10" => :up, "\x0e" => :down, "\t" => [:text, "  "],
+      "\x02" => :left, "\x06" => :right, "\x10" => :up, "\x0e" => :down, "\t" => [:text, "  "]
     }
     PASTE_START = "\e[200~"
     PASTE_END = "\e[201~"
@@ -76,7 +76,7 @@ module RbbotCli
         return :unknown
       end
       @buffer = text[1..].b
-      CONTROLS.fetch(char) { char.ord < 32 ? :unknown : [:text, char] }
+      CONTROLS.fetch(char) { (char.ord < 32) ? :unknown : [:text, char] }
     end
   end
 end

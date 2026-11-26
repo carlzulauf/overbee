@@ -20,7 +20,7 @@ module RbbotCli
         (Rouge::Lexer.guess_by_filename(filename) if filename) || Rouge::Lexers::PlainText
       lexer = lexer.new if lexer.is_a?(Class)
       @formatter.format(lexer.lex(code)).split("\n", -1)
-    rescue StandardError
+    rescue
       code.split("\n", -1)
     end
   end

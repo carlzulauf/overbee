@@ -18,7 +18,7 @@ RSpec.describe ToolCallComponent, type: :component do
   end
 
   it "sums up execute_ruby by its script's first line, exit status and time, collapsed" do
-    tool_call = call("execute_ruby", { "code" => "\n# Count them\nputs Dir.children('.').size\n" })
+    tool_call = call("execute_ruby", {"code" => "\n# Count them\nputs Dir.children('.').size\n"})
     script(tool_call, status: "ran", exit_status: 0, duration: 0.4213, stdout: "12\n")
     page = render_call(tool_call)
 
@@ -32,7 +32,7 @@ RSpec.describe ToolCallComponent, type: :component do
   end
 
   it "shows the linter's corrections as a diff, its advice, and a failing exit with stderr" do
-    tool_call = call("execute_ruby", { "code" => "puts 'x'" })
+    tool_call = call("execute_ruby", {"code" => "puts 'x'"})
     lint = Rbbot::Lint.check("puts 'x'")
     script(tool_call, status: "ran", exit_status: 1, duration: 12.6, source_run: lint.corrected, lint: lint.to_h, stderr: "boom")
     page = render_call(tool_call)
@@ -46,7 +46,7 @@ RSpec.describe ToolCallComponent, type: :component do
   end
 
   it "says the linter stopped a script" do
-    tool_call = call("execute_ruby", { "code" => "def (" }, result: "The script wasn't run.")
+    tool_call = call("execute_ruby", {"code" => "def ("}, result: "The script wasn't run.")
     script(tool_call, status: "rejected", lint: Rbbot::Lint.check("def (").to_h)
     page = render_call(tool_call)
     expect(page.at_css("summary .badge").text).to eq("lint failed")
@@ -54,14 +54,14 @@ RSpec.describe ToolCallComponent, type: :component do
   end
 
   it "shows a running script's output so far" do
-    tool_call = call("execute_ruby", { "code" => "puts 1" }, status: "running")
+    tool_call = call("execute_ruby", {"code" => "puts 1"}, status: "running")
     page = render_call(tool_call, live_output: "1\n")
     expect(page.at_css("summary .loading")).to be_present
     expect(page.at_css("pre.tool-output[data-live]").text).to eq("1\n")
   end
 
   it "is open while it waits on me, with the question and Run and Reject" do
-    tool_call = call("execute_ruby", { "code" => "puts 1" }, status: "waiting", question: "Run this script?\n\n```ruby\nputs 1\n```")
+    tool_call = call("execute_ruby", {"code" => "puts 1"}, status: "waiting", question: "Run this script?\n\n```ruby\nputs 1\n```")
     page = render_call(tool_call)
 
     details = page.at_css("details")
@@ -71,7 +71,7 @@ RSpec.describe ToolCallComponent, type: :component do
     expect(details.at_css(".markdown pre.highlight")).to be_present
     expect(details.css(".approval form").map { |form| form["action"] }).to eq([
       "/hosts/local/projects/app/chats/#{chat.id}/tool_calls/#{tool_call.id}/approve",
-      "/hosts/local/projects/app/chats/#{chat.id}/tool_calls/#{tool_call.id}/reject",
+      "/hosts/local/projects/app/chats/#{chat.id}/tool_calls/#{tool_call.id}/reject"
     ])
 
     tool_call.update!(decision: "run")
@@ -81,14 +81,14 @@ RSpec.describe ToolCallComponent, type: :component do
   end
 
   it "shows edit_file's diff" do
-    tool_call = call("edit_file", { "path" => "a.rb", "old_string" => "1", "new_string" => "2" }, result: "--- a/a.rb\n+++ b/a.rb\n@@ -1 +1 @@\n-1\n+2\n")
+    tool_call = call("edit_file", {"path" => "a.rb", "old_string" => "1", "new_string" => "2"}, result: "--- a/a.rb\n+++ b/a.rb\n@@ -1 +1 @@\n-1\n+2\n")
     page = render_call(tool_call)
     expect(page.at_css("summary").text.squish).to eq("edit_file a.rb")
     expect(page.css("pre.highlight .gi").map(&:text)).to include("+2\n")
   end
 
   it "shows another tool's arguments and what it returned, and says when it was rejected" do
-    tool_call = call("read_file", { "path" => "a.rb", "offset" => 3 }, result: "3: x", decision: "reject", reason: "Not that one")
+    tool_call = call("read_file", {"path" => "a.rb", "offset" => 3}, result: "3: x", decision: "reject", reason: "Not that one")
     page = render_call(tool_call)
     expect(page.at_css("summary").text.squish).to eq("read_file a.rb")
     expect(page.at_css("pre.highlight").text).to include(%("offset": 3))

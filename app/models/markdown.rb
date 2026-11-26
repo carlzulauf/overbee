@@ -7,16 +7,16 @@
 # it read in one.
 module Markdown
   OPTIONS = {
-    parse: { smart: false },
-    render: { unsafe: false, escape: true, hardbreaks: false },
-    extension: { strikethrough: true, table: true, autolink: true, tasklist: true, header_ids: nil, footnotes: false },
+    parse: {smart: false},
+    render: {unsafe: false, escape: true, hardbreaks: false},
+    extension: {strikethrough: true, table: true, autolink: true, tasklist: true, header_ids: nil, footnotes: false}
   }
 
   module_function
 
   def to_html(text)
     return "".html_safe if text.blank?
-    html = Commonmarker.to_html(text, options: OPTIONS, plugins: { syntax_highlighter: nil })
+    html = Commonmarker.to_html(text, options: OPTIONS, plugins: {syntax_highlighter: nil})
     fragment = Nokogiri::HTML5.fragment(html)
     fragment.css("pre").each do |pre|
       pre.replace(Nokogiri::HTML5.fragment(highlight(pre.text, pre["lang"])))

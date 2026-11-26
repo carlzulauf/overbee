@@ -7,6 +7,6 @@ class KeybindingsController < ApplicationController
     current_user.update!(keybindings: current_user.shortcuts.set(params[:platform].to_s, params[:action_id].to_s, combo).overrides)
     render json: Keybindings::PLATFORMS.to_h { [it, current_user.shortcuts.for(it)] }
   rescue Keybindings::Invalid => error
-    render json: { error: error.message }, status: :unprocessable_content
+    render json: {error: error.message}, status: :unprocessable_content
   end
 end

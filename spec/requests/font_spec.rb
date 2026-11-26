@@ -4,8 +4,8 @@ RSpec.describe "the terminal font", type: :request do
   def sign_in
     auth = OmniAuth::AuthHash.new(
       provider: "underbee", uid: "user-1",
-      credentials: { token: "access", refresh_token: "refresh", expires_in: 3600 },
-      extra: { raw_info: { "name" => "Carl", "email" => "carl@example.com", "role" => "admin" } },
+      credentials: {token: "access", refresh_token: "refresh", expires_in: 3600},
+      extra: {raw_info: {"name" => "Carl", "email" => "carl@example.com", "role" => "admin"}}
     )
     OmniAuth.config.test_mode = true
     OmniAuth.config.mock_auth[:underbee] = auth
@@ -41,7 +41,7 @@ RSpec.describe "the terminal font", type: :request do
 
   it "keeps the chosen font, for the emulator and its stylesheet both" do
     sign_in
-    patch "/font", params: { id: "ubuntu_mono" }
+    patch "/font", params: {id: "ubuntu_mono"}
     expect(response).to have_http_status(:see_other)
 
     page = terminal
@@ -52,7 +52,7 @@ RSpec.describe "the terminal font", type: :request do
 
   it "falls back to the first font for anything unknown" do
     sign_in
-    patch "/font", params: { id: "comic_sans" }
+    patch "/font", params: {id: "comic_sans"}
     expect(pressed_font(terminal)).to eq("fira_code")
   end
 
@@ -67,7 +67,7 @@ RSpec.describe "the terminal font", type: :request do
   end
 
   it "requires signing in to change" do
-    patch "/font", params: { id: "ubuntu_mono" }
+    patch "/font", params: {id: "ubuntu_mono"}
     expect(response).to redirect_to(sign_in_url)
   end
 end

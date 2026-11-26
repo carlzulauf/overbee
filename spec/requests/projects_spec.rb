@@ -4,8 +4,8 @@ RSpec.describe "a project", type: :request do
   def sign_in
     auth = OmniAuth::AuthHash.new(
       provider: "underbee", uid: "user-1",
-      credentials: { token: "access", refresh_token: "refresh", expires_in: 3600 },
-      extra: { raw_info: { "name" => "Carl", "email" => "carl@example.com", "role" => "admin" } },
+      credentials: {token: "access", refresh_token: "refresh", expires_in: 3600},
+      extra: {raw_info: {"name" => "Carl", "email" => "carl@example.com", "role" => "admin"}}
     )
     OmniAuth.config.test_mode = true
     OmniAuth.config.mock_auth[:underbee] = auth
@@ -18,7 +18,7 @@ RSpec.describe "a project", type: :request do
     [
       TprojProject.new("key" => "overbee", "abbr" => "ob", "session" => "ob", "dir" => "/src/overbee", "exists" => true),
       TprojProject.new("key" => "app", "abbr" => "ap", "session" => "ap", "dir" => "/src/app", "exists" => true),
-      TprojProject.new("key" => "box", "session" => "box", "dir" => "/src/box", "exists" => true, "distrobox" => "fedora"),
+      TprojProject.new("key" => "box", "session" => "box", "dir" => "/src/box", "exists" => true, "distrobox" => "fedora")
     ]
   end
 
@@ -107,7 +107,7 @@ RSpec.describe "a project", type: :request do
         hosts(:local).projects.create!(key: "notes", directory: "/notes")
         expect_any_instance_of(Tmux).not_to receive(:create)
 
-        get "/hosts/local/projects/notes/terminal", headers: { "Sec-Fetch-Site" => "same-site" }
+        get "/hosts/local/projects/notes/terminal", headers: {"Sec-Fetch-Site" => "same-site"}
         expect(response).to redirect_to("http://www.example.com/hosts/local/projects/notes")
       end
 

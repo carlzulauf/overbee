@@ -8,11 +8,11 @@ class PickerComponent < ViewComponent::Base
   end
 
   def call
-    form_with url: @url, method: :patch, data: { turbo: false } do |form|
-      tag.div(class: @pill ? ToolIcons::PILL : "join", role: "group", aria: { label: @label }) do
+    form_with url: @url, method: :patch, data: {turbo: false} do |form|
+      tag.div(class: @pill ? ToolIcons::PILL : "join", role: "group", aria: {label: @label}) do
         safe_join(@choices.map do |label, value|
           chosen = value == @current
-          form.button label, name: :id, value: value, aria: { pressed: chosen },
+          form.button label, name: :id, value: value, aria: {pressed: chosen},
             class: ["btn btn-sm join-item", chosen_class(chosen)]
         end)
       end

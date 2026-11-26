@@ -30,7 +30,7 @@ module ArchitectureHelper
 
   # A dot travelling a path: forever, or each time its step comes round
   def arch_packet(d, dur: 2, delay: 0, steps: nil, kind: nil, r: 5)
-    timing = steps ? { begin: "indefinite", fill: "freeze" } : { begin: "-#{delay}s", repeatCount: "indefinite" }
+    timing = steps ? {begin: "indefinite", fill: "freeze"} : {begin: "-#{delay}s", repeatCount: "indefinite"}
     motion = tag.animateMotion(path: d, dur: "#{dur}s", calcMode: "linear", **timing)
     tag.circle(motion, r:, class: ["arch-packet", kind && "arch-packet-#{kind}"], data: arch_step_data(steps, nil))
   end
@@ -61,7 +61,7 @@ module ArchitectureHelper
   def arch_emulators(about: false)
     links = Emulator.all.map do |emulator|
       link = emulator.url ? arch_link(emulator.label, emulator.url) : emulator.label
-      about && emulator.about ? safe_join([link, " (#{emulator.about})"]) : link
+      (about && emulator.about) ? safe_join([link, " (#{emulator.about})"]) : link
     end
     to_sentence(links)
   end
@@ -74,6 +74,6 @@ module ArchitectureHelper
   private
 
   def arch_step_data(steps, from)
-    { steps: steps && Array(steps).join(" "), from: }.compact
+    {steps: steps && Array(steps).join(" "), from:}.compact
   end
 end

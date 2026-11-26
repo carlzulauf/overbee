@@ -20,7 +20,7 @@ RSpec.describe "keyboard shortcuts", type: :request do
     expect(shortcuts["bindings"]).not_to have_key("close_tab")
     expect(shortcuts["reserved"]).to include("Ctrl+W")
 
-    desktop = shortcuts(headers: { "User-Agent" => desktop_agent })
+    desktop = shortcuts(headers: {"User-Agent" => desktop_agent})
     expect(desktop).to include("platform" => "desktop", "reserved" => [])
     expect(desktop["bindings"]).to include("close_tab" => "Ctrl+W", "fullscreen" => "F11")
   end
@@ -30,8 +30,8 @@ RSpec.describe "keyboard shortcuts", type: :request do
     rebind(platform: "desktop", action_id: "close_tab", combo: "Ctrl+Shift+W")
     expect(response).to have_http_status(:ok)
     expect(response.parsed_body["desktop"]).to include("close_tab" => "Ctrl+Shift+W")
-    expect(User.last.keybindings).to eq("web" => {}, "desktop" => { "close_tab" => "Ctrl+Shift+W" })
-    expect(shortcuts(headers: { "User-Agent" => desktop_agent })["bindings"]).to include("close_tab" => "Ctrl+Shift+W")
+    expect(User.last.keybindings).to eq("web" => {}, "desktop" => {"close_tab" => "Ctrl+Shift+W"})
+    expect(shortcuts(headers: {"User-Agent" => desktop_agent})["bindings"]).to include("close_tab" => "Ctrl+Shift+W")
 
     rebind(platform: "web", action_id: "focus_search", combo: "")
     expect(shortcuts["bindings"]).to include("focus_search" => nil)
@@ -65,9 +65,9 @@ RSpec.describe "keyboard shortcuts", type: :request do
 
   it "has the desktop app's tab strip" do
     sign_in
-    get "/desktop/tabs", headers: { "User-Agent" => desktop_agent }
+    get "/desktop/tabs", headers: {"User-Agent" => desktop_agent}
     page = Nokogiri::HTML(response.body)
     expect(page.at_css("[data-controller=desktop-tabs]")).to be_present
-    expect(page.css("template[data-tool]").map { it["data-tool"] }).to eq(%w(rbbot terminal editor))
+    expect(page.css("template[data-tool]").map { it["data-tool"] }).to eq(%w[rbbot terminal editor])
   end
 end

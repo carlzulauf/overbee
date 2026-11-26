@@ -4,7 +4,7 @@ module Api
   class ProjectsController < BaseController
     def show
       project = find_project
-      render json: { project: { key: project.key, directory: project.directory, machine: project.host.name, saved: project.persisted? } }
+      render json: {project: {key: project.key, directory: project.directory, machine: project.host.name, saved: project.persisted?}}
     end
   end
 end

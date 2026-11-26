@@ -6,7 +6,7 @@ class StatsController < ApplicationController
       threads: Thread.list.size,
       open_files: Dir.children("/proc/self/fd").size,
       children: child_processes,
-      latency: TerminalConnection.latency_report,
+      latency: TerminalConnection.latency_report
     }
   end
 

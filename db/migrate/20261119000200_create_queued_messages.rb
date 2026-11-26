@@ -3,7 +3,7 @@
 class CreateQueuedMessages < ActiveRecord::Migration[8.1]
   def change
     create_table :queued_messages do |t|
-      t.references :chat, null: false, foreign_key: { on_delete: :cascade }
+      t.references :chat, null: false, foreign_key: {on_delete: :cascade}
       t.text :content, null: false
       t.timestamps
     end

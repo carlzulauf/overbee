@@ -6,12 +6,12 @@ RSpec.describe "signing the rbbot CLI in", type: :request do
   def json = JSON.parse(response.body)
 
   def start(machine: "frix")
-    post "/cli/logins", params: { machine: machine }, as: :json
+    post "/cli/logins", params: {machine: machine}, as: :json
     json
   end
 
   def poll(secret)
-    post "/cli/logins/token", params: { secret: secret }, as: :json
+    post "/cli/logins/token", params: {secret: secret}, as: :json
   end
 
   it "starts a login signed out, with a code to check, a secret to poll with, and the page to approve it at" do

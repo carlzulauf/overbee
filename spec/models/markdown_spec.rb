@@ -7,7 +7,7 @@ RSpec.describe Markdown do
     expect(html.at_css("h1")["id"]).to be_nil
     expect(html.at_css("strong").text).to eq("bold")
     expect(html.at_css("del").text).to eq("gone")
-    expect(html.css("td").map(&:text)).to eq(%w(1 2))
+    expect(html.css("td").map(&:text)).to eq(%w[1 2])
     expect(html.at_css("li input[type=checkbox]")["checked"]).not_to be_nil
   end
 
@@ -23,7 +23,7 @@ RSpec.describe Markdown do
     fragment = Nokogiri::HTML5.fragment(described_class.to_html("![a cat](https://example.com/cat.png?q=secret) ![](javascript:x)"))
     expect(fragment.css("img")).to be_empty
     expect(fragment.css("a").map(&:to_h)).to eq([
-      { "href" => "https://example.com/cat.png?q=secret", "target" => "_blank", "rel" => "noopener noreferrer" },
+      {"href" => "https://example.com/cat.png?q=secret", "target" => "_blank", "rel" => "noopener noreferrer"}
     ])
     expect(fragment.text.strip).to eq("a cat image")
   end

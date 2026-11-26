@@ -7,7 +7,7 @@ class ProjectActionsController < ApplicationController
     if action == ProjectAction::DEFAULT
       cookies.delete(:overbee_project_action)
     else
-      cookies.permanent[:overbee_project_action] = { value: action, same_site: :lax }
+      cookies.permanent[:overbee_project_action] = {value: action, same_site: :lax}
     end
     redirect_back fallback_location: root_url, status: :see_other
   end

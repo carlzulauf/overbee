@@ -2,7 +2,7 @@ require "rails_helper"
 
 RSpec.describe Host do
   it "keeps the app's own environment away from what it starts" do
-    env = { "BUNDLE_GEMFILE" => "/x", "RUBYOPT" => "-r/x", "RAILS_MASTER_KEY" => "secret", "GEM_HOME" => "/x" }
+    env = {"BUNDLE_GEMFILE" => "/x", "RUBYOPT" => "-r/x", "RAILS_MASTER_KEY" => "secret", "GEM_HOME" => "/x"}
     stub_const("ENV", ENV.to_h.merge(env))
     expect(Host.child_env.keys & env.keys).to be_empty
   end
@@ -15,14 +15,14 @@ RSpec.describe Host do
 
   it "falls back on the package's tools, after the machine's own" do
     stub_const("ENV", ENV.to_h.merge("PATH" => "/opt/keep", "OVERBEE_TOOLS" => "/nix/store/abc-overbee-tools/bin"))
-    expect(Host.child_path.split(":").last(2)).to eq(%w(/opt/keep /nix/store/abc-overbee-tools/bin))
+    expect(Host.child_path.split(":").last(2)).to eq(%w[/opt/keep /nix/store/abc-overbee-tools/bin])
   end
 
   it "runs tproj from rbbot-ruby once it's on the host, and the host's own until then" do
     host = Host.new(name: "remote", ssh: "carl@remote")
     allow(RbbotRuby).to receive(:on).with(host, wait: false).and_return(nil, "/nix/store/abc-rbbot-ruby")
-    expect(host.tproj).to eq(%w(tproj))
-    expect(host.tproj).to eq(%w(/nix/store/abc-rbbot-ruby/bin/tproj))
+    expect(host.tproj).to eq(%w[tproj])
+    expect(host.tproj).to eq(%w[/nix/store/abc-rbbot-ruby/bin/tproj])
   end
 
   it "shell-quotes commands for SSH" do
@@ -32,7 +32,7 @@ RSpec.describe Host do
   end
 
   it "attaches locally with argv" do
-    expect(Host.new(name: "local").attach_command("a")).to eq(%w(tmux -u attach -t =a))
+    expect(Host.new(name: "local").attach_command("a")).to eq(%w[tmux -u attach -t =a])
   end
 
   describe "#expand_path" do
@@ -99,13 +99,13 @@ RSpec.describe Host, "seeding" do
     Host.create!(name: "remote", ssh: "carl@remote")
     Host.find_by(name: "enix").destroy
     Host.ensure_this_machine!(hostname: "enix")
-    expect(Host.pluck(:name)).to eq(%w(remote))
+    expect(Host.pluck(:name)).to eq(%w[remote])
   end
 
   it "names this machine local when its hostname won't do as a name" do
     Host.delete_all
     Host.ensure_this_machine!(hostname: "-odd")
-    expect(Host.pluck(:name)).to eq(%w(local))
+    expect(Host.pluck(:name)).to eq(%w[local])
   end
 
   describe ".for_cli" do
@@ -120,4 +120,3 @@ RSpec.describe Host, "seeding" do
     end
   end
 end
-

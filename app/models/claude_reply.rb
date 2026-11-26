@@ -154,7 +154,7 @@ class ClaudeReply < ChatReply
   def keep_session
     return unless @session_id && !@compaction
     seen = [@asked&.id, @activation&.id, @last_message_id, @last_replayed_id].compact.max
-    columns = { claude_session_id: @session_id, claude_model_server_id: @model.model_server_id, claude_session_message_id: seen }
+    columns = {claude_session_id: @session_id, claude_model_server_id: @model.model_server_id, claude_session_message_id: seen}
     columns[:claude_session_cost_usd] = nil unless @session_id == chat.claude_session_id
     chat.update_columns(columns)
   end
@@ -201,7 +201,7 @@ class ClaudeReply < ChatReply
   def write_message(content, message_id)
     @stdin_lock.synchronize do
       raise IOError, "claude's stdin is closed" if @stdin.closed?
-      @stdin.puts({ type: "user", message: { role: "user", content: content } }.to_json)
+      @stdin.puts({type: "user", message: {role: "user", content: content}}.to_json)
       @stdin.flush
       @written << message_id
     end
@@ -293,7 +293,7 @@ class ClaudeReply < ChatReply
     @stdout.each_line do |line|
       break if @failure || @stopped
       event = parse(line) or next
-      return terminate if @superseded && event["type"].in?(%w(stream_event assistant))
+      return terminate if @superseded && event["type"].in?(%w[stream_event assistant])
       record(event)
       break if @failure || @stopped || (event["type"] == "result" && !another_turn?)
       return terminate if @superseded && event["type"] == "user"
@@ -538,7 +538,7 @@ class ClaudeReply < ChatReply
     return unless call.decision
     return closed(call.reload) if ToolCall.where(id: call_id, status: "waiting").update_all(status: "running", updated_at: Time.current).zero?
     going_on(call)
-    call.decision == "run" ? Rbbot::Approval.approve : Rbbot::Approval.reject(call.reason)
+    (call.decision == "run") ? Rbbot::Approval.approve : Rbbot::Approval.reject(call.reason)
   end
 
   # A message of mine instead takes the chat for the next reply, so this
@@ -710,13 +710,13 @@ class ClaudeReply < ChatReply
   # However the reply ends, a call still waiting on me can't be answered
   def interrupt!
     return end_quietly if superseded?
-    chat.close_open_tool_calls("Stopped before it ran.", statuses: %w(waiting))
+    chat.close_open_tool_calls("Stopped before it ran.", statuses: %w[waiting])
     super
   end
 
   def fail!(error)
     return end_quietly if superseded?
-    chat.close_open_tool_calls("The reply failed before it ran.", statuses: %w(waiting))
+    chat.close_open_tool_calls("The reply failed before it ran.", statuses: %w[waiting])
     super
   end
 

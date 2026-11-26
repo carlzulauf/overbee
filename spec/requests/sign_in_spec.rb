@@ -4,8 +4,8 @@ RSpec.describe "signing in", type: :request do
   def mock_auth(role:, sub: "user-1")
     OmniAuth::AuthHash.new(
       provider: "underbee", uid: sub,
-      credentials: { token: "access", refresh_token: "refresh", expires_in: 3600 },
-      extra: { raw_info: { "name" => "Carl", "email" => "carl@example.com", "role" => role } },
+      credentials: {token: "access", refresh_token: "refresh", expires_in: 3600},
+      extra: {raw_info: {"name" => "Carl", "email" => "carl@example.com", "role" => role}}
     )
   end
 
@@ -18,7 +18,7 @@ RSpec.describe "signing in", type: :request do
 
   def stub_session(status:, role: "admin")
     stub_request(:get, "http://underbee.test/api/v1/session")
-      .to_return(status: status, body: { user: { name: "Carl", email: "c@e", role: role } }.to_json)
+      .to_return(status: status, body: {user: {name: "Carl", email: "c@e", role: role}}.to_json)
   end
 
   before { allow_any_instance_of(Tmux).to receive(:sessions).and_return([]) }
@@ -87,7 +87,7 @@ RSpec.describe "signing in", type: :request do
   end
 
   describe "the terminal socket" do
-    let(:upgrade) { { "HTTP_CONNECTION" => "Upgrade", "HTTP_UPGRADE" => "websocket", "HTTP_HOST" => "overbee.test" } }
+    let(:upgrade) { {"HTTP_CONNECTION" => "Upgrade", "HTTP_UPGRADE" => "websocket", "HTTP_HOST" => "overbee.test"} }
 
     before { sign_in }
 

@@ -6,7 +6,7 @@ require "net/http"
 
 module Bench
   module Boot
-    MODES = { "bootsnap warm" => :warm, "bootsnap cold" => :cold, "no bootsnap" => :off }
+    MODES = {"bootsnap warm" => :warm, "bootsnap cold" => :cold, "no bootsnap" => :off}
     SERVER_TIMEOUT = 120
 
     module_function
@@ -14,7 +14,7 @@ module Bench
     # `rails runner nil`: boot and nothing else. development loads code as
     # it's used; native loads all of it up front, as the package will.
     def run
-      %w(development native).flat_map do |environment|
+      %w[development native].flat_map do |environment|
         MODES.map do |label, mode|
           env, before = setup(environment, mode)
           Bench.measure("boot", "rails runner, #{environment}, #{label}", runs: Bench.runs(5), warmup: 1, before:) do
@@ -37,7 +37,7 @@ module Bench
     def setup(environment, mode)
       cache = File.join(Bench.dir, "bootsnap-#{environment}")
       env = Bench.child_env("RAILS_ENV" => environment)
-      env = mode == :off ? env.merge("DISABLE_BOOTSNAP" => "1") : env.merge("BOOTSNAP_CACHE_DIR" => cache)
+      env = (mode == :off) ? env.merge("DISABLE_BOOTSNAP" => "1") : env.merge("BOOTSNAP_CACHE_DIR" => cache)
       [env, (-> { FileUtils.rm_rf(cache) } if mode == :cold)]
     end
 

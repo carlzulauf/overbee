@@ -88,7 +88,7 @@ module RbbotCli
         pieces = wrap(graphemes, width)
         pieces.each_with_index do |piece, index|
           start = offset + pieces.first(index).sum(&:size)
-          if @cursor >= start && @cursor <= start + piece.size && (index == pieces.size - 1 || @cursor < start + piece.size)
+          if @cursor.between?(start, start + piece.size) && (index == pieces.size - 1 || @cursor < start + piece.size)
             cursor = [rows.size, Terminal.width_of(piece.first(@cursor - start).join)]
           end
           rows << piece.join
@@ -126,13 +126,8 @@ module RbbotCli
 
     def move_line(direction)
       column = @cursor - line_start
-      if direction.negative?
-        @cursor = line_start - 1
-        @cursor = [line_start + column, line_end].min
-      else
-        @cursor = line_end + 1
-        @cursor = [line_start + column, line_end].min
-      end
+      @cursor = direction.negative? ? line_start - 1 : line_end + 1
+      @cursor = [line_start + column, line_end].min
     end
 
     # The newest first; past the newest back to what was being typed

@@ -6,7 +6,7 @@ RSpec.describe RbbotCli::Client do
     sent = []
     allow(client).to receive(:send_request) do |_method, path, _body, token:|
       sent << [path, token]
-      path == "/api" ? info : { "ok" => true }
+      (path == "/api") ? info : {"ok" => true}
     end
     [client, login, sent]
   end

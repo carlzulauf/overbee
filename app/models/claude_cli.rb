@@ -14,12 +14,12 @@ class ClaudeCli
   # than this, which its replies say, and that replaces it (see ModelServer).
   MODELS = [
     ModelServerClient::Listing.new(id: "claude-opus-5-5", name: "Claude Opus 5.5", context_length: 1_000_000, max_context_length: nil, supports_tools: true),
-    ModelServerClient::Listing.new(id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", context_length: 1_000_000, max_context_length: nil, supports_tools: true),
+    ModelServerClient::Listing.new(id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", context_length: 1_000_000, max_context_length: nil, supports_tools: true)
   ].freeze
 
   # How hard the model works on a reply, as --effort takes it, from least
   # to most. A chat picks one, medium unless I say.
-  EFFORTS = %w(low medium high xhigh max).freeze
+  EFFORTS = %w[low medium high xhigh max].freeze
 
   AUTH_TIMEOUT = 15
   # rbbot's tools reach claude as an MCP server: this, started by claude, and
@@ -37,7 +37,7 @@ class ClaudeCli
   # context that rbbot didn't: auto memory, the advisor tool (which asks
   # Opus), and CLAUDE.md files
   REPLY_ENV = {
-    "CLAUDE_CODE_DISABLE_AUTO_MEMORY" => "1", "CLAUDE_CODE_DISABLE_ADVISOR_TOOL" => "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS" => "1",
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY" => "1", "CLAUDE_CODE_DISABLE_ADVISOR_TOOL" => "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS" => "1"
   }.freeze
 
   # What `claude auth status --json` says of a config directory. raw is its
@@ -85,7 +85,7 @@ class ClaudeCli
   def self.env(config_dir)
     {
       "HOME" => Dir.home, "USER" => Etc.getpwuid.name, "LANG" => ENV.fetch("LANG", "C.UTF-8"), "PATH" => ENV.fetch("PATH", ""),
-      "CLAUDE_CONFIG_DIR" => config_path(config_dir), "DISABLE_AUTOUPDATER" => "1",
+      "CLAUDE_CONFIG_DIR" => config_path(config_dir), "DISABLE_AUTOUPDATER" => "1"
     }
   end
 
@@ -112,7 +112,7 @@ class ClaudeCli
       "--tools", "", "--mcp-config", mcp_config(socket), "--strict-mcp-config",
       "--allowedTools", "mcp__rbbot__*", "--permission-prompts", "none",
       "--setting-sources", "", "--disable-slash-commands",
-      *(["--resume", session_id] if session_id),
+      *(["--resume", session_id] if session_id)
     ]
   end
 
@@ -120,7 +120,7 @@ class ClaudeCli
   # own ruby, by its path, since the machine may have none, to the reply's
   # socket
   def self.mcp_config(socket)
-    { mcpServers: { rbbot: { command: RbConfig.ruby, args: [BRIDGE, socket], timeout: TOOL_TIMEOUT } } }.to_json
+    {mcpServers: {rbbot: {command: RbConfig.ruby, args: [BRIDGE, socket], timeout: TOOL_TIMEOUT}}}.to_json
   end
 
   # Where a chat's claude runs: a directory of its own, empty, and the same
@@ -154,7 +154,7 @@ class ClaudeCli
   # units, kept to 32 signed bits as JavaScript's | 0 keeps it
   def self.path_hash(path)
     hash = path.encode("UTF-16LE").unpack("v*").inject(0) { |sum, unit| ((sum << 5) - sum + unit) & 0xFFFF_FFFF }
-    hash >= 2**31 ? hash - 2**32 : hash
+    (hash >= 2**31) ? hash - 2**32 : hash
   end
 
   # What a rate_limit_event's rate_limit_info says, as a server keeps it:
@@ -170,9 +170,9 @@ class ClaudeCli
   def self.usage_limits(info)
     windows = (info["unifiedWindows"].is_a?(Hash) ? info["unifiedWindows"] : {}).filter_map do |name, window|
       next unless window.is_a?(Hash) && window["utilization"].is_a?(Numeric)
-      [name, { "used" => window["utilization"].to_f, "resets_at" => epoch_time(window["resetsAt"]), "status" => window["status"] }.compact]
+      [name, {"used" => window["utilization"].to_f, "resets_at" => epoch_time(window["resetsAt"]), "status" => window["status"]}.compact]
     end
-    { "status" => info["status"], "window" => info["rateLimitType"], "resets_at" => epoch_time(info["resetsAt"]), "windows" => windows.to_h }.compact
+    {"status" => info["status"], "window" => info["rateLimitType"], "resets_at" => epoch_time(info["resetsAt"]), "windows" => windows.to_h}.compact
   end
 
   def self.epoch_time(seconds)

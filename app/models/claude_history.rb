@@ -20,7 +20,7 @@ class ClaudeHistory
 
   LEADS = {
     "previous_conversation" => "The conversation so far, carried over from another model or session:",
-    "conversation_since" => "The conversation since you last replied in this session, carried over from another model:",
+    "conversation_since" => "The conversation since you last replied in this session, carried over from another model:"
   }.freeze
 
   def self.previous_conversation(messages) = new(messages).block("previous_conversation")

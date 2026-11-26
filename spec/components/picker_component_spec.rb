@@ -9,8 +9,8 @@ RSpec.describe PickerComponent, type: :component do
     expect(page.at_css("input[name=_method]")["value"]).to eq("patch")
     expect(page.at_css(".join")["aria-label"]).to eq("Theme")
     buttons = page.css(".join button[name=id]")
-    expect(buttons.map { |button| [button.text, button["value"]] }).to eq([%w(Auto auto), %w(Light light), %w(Dark dark)])
-    expect(buttons.select { |button| button["aria-pressed"] == "true" }.map { |button| button["value"] }).to eq(%w(dark))
+    expect(buttons.map { |button| [button.text, button["value"]] }).to eq([%w[Auto auto], %w[Light light], %w[Dark dark]])
+    expect(buttons.select { |button| button["aria-pressed"] == "true" }.map { |button| button["value"] }).to eq(%w[dark])
   end
 
   it "is a pill, the others soft, when asked" do

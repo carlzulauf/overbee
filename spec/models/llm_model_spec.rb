@@ -13,9 +13,9 @@ RSpec.describe LlmModel do
     frix.llm_models.create!(model_id: "gone", enabled: true, missing: true)
     dwarf.llm_models.create!(model_id: "deepseek", enabled: true)
 
-    expect(LlmModel.pickable.map(&:model_id)).to eq(%w(deepseek qwen))
+    expect(LlmModel.pickable.map(&:model_id)).to eq(%w[deepseek qwen])
     expect(LlmModel.picker_groups.transform_keys(&:name).transform_values { |models| models.map(&:model_id) }).to eq(
-      "DwarfStar" => %w(deepseek), "frix" => %w(qwen),
+      "DwarfStar" => %w[deepseek], "frix" => %w[qwen]
     )
   end
 
@@ -25,8 +25,8 @@ RSpec.describe LlmModel do
     opus = claude.llm_models.create!(model_id: "claude-opus-5-5", name: "Claude Opus 5.5", enabled: true)
 
     expect(LlmModel.picker_options).to eq([
-      [ "Claude", [ [ "Claude Opus 5.5", opus.id, { data: { claude: true } } ] ] ],
-      [ "frix", [ [ "qwen", LlmModel.find_by(model_id: "qwen").id ] ] ],
+      ["Claude", [["Claude Opus 5.5", opus.id, {data: {claude: true}}]]],
+      ["frix", [["qwen", LlmModel.find_by(model_id: "qwen").id]]]
     ])
   end
 
@@ -59,24 +59,24 @@ RSpec.describe LlmModel do
 
     it "can be configured more than once, with different providers pinned" do
       openrouter.llm_models.create!(model_id: "deepseek/deepseek-v4", name: "DeepSeek V4")
-      pinned = openrouter.llm_models.create!(model_id: "deepseek/deepseek-v4", name: "DeepSeek V4", providers: %w(deepinfra fireworks))
-      expect(openrouter.llm_models.build(model_id: "deepseek/deepseek-v4", providers: %w(deepinfra fireworks))).not_to be_valid
-      expect(openrouter.llm_models.build(model_id: "deepseek/deepseek-v4", providers: %w(deepinfra fireworks), zero_retention: true)).to be_valid
+      pinned = openrouter.llm_models.create!(model_id: "deepseek/deepseek-v4", name: "DeepSeek V4", providers: %w[deepinfra fireworks])
+      expect(openrouter.llm_models.build(model_id: "deepseek/deepseek-v4", providers: %w[deepinfra fireworks])).not_to be_valid
+      expect(openrouter.llm_models.build(model_id: "deepseek/deepseek-v4", providers: %w[deepinfra fireworks], zero_retention: true)).to be_valid
 
       expect(pinned.display_name).to eq("DeepSeek V4 · DeepInfra, Fireworks")
       expect(pinned.label).to eq("deepseek/deepseek-v4 · deepinfra, fireworks")
     end
 
     it "asks OpenRouter for its pinned providers alone" do
-      model = openrouter.llm_models.create!(model_id: "deepseek/deepseek-v4", providers: %w(deepinfra))
-      expect(model.endpoint.provider_options).to eq(provider: { only: %w(deepinfra), allow_fallbacks: false })
+      model = openrouter.llm_models.create!(model_id: "deepseek/deepseek-v4", providers: %w[deepinfra])
+      expect(model.endpoint.provider_options).to eq(provider: {only: %w[deepinfra], allow_fallbacks: false})
       expect(openrouter.llm_models.build(model_id: "x").endpoint.provider_options).to eq({})
     end
   end
 
   it "writes token counts short" do
     expect([262144, 131072, 200000, 400000, 1048576, 4096, 512, 1000000, 2000000, 1050000].map { |count| LlmModel.short_tokens(count) }).to eq(
-      %w(256k 128k 200k 400k 1M 4k 512 1M 2M 1.1M),
+      %w[256k 128k 200k 400k 1M 4k 512 1M 2M 1.1M]
     )
   end
 

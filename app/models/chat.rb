@@ -25,7 +25,7 @@
 # Its slug, which the rbbot CLI resumes it by, is made from its title when
 # it gets one, with its first message, and never changes (see Slug).
 class Chat < ApplicationRecord
-  STATUSES = %w(idle generating waiting interrupted failed)
+  STATUSES = %w[idle generating waiting interrupted failed]
   TITLE_LENGTH = 80
 
   class CompactionError < StandardError; end
@@ -38,8 +38,8 @@ class Chat < ApplicationRecord
   has_many :scripts, -> { order(:id) }, dependent: :nullify
   has_many :queued_messages, -> { order(:id) }, dependent: :delete_all, inverse_of: :chat
 
-  validates :status, inclusion: { in: STATUSES }
-  validates :effort, inclusion: { in: ClaudeCli::EFFORTS }
+  validates :status, inclusion: {in: STATUSES}
+  validates :effort, inclusion: {in: ClaudeCli::EFFORTS}
 
   before_save :name_model, if: :llm_model_id_changed?
   after_save :assign_slug, if: -> { slug.nil? && title.present? }
@@ -56,10 +56,10 @@ class Chat < ApplicationRecord
   # matches: every word as a prefix, quoted past FTS5's own syntax.
   def self.search(project, query, mark: Message::MARK, words: 16)
     match = Script.fts_query(query) or return Message.none
-    snippet = sanitize_sql_array([ "snippet(messages_search, 0, ?, ?, '…', ?)", *mark, words ])
+    snippet = sanitize_sql_array(["snippet(messages_search, 0, ?, ?, '…', ?)", *mark, words])
     Message.select("messages.*", "#{snippet} AS snippet", "bm25(messages_search) AS rank")
       .joins("JOIN messages_search ON messages_search.rowid = messages.id")
-      .joins(:chat).where(chats: { project_id: project.id })
+      .joins(:chat).where(chats: {project_id: project.id})
       .where("messages_search MATCH ?", match)
       .includes(:chat)
       .reorder(Arel.sql("bm25(messages_search)"))
@@ -85,14 +85,14 @@ class Chat < ApplicationRecord
   end
 
   def archived? = archived_at.present?
-  def busy? = status.in?(%w(generating waiting))
+  def busy? = status.in?(%w[generating waiting])
   # Replied to through claude (see ClaudeReply)
   def claude? = !!llm_model&.model_server&.claude?
 
   # Each of these projects' chats' state, for the dashboard's markers:
   # waiting if one waits on me, or else generating, by project id
   def self.busy_by_project(project_ids)
-    active.where(project_id: project_ids, status: %w(generating waiting)).distinct.pluck(:project_id, :status)
+    active.where(project_id: project_ids, status: %w[generating waiting]).distinct.pluck(:project_id, :status)
       .group_by(&:first).transform_values { |pairs| pairs.map(&:last).include?("waiting") ? "waiting" : "generating" }
   end
 
@@ -302,7 +302,7 @@ class Chat < ApplicationRecord
 
   # Its status, approvals and token figures, on its page
   def broadcast_status
-    broadcast_replace_to self, target: ActionView::RecordIdentifier.dom_id(self, :status), partial: "chats/status", locals: { chat: self }
+    broadcast_replace_to self, target: ActionView::RecordIdentifier.dom_id(self, :status), partial: "chats/status", locals: {chat: self}
     broadcast_status_json
   end
 
@@ -316,7 +316,7 @@ class Chat < ApplicationRecord
   # My message, after what's queued, in the caller's transaction
   def add_message(content = nil)
     queued = queued_messages.reload.map(&:content)
-    content = [ *queued, content ].compact_blank.join("\n\n")
+    content = [*queued, content].compact_blank.join("\n\n")
     queued_messages.destroy_all
     close_open_tool_calls("I sent a message instead of answering.")
     self.title ||= content.squish.truncate(TITLE_LENGTH)
@@ -347,19 +347,19 @@ class Chat < ApplicationRecord
   # chats when it's started or had a message, taken out when it's archived,
   # and otherwise replaced, for its title and state
   def broadcast_item
-    stream = [ project, :chats ]
+    stream = [project, :chats]
     item = ActionView::RecordIdentifier.dom_id(self, :item)
     if saved_change_to_archived_at? && archived?
       broadcast_remove_to stream, target: item
     elsif saved_change_to_archived_at? || saved_change_to_last_message_at?
-      broadcast_prepend_to stream, target: ActionView::RecordIdentifier.dom_id(project, :active_chats), partial: "chats/item", locals: { chat: self }
+      broadcast_prepend_to stream, target: ActionView::RecordIdentifier.dom_id(project, :active_chats), partial: "chats/item", locals: {chat: self}
     elsif saved_change_to_status? || saved_change_to_title?
       replace_item
     end
   end
 
   def replace_item
-    broadcast_replace_to [ project, :chats ], target: ActionView::RecordIdentifier.dom_id(self, :item), partial: "chats/item", locals: { chat: self }
+    broadcast_replace_to [project, :chats], target: ActionView::RecordIdentifier.dom_id(self, :item), partial: "chats/item", locals: {chat: self}
   end
 
   def name_model

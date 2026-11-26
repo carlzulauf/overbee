@@ -15,13 +15,13 @@ module Api
 
       if (instructions = Compaction.command(content))
         compaction = @chat.compact!(instructions)
-        render json: { message: ChatPayload.message(compaction), chat: ChatPayload.chat(@chat.reload) }, status: :created
+        render json: {message: ChatPayload.message(compaction), chat: ChatPayload.chat(@chat.reload)}, status: :created
       elsif @chat.status == "generating"
         queued = @chat.queue!(content)
-        render json: { queued_message: ChatPayload.queued_message(queued), chat: ChatPayload.chat(@chat.reload) }, status: :accepted
+        render json: {queued_message: ChatPayload.queued_message(queued), chat: ChatPayload.chat(@chat.reload)}, status: :accepted
       else
         message = @chat.ask!(content)
-        render json: { message: ChatPayload.message(message), chat: ChatPayload.chat(@chat.reload) }, status: :created
+        render json: {message: ChatPayload.message(message), chat: ChatPayload.chat(@chat.reload)}, status: :created
       end
     end
   end

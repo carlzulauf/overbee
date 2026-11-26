@@ -2,9 +2,9 @@ require "rails_helper"
 
 RSpec.describe Rbbot::SystemPrompt do
   let(:environment) do
-    { "hostname" => "local", "os" => "Linux", "kernel" => "6.1", "ruby" => "ruby 4", "user" => "carl", "home" => "/home/carl",
-      "directory" => "/src/app", "time" => "now",
-      "skills" => { "user" => [{ "dir" => "/home/carl/.agents/skills/deploy", "frontmatter" => "name: deploy\ndescription: Deploys the app" }] } }
+    {"hostname" => "local", "os" => "Linux", "kernel" => "6.1", "ruby" => "ruby 4", "user" => "carl", "home" => "/home/carl",
+     "directory" => "/src/app", "time" => "now",
+     "skills" => {"user" => [{"dir" => "/home/carl/.agents/skills/deploy", "frontmatter" => "name: deploy\ndescription: Deploys the app"}]}}
   end
   let(:context) { Rbbot::Context.new(host: hosts(:local), directory: "/src/app").tap { it.environment = environment } }
 

@@ -4,8 +4,8 @@ RSpec.describe "the dashboard", type: :request do
   def sign_in
     auth = OmniAuth::AuthHash.new(
       provider: "underbee", uid: "user-1",
-      credentials: { token: "access", refresh_token: "refresh", expires_in: 3600 },
-      extra: { raw_info: { "name" => "Carl", "email" => "carl@example.com", "role" => "admin" } },
+      credentials: {token: "access", refresh_token: "refresh", expires_in: 3600},
+      extra: {raw_info: {"name" => "Carl", "email" => "carl@example.com", "role" => "admin"}}
     )
     OmniAuth.config.test_mode = true
     OmniAuth.config.mock_auth[:underbee] = auth
@@ -23,7 +23,7 @@ RSpec.describe "the dashboard", type: :request do
       get "/"
 
       page = Nokogiri::HTML(response.body)
-      expect(page.css("turbo-frame").map { |frame| frame["src"] }).to eq(%w(/hosts/local /hosts/remote))
+      expect(page.css("turbo-frame").map { |frame| frame["src"] }).to eq(%w[/hosts/local /hosts/remote])
       expect(page.css("turbo-frame [aria-busy]").size).to eq(2)
     end
 
@@ -38,7 +38,7 @@ RSpec.describe "the dashboard", type: :request do
       expect(page.css("input[type=checkbox][checked]")).to be_empty
       seconds = page.css("input[type=range], input[type=number]")
       expect(seconds.size).to eq(6)
-      expect(seconds.map { |input| %w(value min max).map { |attribute| input[attribute] } }.uniq).to eq([%w(20 5 300)])
+      expect(seconds.map { |input| %w[value min max].map { |attribute| input[attribute] } }.uniq).to eq([%w[20 5 300]])
     end
 
     it "packs each machine, then the disabled ones, whole into the full width's columns" do
@@ -63,7 +63,7 @@ RSpec.describe "the dashboard", type: :request do
     it "renders that host's frame, with no src of its own for Turbo to reject" do
       allow_any_instance_of(Tmux).to receive(:sessions).and_return([])
       sign_in
-      get "/hosts/local", headers: { "Turbo-Frame" => "host_local" }
+      get "/hosts/local", headers: {"Turbo-Frame" => "host_local"}
 
       frame = Nokogiri::HTML(response.body).at_css("turbo-frame#host_local")
       expect(frame["src"]).to be_nil

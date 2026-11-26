@@ -5,7 +5,7 @@ module Middleware
   # environment has no sign in (see Overbee.open?), so anything that came
   # from elsewhere, or through a proxy, is turned away, however it's bound.
   class LoopbackOnly
-    FORWARDED = %w(HTTP_FORWARDED HTTP_X_FORWARDED_FOR HTTP_X_FORWARDED_HOST HTTP_X_REAL_IP)
+    FORWARDED = %w[HTTP_FORWARDED HTTP_X_FORWARDED_FOR HTTP_X_FORWARDED_HOST HTTP_X_REAL_IP]
 
     def initialize(app)
       @app = app
@@ -13,7 +13,7 @@ module Middleware
 
     def call(env)
       return @app.call(env) if self.class.local?(env)
-      [403, { "content-type" => "text/plain" }, ["This overbee has no sign in, so it only answers this machine.\n"]]
+      [403, {"content-type" => "text/plain"}, ["This overbee has no sign in, so it only answers this machine.\n"]]
     end
 
     def self.local?(env)

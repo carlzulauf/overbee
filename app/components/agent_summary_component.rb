@@ -3,7 +3,7 @@ class AgentSummaryComponent < ViewComponent::Base
   STATES = {
     "busy" => ["●", "badge-info"],
     "waiting" => ["?", "badge-error"],
-    "idle" => ["✓", "badge-ghost"],
+    "idle" => ["✓", "badge-ghost"]
   }
 
   def initialize(windows:)

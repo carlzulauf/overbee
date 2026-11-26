@@ -5,6 +5,6 @@ Rails.application.config.after_initialize do
   ActiveRecord::Encryption.configure(
     primary_key: generator.generate_key("overbee/tokens/primary", 32).unpack1("H*"),
     deterministic_key: generator.generate_key("overbee/tokens/deterministic", 32).unpack1("H*"),
-    key_derivation_salt: generator.generate_key("overbee/tokens/salt", 32).unpack1("H*"),
+    key_derivation_salt: generator.generate_key("overbee/tokens/salt", 32).unpack1("H*")
   )
 end

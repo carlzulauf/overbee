@@ -7,7 +7,7 @@
 class AddClaudeSessionsToChats < ActiveRecord::Migration[8.1]
   def change
     add_column :chats, :claude_session_id, :string
-    add_reference :chats, :claude_model_server, foreign_key: { to_table: :model_servers, on_delete: :nullify }
+    add_reference :chats, :claude_model_server, foreign_key: {to_table: :model_servers, on_delete: :nullify}
     add_column :chats, :claude_session_message_id, :integer
   end
 end

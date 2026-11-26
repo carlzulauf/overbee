@@ -14,7 +14,7 @@ module ApplicationCable
         self.current_user = CliToken.authenticate(token)&.user || reject_unauthorized_connection
       else
         # the CLI on an overbee with no sign in sends no token, and no origin
-        reject_unauthorized_connection unless Overbee.same_origin?(request) || (Overbee.open? && request.origin.nil?)
+        reject_unauthorized_connection if !Overbee.same_origin?(request) && !(Overbee.open? && request.origin.nil?)
         self.current_user = find_user || (Overbee.open? && Overbee.local_user) || reject_unauthorized_connection
       end
     end

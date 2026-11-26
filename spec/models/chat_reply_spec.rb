@@ -13,7 +13,7 @@ RSpec.describe ChatReply do
   let(:server) { ModelServer.new(name: "frix", base_url: "http://frix:11434/v1", kind: "ollama").tap { |server| server.save!(validate: false) } }
   let(:model) { server.llm_models.create!(model_id: "qwen3:30b", enabled: true, context_length: 32768) }
   # Probed already, so most examples don't run the probe
-  let(:environment) { { "hostname" => "local", "os" => "Linux", "kernel" => "Linux", "ruby" => "ruby 4", "user" => "carl", "home" => Dir.home, "directory" => directory, "time" => "now", "skills" => {} } }
+  let(:environment) { {"hostname" => "local", "os" => "Linux", "kernel" => "Linux", "ruby" => "ruby 4", "user" => "carl", "home" => Dir.home, "directory" => directory, "time" => "now", "skills" => {}} }
   let(:chat) { project.chats.create!(llm_model: model, environment: environment) }
 
   after { FileUtils.rm_rf(directory) }
@@ -60,7 +60,7 @@ RSpec.describe ChatReply do
     context.environment = chat.reload.environment
     prompt = Rbbot::SystemPrompt.new(context)
     expect(system).to eq(prompt.instructions)
-    expect(llm.tools.values.map { { name: it.name, description: it.description, parameters: it.parameters_schema } }).to eq(prompt.tools)
+    expect(llm.tools.values.map { {name: it.name, description: it.description, parameters: it.parameters_schema} }).to eq(prompt.tools)
   end
 
   it "probes the host once, and keeps what it found on the chat" do
@@ -83,7 +83,7 @@ RSpec.describe ChatReply do
     expect(chat.status).to eq("idle")
     asking, answer = chat.messages.where(role: "assistant").to_a
     call = asking.tool_calls.sole
-    expect(call).to have_attributes(name: "execute_ruby", status: "done", arguments: { "code" => "puts Dir.children('.').size" })
+    expect(call).to have_attributes(name: "execute_ruby", status: "done", arguments: {"code" => "puts Dir.children('.').size"})
     expect(call.result).to include("Exit status 0", "1\n")
     expect(call.scripts.sole).to have_attributes(status: "ran", stdout: "1\n", chat_id: chat.id, model: "qwen3:30b")
     expect(answer.content).to eq("There's 1 file.")
@@ -163,7 +163,7 @@ RSpec.describe ChatReply do
   describe "a skill typed as /name" do
     let(:skill) { File.join(directory, "skills", "tidy") }
     let(:environment) do
-      super().merge("skills" => { "user" => [{ "dir" => skill, "frontmatter" => "name: tidy\ndescription: Tidies things" }], "project" => [] })
+      super().merge("skills" => {"user" => [{"dir" => skill, "frontmatter" => "name: tidy\ndescription: Tidies things"}], "project" => []})
     end
 
     before do
@@ -179,7 +179,7 @@ RSpec.describe ChatReply do
 
       activated, answer = chat.messages.where(role: "assistant").to_a
       call = activated.tool_calls.sole
-      expect(call).to have_attributes(name: "activate_skill", arguments: { "name" => "tidy" }, status: "done")
+      expect(call).to have_attributes(name: "activate_skill", arguments: {"name" => "tidy"}, status: "done")
       expect(call.result).to include(%(<skill_content name="tidy">), "Put everything away.")
       expect(chat.activated_skills).to eq(["tidy"])
       expect(answer.content).to eq("Tidied.")
@@ -241,7 +241,7 @@ RSpec.describe ChatReply do
       ask("Print 1, then 2")
 
       expect(chat.status).to eq("waiting")
-      expect(chat.tool_calls.map(&:status)).to eq(%w(done waiting))
+      expect(chat.tool_calls.map(&:status)).to eq(%w[done waiting])
     end
 
     it "tells the model why I rejected one" do
@@ -352,7 +352,7 @@ RSpec.describe ChatReply do
       stub_replies(*Array.new(30) { tool_call(:execute_ruby, code: "puts 1") }, "Done.")
       ask("Go")
       expect(chat.status).to eq("idle")
-      expect(chat.tool_calls.map(&:status)).to eq(%w(done) * 30)
+      expect(chat.tool_calls.map(&:status)).to eq(%w[done] * 30)
       expect(chat.messages.last.content).to eq("Done.")
     end
   end
@@ -381,7 +381,7 @@ RSpec.describe ChatReply do
       expect(chat).to have_attributes(status: "idle", error: nil, activated_skills: [])
       expect(compaction).to have_attributes(content: "## Summary\nWe said hello.", llm_model_name: "qwen3:30b",
         instructions: "Keep the greeting", compacted: false, interrupted: false, output_tokens: 1)
-      expect(chat.messages.where(compacted: true).map(&:role)).to eq(%w(user assistant))
+      expect(chat.messages.where(compacted: true).map(&:role)).to eq(%w[user assistant])
       expect(llms.last.tools).to be_empty
       expect(sent.drop(1)).to eq([[:user, "Hi"], [:assistant, "Hello."], [:user, Compaction.prompt("Keep the greeting")],
         [:assistant, "## Summary\nWe said hello."]])
@@ -427,7 +427,7 @@ RSpec.describe ChatReply do
 
       expect(chat).to have_attributes(status: "failed", error: include("didn't write a summary"))
       expect(compaction).to have_attributes(interrupted: true, compacted: true)
-      expect(chat.messages.in_context.map(&:role)).to eq(%w(user assistant))
+      expect(chat.messages.in_context.map(&:role)).to eq(%w[user assistant])
     end
 
     it "leaves the conversation as it was when the model fails, and it goes on without the compaction" do
@@ -438,7 +438,7 @@ RSpec.describe ChatReply do
       expect(compaction).to have_attributes(interrupted: true, compacted: true)
 
       ask("Again")
-      expect(sent.drop(1).map(&:first)).to eq(%i(user assistant user assistant))
+      expect(sent.drop(1).map(&:first)).to eq(%i[user assistant user assistant])
     end
 
     it "is marked stopped when it's interrupted" do
@@ -462,16 +462,16 @@ RSpec.describe ChatReply do
   it "sends OpenRouter's provider routing for a model with providers pinned" do
     openrouter = ModelServer.new(name: "OpenRouter", base_url: "https://openrouter.ai/api/v1", kind: "openrouter", api_key: "or-key")
       .tap { |server| server.save!(validate: false) }
-    pinned = openrouter.llm_models.create!(model_id: "deepseek/deepseek-v3.2", providers: %w(deepinfra siliconflow))
+    pinned = openrouter.llm_models.create!(model_id: "deepseek/deepseek-v3.2", providers: %w[deepinfra siliconflow])
     completion = stub_request(:post, "https://openrouter.ai/api/v1/chat/completions").to_return(
-      status: 200, headers: { "Content-Type" => "application/json" },
-      body: { id: "gen-1", model: "deepseek/deepseek-v3.2", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "Hi" } }],
-              usage: { prompt_tokens: 3, completion_tokens: 1 } }.to_json,
+      status: 200, headers: {"Content-Type" => "application/json"},
+      body: {id: "gen-1", model: "deepseek/deepseek-v3.2", choices: [{index: 0, finish_reason: "stop", message: {role: "assistant", content: "Hi"}}],
+             usage: {prompt_tokens: 3, completion_tokens: 1}}.to_json
     )
 
     expect(ChatReply.client(pinned).ask("Hello").content).to eq("Hi")
     expect(completion.with { |request|
-      JSON.parse(request.body)["provider"] == { "only" => %w(deepinfra siliconflow), "allow_fallbacks" => false }
+      JSON.parse(request.body)["provider"] == {"only" => %w[deepinfra siliconflow], "allow_fallbacks" => false}
     }).to have_been_requested
   end
 end

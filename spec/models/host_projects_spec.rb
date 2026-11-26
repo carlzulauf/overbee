@@ -25,7 +25,7 @@ RSpec.describe HostProjects do
       work = session("ob", path: "/elsewhere")
       found = projects(sessions: [work], tproj: [tproj("overbee", session: "ob")])
 
-      expect(found.all.map(&:key)).to eq(%w(overbee))
+      expect(found.all.map(&:key)).to eq(%w[overbee])
       expect(found.find("overbee")).to have_attributes(session: work, directory: "/src/overbee", active?: true)
     end
 
@@ -33,7 +33,7 @@ RSpec.describe HostProjects do
       work = session("scratch", path: "/src/overbee/")
       found = projects(sessions: [work], tproj: [tproj("overbee", session: "ob")])
 
-      expect(found.all.map(&:key)).to eq(%w(overbee))
+      expect(found.all.map(&:key)).to eq(%w[overbee])
       expect(found.find("overbee").session).to eq(work)
     end
 
@@ -96,7 +96,7 @@ RSpec.describe HostProjects do
       allow(host.tmux).to receive(:sessions).and_return(nil)
       expect(host).not_to receive(:tproj_projects)
 
-      expect(described_class.for(host).all.map(&:key)).to eq(%w(app))
+      expect(described_class.for(host).all.map(&:key)).to eq(%w[app])
     end
   end
 
@@ -116,13 +116,13 @@ RSpec.describe HostProjects do
   end
 
   describe "#listed" do
-    let(:many) { %w(a b c d e f g h).map { |key| tproj(key) } }
+    let(:many) { %w[a b c d e f g h].map { |key| tproj(key) } }
 
     it "lists every active project, however many, most recently active first" do
-      sessions = %w(s1 s2 s3 s4 s5 s6).each_with_index.map { |name, i| session(name, activity: i.minutes.ago) }
+      sessions = %w[s1 s2 s3 s4 s5 s6].each_with_index.map { |name, i| session(name, activity: i.minutes.ago) }
       listed = projects(sessions: sessions.reverse, tproj: many).listed(date: today)
 
-      expect(listed.map(&:key)).to eq(%w(s1 s2 s3 s4 s5 s6))
+      expect(listed.map(&:key)).to eq(%w[s1 s2 s3 s4 s5 s6])
     end
 
     it "fills up to 5 with the most recently accessed inactive projects, then random launchable tproj ones" do
@@ -131,9 +131,9 @@ RSpec.describe HostProjects do
       record("never")
       listed = projects(sessions: [session("live")], tproj: many).listed(date: today)
 
-      expect(listed.map(&:key).first(3)).to eq(%w(live new old))
+      expect(listed.map(&:key).first(3)).to eq(%w[live new old])
       expect(listed.size).to eq(5)
-      expect(listed.last(2).map(&:key)).to all(be_in(%w(a b c d e f g h)))
+      expect(listed.last(2).map(&:key)).to all(be_in(%w[a b c d e f g h]))
     end
 
     it "doesn't list a random project twice when it was also accessed" do
@@ -146,7 +146,7 @@ RSpec.describe HostProjects do
 
     it "picks only launchable tproj projects at random" do
       tproj = [tproj("box", distrobox: "fedora"), tproj("missing", exists: false), tproj("ok")]
-      expect(projects(tproj:).listed(date: today).map(&:key)).to eq(%w(ok))
+      expect(projects(tproj:).listed(date: today).map(&:key)).to eq(%w[ok])
     end
 
     it "shuffles the same way all day, per machine, and differently the next" do
@@ -159,7 +159,7 @@ RSpec.describe HostProjects do
 
   describe "#unlisted" do
     it "holds every inactive project not listed, launchable first, by key" do
-      tproj = %w(f e d c b a).map { |key| tproj(key) } + [tproj("box", distrobox: "fedora")]
+      tproj = %w[f e d c b a].map { |key| tproj(key) } + [tproj("box", distrobox: "fedora")]
       found = projects(sessions: [session("live")], tproj:)
       listed = found.listed(date: today)
       unlisted = found.unlisted(date: today)
@@ -184,4 +184,3 @@ RSpec.describe HostProjects do
     end
   end
 end
-

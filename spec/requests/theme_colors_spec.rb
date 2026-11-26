@@ -4,8 +4,8 @@ RSpec.describe "the terminal's theme colors", type: :request do
   def sign_in
     auth = OmniAuth::AuthHash.new(
       provider: "underbee", uid: "user-1",
-      credentials: { token: "access", refresh_token: "refresh", expires_in: 3600 },
-      extra: { raw_info: { "name" => "Carl", "email" => "carl@example.com", "role" => "admin" } },
+      credentials: {token: "access", refresh_token: "refresh", expires_in: 3600},
+      extra: {raw_info: {"name" => "Carl", "email" => "carl@example.com", "role" => "admin"}}
     )
     OmniAuth.config.test_mode = true
     OmniAuth.config.mock_auth[:underbee] = auth
@@ -42,19 +42,19 @@ RSpec.describe "the terminal's theme colors", type: :request do
 
   it "keeps the switch off until it's turned back on" do
     sign_in
-    patch "/theme_colors", params: { id: "off" }
+    patch "/theme_colors", params: {id: "off"}
     expect(response).to have_http_status(:see_other)
 
     page = terminal
     expect(theme_colors(page)).to eq("false")
     expect(switch(page)["checked"]).to be_nil
 
-    patch "/theme_colors", params: { id: "on" }
+    patch "/theme_colors", params: {id: "on"}
     expect(theme_colors(terminal)).to eq("true")
   end
 
   it "requires signing in to change" do
-    patch "/theme_colors", params: { id: "off" }
+    patch "/theme_colors", params: {id: "off"}
     expect(response).to redirect_to(sign_in_url)
   end
 end

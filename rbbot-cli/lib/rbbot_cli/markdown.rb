@@ -7,8 +7,8 @@ module RbbotCli
   # tell the blocks a streaming message has finished from the one still
   # growing
   class Markdown
-    SMART_QUOTES = { lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”" }
-    SYMBOLS = { hellip: "…", mdash: "—", ndash: "–", laquo: "«", raquo: "»", laquo_space: "« ", raquo_space: " »" }
+    SMART_QUOTES = {lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”"}
+    SYMBOLS = {hellip: "…", mdash: "—", ndash: "–", laquo: "«", raquo: "»", laquo_space: "« ", raquo_space: " »"}
 
     def initialize(terminal, highlighter)
       @t = terminal
@@ -19,7 +19,7 @@ module RbbotCli
     def blocks(text, width)
       root = Kramdown::Document.new(text.to_s, input: "GFM", hard_wrap: false, auto_ids: false, smart_quotes: "apos,apos,quot,quot").root
       root.children.reject { it.type == :blank }.map { block(it, width) }.reject(&:empty?)
-    rescue StandardError
+    rescue
       [Ansi.word_wrap(text.to_s, width)]
     end
 
@@ -66,7 +66,7 @@ module RbbotCli
         line = cells.each_with_index.map { |cell, index| Terminal.pad(cell, widths[index]) }.join("  ")
         head ? @t.paint(line, :bold) : line
       end
-      lines.map { Terminal.width_of(it) > width ? Terminal.truncate(it, width) : it }
+      lines.map { (Terminal.width_of(it) > width) ? Terminal.truncate(it, width) : it }
     end
 
     def inline(el) = el.children.map { span(it) }.join
@@ -93,7 +93,15 @@ module RbbotCli
       href = el.attr["href"].to_s
       text = inline(el)
       linked = @t.link(@t.paint(text, :underline), href)
-      (text == href || href.empty? || !@t.tty?) ? (@t.tty? ? linked : (text == href ? text : "#{text} (#{href})")) : "#{linked} #{@t.paint(href, :gray)}"
+      if text == href || href.empty? || !@t.tty?
+        if @t.tty?
+          linked
+        else
+          ((text == href) ? text : "#{text} (#{href})")
+        end
+      else
+        "#{linked} #{@t.paint(href, :gray)}"
+      end
     end
   end
 end

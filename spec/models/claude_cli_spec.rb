@@ -29,8 +29,8 @@ RSpec.describe ClaudeCli do
       ClaudeCli.auth_status("~/#{File.basename(dir)}")
 
       call = claude_calls(dir).sole
-      expect(call["argv"]).to eq(%w(auth status --json))
-      expect(call["env"].keys).to match_array(%w(HOME USER LANG PATH CLAUDE_CONFIG_DIR DISABLE_AUTOUPDATER))
+      expect(call["argv"]).to eq(%w[auth status --json])
+      expect(call["env"].keys).to match_array(%w[HOME USER LANG PATH CLAUDE_CONFIG_DIR DISABLE_AUTOUPDATER])
       expect(call["env"]).to include("CLAUDE_CONFIG_DIR" => dir, "HOME" => home, "DISABLE_AUTOUPDATER" => "1")
     ensure
       ENV.delete("ANTHROPIC_API_KEY")
@@ -56,7 +56,7 @@ RSpec.describe ClaudeCli do
     it "runs print mode, in stream JSON both ways, with partial messages and thinking's text" do
       expect(arguments.first).to eq("-p")
       expect(arguments).to include("--verbose", "--include-partial-messages")
-      expect([value("--input-format"), value("--output-format"), value("--thinking-display")]).to eq(%w(stream-json stream-json summarized))
+      expect([value("--input-format"), value("--output-format"), value("--thinking-display")]).to eq(%w[stream-json stream-json summarized])
       expect([value("--model"), value("--effort"), value("--system-prompt")]).to eq(["claude-opus-5-5", "high", "You are rbbot."])
     end
 
@@ -67,15 +67,15 @@ RSpec.describe ClaudeCli do
       expect(value("--setting-sources")).to eq("")
       expect(arguments).to include("--strict-mcp-config", "--disable-slash-commands")
       expect(arguments).not_to include("--bare")
-      %w(--tools --mcp-config --allowedTools).each do |flag|
+      %w[--tools --mcp-config --allowedTools].each do |flag|
         expect(arguments[arguments.index(flag) + 2]).to start_with("--")
       end
     end
 
     it "starts the bridge to the reply's socket, with a day for a call" do
-      expect(JSON.parse(value("--mcp-config"))).to eq("mcpServers" => { "rbbot" => {
-        "command" => RbConfig.ruby, "args" => [Rails.root.join("bin/rbbot-mcp-bridge").to_s, "/run/user/1000/overbee/mcp-1.sock"], "timeout" => 86_400_000,
-      } })
+      expect(JSON.parse(value("--mcp-config"))).to eq("mcpServers" => {"rbbot" => {
+        "command" => RbConfig.ruby, "args" => [Rails.root.join("bin/rbbot-mcp-bridge").to_s, "/run/user/1000/overbee/mcp-1.sock"], "timeout" => 86_400_000
+      }})
     end
 
     it "resumes a session when given one" do
@@ -87,8 +87,8 @@ RSpec.describe ClaudeCli do
 
   it "runs a reply with only what it needs of the environment, and what turns off context rbbot didn't put there" do
     env = ClaudeCli.reply_env("~/.config/claude-personal")
-    expect(env.keys).to match_array(%w(HOME USER LANG PATH CLAUDE_CONFIG_DIR DISABLE_AUTOUPDATER
-      CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_ADVISOR_TOOL CLAUDE_CODE_DISABLE_CLAUDE_MDS))
+    expect(env.keys).to match_array(%w[HOME USER LANG PATH CLAUDE_CONFIG_DIR DISABLE_AUTOUPDATER
+      CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_ADVISOR_TOOL CLAUDE_CODE_DISABLE_CLAUDE_MDS])
     expect(env).to include("CLAUDE_CONFIG_DIR" => File.join(Dir.home, ".config/claude-personal"), "CLAUDE_CODE_DISABLE_AUTO_MEMORY" => "1",
       "CLAUDE_CODE_DISABLE_ADVISOR_TOOL" => "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS" => "1")
   end
@@ -144,21 +144,21 @@ RSpec.describe ClaudeCli do
       expect(ClaudeCli.usage_limits(info)).to eq(
         "status" => "allowed", "window" => "five_hour", "resets_at" => "2026-11-18T10:30:00Z",
         "windows" => {
-          "five_hour" => { "used" => 0.13, "resets_at" => "2026-11-18T10:30:00Z", "status" => "allowed" },
-          "seven_day" => { "used" => 0.35, "resets_at" => "2026-11-22T01:00:00Z", "status" => "allowed" },
-        },
+          "five_hour" => {"used" => 0.13, "resets_at" => "2026-11-18T10:30:00Z", "status" => "allowed"},
+          "seven_day" => {"used" => 0.35, "resets_at" => "2026-11-22T01:00:00Z", "status" => "allowed"}
+        }
       )
     end
 
     it "passes over what it doesn't know" do
-      expect(ClaudeCli.usage_limits({ "status" => "allowed", "unifiedWindows" => { "five_hour" => "?", "seven_day" => { "resetsAt" => 1 } } }))
+      expect(ClaudeCli.usage_limits({"status" => "allowed", "unifiedWindows" => {"five_hour" => "?", "seven_day" => {"resetsAt" => 1}}}))
         .to eq("status" => "allowed", "windows" => {})
     end
   end
 
   it "knows its models, which take tools" do
     expect(ClaudeCli::MODELS.map { |model| [model.id, model.name, model.context_length, model.supports_tools] }).to eq([
-      ["claude-opus-5-5", "Claude Opus 5.5", 1_000_000, true], ["claude-sonnet-5-5", "Claude Sonnet 5.5", 1_000_000, true],
+      ["claude-opus-5-5", "Claude Opus 5.5", 1_000_000, true], ["claude-sonnet-5-5", "Claude Sonnet 5.5", 1_000_000, true]
     ])
   end
 

@@ -40,9 +40,9 @@ class TerminalConnection
 
     def latency_report
       sorted = @lock.synchronize { @latencies.sort }
-      return { samples: 0 } if sorted.empty?
-      percentile = ->(fraction) { ((sorted[(sorted.size * fraction).floor.clamp(0, sorted.size - 1)]) * 1000).round(2) }
-      { samples: sorted.size, p50_ms: percentile[0.5], p99_ms: percentile[0.99], max_ms: (sorted.last * 1000).round(2) }
+      return {samples: 0} if sorted.empty?
+      percentile = ->(fraction) { (sorted[(sorted.size * fraction).floor.clamp(0, sorted.size - 1)] * 1000).round(2) }
+      {samples: sorted.size, p50_ms: percentile[0.5], p99_ms: percentile[0.99], max_ms: (sorted.last * 1000).round(2)}
     end
 
     def reset_latencies! = @lock.synchronize { @latencies.clear }
@@ -67,8 +67,8 @@ class TerminalConnection
 
   # websocket-driver's view of the socket
   def url
-    scheme = env["HTTP_X_FORWARDED_PROTO"] == "https" ? "wss" : "ws"
-    "#{scheme}://#{env['HTTP_HOST']}#{env['REQUEST_URI']}"
+    scheme = (env["HTTP_X_FORWARDED_PROTO"] == "https") ? "wss" : "ws"
+    "#{scheme}://#{env["HTTP_HOST"]}#{env["REQUEST_URI"]}"
   end
 
   # Called by the driver, for every frame and the handshake, from any thread.
@@ -103,7 +103,7 @@ class TerminalConnection
     @threads = [
       spawn_thread("output") { pump_output },
       spawn_thread("input") { pump_input },
-      spawn_thread("control") { pump_control },
+      spawn_thread("control") { pump_control }
     ]
   end
 
@@ -217,14 +217,14 @@ class TerminalConnection
     return [message] unless message["type"] == "scroll"
     lines = message["lines"].to_i
     pending = []
-    while (next_message = (@control.pop(true) rescue nil))
+    while (next_message = @control.pop(timeout: 0))
       if next_message["type"] == "scroll"
         lines += next_message["lines"].to_i
       else
         pending << next_message
       end
     end
-    [{ "type" => "scroll", "lines" => lines.clamp(-MAX_SCROLL, MAX_SCROLL) }, *pending]
+    [{"type" => "scroll", "lines" => lines.clamp(-MAX_SCROLL, MAX_SCROLL)}, *pending]
   end
 
   def perform(*messages)
@@ -272,7 +272,13 @@ class TerminalConnection
     end
     self.class.unregister(self)
     @control.close
-    [@socket, @pty_read, @pty_write].compact.each { |io| io.close rescue nil }
+    [@socket, @pty_read, @pty_write].compact.each { |io|
+      begin
+        io.close
+      rescue
+        nil
+      end
+    }
     reap
   end
 

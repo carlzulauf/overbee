@@ -23,10 +23,10 @@ class LlmModel < ApplicationRecord
   normalizes :providers, with: ->(slugs) { Array(slugs).compact_blank.uniq.sort }
 
   validates :model_id, presence: true
-  validates :slug, presence: true, uniqueness: true, length: { maximum: Slug::MAX_LENGTH },
-    format: { with: Slug::FORMAT, message: "uses lowercase letters, digits, . and -" }
+  validates :slug, presence: true, uniqueness: true, length: {maximum: Slug::MAX_LENGTH},
+    format: {with: Slug::FORMAT, message: "uses lowercase letters, digits, . and -"}
   validate :configured_once
-  validates :context_length_override, numericality: { only_integer: true, greater_than: 0, allow_nil: true }
+  validates :context_length_override, numericality: {only_integer: true, greater_than: 0, allow_nil: true}
 
   before_validation :assign_slug, on: :create
   before_save :undefault_others, if: -> { default_model? && default_model_changed? }
@@ -48,7 +48,7 @@ class LlmModel < ApplicationRecord
   # marked, since its chat picks an effort too
   def self.picker_options(groups = picker_groups)
     groups.map do |server, models|
-      [ server.name, models.map { |model| [ model.display_name, model.id, ({ data: { claude: true } } if server.claude?) ].compact } ]
+      [server.name, models.map { |model| [model.display_name, model.id, ({data: {claude: true}} if server.claude?)].compact }]
     end
   end
 
@@ -109,9 +109,9 @@ class LlmModel < ApplicationRecord
   # fallback to others, and only endpoints that keep no data, if asked
   def provider_options
     return {} unless pinned?
-    routing = providers.any? ? { only: providers, allow_fallbacks: false } : {}
+    routing = providers.any? ? {only: providers, allow_fallbacks: false} : {}
     routing[:zdr] = true if zero_retention?
-    { provider: routing }
+    {provider: routing}
   end
 
   # Takes its name, context length and prices from OpenRouter's catalog. A

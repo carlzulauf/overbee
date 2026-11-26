@@ -1,5 +1,5 @@
 Rails.application.routes.draw do
-  get "up" => "rails/health#show", as: :rails_health_check
+  get "up" => "rails/health#show", :as => :rails_health_check
 
   get "sign_in" => "sessions#new"
   # POST /auth/underbee is OmniAuth's, which sends the user to underbee
@@ -18,24 +18,24 @@ Rails.application.routes.draw do
   resource :project_action, only: :update
   resource :keybindings, only: :update
   # The desktop app's tab strip (desktop/)
-  get "desktop/tabs" => "desktop#tabs", as: :desktop_tabs
+  get "desktop/tabs" => "desktop#tabs", :as => :desktop_tabs
   get "stats" => "stats#show"
   get "settings" => "settings#show"
   # How overbee works, for developers
   get "architecture" => "architecture#show"
   # Galleries of daisyUI styles, for picking from
-  get "preview/buttons" => "previews#buttons", as: :preview_buttons
+  get "preview/buttons" => "previews#buttons", :as => :preview_buttons
 
   # the host comes from the form, whose CSRF token is tied to this one path
-  post "sessions" => "terminals#create", as: :sessions
+  post "sessions" => "terminals#create", :as => :sessions
 
-  post "hosts" => "hosts#create", as: :hosts
+  post "hosts" => "hosts#create", :as => :hosts
 
   # The rbbot CLI's sign-ins: the CLI starts a login and polls for its
   # token, and I approve it, at its code
   scope "cli" do
     resources :logins, only: [:create, :show], param: :code, controller: "cli_logins", as: :cli_logins,
-      constraints: { code: /[A-Za-z]{4}-[A-Za-z]{4}/ } do
+      constraints: {code: /[A-Za-z]{4}-[A-Za-z]{4}/} do
       post :approve, on: :member
       post :token, on: :collection
     end
@@ -43,17 +43,17 @@ Rails.application.routes.draw do
   end
 
   # The rbbot CLI's API (see Api::BaseController), chats by their slugs
-  namespace :api, defaults: { format: :json } do
-    get "/" => "info#show", as: :info
+  namespace :api, defaults: {format: :json} do
+    get "/" => "info#show", :as => :info
     delete "token" => "tokens#destroy"
     get "models" => "models#index"
     get "project" => "projects#show"
     get "system_prompt" => "system_prompts#show"
-    resources :chats, only: [:index, :create, :show, :update], param: :slug, constraints: { slug: /[a-z0-9][a-z0-9.-]*/ } do
+    resources :chats, only: [:index, :create, :show, :update], param: :slug, constraints: {slug: /[a-z0-9][a-z0-9.-]*/} do
       post :stop, on: :member
       resources :messages, only: :create
-      resources :queued_messages, only: :destroy, constraints: { id: /\d+/ }
-      resources :tool_calls, only: [], constraints: { id: /\d+/ } do
+      resources :queued_messages, only: :destroy, constraints: {id: /\d+/}
+      resources :tool_calls, only: [], constraints: {id: /\d+/} do
         member do
           post :approve
           post :reject
@@ -64,43 +64,43 @@ Rails.application.routes.draw do
 
   # Model servers, and their models picked for rbbot's chats
   scope "models" do
-    get "/" => "model_servers#index", as: :models
+    get "/" => "model_servers#index", :as => :models
     resources :model_servers, path: "servers", only: [:show, :create, :update, :destroy] do
       post :refresh, on: :member
       # OpenRouter's catalog, for its page to filter, and the models configured from it
       get :catalog, on: :member
-      post "models" => "llm_models#create", as: :llm_models
+      post "models" => "llm_models#create", :as => :llm_models
     end
-    patch ":id" => "llm_models#update", as: :llm_model, constraints: { id: /\d+/ }
-    delete ":id" => "llm_models#destroy", constraints: { id: /\d+/ }
+    patch ":id" => "llm_models#update", :as => :llm_model, :constraints => {id: /\d+/}
+    delete ":id" => "llm_models#destroy", :constraints => {id: /\d+/}
   end
 
   # tmux session names can hold anything but : and ., and a project is keyed
   # by its tproj name or its session's
-  scope "hosts/:host_name", constraints: { host_name: /[^\/]+/, name: /[^\/]+/, key: /[^\/]+/ }, format: false do
-    get "/" => "dashboard#host", as: :host
+  scope "hosts/:host_name", constraints: {host_name: /[^\/]+/, name: /[^\/]+/, key: /[^\/]+/}, format: false do
+    get "/" => "dashboard#host", :as => :host
     patch "/" => "hosts#update"
     delete "/" => "hosts#destroy"
-    get "sessions/:name" => "terminals#show", as: :host_session
+    get "sessions/:name" => "terminals#show", :as => :host_session
     delete "sessions/:name" => "terminals#destroy"
-    get "sessions/:name/socket" => "terminals#socket", as: :host_session_socket
-    get "sessions/:name/capture" => "terminals#capture", as: :host_session_capture
-    get "sessions/:name/detached" => "terminals#detached", as: :host_session_detached
-    get "projects/:key" => "projects#show", as: :host_project
-    get "projects/:key/terminal" => "projects#terminal", as: :host_project_terminal
-    get "projects/:key/editor" => "editors#show", as: :host_project_editor
+    get "sessions/:name/socket" => "terminals#socket", :as => :host_session_socket
+    get "sessions/:name/capture" => "terminals#capture", :as => :host_session_capture
+    get "sessions/:name/detached" => "terminals#detached", :as => :host_session_detached
+    get "projects/:key" => "projects#show", :as => :host_project
+    get "projects/:key/terminal" => "projects#terminal", :as => :host_project_terminal
+    get "projects/:key/editor" => "editors#show", :as => :host_project_editor
     # rbbot's chats in the project
     scope "projects/:key", as: :host_project do
-      resources :chats, only: [:index, :create, :show, :update], constraints: { id: /\d+/ } do
+      resources :chats, only: [:index, :create, :show, :update], constraints: {id: /\d+/} do
         member do
           post :stop
           post :archive
           post :unarchive
         end
         resources :messages, only: :create
-        resources :compactions, only: [:create, :show], constraints: { id: /\d+/ }
-        resources :queued_messages, only: :destroy, constraints: { id: /\d+/ }
-        resources :tool_calls, only: [], constraints: { id: /\d+/ } do
+        resources :compactions, only: [:create, :show], constraints: {id: /\d+/}
+        resources :queued_messages, only: :destroy, constraints: {id: /\d+/}
+        resources :tool_calls, only: [], constraints: {id: /\d+/} do
           member do
             post :approve
             post :reject
@@ -108,11 +108,11 @@ Rails.application.routes.draw do
         end
       end
     end
-    post "editor" => "editors#start", as: :host_editor
+    post "editor" => "editors#start", :as => :host_editor
     delete "editor" => "editors#stop"
   end
 
   # Everything the editor asks its server for, which it takes as its own root
-  match "editors/:host_name(/*path)" => "editors#proxy", via: :all, format: false,
-    constraints: { host_name: /[^\/]+/, path: /.*/ }, as: :editor_proxy
+  match "editors/:host_name(/*path)" => "editors#proxy", :via => :all, :format => false,
+    :constraints => {host_name: /[^\/]+/, path: /.*/}, :as => :editor_proxy
 end

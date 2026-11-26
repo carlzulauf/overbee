@@ -69,7 +69,7 @@ RSpec.describe Editor do
   describe "starting on an SSH host" do
     # The script as the host runs it, here, with a home of its own
     def run_remote_start(editor, path: ENV["PATH"])
-      env = { "HOME" => dir, "XDG_RUNTIME_DIR" => File.join(dir, "remote"), "PATH" => path }
+      env = {"HOME" => dir, "XDG_RUNTIME_DIR" => File.join(dir, "remote"), "PATH" => path}
       FileUtils.mkdir_p(env["XDG_RUNTIME_DIR"])
       output, = Open3.capture2(env, *editor.remote_start_command)
       output.strip
@@ -92,7 +92,7 @@ RSpec.describe Editor do
       stub_const("ENV", ENV.to_h.merge("OVERBEE_EDITOR" => "#{dir}/missing"))
       editor = Editor.new(Host.new(name: name, ssh: "carl@nax"))
       bin = File.join(dir, "bin").tap { |bin| FileUtils.mkdir_p(bin) }
-      %w(sh mkdir chmod pgrep).each do |tool|
+      %w[sh mkdir chmod pgrep].each do |tool|
         File.symlink(ENV["PATH"].split(":").map { File.join(it, tool) }.find { File.executable?(it) }, File.join(bin, tool))
       end
       expect(run_remote_start(editor, path: bin)).to eq("error nix isn't installed there")
@@ -108,7 +108,7 @@ RSpec.describe Editor do
   end
 
   it "has settings to start with, the theme aside" do
-    expect(Editor.settings).to include("editor.tabSize" => 2, "[ruby]" => { "editor.formatOnSave" => true, "editor.formatOnType" => true })
+    expect(Editor.settings).to include("editor.tabSize" => 2, "[ruby]" => {"editor.formatOnSave" => true, "editor.formatOnType" => true})
     expect(Editor.settings.keys.grep(/colorTheme/)).to be_empty
   end
 

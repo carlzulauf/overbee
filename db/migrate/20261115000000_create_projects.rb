@@ -3,7 +3,7 @@
 class CreateProjects < ActiveRecord::Migration[8.1]
   def change
     create_table :projects do |t|
-      t.references :host, null: false, foreign_key: { on_delete: :cascade }, index: false
+      t.references :host, null: false, foreign_key: {on_delete: :cascade}, index: false
       t.string :key, null: false
       t.string :directory, null: false
       t.datetime :accessed_at

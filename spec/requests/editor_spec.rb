@@ -4,8 +4,8 @@ RSpec.describe "the editor", type: :request do
   def sign_in
     auth = OmniAuth::AuthHash.new(
       provider: "underbee", uid: "user-1",
-      credentials: { token: "access", refresh_token: "refresh", expires_in: 3600 },
-      extra: { raw_info: { "name" => "Carl", "email" => "carl@example.com", "role" => "admin" } },
+      credentials: {token: "access", refresh_token: "refresh", expires_in: 3600},
+      extra: {raw_info: {"name" => "Carl", "email" => "carl@example.com", "role" => "admin"}}
     )
     OmniAuth.config.test_mode = true
     OmniAuth.config.mock_auth[:underbee] = auth
@@ -14,7 +14,7 @@ RSpec.describe "the editor", type: :request do
   end
 
   let(:websocket) do
-    { "Connection" => "Upgrade", "Upgrade" => "websocket", "Sec-WebSocket-Version" => "13", "Sec-WebSocket-Key" => "dGhlIHNhbXBsZSBub25jZQ==" }
+    {"Connection" => "Upgrade", "Upgrade" => "websocket", "Sec-WebSocket-Version" => "13", "Sec-WebSocket-Key" => "dGhlIHNhbXBsZSBub25jZQ=="}
   end
 
   before do
@@ -74,7 +74,7 @@ RSpec.describe "the editor", type: :request do
     end
 
     it "reports how starting is going" do
-      allow_any_instance_of(Editor).to receive(:status).and_return({ state: "failed", error: "nix isn't installed there" })
+      allow_any_instance_of(Editor).to receive(:status).and_return({state: "failed", error: "nix isn't installed there"})
       post "/hosts/remote/editor"
       expect(response.parsed_body).to eq("state" => "failed", "error" => "nix isn't installed there")
     end
@@ -129,7 +129,7 @@ RSpec.describe "the editor", type: :request do
       end
 
       it "takes a write only from overbee's own pages" do
-        post "/editors/local/anything", headers: { "Origin" => "https://evil.example" }
+        post "/editors/local/anything", headers: {"Origin" => "https://evil.example"}
         expect(response).to have_http_status(:forbidden)
       end
 

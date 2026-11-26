@@ -37,7 +37,7 @@ RSpec.describe ApplicationCable::Connection, type: :channel do
   describe "the rbbot CLI's" do
     it "identifies the user by a bearer token, from anywhere, and notes its use" do
       record, token = CliToken.issue!(user, "frix")
-      connect "/cable", headers: { "Authorization" => "Bearer #{token}" }
+      connect "/cable", headers: {"Authorization" => "Bearer #{token}"}
       expect(connection.current_user).to eq(user)
       expect(record.reload.last_used_at).to be_present
     end
@@ -45,8 +45,8 @@ RSpec.describe ApplicationCable::Connection, type: :channel do
     it "rejects a token that's unknown, or revoked" do
       record, token = CliToken.issue!(user, "frix")
       record.destroy
-      expect { connect "/cable", headers: { "Authorization" => "Bearer #{token}" } }.to have_rejected_connection
-      expect { connect "/cable", headers: { "Authorization" => "Bearer nope" }.merge(same_origin) }.to have_rejected_connection
+      expect { connect "/cable", headers: {"Authorization" => "Bearer #{token}"} }.to have_rejected_connection
+      expect { connect "/cable", headers: {"Authorization" => "Bearer nope"}.merge(same_origin) }.to have_rejected_connection
     end
   end
 end

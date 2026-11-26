@@ -4,8 +4,8 @@ module SignInHelpers
   def sign_in(sub: "user-1", role: "admin")
     auth = OmniAuth::AuthHash.new(
       provider: "underbee", uid: sub,
-      credentials: { token: "access", refresh_token: "refresh", expires_in: 3600 },
-      extra: { raw_info: { "name" => "Carl", "email" => "carl@example.com", "role" => role } },
+      credentials: {token: "access", refresh_token: "refresh", expires_in: 3600},
+      extra: {raw_info: {"name" => "Carl", "email" => "carl@example.com", "role" => role}}
     )
     OmniAuth.config.test_mode = true
     OmniAuth.config.mock_auth[:underbee] = auth
@@ -23,7 +23,7 @@ module SignInHelpers
   end
 
   def bearer(token = cli_token)
-    { "Authorization" => "Bearer #{token}" }
+    {"Authorization" => "Bearer #{token}"}
   end
 end
 

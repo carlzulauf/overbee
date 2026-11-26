@@ -10,11 +10,11 @@ class ToolPickerComponent < ViewComponent::Base
   end
 
   def call
-    form_with url: @url, method: :patch, data: { turbo: false } do |form|
-      tag.div(class: PILL, role: "group", aria: { label: @label }) do
+    form_with url: @url, method: :patch, data: {turbo: false} do |form|
+      tag.div(class: PILL, role: "group", aria: {label: @label}) do
         safe_join(@choices.map do |name, tool|
           chosen = tool == @current
-          form.button tool_icon(tool), name: :id, value: tool, title: name, aria: { label: name, pressed: chosen },
+          form.button tool_icon(tool), name: :id, value: tool, title: name, aria: {label: name, pressed: chosen},
             class: [BUTTON, chosen ? "btn-primary" : "btn-soft"]
         end)
       end

@@ -85,7 +85,7 @@ class ChatReply
     # body for a model with providers pinned.
     def client(llm_model)
       endpoint = llm_model.endpoint
-      provider = { "ollama" => :ollama, "openrouter" => :openrouter }.fetch(endpoint.kind, :openai)
+      provider = {"ollama" => :ollama, "openrouter" => :openrouter}.fetch(endpoint.kind, :openai)
       context = RubyLLM.context do |config|
         config.public_send(:"#{provider}_api_base=", endpoint.base_url)
         # OpenAI's client won't go without a key, which a local server doesn't need
@@ -169,7 +169,7 @@ class ChatReply
         return "waiting"
       end
       questions.zip(calls).each do |question, call|
-        @llm.answer(question, { "decision" => call.decision, "reason" => call.reason }.compact)
+        @llm.answer(question, {"decision" => call.decision, "reason" => call.reason}.compact)
       end
       @llm.complete { |chunk| stream(chunk) }
     end
@@ -356,7 +356,7 @@ class ChatReply
   # from the first token to the last; the context as the prompt and reply
   def token_stats(tokens, chunks, message)
     output = tokens.output || chunks.nonzero?
-    prompt = [ tokens.input, tokens.cache_read, tokens.cache_write ].compact.sum if tokens.input
+    prompt = [tokens.input, tokens.cache_read, tokens.cache_write].compact.sum if tokens.input
     streamed = message.last_token_at && message.first_token_at && (message.last_token_at - message.first_token_at)
     {
       input_tokens: prompt, output_tokens: output, cached_tokens: tokens.cache_read,
@@ -375,10 +375,10 @@ class ChatReply
     return unless last&.user?
     name = last.content[SKILL_COMMAND, 1]
     return unless name && @context.skills[name]
-    result = Rbbot::Tools.call("activate_skill", { "name" => name }, @context)
+    result = Rbbot::Tools.call("activate_skill", {"name" => name}, @context)
     message = chat.messages.create!(role: "assistant", content: "", llm_model_name: chat.llm_model_name)
     message.tool_calls.create!(call_id: "call_#{SecureRandom.alphanumeric(12)}", name: "activate_skill",
-      arguments: { "name" => name }, status: "done", result: result)
+      arguments: {"name" => name}, status: "done", result: result)
     chat.update!(activated_skills: @context.activated_skills.to_a)
     message.broadcast_append
     message
@@ -393,7 +393,7 @@ class ChatReply
   def start_call(call)
     @context.tool_call_id = call.id
     call.update!(status: "running")
-    @output_lock.synchronize { @live = ({ call: call, text: +"", at: Time.current } if call.name == "execute_ruby") }
+    @output_lock.synchronize { @live = ({call: call, text: +"", at: Time.current} if call.name == "execute_ruby") }
     call.message.broadcast_replace
   end
 
@@ -442,7 +442,7 @@ class ChatReply
   # comes back to the model as an error, which it can try again after. A
   # model that keeps doing it is stopped.
   def count_bad_call(result)
-    bad = result.start_with?("Error:") || result.match?(/\A\{"error":/)
+    bad = result.start_with?("Error:", '{"error":')
     @bad_calls = bad ? @bad_calls.to_i + 1 : 0
     halt("The model made #{BAD_CALLS} bad tool calls in a row, so it was stopped.") if @bad_calls >= BAD_CALLS
   end
@@ -473,7 +473,7 @@ class ChatReply
 
   def fail!(error)
     finish_draft
-    chat.close_open_tool_calls("The reply failed before it ran.", statuses: %w(pending running))
+    chat.close_open_tool_calls("The reply failed before it ran.", statuses: %w[pending running])
     chat.abandon_compaction!
     chat.update!(status: "failed", error: error)
     chat.broadcast_status

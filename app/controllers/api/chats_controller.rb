@@ -10,16 +10,16 @@ module Api
       limit = params[:limit].present? ? params[:limit].to_i.clamp(1, 500) : LIMIT
       chats = Chat.active.recent.includes(:llm_model, project: :host).limit(limit)
       if params[:all].present?
-        render json: { chats: chats.map { ChatPayload.chat(it) } }
+        render json: {chats: chats.map { ChatPayload.chat(it) }}
       else
         project = find_project
-        render json: { project: { key: project.key, directory: project.directory, machine: project.host.name },
-                       chats: project.persisted? ? chats.where(project: project).map { ChatPayload.chat(it) } : [] }
+        render json: {project: {key: project.key, directory: project.directory, machine: project.host.name},
+                      chats: project.persisted? ? chats.where(project: project).map { ChatPayload.chat(it) } : []}
       end
     end
 
     def show
-      render json: { chat: ChatPayload.chat_with_messages(@chat) }
+      render json: {chat: ChatPayload.chat_with_messages(@chat)}
     end
 
     # A new chat, with its first message, in the directory's project
@@ -39,7 +39,7 @@ module Api
       chat = project.chats.create!(llm_model: model, effort: effort, auto_run: auto_run)
       chat.ask!(content)
       log_activity("chat", host: project.host.name, project: project.key, chat: chat.id, model: model.model_id)
-      render json: { chat: ChatPayload.chat_with_messages(chat.reload) }, status: :created
+      render json: {chat: ChatPayload.chat_with_messages(chat.reload)}, status: :created
     end
 
     # model (a slug), effort, auto_run, and archived: false
@@ -54,13 +54,13 @@ module Api
       attributes[:archived_at] = nil if params.key?(:archived) && !ActiveModel::Type::Boolean.new.cast(params[:archived])
       @chat.update!(attributes)
       current_user.update!(auto_run: @chat.auto_run?) if attributes.key?(:auto_run)
-      render json: { chat: ChatPayload.chat(@chat) }
+      render json: {chat: ChatPayload.chat(@chat)}
     end
 
     def stop
       require_enabled_host!
       @chat.stop!
-      render json: { chat: ChatPayload.chat(@chat.reload) }
+      render json: {chat: ChatPayload.chat(@chat.reload)}
     end
   end
 end

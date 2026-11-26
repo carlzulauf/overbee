@@ -10,7 +10,7 @@ class CliToken < ApplicationRecord
 
   belongs_to :user
 
-  validates :machine, presence: true, length: { maximum: CliLogin::MACHINE_LENGTH }
+  validates :machine, presence: true, length: {maximum: CliLogin::MACHINE_LENGTH}
 
   scope :recent, -> { order(Arel.sql("coalesce(last_used_at, created_at) DESC")) }
 

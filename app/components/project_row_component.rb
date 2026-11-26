@@ -7,7 +7,7 @@
 class ProjectRowComponent < ViewComponent::Base
   CHAT_STATES = {
     "generating" => ["● rbbot", "badge-info", "rbbot is working"],
-    "waiting" => ["? rbbot", "badge-error", "rbbot is waiting for your approval"],
+    "waiting" => ["? rbbot", "badge-error", "rbbot is waiting for your approval"]
   }
 
   def initialize(host:, project:, windows: nil, chat_state: nil, project_action: ProjectAction::DEFAULT)

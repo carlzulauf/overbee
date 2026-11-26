@@ -43,7 +43,7 @@ module Rbbot
         Piece.new(name: "instructions", text: rbbot_instructions, source: relative(INSTRUCTIONS)),
         Piece.new(name: "environment", text: environment, source: "lib/rbbot/probe.rb"),
         (Piece.new(name: "skills", text: skills, pieces: skill_pieces) if skills),
-        *tools.map { |tool| Piece.new(name: "tool #{tool[:name]}", text: JSON.generate(tool), source: tool_source(tool[:name]), pieces: tool_pieces(tool[:name])) },
+        *tools.map { |tool| Piece.new(name: "tool #{tool[:name]}", text: JSON.generate(tool), source: tool_source(tool[:name]), pieces: tool_pieces(tool[:name])) }
       ].compact
     end
 

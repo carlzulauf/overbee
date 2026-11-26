@@ -95,8 +95,12 @@ RSpec.describe Rbbot::Runner do
     def launch(project, host_ruby: true, shell_ruby: false, fallback: true, git_root: nil, tracked: true)
       FileUtils.mkdir_p(project)
       stand_in("#{@dir}/tools/nix", %(while [ "$1" != --command ]; do shift; done; shift; PATH="#{@dir}/shell:$PATH" exec "$@"))
-      stand_in("#{@dir}/tools/git", git_root ? %{case "$*" in *ls-files*) exit #{tracked ? 0 : 1};; esac; echo #{git_root}} : "exit 128")
-      FileUtils.rm_rf(%W(#{@dir}/host #{@dir}/shell #{@dir}/fallback))
+      stand_in("#{@dir}/tools/git", if git_root
+        %{case "$*" in *ls-files*) exit #{tracked ? 0 : 1};; esac; echo #{git_root}}
+      else
+        "exit 128"
+      end)
+      FileUtils.rm_rf(%W[#{@dir}/host #{@dir}/shell #{@dir}/fallback])
       stand_in("#{@dir}/host/ruby", "echo host") if host_ruby
       stand_in("#{@dir}/shell/ruby", "echo devshell") if shell_ruby
       stand_in("#{@dir}/fallback/bin/ruby", "echo fallback") if fallback

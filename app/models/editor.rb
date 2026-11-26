@@ -31,10 +31,10 @@ class Editor
   # Where overbee's extension sends the editor's page for overbee's own pages,
   # a domain that's never anyone's (editor/extension/extension.js)
   LINKS = "https://overbee.invalid"
-  SSH_TUNNEL_OPTIONS = %w(
+  SSH_TUNNEL_OPTIONS = %w[
     -N -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=3
     -o ControlMaster=no -o ControlPath=none -o ExitOnForwardFailure=yes -o StreamLocalBindUnlink=yes
-  )
+  ]
 
   # Run on an SSH host as sh -c, with the package, socket name and host name
   # as $1 to $3, and the server's options after. It says "missing" when the
@@ -85,7 +85,7 @@ class Editor
   end
 
   def url(folder)
-    "#{base_path}/?#{{ folder: folder }.to_query}"
+    "#{base_path}/?#{{folder: folder}.to_query}"
   end
 
   # Named for the package and the options, so a change to either gets a new
@@ -135,12 +135,12 @@ class Editor
   # Where starting has got to, starting it when it isn't running: "ready",
   # "starting", or "failed" with an error
   def status
-    return { state: "ready" } if running?
+    return {state: "ready"} if running?
     start = self.class.starts.compute(host.name) { |existing| existing || Thread.new { start! } }
-    return { state: "starting" } if start.alive?
+    return {state: "starting"} if start.alive?
     self.class.starts.delete_pair(host.name, start)
     error = start.value
-    error ? { state: "failed", error: error } : status
+    error ? {state: "failed", error: error} : status
   end
 
   # Stops the host's server now, rather than once it's idle, and the tunnel
@@ -149,7 +149,11 @@ class Editor
   def stop
     host.run("pkill", "-f", "--", server_pattern)
     if (pid = self.class.tunnels.delete(host.name))
-      Process.kill("TERM", pid) rescue nil
+      begin
+        Process.kill("TERM", pid)
+      rescue
+        nil
+      end
     end
     remove_sockets
   end
@@ -247,7 +251,11 @@ class Editor
   # drops ends it, and the next request opens another.
   def open_tunnel(remote_socket)
     if (pid = self.class.tunnels.delete(host.name))
-      Process.kill("TERM", pid) rescue nil
+      begin
+        Process.kill("TERM", pid)
+      rescue
+        nil
+      end
     end
     self.class.tunnels[host.name] = spawn(*tunnel_command(remote_socket))
     "couldn't open a tunnel to the editor on #{host.name}" unless ready?

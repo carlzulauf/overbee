@@ -2,22 +2,22 @@ RSpec.describe RbbotCli::SystemPrompt do
   let(:prompt) do
     instructions = "You are rbbot.\n\n## Environment\n\n- Host: frix"
     {
-      "project" => { "key" => "overbee", "machine" => "frix" }, "chat" => nil, "model" => "qwen3.6-35b", "context_length" => 262_144,
+      "project" => {"key" => "overbee", "machine" => "frix"}, "chat" => nil, "model" => "qwen3.6-35b", "context_length" => 262_144,
       "instructions" => instructions,
-      "tools" => [{ "name" => "execute_ruby" }],
+      "tools" => [{"name" => "execute_ruby"}],
       "pieces" => [
-        { "name" => "instructions", "text" => "You are rbbot.\n", "source" => "lib/rbbot/instructions.md", "chars" => 15, "pieces" => [] },
-        { "name" => "environment", "text" => "## Environment\n\n- Host: frix", "source" => "lib/rbbot/probe.rb", "chars" => 28, "pieces" => [] },
-        { "name" => "tool execute_ruby", "text" => '{"name":"execute_ruby"}', "source" => "lib/rbbot/tools/execute_ruby.rb", "chars" => 4000,
-          "pieces" => [{ "name" => "extension faraday", "text" => "- Faraday", "source" => "lib/rbbot/ext/faraday.rb", "chars" => 9, "pieces" => [] }] },
-      ],
+        {"name" => "instructions", "text" => "You are rbbot.\n", "source" => "lib/rbbot/instructions.md", "chars" => 15, "pieces" => []},
+        {"name" => "environment", "text" => "## Environment\n\n- Host: frix", "source" => "lib/rbbot/probe.rb", "chars" => 28, "pieces" => []},
+        {"name" => "tool execute_ruby", "text" => '{"name":"execute_ruby"}', "source" => "lib/rbbot/tools/execute_ruby.rb", "chars" => 4000,
+         "pieces" => [{"name" => "extension faraday", "text" => "- Faraday", "source" => "lib/rbbot/ext/faraday.rb", "chars" => 9, "pieces" => []}]}
+      ]
     }
   end
   let(:client) { double(get: prompt) }
 
   def run(tty: true, **options)
     out = terminal(tty: tty, width: 90)
-    described_class.new(client, out, here: { hostname: "frix", directory: "/src/overbee" }, options: double(resume: nil, model: nil, **options)).run
+    described_class.new(client, out, here: {hostname: "frix", directory: "/src/overbee"}, options: double(resume: nil, model: nil, **options)).run
     out.out.string
   end
 
@@ -31,10 +31,10 @@ RSpec.describe RbbotCli::SystemPrompt do
       "instructions            15        4  lib/rbbot/instructions.md",
       "environment             28        7  lib/rbbot/probe.rb",
       "tool execute_ruby    4,000    1,000  lib/rbbot/tools/execute_ruby.rb",
-      "  extension faraday      9        3  lib/rbbot/ext/faraday.rb",
+      "  extension faraday      9        3  lib/rbbot/ext/faraday.rb"
     ])
     expect(output).to match(/^total\s+4,044\s+1,011\s+0.4% of 256k$/)
-    expect(client).to have_received(:get).with("/api/system_prompt", { hostname: "frix", directory: "/src/overbee" })
+    expect(client).to have_received(:get).with("/api/system_prompt", {hostname: "frix", directory: "/src/overbee"})
   end
 
   it "gives the prompt as JSON with --json" do

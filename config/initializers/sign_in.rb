@@ -10,11 +10,11 @@ Rails.application.config.middleware.use OmniAuth::Builder do
     discovery: true,
     response_type: :code,
     pkce: true,
-    scope: %i(openid profile email api),
+    scope: %i[openid profile email api],
     client_options: {
       identifier: UNDERBEE[:client_id],
       secret: UNDERBEE[:client_secret],
-      redirect_uri: "#{OVERBEE[:urls].first}/auth/underbee/callback",
+      redirect_uri: "#{OVERBEE[:urls].first}/auth/underbee/callback"
     },
     # A sign-in stays on the URL it started from. Replaced rather than
     # mutated, so concurrent sign-ins on two URLs can't share a redirect URI.

@@ -22,17 +22,17 @@ module ChatPayload
       effort: chat.effort,
       auto_run: chat.auto_run?,
       archived: chat.archived?,
-      project: { key: project.key, directory: project.directory, machine: project.host.name },
+      project: {key: project.key, directory: project.directory, machine: project.host.name},
       last_message_at: chat.last_message_at&.iso8601,
       created_at: chat.created_at.iso8601,
-      version: chat.broadcast_version,
+      version: chat.broadcast_version
     }
   end
 
   # A chat whole: every message, with its tool calls and their scripts
   def chat_with_messages(chat)
     messages = chat.messages.includes(tool_calls: :scripts).to_a
-    chat(chat).merge(messages: messages.map { message(it) }, queued: queue(chat), last_reply: reply_stats(messages.reverse.find { it.assistant? && it.output_tokens && !it.compacted? }))
+    chat(chat).merge(messages: messages.map { message(it) }, queued: queue(chat), last_reply: reply_stats(messages.rfind { it.assistant? && it.output_tokens && !it.compacted? }))
   end
 
   # A compaction's summary is the model's, not mine to read here, so its
@@ -52,7 +52,7 @@ module ChatPayload
       created_at: message.created_at.iso8601,
       stats: reply_stats(message),
       tool_calls: message.tool_calls.map { tool_call(it) },
-      version: message.broadcast_version,
+      version: message.broadcast_version
     }
   end
 
@@ -62,7 +62,7 @@ module ChatPayload
   end
 
   def queued_message(queued)
-    { id: queued.id, content: queued.content, created_at: queued.created_at.iso8601 }
+    {id: queued.id, content: queued.content, created_at: queued.created_at.iso8601}
   end
 
   def tool_call(call)
@@ -76,7 +76,7 @@ module ChatPayload
       reason: call.reason,
       result: call.result,
       script: (script(call.script) if call.name == "execute_ruby" && call.script),
-      version: call.broadcast_version,
+      version: call.broadcast_version
     }
   end
 
@@ -93,7 +93,7 @@ module ChatPayload
       stderr: script.stderr,
       exit_status: script.exit_status,
       duration: script.duration,
-      note: script.note,
+      note: script.note
     }
   end
 
@@ -106,21 +106,21 @@ module ChatPayload
 
   # What ChatChannel broadcasts
   def status_event(chat)
-    { type: "status", chat: chat(chat), last_reply: reply_stats(chat.last_reply) }
+    {type: "status", chat: chat(chat), last_reply: reply_stats(chat.last_reply)}
   end
 
   def message_event(message)
-    { type: "message", message: message(message) }
+    {type: "message", message: message(message)}
   end
 
   # The whole queue, whenever it changes. Its version is when it was read,
   # taken first, so a later read always wins.
   def queued_event(chat)
     version = (Time.current.to_r * 1_000_000).to_i
-    { type: "queued", queued: queue(chat), version: version }
+    {type: "queued", queued: queue(chat), version: version}
   end
 
   def output_event(call, output)
-    { type: "output", tool_call_id: call.id, message_id: call.message_id, output: output.to_s.last(ChatReply::OUTPUT_TAIL), version: call.broadcast_version }
+    {type: "output", tool_call_id: call.id, message_id: call.message_id, output: output.to_s.last(ChatReply::OUTPUT_TAIL), version: call.broadcast_version}
   end
 end

@@ -16,12 +16,12 @@ module Api
       context = Rbbot::Context.new(host: project.host, directory: project.directory, chat: @chat, model: model&.model_id)
       context.environment = @chat.environment if @chat&.environment
       render json: {
-        project: { key: project.key, directory: project.directory, machine: project.host.name },
+        project: {key: project.key, directory: project.directory, machine: project.host.name},
         chat: @chat&.slug,
         model: model&.slug,
         context_length: model&.effective_context_length,
         first_reply_input_tokens: @chat&.messages&.where(role: "assistant")&.where&.not(input_tokens: nil)&.first&.input_tokens,
-        **Rbbot::SystemPrompt.new(context).to_h,
+        **Rbbot::SystemPrompt.new(context).to_h
       }
     end
   end

@@ -31,7 +31,7 @@ module RbbotCli
       @slug = slug
       @on_event = on_event
       @on_state = on_state
-      @identifier = JSON.generate({ channel: "ChatChannel", slug: slug })
+      @identifier = JSON.generate({channel: "ChatChannel", slug: slug})
       @stopped = false
     end
 
@@ -42,7 +42,11 @@ module RbbotCli
 
     def stop
       @stopped = true
-      @io&.close rescue nil
+      begin
+        @io&.close
+      rescue
+        nil
+      end
       @thread&.join(1)
     end
 
@@ -55,7 +59,7 @@ module RbbotCli
         begin
           connect
           backoff = 0.5 if @confirmed
-        rescue StandardError
+        rescue
           nil
         end
         break if @stopped
@@ -83,7 +87,13 @@ module RbbotCli
       driver.set_header("Authorization", "Bearer #{@token}") if @token
       driver.set_header("X-Rbbot-Version", VERSION)
       driver.on(:message) { |event| received(driver, JSON.parse(event.data)) }
-      driver.on(:close) { @io.close rescue nil }
+      driver.on(:close) {
+        begin
+          @io.close
+        rescue
+          nil
+        end
+      }
       driver.start
       @heard = Time.now
       loop do
@@ -100,13 +110,17 @@ module RbbotCli
         end
       end
     ensure
-      @io&.close rescue nil
+      begin
+        @io&.close
+      rescue
+        nil
+      end
     end
 
     def received(driver, message)
       case message["type"]
       when "welcome"
-        driver.text(JSON.generate({ command: "subscribe", identifier: @identifier }))
+        driver.text(JSON.generate({command: "subscribe", identifier: @identifier}))
       when "confirm_subscription"
         @confirmed = true
         @on_state.call(:connected)
@@ -115,7 +129,11 @@ module RbbotCli
         @on_state.call(:rejected)
         @stopped = true
       when "disconnect"
-        @io.close rescue nil
+        begin
+          @io.close
+        rescue
+          nil
+        end
       when "ping", nil
         @on_event.call(message["message"]) if message["identifier"] == @identifier && message["message"]
       end

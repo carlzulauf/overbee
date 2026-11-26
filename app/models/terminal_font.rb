@@ -8,7 +8,7 @@ class TerminalFont
   def self.all
     @all ||= [
       new(id: "fira_code", label: "FiraCode", family: "Overbee FiraCode"),
-      new(id: "ubuntu_mono", label: "Ubuntu Mono", family: "Overbee Ubuntu Mono"),
+      new(id: "ubuntu_mono", label: "Ubuntu Mono", family: "Overbee Ubuntu Mono")
     ]
   end
 

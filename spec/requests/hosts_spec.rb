@@ -4,8 +4,8 @@ RSpec.describe "managing machines", type: :request do
   def sign_in
     auth = OmniAuth::AuthHash.new(
       provider: "underbee", uid: "user-1",
-      credentials: { token: "access", refresh_token: "refresh", expires_in: 3600 },
-      extra: { raw_info: { "name" => "Carl", "email" => "carl@example.com", "role" => "admin" } },
+      credentials: {token: "access", refresh_token: "refresh", expires_in: 3600},
+      extra: {raw_info: {"name" => "Carl", "email" => "carl@example.com", "role" => "admin"}}
     )
     OmniAuth.config.test_mode = true
     OmniAuth.config.mock_auth[:underbee] = auth
@@ -20,39 +20,39 @@ RSpec.describe "managing machines", type: :request do
   before { sign_in }
 
   it "adds a machine, reached over SSH, at the end of the list" do
-    post "/hosts", params: { host: { name: "frix", ssh: " carl@frix " } }
+    post "/hosts", params: {host: {name: "frix", ssh: " carl@frix "}}
 
     expect(response).to redirect_to(root_url)
     expect(Host.ordered.last).to have_attributes(name: "frix", ssh: "carl@frix", enabled: true)
     get "/"
-    expect(page.css("turbo-frame").map { |frame| frame["src"] }).to eq(%w(/hosts/local /hosts/remote /hosts/frix))
+    expect(page.css("turbo-frame").map { |frame| frame["src"] }).to eq(%w[/hosts/local /hosts/remote /hosts/frix])
   end
 
   it "adds the machine overbee runs on when there's no SSH target" do
-    post "/hosts", params: { host: { name: "here", ssh: "" } }
+    post "/hosts", params: {host: {name: "here", ssh: ""}}
     expect(Host.find_by(name: "here")).to be_local
   end
 
   it "refuses a taken name, or an SSH target ssh would read as an option" do
-    post "/hosts", params: { host: { name: "Local" } }
+    post "/hosts", params: {host: {name: "Local"}}
     follow_redirect!
     expect(response.body).to include("Name has already been taken")
 
-    expect { post "/hosts", params: { host: { name: "evil", ssh: "-oProxyCommand=touch" } } }.not_to change(Host, :count)
-    expect { post "/hosts", params: { host: { name: "../x" } } }.not_to change(Host, :count)
+    expect { post "/hosts", params: {host: {name: "evil", ssh: "-oProxyCommand=touch"}} }.not_to change(Host, :count)
+    expect { post "/hosts", params: {host: {name: "../x"}} }.not_to change(Host, :count)
   end
 
   it "disables a machine, which is then listed without being asked for anything" do
     expect_any_instance_of(Tmux).not_to receive(:sessions)
-    patch "/hosts/remote", params: { enabled: false }
+    patch "/hosts/remote", params: {enabled: false}
 
     expect(response).to redirect_to(root_url)
     expect(hosts(:remote).reload).not_to be_enabled
     get "/"
-    expect(page.css("turbo-frame").map { |frame| frame["src"] }).to eq(%w(/hosts/local))
+    expect(page.css("turbo-frame").map { |frame| frame["src"] }).to eq(%w[/hosts/local])
     disabled = page.at_css("details.collapse:has(summary:contains('Disabled machines (1)'))")
     expect(disabled.at_css("li.list-row").text).to include("remote", "carl@remote")
-    expect(disabled.css("li.list-row button").map(&:text)).to eq(%w(Enable Delete))
+    expect(disabled.css("li.list-row button").map(&:text)).to eq(%w[Enable Delete])
     expect(page.css("select[name=host_name]")).to be_empty
 
     get "/hosts/remote"
@@ -63,14 +63,14 @@ RSpec.describe "managing machines", type: :request do
 
   it "enables a disabled machine" do
     hosts(:remote).update!(enabled: false)
-    patch "/hosts/remote", params: { enabled: true }
+    patch "/hosts/remote", params: {enabled: true}
     expect(hosts(:remote).reload).to be_enabled
   end
 
   it "deletes a machine" do
     delete "/hosts/remote"
     expect(response).to redirect_to(root_url)
-    expect(Host.pluck(:name)).to eq(%w(local))
+    expect(Host.pluck(:name)).to eq(%w[local])
   end
 
   it "says when no machine is enabled, offering only to add one" do

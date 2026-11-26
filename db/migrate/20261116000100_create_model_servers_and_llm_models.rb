@@ -1,7 +1,7 @@
 class CreateModelServersAndLlmModels < ActiveRecord::Migration[8.1]
   def change
     create_table :model_servers do |t|
-      t.string :name, null: false, index: { unique: true }
+      t.string :name, null: false, index: {unique: true}
       t.string :base_url, null: false
       t.text :api_key
       t.string :kind, null: false

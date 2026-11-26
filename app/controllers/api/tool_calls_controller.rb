@@ -18,8 +18,8 @@ module Api
       raise Error.new("This chat is archived.", :conflict) if @chat.archived?
       require_enabled_host!
       raise Error.new("That's been answered already.", :conflict) unless @chat.decide!(call, decision, reason)
-      log_activity(decision == "run" ? "approve" : "reject", chat: @chat.id, tool: call.name)
-      render json: { tool_call: ChatPayload.tool_call(call.reload) }
+      log_activity((decision == "run") ? "approve" : "reject", chat: @chat.id, tool: call.name)
+      render json: {tool_call: ChatPayload.tool_call(call.reload)}
     end
   end
 end

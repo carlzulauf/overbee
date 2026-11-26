@@ -10,22 +10,22 @@ class DefaultModelComponent < ViewComponent::Base
 
   def call
     if @model.default_model?
-      tag.span(star(filled: true), title: "Default", role: "img", aria: { label: "#{@model.display_name} is the default model" },
+      tag.span(star(filled: true), title: "Default", role: "img", aria: {label: "#{@model.display_name} is the default model"},
         class: "btn btn-ghost btn-sm btn-square pointer-events-none text-warning")
     elsif @model.pickable?
-      button_to star(filled: false), llm_model_path(@model), method: :patch, params: { llm_model: { default_model: "1" } },
-        title: "Make Default", aria: { label: "Make #{@model.display_name} the default model" },
-        class: "btn btn-ghost btn-sm btn-square opacity-40 hover:opacity-100 hover:text-warning", form: { class: "contents" }
+      button_to star(filled: false), llm_model_path(@model), method: :patch, params: {llm_model: {default_model: "1"}},
+        title: "Make Default", aria: {label: "Make #{@model.display_name} the default model"},
+        class: "btn btn-ghost btn-sm btn-square opacity-40 hover:opacity-100 hover:text-warning", form: {class: "contents"}
     else
       tag.button(star(filled: false), type: "button", disabled: true, title: "Enable it to make it the default",
-        aria: { label: "Enable #{@model.display_name} to make it the default model" }, class: "btn btn-ghost btn-sm btn-square")
+        aria: {label: "Enable #{@model.display_name} to make it the default model"}, class: "btn btn-ghost btn-sm btn-square")
     end
   end
 
   private
 
   def star(filled:)
-    tag.svg(tag.path(d: STAR), aria: { hidden: true }, class: "size-5", viewBox: "0 0 24 24", fill: filled ? "currentColor" : "none",
+    tag.svg(tag.path(d: STAR), aria: {hidden: true}, class: "size-5", viewBox: "0 0 24 24", fill: filled ? "currentColor" : "none",
       stroke: "currentColor", "stroke-width": "1.5", "stroke-linejoin": "round")
   end
 end

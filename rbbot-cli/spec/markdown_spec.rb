@@ -8,7 +8,7 @@ RSpec.describe RbbotCli::Markdown do
     expect(blocks("# Title\n\nThere are **412** files under `app`, which is quite a few of them.\n\n- one\n- two\n  1. nested")).to eq([
       ["Title"],
       ["There are 412 files under app, which is", "quite a few of them."],
-      ["• one", "• two", "  1. nested"],
+      ["• one", "• two", "  1. nested"]
     ])
   end
 

@@ -6,8 +6,8 @@ RSpec.describe "rbbot's chats", type: :request do
   def sign_in
     auth = OmniAuth::AuthHash.new(
       provider: "underbee", uid: "user-1",
-      credentials: { token: "access", refresh_token: "refresh", expires_in: 3600 },
-      extra: { raw_info: { "name" => "Carl", "email" => "carl@example.com", "role" => "admin" } },
+      credentials: {token: "access", refresh_token: "refresh", expires_in: 3600},
+      extra: {raw_info: {"name" => "Carl", "email" => "carl@example.com", "role" => "admin"}}
     )
     OmniAuth.config.test_mode = true
     OmniAuth.config.mock_auth[:underbee] = auth
@@ -30,9 +30,9 @@ RSpec.describe "rbbot's chats", type: :request do
   def page = Nokogiri::HTML(response.body)
 
   it "needs a sign in" do
-    post "#{base}/chats", params: { content: "Hi" }
+    post "#{base}/chats", params: {content: "Hi"}
     expect(response).to redirect_to(sign_in_url)
-    post "#{base}/chats/#{chat.id}/messages", params: { content: "Hi" }
+    post "#{base}/chats/#{chat.id}/messages", params: {content: "Hi"}
     expect(response).to redirect_to(sign_in_url)
   end
 
@@ -58,7 +58,7 @@ RSpec.describe "rbbot's chats", type: :request do
       model.update!(default_model: true)
       get base
       expect(page.at_css("select[name=llm_model_id][form=new_chat] option[selected]").text).to eq("qwen3:30b")
-      post "#{base}/chats", params: { content: "Lint the pipelines" }
+      post "#{base}/chats", params: {content: "Lint the pipelines"}
       chat = Chat.last
       expect(chat).to have_attributes(llm_model: model, slug: "lint-the-pipelines")
 
@@ -74,7 +74,7 @@ RSpec.describe "rbbot's chats", type: :request do
     end
 
     it "starts a chat with its first message, which counts as an access" do
-      expect { post "#{base}/chats", params: { content: "How many Ruby files?", llm_model_id: model.id, auto_run: "1" } }
+      expect { post "#{base}/chats", params: {content: "How many Ruby files?", llm_model_id: model.id, auto_run: "1"} }
         .to have_enqueued_job(ChatReplyJob)
       chat = Chat.last
       expect(response).to redirect_to("#{base}/chats/#{chat.id}")
@@ -84,14 +84,14 @@ RSpec.describe "rbbot's chats", type: :request do
     end
 
     it "starts a chat with the effort picked, or medium for one that can't be" do
-      post "#{base}/chats", params: { content: "Think hard", llm_model_id: model.id, effort: "xhigh" }
+      post "#{base}/chats", params: {content: "Think hard", llm_model_id: model.id, effort: "xhigh"}
       expect(Chat.last.effort).to eq("xhigh")
-      post "#{base}/chats", params: { content: "Think", llm_model_id: model.id, effort: "extreme" }
+      post "#{base}/chats", params: {content: "Think", llm_model_id: model.id, effort: "extreme"}
       expect(Chat.last.effort).to eq("medium")
     end
 
     it "won't start an empty chat" do
-      expect { post "#{base}/chats", params: { content: " " } }.not_to change(Chat, :count)
+      expect { post "#{base}/chats", params: {content: " "} }.not_to change(Chat, :count)
       expect(response).to redirect_to(base)
     end
 
@@ -103,7 +103,7 @@ RSpec.describe "rbbot's chats", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(page.at_css("turbo-cable-stream-source")["signed-stream-name"]).to be_present
-      expect(page.css(".message").map { |message| message["data-role"] }).to eq(%w(user assistant))
+      expect(page.css(".message").map { |message| message["data-role"] }).to eq(%w[user assistant])
       expect(page.at_css("#status_chat_#{chat.id}").text).to include("20 tok/s · 300 / 32k")
       expect(page.at_css("#chats .menu-active").text).to include("Hi there")
       expect(page.at_css("form[action='#{base}/chats/#{chat.id}/messages'] textarea")).to be_present
@@ -142,12 +142,12 @@ RSpec.describe "rbbot's chats", type: :request do
     it "shows tool calls, or hides them as I chose" do
       get "#{base}/chats/#{chat.id}"
       expect(page.at_css(".chat-panel")["data-tools"]).to eq("shown")
-      patch "/chat_tools", params: { id: "hidden" }, headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+      patch "/chat_tools", params: {id: "hidden"}, headers: {"Accept" => "text/vnd.turbo-stream.html, text/html"}
       expect(response.media_type).to eq("text/vnd.turbo-stream.html")
       get "#{base}/chats/#{chat.id}"
       expect(page.at_css(".chat-panel")["data-tools"]).to eq("hidden")
       expect(page.at_css("input[type=checkbox][name=id]")["checked"]).to be_nil
-      patch "/chat_tools", params: { id: "shown" }
+      patch "/chat_tools", params: {id: "shown"}
       get "#{base}/chats/#{chat.id}"
       expect(page.at_css(".chat-panel")["data-tools"]).to eq("shown")
     end
@@ -171,7 +171,7 @@ RSpec.describe "rbbot's chats", type: :request do
       end
 
       it "lists the archived chats, with a way back" do
-        get "#{base}/chats", params: { archived: 1 }
+        get "#{base}/chats", params: {archived: 1}
         expect(titles).to eq(["Old news"])
         expect(page.at_css("a[href='#{base}/chats']")).to be_present
       end
@@ -181,17 +181,18 @@ RSpec.describe "rbbot's chats", type: :request do
         call = active.messages.create!(role: "assistant").tool_calls.create!(call_id: "c1", name: "execute_ruby", arguments: {}, status: "done")
         Script.create!(chat: active, tool_call: call, tool: "execute_ruby", source: "puts File.read('Gemfile')", host_name: "local", directory: "/src/app", status: "ran")
 
-        get "#{base}/chats", params: { q: "gemfile" }
+        get "#{base}/chats", params: {q: "gemfile"}
         links = page.css("turbo-frame#chat_list li a")
         expect(links.map { |link| link["href"] }).to contain_exactly(
-          "#{base}/chats/#{archived.id}#message_#{message.id}", "#{base}/chats/#{active.id}#tool_call_#{call.id}")
+          "#{base}/chats/#{archived.id}#message_#{message.id}", "#{base}/chats/#{active.id}#tool_call_#{call.id}"
+        )
         expect(links.map { |link| link["data-turbo-frame"] }.uniq).to eq(["_top"])
         expect(page.css("mark").map(&:text).map(&:downcase)).to eq(["gemfile", "gemfile"])
       end
 
       it "finds nothing in another project's chats" do
         hosts(:local).projects.create!(key: "other", directory: "/src/other").chats.create!.messages.create!(role: "user", content: "gemfile")
-        get "#{base}/chats", params: { q: "gemfile" }
+        get "#{base}/chats", params: {q: "gemfile"}
         expect(page.css("turbo-frame#chat_list li a")).to be_empty
         expect(page.text).to include("Nothing matches")
       end
@@ -205,27 +206,27 @@ RSpec.describe "rbbot's chats", type: :request do
 
     it "sends my next message, which counts as an access" do
       project.update!(accessed_at: 1.day.ago)
-      expect { post "#{base}/chats/#{chat.id}/messages", params: { content: "And then?" } }.to have_enqueued_job(ChatReplyJob).with(chat.id)
+      expect { post "#{base}/chats/#{chat.id}/messages", params: {content: "And then?"} }.to have_enqueued_job(ChatReplyJob).with(chat.id)
       expect(response).to redirect_to("#{base}/chats/#{chat.id}")
       expect(chat.messages.last.content).to eq("And then?")
       expect(project.reload.accessed_at).to be_within(1.second).of(Time.current)
 
       # From the page, by Turbo, which hears of it by broadcast
       chat.reload.update!(status: "idle")
-      post "#{base}/chats/#{chat.id}/messages", params: { content: "And now?" }, headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+      post "#{base}/chats/#{chat.id}/messages", params: {content: "And now?"}, headers: {"Accept" => "text/vnd.turbo-stream.html, text/html"}
       expect(response.media_type).to eq("text/vnd.turbo-stream.html")
       expect(response.body).to be_empty
     end
 
     it "won't send to an archived chat" do
       chat.update!(status: "idle", archived_at: Time.current)
-      expect { post "#{base}/chats/#{chat.id}/messages", params: { content: "Hey" } }.not_to change(Message, :count)
+      expect { post "#{base}/chats/#{chat.id}/messages", params: {content: "Hey"} }.not_to change(Message, :count)
       expect(chat.queued_messages).to be_empty
     end
 
     it "queues what I send while a reply is generating, below the chat, until I cancel it" do
       chat.update!(status: "generating")
-      expect { post "#{base}/chats/#{chat.id}/messages", params: { content: "Then lint it" } }.not_to change(Message, :count)
+      expect { post "#{base}/chats/#{chat.id}/messages", params: {content: "Then lint it"} }.not_to change(Message, :count)
       expect(ChatReplyJob).not_to have_been_enqueued
       queued = chat.queued_messages.sole
       expect(queued.content).to eq("Then lint it")
@@ -237,7 +238,7 @@ RSpec.describe "rbbot's chats", type: :request do
       expect(cancel["action"]).to eq("#{base}/chats/#{chat.id}/queued_messages/#{queued.id}")
       expect(page.at_css(".chat-send")).to be_present
 
-      delete cancel["action"], headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+      delete cancel["action"], headers: {"Accept" => "text/vnd.turbo-stream.html, text/html"}
       expect(response.media_type).to eq("text/vnd.turbo-stream.html")
       expect(chat.queued_messages).to be_empty
       delete cancel["action"]
@@ -257,23 +258,23 @@ RSpec.describe "rbbot's chats", type: :request do
         expect(form["data-turbo-confirm"]).to include("summary")
         expect(page.at_css("#chat-menu button[form=chat-compact]").text).to eq("Compact")
 
-        expect { post form["action"], headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" } }.to have_enqueued_job(ChatReplyJob).with(chat.id)
+        expect { post form["action"], headers: {"Accept" => "text/vnd.turbo-stream.html, text/html"} }.to have_enqueued_job(ChatReplyJob).with(chat.id)
         expect(response.media_type).to eq("text/vnd.turbo-stream.html")
         expect(chat.messages.last).to have_attributes(role: "compaction", instructions: nil)
       end
 
       it "is what /compact does, with instructions, and is turned away while the model works" do
-        post "#{base}/chats/#{chat.id}/messages", params: { content: "/compact the greeting" }
+        post "#{base}/chats/#{chat.id}/messages", params: {content: "/compact the greeting"}
         expect(chat.messages.last).to have_attributes(role: "compaction", instructions: "the greeting")
 
-        post "#{base}/chats/#{chat.id}/messages", params: { content: "/compact" }
+        post "#{base}/chats/#{chat.id}/messages", params: {content: "/compact"}
         expect(response).to redirect_to("#{base}/chats/#{chat.id}")
         expect(flash[:alert]).to eq("Wait until the model's done to compact the chat.")
         expect(chat.queued_messages).to be_empty
         post "#{base}/chats/#{chat.id}/compactions"
         expect(flash[:alert]).to eq("Wait until the model's done to compact the chat.")
 
-        post "#{base}/chats", params: { content: "/compact" }
+        post "#{base}/chats", params: {content: "/compact"}
         expect(flash[:alert]).to eq("There's nothing to compact yet")
       end
 
@@ -286,7 +287,7 @@ RSpec.describe "rbbot's chats", type: :request do
         compaction.update!(content: "We **greeted**")
         chat.compacted!(compaction)
         get "#{base}/chats/#{chat.id}"
-        expect(page.css(".message").map { it["data-role"] }).to eq(%w(user assistant compaction))
+        expect(page.css(".message").map { it["data-role"] }).to eq(%w[user assistant compaction])
         expect(page.text).to include("Hello.")
         divider = page.at_css("#message_#{compaction.id}")
         expect(divider.at_css(".compaction").text.squish).to eq("Compacted by qwen3:30b: the greeting")
@@ -296,7 +297,7 @@ RSpec.describe "rbbot's chats", type: :request do
         frame = popover.at_css("turbo-frame[loading=lazy]")
         expect(frame["src"]).to eq("#{base}/chats/#{chat.id}/compactions/#{compaction.id}")
 
-        get frame["src"], headers: { "Turbo-Frame" => frame["id"] }
+        get frame["src"], headers: {"Turbo-Frame" => frame["id"]}
         expect(page.at_css("turbo-frame##{frame["id"]} strong").text).to eq("greeted")
         expect(page.text).to include("the greeting")
 
@@ -310,7 +311,7 @@ RSpec.describe "rbbot's chats", type: :request do
       let!(:call) do
         chat.update!(status: "waiting")
         chat.messages.create!(role: "assistant").tool_calls.create!(call_id: "c1", name: "execute_ruby",
-          arguments: { code: "puts 1" }, status: "waiting", question: "Run this script?")
+          arguments: {code: "puts 1"}, status: "waiting", question: "Run this script?")
       end
 
       it "shows Run and Reject" do
@@ -328,7 +329,7 @@ RSpec.describe "rbbot's chats", type: :request do
       end
 
       it "rejects it, with my reason" do
-        post "#{base}/chats/#{chat.id}/tool_calls/#{call.id}/reject", params: { reason: "Too risky" }
+        post "#{base}/chats/#{chat.id}/tool_calls/#{call.id}/reject", params: {reason: "Too risky"}
         expect(call.reload).to have_attributes(decision: "reject", reason: "Too risky")
       end
 
@@ -341,19 +342,19 @@ RSpec.describe "rbbot's chats", type: :request do
 
     it "changes the chat's model, to one that can be picked, and auto-run" do
       other = server.llm_models.create!(model_id: "gemma", enabled: true)
-      patch "#{base}/chats/#{chat.id}", params: { chat: { llm_model_id: other.id, auto_run: "1" } }
+      patch "#{base}/chats/#{chat.id}", params: {chat: {llm_model_id: other.id, auto_run: "1"}}
       expect(chat.reload).to have_attributes(llm_model: other, llm_model_name: "gemma", auto_run: true)
 
       disabled = server.llm_models.create!(model_id: "off")
-      patch "#{base}/chats/#{chat.id}", params: { chat: { llm_model_id: disabled.id } }
+      patch "#{base}/chats/#{chat.id}", params: {chat: {llm_model_id: disabled.id}}
       expect(chat.reload.llm_model).to eq(other)
     end
 
     it "changes the chat's effort, to one claude takes" do
-      patch "#{base}/chats/#{chat.id}", params: { chat: { effort: "max" } }
+      patch "#{base}/chats/#{chat.id}", params: {chat: {effort: "max"}}
       expect(chat.reload.effort).to eq("max")
 
-      patch "#{base}/chats/#{chat.id}", params: { chat: { effort: "extreme" } }
+      patch "#{base}/chats/#{chat.id}", params: {chat: {effort: "extreme"}}
       expect(flash[:alert]).to eq("That effort can't be picked")
       expect(chat.reload.effort).to eq("max")
     end

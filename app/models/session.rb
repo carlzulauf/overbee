@@ -26,7 +26,7 @@ class Session < ApplicationRecord
     update!(
       access_token: token_response["access_token"],
       refresh_token: token_response["refresh_token"],
-      expires_at: token_response["expires_in"].to_i.seconds.from_now,
+      expires_at: token_response["expires_in"].to_i.seconds.from_now
     )
   end
 end

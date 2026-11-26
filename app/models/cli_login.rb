@@ -12,7 +12,7 @@ class CliLogin < ApplicationRecord
 
   belongs_to :user, optional: true
 
-  validates :machine, presence: true, length: { maximum: MACHINE_LENGTH }
+  validates :machine, presence: true, length: {maximum: MACHINE_LENGTH}
 
   scope :live, -> { where(expires_at: Time.current..) }
 

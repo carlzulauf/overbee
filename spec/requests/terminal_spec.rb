@@ -4,8 +4,8 @@ RSpec.describe "the terminal page", type: :request do
   def sign_in
     auth = OmniAuth::AuthHash.new(
       provider: "underbee", uid: "user-1",
-      credentials: { token: "access", refresh_token: "refresh", expires_in: 3600 },
-      extra: { raw_info: { "name" => "Carl", "email" => "carl@example.com", "role" => "admin" } },
+      credentials: {token: "access", refresh_token: "refresh", expires_in: 3600},
+      extra: {raw_info: {"name" => "Carl", "email" => "carl@example.com", "role" => "admin"}}
     )
     OmniAuth.config.test_mode = true
     OmniAuth.config.mock_auth[:underbee] = auth
@@ -61,7 +61,7 @@ RSpec.describe "the terminal page", type: :request do
       allow_any_instance_of(Tmux).to receive(:sessions).and_return([Tmux::SessionInfo.new("ob", 1, 0, Time.current, Time.current, "/src/overbee")])
       allow_any_instance_of(Host).to receive(:tproj_projects).and_return([
         TprojProject.new("key" => "overbee", "session" => "ob", "dir" => "/src/overbee", "exists" => true),
-        TprojProject.new("key" => "app", "session" => "app-main", "dir" => "/src/app", "exists" => true),
+        TprojProject.new("key" => "app", "session" => "app-main", "dir" => "/src/app", "exists" => true)
       ])
     end
 

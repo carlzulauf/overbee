@@ -5,7 +5,7 @@ class ProjectsController < ApplicationController
 
   def show
     @project.touch_access!
-    @app_header = { logo: :rbbot, title: "rbbot" }
+    @app_header = {logo: :rbbot, title: "rbbot"}
   end
 
   # The project's session's terminal, starting it first when it isn't

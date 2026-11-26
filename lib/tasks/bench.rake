@@ -13,7 +13,7 @@
 #     BENCH_ENV=env      the environment requests and rbbot run in (native)
 #     BENCH_JSON=path    saves the run, for bench:compare
 #     BENCH_KEEP=1       keeps the run's directory: its database and logs
-groups = %w(boot server requests rbbot)
+groups = %w[boot server requests rbbot]
 
 desc "Run every benchmark (#{groups.join(", ")})"
 task :bench do
@@ -26,7 +26,7 @@ namespace :bench do
     "boot" => "Time booting, in development and native, with bootsnap warm, cold and off",
     "server" => "Time from starting a native server to its first /up, with bootsnap warm, cold and off",
     "requests" => "Time the pages, inside the app (BENCH_ENV, or native)",
-    "rbbot" => "Time rbbot's Markdown, lint and a script's round trip, inside the app",
+    "rbbot" => "Time rbbot's Markdown, lint and a script's round trip, inside the app"
   }.each do |group, description|
     desc description
     task group do

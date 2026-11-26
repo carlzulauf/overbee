@@ -15,7 +15,7 @@ require "tmpdir"
 module Bench
   ROOT = File.expand_path("../../..", __dir__)
 
-  Result = Struct.new(:group, :name, :samples, :error, keyword_init: true) do
+  Result = Struct.new(:group, :name, :samples, :error) do
     def key = "#{group}: #{name}"
 
     def median
@@ -35,8 +35,8 @@ module Bench
     def min = samples.min
 
     def to_h
-      { group:, name:, unit: "ms", samples: samples.map { it.round(2) }, median: median&.round(2), p90: p90&.round(2),
-        min: min&.round(2), error: }.compact
+      {group:, name:, unit: "ms", samples: samples.map { it.round(2) }, median: median&.round(2), p90: p90&.round(2),
+       min: min&.round(2), error:}.compact
     end
 
     def self.from_h(hash)
@@ -49,12 +49,12 @@ module Bench
     "boot" => -> { Boot.run },
     "server" => -> { Boot.server },
     "requests" => -> { in_app("requests") },
-    "rbbot" => -> { in_app("rbbot") },
+    "rbbot" => -> { in_app("rbbot") }
   }
 
   # What a child shouldn't inherit from the rake process, which set some of
   # these itself (config/boot.rb sets PORT)
-  CLEARED = %w(RAILS_ENV RACK_ENV PORT PIDFILE DATABASE_URL DISABLE_BOOTSNAP RUBYOPT BENCH_OUT)
+  CLEARED = %w[RAILS_ENV RACK_ENV PORT PIDFILE DATABASE_URL DISABLE_BOOTSNAP RUBYOPT BENCH_OUT]
 
   module_function
 
@@ -189,7 +189,7 @@ module Bench
       ruby: RUBY_DESCRIPTION,
       host: Socket.gethostname,
       env: ENV.fetch("BENCH_ENV", "native"),
-      runs: ENV["BENCH_RUNS"],
+      runs: ENV["BENCH_RUNS"]
     }.compact
     File.write(path, JSON.pretty_generate(meta:, results: results.map(&:to_h)))
     progress "saved #{path}"
@@ -204,7 +204,7 @@ module Bench
     news = after["results"].to_h { ["#{it["group"]}: #{it["name"]}", it] }
     rows = (olds.keys | news.keys).map do |key|
       old, new = olds.dig(key, "median"), news.dig(key, "median")
-      change = old && new && old.positive? ? format("%+.1f%%", (new - old) / old * 100) : ""
+      change = (old && new && old.positive?) ? format("%+.1f%%", (new - old) / old * 100) : ""
       [key, ms(old), ms(new), change]
     end
     header = ["case", File.basename(a), File.basename(b), "change"]

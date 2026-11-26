@@ -34,7 +34,7 @@ RSpec.describe Keybindings do
     bindings = Keybindings.new({}).set("desktop", "close_tab", "ctrl+shift+w").set("web", "settings", "")
     expect(bindings.for("desktop")["close_tab"]).to eq("Ctrl+Shift+W")
     expect(bindings.for("web")["settings"]).to be_nil
-    expect(bindings.overrides).to eq("web" => { "settings" => "" }, "desktop" => { "close_tab" => "Ctrl+Shift+W" })
+    expect(bindings.overrides).to eq("web" => {"settings" => ""}, "desktop" => {"close_tab" => "Ctrl+Shift+W"})
     expect(bindings.set("desktop", "close_tab", nil).for("desktop")["close_tab"]).to eq("Ctrl+W")
   end
 
@@ -50,6 +50,6 @@ RSpec.describe Keybindings do
   end
 
   it "ignores stored actions that are gone" do
-    expect(Keybindings.new("web" => { "gone" => "Alt+G" }).overrides).to eq("web" => {}, "desktop" => {})
+    expect(Keybindings.new("web" => {"gone" => "Alt+G"}).overrides).to eq("web" => {}, "desktop" => {})
   end
 end

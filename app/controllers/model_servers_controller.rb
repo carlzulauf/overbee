@@ -42,7 +42,7 @@ class ModelServersController < ApplicationController
     else
       @editing = true
       flash.now[:alert] = "Couldn't save #{@server.name_was}: #{@server.errors.full_messages.to_sentence}"
-      @server.restore_attributes(%i(api_key))
+      @server.restore_attributes(%i[api_key])
       render_page status: :unprocessable_content
     end
   end

@@ -14,7 +14,7 @@ RSpec.describe RbbotCli::Login do
       def check_version! = nil
 
       def anonymous(_method, path, _body)
-        return { "code" => "BCDF-GHJK", "secret" => "s", "url" => "http://overbee.test/cli/logins/BCDF-GHJK", "interval" => 2, "expires_in" => 600 } if path == "/cli/logins"
+        return {"code" => "BCDF-GHJK", "secret" => "s", "url" => "http://overbee.test/cli/logins/BCDF-GHJK", "interval" => 2, "expires_in" => 600} if path == "/cli/logins"
         @polls += 1
         answer = @answers.shift
         raise RbbotCli::Client::HttpError.new("The sign-in expired, or was used already.", 410) if answer == :gone
@@ -24,7 +24,7 @@ RSpec.describe RbbotCli::Login do
   end
 
   it "shows the code and the page, polls until it's approved, and keeps the token" do
-    client = server.new([{ "status" => "pending" }, { "token" => "rbbot_t" }])
+    client = server.new([{"status" => "pending"}, {"token" => "rbbot_t"}])
     err = StringIO.new
     login = described_class.new(client, err: err, sleeper: ->(_) {}, machine: "frix")
     allow(login).to receive(:interactive?).and_return(true)

@@ -1,6 +1,6 @@
 # Signing in and out through underbee
 class SessionsController < ApplicationController
-  skip_before_action :require_sign_in!, :recheck_if_due!, only: %i(new create failure status)
+  skip_before_action :require_sign_in!, :recheck_if_due!, only: %i[new create failure status]
   layout "plain"
 
   def new
@@ -38,7 +38,7 @@ class SessionsController < ApplicationController
   private
 
   def refuse(auth)
-    Rails.logger.warn "[overbee] refused sign_in sub=#{auth.uid} role=#{auth.extra.raw_info['role']}"
+    Rails.logger.warn "[overbee] refused sign_in sub=#{auth.uid} role=#{auth.extra.raw_info["role"]}"
     redirect_to sign_in_url, alert: "Overbee is for underbee admins only."
   end
 end

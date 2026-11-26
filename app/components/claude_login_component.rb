@@ -17,8 +17,8 @@ class ClaudeLoginComponent < ViewComponent::Base
           safe_join(["Sign in by running this in ", link_to("a terminal", helpers.root_path, class: "link"), " on #{machine}, then try again:"])
         end,
         tag.div(class: "mockup-code text-xs") do
-          tag.pre(tag.code(@server.login_command, class: "select-all"), data: { prefix: "$" }, class: "whitespace-pre-wrap break-all")
-        end,
+          tag.pre(tag.code(@server.login_command, class: "select-all"), data: {prefix: "$"}, class: "whitespace-pre-wrap break-all")
+        end
       ])
     end
   end

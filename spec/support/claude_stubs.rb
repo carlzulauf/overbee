@@ -9,7 +9,7 @@ module ClaudeStubs
     dir = Dir.mktmpdir("claude-config")
     claude_config_dirs << dir
     auth ||= account.transform_keys { |key| key.to_s.camelize(:lower) } if signed_in
-    write_fake_claude(dir, { auth: auth }.compact)
+    write_fake_claude(dir, {auth: auth}.compact)
     dir
   end
 

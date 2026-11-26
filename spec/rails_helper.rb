@@ -1,15 +1,15 @@
 # This file is copied to spec/ when you run 'rails generate rspec:install'
-require 'spec_helper'
-ENV['RAILS_ENV'] ||= 'test'
-require_relative '../config/environment'
+require "spec_helper"
+ENV["RAILS_ENV"] ||= "test"
+require_relative "../config/environment"
 # Prevent database truncation if the environment is production
 abort("The Rails environment is running in production mode!") if Rails.env.production?
 # Uncomment the line below in case you have `--require rails_helper` in the `.rspec` file
 # that will avoid rails generators crashing because migrations haven't been run yet
 # return unless Rails.env.test?
-require 'rspec/rails'
-require 'webmock/rspec'
-require 'view_component/test_helpers'
+require "rspec/rails"
+require "webmock/rspec"
+require "view_component/test_helpers"
 # Add additional requires below this line. Rails is not loaded until this point!
 
 # Requires supporting ruby files with custom matchers and macros, etc, in
@@ -42,13 +42,18 @@ end
 RSpec.configure do |config|
   # Remove this line if you're not using ActiveRecord or ActiveRecord fixtures
   config.fixture_paths = [
-    Rails.root.join('spec/fixtures')
+    Rails.root.join("spec/fixtures")
   ]
   # Every spec sees the same two machines: local, and remote over SSH
   config.global_fixtures = :hosts
   # What hosts have answered is kept by name, across requests, as is whether
   # this machine's been made
-  config.before { Host.tproj_cache.clear; Host.offline_until.clear; Host.forget_this_machine_ensured; RbbotRuby.states.clear }
+  config.before {
+    Host.tproj_cache.clear
+    Host.offline_until.clear
+    Host.forget_this_machine_ensured
+    RbbotRuby.states.clear
+  }
 
   # If you're not using ActiveRecord, or you'd prefer not to run each of your
   # examples within a transaction, remove the following line or assign false

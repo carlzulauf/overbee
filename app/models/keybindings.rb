@@ -10,10 +10,10 @@
 # character already: Ctrl+Shift+/ is "Ctrl+?". shortcuts.js and the desktop
 # app make the same names from a key press.
 class Keybindings
-  PLATFORMS = %w(web desktop)
-  MODIFIERS = %w(Ctrl Alt Shift Meta)
-  NAMED_KEYS = %w(Tab Enter Escape Space Backspace Delete Insert Home End PageUp PageDown
-    ArrowUp ArrowDown ArrowLeft ArrowRight) + (1..12).map { "F#{it}" }
+  PLATFORMS = %w[web desktop]
+  MODIFIERS = %w[Ctrl Alt Shift Meta]
+  NAMED_KEYS = %w[Tab Enter Escape Space Backspace Delete Insert Home End PageUp PageDown
+    ArrowUp ArrowDown ArrowLeft ArrowRight] + (1..12).map { "F#{it}" }
 
   # id, label, web default, desktop default. A nil web default is an action
   # only the desktop app has, as tabs are the browser's own there.
@@ -40,16 +40,16 @@ class Keybindings
     Action.new("zoom_in", "Zoom in", nil, "Ctrl+="),
     Action.new("zoom_out", "Zoom out", nil, "Ctrl+-"),
     Action.new("zoom_reset", "Actual size", nil, "Ctrl+0"),
-    Action.new("quit", "Quit", nil, "Ctrl+Q"),
+    Action.new("quit", "Quit", nil, "Ctrl+Q")
   ].index_by(&:id)
 
   # What browsers keep for themselves, which a page never sees, so they can't
   # be bound in one
   RESERVED_WEB = Set[
-    *%w(Ctrl Meta).flat_map { |mod| %w(W T N Q L Tab PageUp PageDown).map { "#{mod}+#{it}" } },
-    *%w(Ctrl Meta).flat_map { |mod| %w(W T N Q Tab PageUp PageDown).map { "#{mod}+Shift+#{it}" } },
-    *%w(Ctrl Meta).flat_map { |mod| (1..9).map { "#{mod}+#{it}" } },
-    "F11", "Alt+F4", "Alt+Home", "Ctrl+Shift+Delete",
+    *%w[Ctrl Meta].flat_map { |mod| %w[W T N Q L Tab PageUp PageDown].map { "#{mod}+#{it}" } },
+    *%w[Ctrl Meta].flat_map { |mod| %w[W T N Q Tab PageUp PageDown].map { "#{mod}+Shift+#{it}" } },
+    *%w[Ctrl Meta].flat_map { |mod| (1..9).map { "#{mod}+#{it}" } },
+    "F11", "Alt+F4", "Alt+Home", "Ctrl+Shift+Delete"
   ]
 
   class Invalid < StandardError; end
@@ -114,7 +114,7 @@ class Keybindings
       platform:,
       bindings: self.for(platform),
       labels: actions(platform).to_h { [it.id, it.label] },
-      reserved: platform == "web" ? RESERVED_WEB.to_a : [],
+      reserved: (platform == "web") ? RESERVED_WEB.to_a : []
     }
   end
 end

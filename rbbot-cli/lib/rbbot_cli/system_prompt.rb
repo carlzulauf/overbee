@@ -15,7 +15,7 @@ module RbbotCli
     end
 
     def run
-      params = @options.resume ? { chat: @options.resume } : @here
+      params = @options.resume ? {chat: @options.resume} : @here
       prompt = @client.get("/api/system_prompt", params.merge(model: @options.model).compact)
       if @options.json
         @out.puts JSON.pretty_generate(prompt.slice("instructions", "tools", "pieces", "model", "context_length"))

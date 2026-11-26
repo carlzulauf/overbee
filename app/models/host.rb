@@ -13,15 +13,15 @@ class Host < ApplicationRecord
     alias_method :success?, :success
   end
 
-  SSH_OPTIONS = %w(
+  SSH_OPTIONS = %w[
     -o BatchMode=yes -o ConnectTimeout=3 -o ServerAliveInterval=15
     -o ControlMaster=auto -o ControlPath=~/.ssh/overbee-%C -o ControlPersist=60s
-  )
+  ]
   OFFLINE_BACKOFF = 30.seconds
   PROJECTS_TTL = 60.seconds
   # Left alone so a shell behaves as it would over SSH, and so nothing of the
   # app's own ruby, gems or secrets leaks into what runs in the terminal
-  INHERITED_ENV = %w(HOME USER LOGNAME LANG LC_ALL LC_CTYPE XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS TMUX_TMPDIR SSH_AUTH_SOCK LOCALE_ARCHIVE TZDIR)
+  INHERITED_ENV = %w[HOME USER LOGNAME LANG LC_ALL LC_CTYPE XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS TMUX_TMPDIR SSH_AUTH_SOCK LOCALE_ARCHIVE TZDIR]
 
   # Safe in a URL and a DOM id. An SSH target can't start with "-", which ssh
   # would take as an option.
@@ -35,9 +35,9 @@ class Host < ApplicationRecord
   normalizes :name, with: ->(name) { name.strip }
   normalizes :ssh, with: ->(ssh) { ssh.strip.presence }
 
-  validates :name, presence: true, uniqueness: { case_sensitive: false }, length: { maximum: 63 },
-    format: { with: NAME, message: "uses letters, numbers, ., - and _" }
-  validates :ssh, length: { maximum: 255 }, format: { with: SSH, message: "is a host or user@host", allow_nil: true }
+  validates :name, presence: true, uniqueness: {case_sensitive: false}, length: {maximum: 63},
+    format: {with: NAME, message: "uses letters, numbers, ., - and _"}
+  validates :ssh, length: {maximum: 255}, format: {with: SSH, message: "is a host or user@host", allow_nil: true}
 
   scope :ordered, -> { order(:id) }
   scope :enabled, -> { where(enabled: true).ordered }
@@ -50,12 +50,12 @@ class Host < ApplicationRecord
   # one when it's overbee's own hostname
   def self.for_cli(hostname, own: Socket.gethostname)
     short = ->(name) { name.to_s.strip.downcase.split(".").first.to_s }
-    wanted = short.(hostname)
+    wanted = short.call(hostname)
     return if wanted.empty?
     hosts = enabled.to_a
-    hosts.find { short.(it.name) == wanted } ||
-      hosts.find { it.ssh && short.(it.ssh.split("@").last) == wanted } ||
-      (hosts.find(&:local?) if short.(own) == wanted)
+    hosts.find { short.call(it.name) == wanted } ||
+      hosts.find { it.ssh && short.call(it.ssh.split("@").last) == wanted } ||
+      (hosts.find(&:local?) if short.call(own) == wanted)
   end
 
   # With no hosts at all, as in a new database, there's this machine: the one
@@ -213,12 +213,16 @@ class Host < ApplicationRecord
       env = self.class.child_env.merge("NIX_SSHOPTS" => SSH_OPTIONS.join(" "))
       pid = Process.spawn(env, *argv, unsetenv_others: true, pgroup: true, in: File::NULL, out: log.path, err: [:child, :out])
       copy = Process.detach(pid)
-      unless copy.join(timeout)
-        Process.kill("KILL", -pid) rescue nil
-        return "copying #{what} to #{name} took too long"
+      if !copy.join(timeout)
+        begin
+          Process.kill("KILL", -pid)
+        rescue
+          nil
+        end
+        "copying #{what} to #{name} took too long"
+      elsif !copy.value.success?
+        "couldn't copy #{what} to #{name}: #{File.read(log.path).lines.last.to_s.strip}"
       end
-      return if copy.value.success?
-      "couldn't copy #{what} to #{name}: #{File.read(log.path).lines.last.to_s.strip}"
     end
   end
 
@@ -237,7 +241,7 @@ class Host < ApplicationRecord
       "PATH" => child_path,
       "SHELL" => Etc.getpwuid.shell,
       "TERM" => "xterm-256color",
-      "COLORTERM" => "truecolor",
+      "COLORTERM" => "truecolor"
     ).tap { |env| env["LANG"] ||= "C.UTF-8" }
   end
 

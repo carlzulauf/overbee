@@ -6,14 +6,14 @@ class CreateCliTokensAndLogins < ActiveRecord::Migration[8.1]
     create_table :cli_tokens do |t|
       t.references :user, null: false, foreign_key: true
       t.string :machine, null: false
-      t.string :token_digest, null: false, index: { unique: true }
+      t.string :token_digest, null: false, index: {unique: true}
       t.datetime :last_used_at
       t.timestamps
     end
 
     create_table :cli_logins do |t|
-      t.string :code, null: false, index: { unique: true }
-      t.string :secret_digest, null: false, index: { unique: true }
+      t.string :code, null: false, index: {unique: true}
+      t.string :secret_digest, null: false, index: {unique: true}
       t.string :machine, null: false
       t.references :user, foreign_key: true
       t.datetime :approved_at

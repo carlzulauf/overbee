@@ -13,7 +13,7 @@ RSpec.describe "emulator isolation" do
 
   ids.each do |id|
     describe id do
-      %w(emulator.yml importmap.rb adapter.js adapter.css).each do |file|
+      %w[emulator.yml importmap.rb adapter.js adapter.css].each do |file|
         it("has #{file}") { expect(Emulator::ROOT.join(id, file)).to exist }
       end
 
@@ -27,7 +27,7 @@ RSpec.describe "emulator isolation" do
 
       it "is named only in its own directory" do
         # TERM=xterm-256color is the terminal type, not the emulator
-        pattern = /\b#{Regexp.escape(id)}\b(?!-256color)|#{Regexp.escape(id.tr('_', '-'))}(?!-256color)/i
+        pattern = /\b#{Regexp.escape(id)}\b(?!-256color)|#{Regexp.escape(id.tr("_", "-"))}(?!-256color)/i
         offenders = shared_code.select { |path| path.read.scrub.match?(pattern) }
           .reject { |path| path.basename.to_s == "overbee.yml" } # the configured default, optional
         expect(offenders).to be_empty

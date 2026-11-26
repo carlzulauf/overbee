@@ -11,7 +11,7 @@ module RbbotCli
     def token(origin) = all.dig(origin, "token")
 
     def save(origin, token, machine:)
-      write(all.merge(origin => { "token" => token, "machine" => machine, "created_at" => Time.now.utc.iso8601 }))
+      write(all.merge(origin => {"token" => token, "machine" => machine, "created_at" => Time.now.utc.iso8601}))
     end
 
     def forget(origin)

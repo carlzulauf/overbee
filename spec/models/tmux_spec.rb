@@ -53,10 +53,10 @@ RSpec.describe Tmux do
     host = Host.new(name: "local")
     %w[claude pi both].each { |name| host.run("tmux", "new-window", "-d", "-t", "=agents:", "-n", name) }
     set = ->(window, option, state) { host.run("tmux", "set-option", "-w", "-t", "=agents:#{window}", option, state) }
-    set.("claude", "@claude", "busy")
-    set.("pi", "@pi", "idle")
-    set.("both", "@claude", "idle")
-    set.("both", "@pi", "waiting")
+    set.call("claude", "@claude", "busy")
+    set.call("pi", "@pi", "idle")
+    set.call("both", "@claude", "idle")
+    set.call("both", "@pi", "waiting")
 
     agents = tmux.windows("agents").to_h { |window| [window.name, window.agent] }
     expect(agents.values_at("claude", "pi", "both")).to eq(%w[busy idle waiting])

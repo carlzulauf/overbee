@@ -13,8 +13,8 @@ class EditorProxy
   # The editor's protocol sends keep-alives every few seconds
   IDLE_TIMEOUT = 120
   # Version is Puma's, not the browser's
-  HOP_BY_HOP = %w(connection keep-alive proxy-connection proxy-authorization te trailer transfer-encoding upgrade version)
-  CONDITIONAL = %w(if-none-match if-modified-since)
+  HOP_BY_HOP = %w[connection keep-alive proxy-connection proxy-authorization te trailer transfer-encoding upgrade version]
+  CONDITIONAL = %w[if-none-match if-modified-since]
   CONFIGURATION = /(<meta id="vscode-workbench-web-configuration" data-settings=")([^"]*)(")/
 
   # Takes over the request's socket. The caller returns right after this.
@@ -58,7 +58,10 @@ class EditorProxy
       [key.delete_prefix("HTTP_").split("_").map(&:capitalize).join("-"), value]
     end.to_h
     headers.reject! { |name, _| HOP_BY_HOP.include?(name.downcase) }
-    headers.merge!("Connection" => "Upgrade", "Upgrade" => @env["HTTP_UPGRADE"]) if @websocket
+    if @websocket
+      headers["Connection"] = "Upgrade"
+      headers["Upgrade"] = @env["HTTP_UPGRADE"]
+    end
     # the workbench's page is rewritten, so it has to arrive whole, as text
     headers.reject! { |name, _| name == "Accept-Encoding" || CONDITIONAL.include?(name.downcase) } if @workbench
     headers["Cookie"] = cookies if headers.key?("Cookie")
@@ -98,7 +101,7 @@ class EditorProxy
 
   def pump(from, to)
     loop { to.write(from.readpartial(CHUNK)) }
-  rescue EOFError, IOError, SystemCallError
+  rescue IOError, SystemCallError
     nil
   ensure
     # the other direction is left blocked on a socket only closing can wake
@@ -137,6 +140,12 @@ class EditorProxy
   end
 
   def close
-    [@client, @upstream].each { |io| io&.close rescue nil }
+    [@client, @upstream].each { |io|
+      begin
+        io&.close
+      rescue
+        nil
+      end
+    }
   end
 end

@@ -1,7 +1,7 @@
 class CreateUsersAndSessions < ActiveRecord::Migration[8.1]
   def change
     create_table :users do |t|
-      t.string :sub, null: false, index: { unique: true }
+      t.string :sub, null: false, index: {unique: true}
       t.string :name
       t.string :email
       t.string :role, null: false

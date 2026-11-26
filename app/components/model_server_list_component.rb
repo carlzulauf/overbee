@@ -8,7 +8,7 @@ class ModelServerListComponent < ViewComponent::Base
   end
 
   def call
-    tag.section(class: "rounded-box bg-base-100 p-2 shadow-sm", aria: { label: "Servers" }) do
+    tag.section(class: "rounded-box bg-base-100 p-2 shadow-sm", aria: {label: "Servers"}) do
       safe_join([
         tag.h2("Servers", class: "menu-title"),
         servers,
@@ -16,9 +16,9 @@ class ModelServerListComponent < ViewComponent::Base
           safe_join([
             render(ModelServerFormComponent.new(server: generic_server, open: generic_server.errors.any?)),
             render(OpenRouterFormComponent.new(server: openrouter_server, open: openrouter_server.errors.any?)),
-            render(ClaudeServerFormComponent.new(server: claude_server, open: claude_server.errors.any?)),
+            render(ClaudeServerFormComponent.new(server: claude_server, open: claude_server.errors.any?))
           ])
-        end,
+        end
       ])
     end
   end

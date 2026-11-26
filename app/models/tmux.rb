@@ -6,7 +6,7 @@ class Tmux
   # agent is what Claude Code or pi in the window is doing: busy, waiting, idle
   # or nil, from the @claude and @pi options their hooks set on the window
   WindowInfo = Data.define(:session, :index, :active, :agent, :name) do
-    def as_json(*) = { index:, active:, agent:, name: }
+    def as_json(*) = {index:, active:, agent:, name:}
   end
   AGENT_STATES = %w[waiting busy idle] # most urgent first
 

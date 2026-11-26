@@ -18,7 +18,15 @@ RSpec.describe EditorProxy do
     head
   end
 
-  after { (browser + server).each { |io| io.close rescue nil } }
+  after {
+    (browser + server).each { |io|
+      begin
+        io.close
+      rescue
+        nil
+      end
+    }
+  }
 
   it "passes a request on as HTTP/1.0, without overbee's cookies, and the response back as it came" do
     described_class.start(env("/editors/local/static/a.js?v=1", "HTTP_COOKIE" => "overbee_session_id=secret; vscode-x=1",
@@ -35,16 +43,16 @@ RSpec.describe EditorProxy do
   end
 
   it "adds overbee's options to the workbench's, and its script ahead of the workbench's, fixing up its length" do
-    workbench = { "enableWorkspaceTrust" => false, "configurationDefaults" => { "workbench.colorTheme" => "Default Light Modern" },
-      "productConfiguration" => { "linkProtectionTrustedDomains" => ["https://overbee.invalid"] } }
+    workbench = {"enableWorkspaceTrust" => false, "configurationDefaults" => {"workbench.colorTheme" => "Default Light Modern"},
+                 "productConfiguration" => {"linkProtectionTrustedDomains" => ["https://overbee.invalid"]}}
     described_class.start(env("/editors/local/", "HTTP_IF_NONE_MATCH" => "abc", "HTTP_ACCEPT_ENCODING" => "gzip"),
       upstream: server.first, path: "/editors/local/", workbench:, script: "/assets/editor_workbench-1.js")
 
     head = request_received
     expect(head).not_to include("If-None-Match", "Accept-Encoding")
 
-    settings = CGI.escapeHTML({ serverBasePath: "/editors/local", enableWorkspaceTrust: true, configurationDefaults: { "a" => 1 },
-      productConfiguration: { "b" => 2 } }.to_json)
+    settings = CGI.escapeHTML({serverBasePath: "/editors/local", enableWorkspaceTrust: true, configurationDefaults: {"a" => 1},
+                               productConfiguration: {"b" => 2}}.to_json)
     page = %(<html><head>\n<meta id="vscode-workbench-web-configuration" data-settings="#{settings}">\n</head><script src="w.js"></script><p>é</p>)
     server.last.write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: #{page.bytesize}\r\n\r\n#{page}")
     server.last.close
@@ -54,14 +62,14 @@ RSpec.describe EditorProxy do
     expect(head.lines.grep(/content-length/i)).to eq(["Content-Length: #{body.bytesize}"])
     configuration = JSON.parse(CGI.unescapeHTML(body[/data-settings="([^"]*)"/, 1]))
     expect(configuration).to eq("serverBasePath" => "/editors/local", "enableWorkspaceTrust" => false,
-      "configurationDefaults" => { "a" => 1, "workbench.colorTheme" => "Default Light Modern" },
-      "productConfiguration" => { "b" => 2, "linkProtectionTrustedDomains" => ["https://overbee.invalid"] })
+      "configurationDefaults" => {"a" => 1, "workbench.colorTheme" => "Default Light Modern"},
+      "productConfiguration" => {"b" => 2, "linkProtectionTrustedDomains" => ["https://overbee.invalid"]})
     expect(body).to start_with(%(<html><head>\n<script src="/assets/editor_workbench-1.js"></script>\n<meta))
     expect(body).to end_with("<p>é</p>")
   end
 
   it "keeps a WebSocket's upgrade, and pipes it both ways until one side closes" do
-    headers = { "HTTP_CONNECTION" => "Upgrade", "HTTP_UPGRADE" => "websocket", "HTTP_SEC_WEBSOCKET_KEY" => "k", "HTTP_SEC_WEBSOCKET_VERSION" => "13" }
+    headers = {"HTTP_CONNECTION" => "Upgrade", "HTTP_UPGRADE" => "websocket", "HTTP_SEC_WEBSOCKET_KEY" => "k", "HTTP_SEC_WEBSOCKET_VERSION" => "13"}
     described_class.start(env("/editors/local/oss-dev", **headers), upstream: server.first, path: "/editors/local/oss-dev")
 
     head = request_received

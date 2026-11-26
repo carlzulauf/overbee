@@ -6,8 +6,8 @@ RSpec.describe "the Models page", type: :request do
   def sign_in
     auth = OmniAuth::AuthHash.new(
       provider: "underbee", uid: "user-1",
-      credentials: { token: "access", refresh_token: "refresh", expires_in: 3600 },
-      extra: { raw_info: { "name" => "Carl", "email" => "carl@example.com", "role" => "admin" } },
+      credentials: {token: "access", refresh_token: "refresh", expires_in: 3600},
+      extra: {raw_info: {"name" => "Carl", "email" => "carl@example.com", "role" => "admin"}}
     )
     OmniAuth.config.test_mode = true
     OmniAuth.config.mock_auth[:underbee] = auth
@@ -20,8 +20,8 @@ RSpec.describe "the Models page", type: :request do
   end
 
   def add_frix
-    stub_ollama(models: %w(qwen3:30b gemma4:12b), loaded: { "qwen3:30b" => 32768 })
-    post "/models/servers", params: { model_server: { name: "frix", base_url: "http://frix:11434", kind: "", api_key: "" } }
+    stub_ollama(models: %w[qwen3:30b gemma4:12b], loaded: {"qwen3:30b" => 32768})
+    post "/models/servers", params: {model_server: {name: "frix", base_url: "http://frix:11434", kind: "", api_key: ""}}
     ModelServer.find_by!(name: "frix")
   end
 
@@ -47,7 +47,7 @@ RSpec.describe "the Models page", type: :request do
     expect(page.text).to include("Added frix, with 2 models, all disabled")
     expect(page.at_css("a[aria-current=page]").css("span").map(&:text)).to eq(["frix", "Ollama", "0 / 2"])
     rows = page.css("li.list-row[data-model-list-target=row]")
-    expect(rows.map { |row| row.at_css(".font-medium").text }).to eq(%w(gemma4:12b qwen3:30b))
+    expect(rows.map { |row| row.at_css(".font-medium").text }).to eq(%w[gemma4:12b qwen3:30b])
     expect(rows.map { |row| row.at_css("input[type=checkbox]")["checked"] }).to eq([nil, nil])
     expect(rows.map { |row| row.at_css("button[popovertarget^=context_]").text.squish }).to eq(["max 256k", "32k"])
   end
@@ -60,7 +60,7 @@ RSpec.describe "the Models page", type: :request do
 
   it "doesn't save a server that can't be reached, and the form says why" do
     stub_request(:get, %r{frix:11434}).to_raise(Errno::ECONNREFUSED)
-    post "/models/servers", params: { model_server: { name: "frix", base_url: "http://frix:11434/v1", kind: "ollama" } }
+    post "/models/servers", params: {model_server: {name: "frix", base_url: "http://frix:11434/v1", kind: "ollama"}}
 
     expect(response).to have_http_status(:unprocessable_content)
     expect(ModelServer.count).to eq(0)
@@ -73,16 +73,16 @@ RSpec.describe "the Models page", type: :request do
     server = add_frix
     model = server.llm_models.find_by!(model_id: "qwen3:30b")
 
-    patch "/models/#{model.id}", params: { llm_model: { enabled: "1" } }, as: :turbo_stream
+    patch "/models/#{model.id}", params: {llm_model: {enabled: "1"}}, as: :turbo_stream
     expect(model.reload).to be_enabled
     streams = page.css("turbo-stream")
     expect(streams.map { |stream| [stream["action"], stream["target"]] }).to eq([
-      ["replace", "llm_model_#{model.id}"], ["replace", "item_model_server_#{server.id}"], ["update", "model-alerts"],
+      ["replace", "llm_model_#{model.id}"], ["replace", "item_model_server_#{server.id}"], ["update", "model-alerts"]
     ])
     expect(streams[1].text.squish).to include("1 / 2")
     expect(LlmModel.pickable).to eq([model])
 
-    patch "/models/#{model.id}", params: { llm_model: { enabled: "0" } }
+    patch "/models/#{model.id}", params: {llm_model: {enabled: "0"}}
     expect(response).to redirect_to("/models/servers/#{server.id}")
     expect(model.reload).not_to be_enabled
   end
@@ -90,29 +90,29 @@ RSpec.describe "the Models page", type: :request do
   it "sets a model's context length by hand, and clears it" do
     model = add_frix.llm_models.find_by!(model_id: "gemma4:12b")
 
-    patch "/models/#{model.id}", params: { llm_model: { context_length_override: "65536" } }, as: :turbo_stream
+    patch "/models/#{model.id}", params: {llm_model: {context_length_override: "65536"}}, as: :turbo_stream
     expect(model.reload.effective_context_length).to eq(65536)
     expect(page.at_css("turbo-stream[target=llm_model_#{model.id}] button[popovertarget^=context_]").text.squish).to eq("64k*")
 
-    patch "/models/#{model.id}", params: { llm_model: { context_length_override: "-1" } }, as: :turbo_stream
+    patch "/models/#{model.id}", params: {llm_model: {context_length_override: "-1"}}, as: :turbo_stream
     expect(page.at_css("turbo-stream[target=model-alerts] [role=alert]").text).to include("must be greater than 0")
     expect(model.reload.context_length_override).to eq(65536)
 
-    patch "/models/#{model.id}", params: { llm_model: { context_length_override: "" } }, as: :turbo_stream
+    patch "/models/#{model.id}", params: {llm_model: {context_length_override: ""}}, as: :turbo_stream
     expect(model.reload.context_length_override).to be_nil
   end
 
   it "refreshes a server's models" do
     server = add_frix
-    stub_ollama(models: %w(qwen3:30b llama3:8b))
+    stub_ollama(models: %w[qwen3:30b llama3:8b])
 
     post "/models/servers/#{server.id}/refresh"
     follow_redirect!
     expect(page.text).to include("Refreshed frix")
     expect(server.llm_models.reload.map { |model| [model.model_id, model.missing?] }).to eq(
-      [["llama3:8b", false], ["qwen3:30b", false], ["gemma4:12b", true]],
+      [["llama3:8b", false], ["qwen3:30b", false], ["gemma4:12b", true]]
     )
-    expect(page.css(".badge-warning").map(&:text)).to eq(%w(missing))
+    expect(page.css(".badge-warning").map(&:text)).to eq(%w[missing])
   end
 
   it "says why a refresh failed" do
@@ -124,29 +124,29 @@ RSpec.describe "the Models page", type: :request do
   end
 
   it "edits a server, keeping its key when the field is left blank, and never showing it" do
-    stub_openai("https://dwarf.example/v1", key: "secret", models: [{ id: "deepseek-v4" }])
-    post "/models/servers", params: { model_server: { name: "DwarfStar", base_url: "https://dwarf.example/v1", kind: "", api_key: "secret" } }
+    stub_openai("https://dwarf.example/v1", key: "secret", models: [{id: "deepseek-v4"}])
+    post "/models/servers", params: {model_server: {name: "DwarfStar", base_url: "https://dwarf.example/v1", kind: "", api_key: "secret"}}
     server = ModelServer.find_by!(name: "DwarfStar")
     expect(server.kind).to eq("openai")
 
-    patch "/models/servers/#{server.id}", params: { model_server: { name: "Dwarf", base_url: "https://dwarf.example/v1", kind: "openai", api_key: "" } }
+    patch "/models/servers/#{server.id}", params: {model_server: {name: "Dwarf", base_url: "https://dwarf.example/v1", kind: "openai", api_key: ""}}
     expect(server.reload).to have_attributes(name: "Dwarf", api_key: "secret")
     follow_redirect!
     expect(response.body).not_to include("secret")
     expect(page.at_css("#edit-model-server input[name='model_server[api_key]']")["placeholder"]).to eq("Unchanged")
 
-    stub_openai("https://dwarf.example/v1", models: [{ id: "deepseek-v4" }])
-    patch "/models/servers/#{server.id}", params: { model_server: { name: "Dwarf", base_url: "https://dwarf.example/v1", kind: "openai", api_key: "", clear_api_key: "1" } }
+    stub_openai("https://dwarf.example/v1", models: [{id: "deepseek-v4"}])
+    patch "/models/servers/#{server.id}", params: {model_server: {name: "Dwarf", base_url: "https://dwarf.example/v1", kind: "openai", api_key: "", clear_api_key: "1"}}
     expect(server.reload.api_key).to be_nil
   end
 
   it "doesn't save a new key the server rejects" do
-    stub_openai("https://dwarf.example/v1", models: [{ id: "deepseek-v4" }])
-    post "/models/servers", params: { model_server: { name: "DwarfStar", base_url: "https://dwarf.example/v1", kind: "openai" } }
+    stub_openai("https://dwarf.example/v1", models: [{id: "deepseek-v4"}])
+    post "/models/servers", params: {model_server: {name: "DwarfStar", base_url: "https://dwarf.example/v1", kind: "openai"}}
     server = ModelServer.find_by!(name: "DwarfStar")
     stub_request(:get, "https://dwarf.example/v1/models").to_return(status: 401)
 
-    patch "/models/servers/#{server.id}", params: { model_server: { name: "DwarfStar", base_url: "https://dwarf.example/v1", kind: "openai", api_key: "wrong" } }
+    patch "/models/servers/#{server.id}", params: {model_server: {name: "DwarfStar", base_url: "https://dwarf.example/v1", kind: "openai", api_key: "wrong"}}
     expect(response).to have_http_status(:unprocessable_content)
     expect(page.at_css("[popover]#edit-model-server[data-controller=show-popover] [role=alert]").text).to eq("dwarf.example rejected the API key")
     expect(response.body).not_to include("wrong")
@@ -163,13 +163,13 @@ RSpec.describe "the Models page", type: :request do
   it "is not found for an unknown server or model" do
     get "/models/servers/999"
     expect(response).to have_http_status(:not_found)
-    patch "/models/999", params: { llm_model: { enabled: "1" } }
+    patch "/models/999", params: {llm_model: {enabled: "1"}}
     expect(response).to have_http_status(:not_found)
   end
 
   describe "Claude" do
     def add_claude(dir)
-      post "/models/servers", params: { model_server: { kind: "claude", name: "Claude (personal)", config_dir: dir } }
+      post "/models/servers", params: {model_server: {kind: "claude", name: "Claude (personal)", config_dir: dir}}
       ModelServer.find_by(kind: "claude")
     end
 
@@ -195,7 +195,7 @@ RSpec.describe "the Models page", type: :request do
       expect(account.at_css("#usage_limits_model_server_#{server.id}")).to be_nil
       rows = page.css("li.list-row[data-model-list-target=row]")
       expect(rows.map { |row| row.at_css(".font-medium").text }).to eq(["Claude Opus 5.5", "Claude Sonnet 5.5"])
-      expect(rows.map { |row| row.at_css("button[popovertarget^=context_]").text.squish }).to eq(%w(1M 1M))
+      expect(rows.map { |row| row.at_css("button[popovertarget^=context_]").text.squish }).to eq(%w[1M 1M])
       expect(page.at_css("[popover]#edit-model-server input[name='model_server[config_dir]']")["value"]).to eq(server.config_dir)
     end
 
@@ -231,12 +231,12 @@ RSpec.describe "the Models page", type: :request do
     it "is renamed without asking claude, and moved only to a directory signed in" do
       dir = claude_config_dir
       server = add_claude(dir)
-      patch "/models/servers/#{server.id}", params: { model_server: { name: "Claude (work)", config_dir: dir } }
+      patch "/models/servers/#{server.id}", params: {model_server: {name: "Claude (work)", config_dir: dir}}
       expect(server.reload.name).to eq("Claude (work)")
       expect(claude_calls(dir).size).to eq(1)
 
       other = claude_config_dir(signed_in: false)
-      patch "/models/servers/#{server.id}", params: { model_server: { name: "Claude (work)", config_dir: other } }
+      patch "/models/servers/#{server.id}", params: {model_server: {name: "Claude (work)", config_dir: other}}
       expect(response).to have_http_status(:unprocessable_content)
       form = page.at_css("[popover]#edit-model-server[data-controller=show-popover]")
       expect(form.at_css(".mockup-code code").text).to eq("CLAUDE_CONFIG_DIR=#{other} claude auth login")
@@ -250,7 +250,7 @@ RSpec.describe "the Models page", type: :request do
     before { stub_openrouter }
 
     def add_openrouter
-      post "/models/servers", params: { model_server: { kind: "openrouter", api_key: "or-key", base_url: "https://openrouter.ai/api/v1" } }
+      post "/models/servers", params: {model_server: {kind: "openrouter", api_key: "or-key", base_url: "https://openrouter.ai/api/v1"}}
       ModelServer.find_by!(kind: "openrouter")
     end
 
@@ -271,8 +271,8 @@ RSpec.describe "the Models page", type: :request do
     end
 
     it "reopens its form with why the key wasn't taken" do
-      stub_request(:get, "https://openrouter.ai/api/v1/key").with(headers: { "Authorization" => "Bearer bad" }).to_return(status: 401)
-      post "/models/servers", params: { model_server: { kind: "openrouter", api_key: "bad", base_url: "https://openrouter.ai/api/v1" } }
+      stub_request(:get, "https://openrouter.ai/api/v1/key").with(headers: {"Authorization" => "Bearer bad"}).to_return(status: 401)
+      post "/models/servers", params: {model_server: {kind: "openrouter", api_key: "bad", base_url: "https://openrouter.ai/api/v1"}}
       expect(response).to have_http_status(:unprocessable_content)
       expect(page.at_css("[popover]#new-openrouter-server[data-controller=show-popover] [role=alert]").text).to eq("openrouter.ai rejected the API key")
       expect(page.at_css("[popover]#new-model-server[data-controller]")).to be_nil
@@ -287,13 +287,13 @@ RSpec.describe "the Models page", type: :request do
       catalog = response.parsed_body
       expect(catalog["providers"].map { |provider| provider["slug"] }).to include("deepinfra", "siliconflow")
       expect(catalog["providers"].find { |provider| provider["slug"] == "deepinfra" }).to eq(
-        "slug" => "deepinfra", "name" => "DeepInfra", "headquarters" => "US", "models" => 2, "zero_retention" => 2,
+        "slug" => "deepinfra", "name" => "DeepInfra", "headquarters" => "US", "models" => 2, "zero_retention" => 2
       )
       deepseek = catalog["models"].find { |model| model["id"] == "deepseek/deepseek-v3.2" }
       expect(deepseek).to include("name" => "DeepSeek: DeepSeek V3.2", "context_length" => 163840, "tools" => true)
       expect(deepseek["endpoints"]).to include(["siliconflow", 163840, 0.259, 0.8, true, true])
 
-      get "/models/servers/#{server.id}/catalog", headers: { "If-None-Match" => response.headers["ETag"] }
+      get "/models/servers/#{server.id}/catalog", headers: {"If-None-Match" => response.headers["ETag"]}
       expect(response).to have_http_status(:not_modified)
     end
 
@@ -301,20 +301,20 @@ RSpec.describe "the Models page", type: :request do
       server = add_openrouter
       perform_enqueued_jobs
 
-      post "/models/servers/#{server.id}/models", params: { model_ids: %w(deepseek/deepseek-v3.2 mistralai/mistral-nemo), providers: %w(siliconflow gmicloud) }, as: :turbo_stream
-      expect(server.llm_models.reload.map { |model| [model.model_id, model.providers, model.enabled?] }).to eq([["deepseek/deepseek-v3.2", %w(gmicloud siliconflow), true]])
+      post "/models/servers/#{server.id}/models", params: {model_ids: %w[deepseek/deepseek-v3.2 mistralai/mistral-nemo], providers: %w[siliconflow gmicloud]}, as: :turbo_stream
+      expect(server.llm_models.reload.map { |model| [model.model_id, model.providers, model.enabled?] }).to eq([["deepseek/deepseek-v3.2", %w[gmicloud siliconflow], true]])
       expect(page.css("turbo-stream").map { |stream| [stream["action"], stream["target"]] }).to eq([
-        ["replace", "configured_model_server_#{server.id}"], ["replace", "item_model_server_#{server.id}"], ["update", "model-alerts"],
+        ["replace", "configured_model_server_#{server.id}"], ["replace", "item_model_server_#{server.id}"], ["update", "model-alerts"]
       ])
       expect(page.at_css("turbo-stream[target=model-alerts]").text).to include("Added 1 model, skipped 1")
       row = page.at_css("turbo-stream[target=configured_model_server_#{server.id}] li")
-      expect(row.css(".badge").map(&:text)).to eq(%w(GMICloud SiliconFlow))
+      expect(row.css(".badge").map(&:text)).to eq(%w[GMICloud SiliconFlow])
       expect(row.text.squish).to include("DeepSeek: DeepSeek V3.2", "160k", "$0.8/M out")
 
-      post "/models/servers/#{server.id}/models", params: { model_ids: %w(deepseek/deepseek-v3.2), providers: %w(deepinfra) }, as: :turbo_stream
+      post "/models/servers/#{server.id}/models", params: {model_ids: %w[deepseek/deepseek-v3.2], providers: %w[deepinfra]}, as: :turbo_stream
       expect(LlmModel.pickable.map(&:display_name)).to eq(["DeepSeek: DeepSeek V3.2 · GMICloud, SiliconFlow", "DeepSeek: DeepSeek V3.2 · DeepInfra"])
 
-      model = server.llm_models.find_by!(providers: %w(deepinfra))
+      model = server.llm_models.find_by!(providers: %w[deepinfra])
       chat = hosts(:local).projects.create!(key: "p", directory: "/tmp/p").chats.create!(llm_model: model)
       expect(chat.llm_model_name).to eq("deepseek/deepseek-v3.2 · deepinfra")
       delete "/models/#{model.id}", as: :turbo_stream
@@ -341,11 +341,11 @@ RSpec.describe "the Models page", type: :request do
     expect(page.at_css("#llm_model_#{qwen.id} button[disabled][title^=Enable] svg")).to be_present
 
     qwen.update!(enabled: true)
-    patch "/models/#{gemma.id}", params: { llm_model: { default_model: "1" } }, as: :turbo_stream
+    patch "/models/#{gemma.id}", params: {llm_model: {default_model: "1"}}, as: :turbo_stream
     expect(gemma.reload.default_model).to be(true)
     expect(page.at_css("turbo-stream[target=llm_model_#{gemma.id}] [title=Default] svg[fill=currentColor]")).to be_present
 
-    patch "/models/#{qwen.id}", params: { llm_model: { default_model: "1" } }, as: :turbo_stream
+    patch "/models/#{qwen.id}", params: {llm_model: {default_model: "1"}}, as: :turbo_stream
     expect([gemma.reload.default_model, qwen.reload.default_model]).to eq([false, true])
     expect(page.at_css("turbo-stream[target=llm_model_#{qwen.id}] [title=Default] svg[fill=currentColor]")).to be_present
     expect(page.at_css("turbo-stream[target=llm_model_#{gemma.id}] button[title='Make Default'] svg[fill=none]")).to be_present
@@ -357,11 +357,10 @@ RSpec.describe "the Models page", type: :request do
     get "/models/servers/#{frix.id}"
     expect(page.at_css("button[popovertarget=slug_llm_model_#{gemma.id}]").text).to eq("gemma4-12b")
 
-    patch "/models/#{gemma.id}", params: { llm_model: { slug: "gemma" } }, as: :turbo_stream
+    patch "/models/#{gemma.id}", params: {llm_model: {slug: "gemma"}}, as: :turbo_stream
     expect(gemma.reload.slug).to eq("gemma")
-    patch "/models/#{gemma.id}", params: { llm_model: { slug: "qwen3-30b" } }, as: :turbo_stream
+    patch "/models/#{gemma.id}", params: {llm_model: {slug: "qwen3-30b"}}, as: :turbo_stream
     expect(page.at_css("turbo-stream[target=model-alerts] [role=alert]").text).to include("Slug has already been taken")
     expect(gemma.reload.slug).to eq("gemma")
   end
 end
-

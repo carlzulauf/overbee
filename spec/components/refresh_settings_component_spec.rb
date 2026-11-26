@@ -11,8 +11,8 @@ RSpec.describe RefreshSettingsComponent, type: :component do
     expect(toggle["checked"]).to be_nil
 
     seconds = page.css("input[type=range], input[type=number]")
-    expect(seconds.map { |input| input["data-poll-target"] }).to eq(%w(range number))
-    expect(seconds.map { |input| %w(value min max).map { |attribute| input[attribute] } }.uniq).to eq([%w(20 5 300)])
+    expect(seconds.map { |input| input["data-poll-target"] }).to eq(%w[range number])
+    expect(seconds.map { |input| %w[value min max].map { |attribute| input[attribute] } }.uniq).to eq([%w[20 5 300]])
     expect(seconds.map { |input| input["data-action"] }.uniq).to eq(["input->poll#mirror change->poll#changed"])
   end
 end

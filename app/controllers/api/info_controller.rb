@@ -6,7 +6,7 @@ module Api
     skip_before_action :authenticate!
 
     def show
-      render json: { name: "overbee", api: VERSION, min_cli: MIN_CLI, sign_in: !Overbee.open? }
+      render json: {name: "overbee", api: VERSION, min_cli: MIN_CLI, sign_in: !Overbee.open?}
     end
   end
 end

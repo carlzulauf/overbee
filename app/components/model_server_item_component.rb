@@ -7,11 +7,11 @@ class ModelServerItemComponent < ViewComponent::Base
 
   def call
     tag.li(id: dom_id(@server, :item)) do
-      link_to model_server_path(@server), class: ("menu-active" if @current), aria: { current: ("page" if @current) } do
+      link_to model_server_path(@server), class: ("menu-active" if @current), aria: {current: ("page" if @current)} do
         safe_join([
           tag.span(@server.name, class: "truncate"),
           tag.span(@server.kind_name, class: "mr-auto text-xs opacity-60"),
-          counts,
+          counts
         ])
       end
     end

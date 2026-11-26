@@ -16,7 +16,7 @@ module RbbotCli
     def sign_in!(again: false)
       raise Error, "Not signed in at #{@client.origin}. Run rbbot --login in a terminal." unless interactive?
       @client.check_version!
-      login = @client.anonymous(Net::HTTP::Post, "/cli/logins", { machine: @machine })
+      login = @client.anonymous(Net::HTTP::Post, "/cli/logins", {machine: @machine})
       @err.puts(again ? "#{@client.origin} turned the token away, so sign in again." : "Sign in rbbot at #{@client.origin}:")
       @err.puts "  Open #{@err.link(@err.paint(login["url"], :underline), login["url"])}"
       @err.puts "  and check it shows #{@err.paint(login["code"], :bold)}"
@@ -36,7 +36,7 @@ module RbbotCli
 
     # The token, or nil while it waits
     def poll(secret)
-      response = @client.anonymous(Net::HTTP::Post, "/cli/logins/token", { secret: secret })
+      response = @client.anonymous(Net::HTTP::Post, "/cli/logins/token", {secret: secret})
       response["token"]
     rescue Client::HttpError => e
       raise Error, e.message if e.status == 410

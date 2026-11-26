@@ -12,7 +12,7 @@ RSpec.describe MessageComponent, type: :component do
   it "renders the model's as Markdown, full width, with its thinking, tool calls and figures" do
     message = chat.messages.create!(role: "assistant", content: "# Done", thinking: "Hmm", llm_model_name: "qwen3:30b",
       tokens_per_second: 41, context_tokens: 12000, context_length: 131072, output_tokens: 10)
-    message.tool_calls.create!(call_id: "c1", name: "read_file", arguments: { "path" => "a.rb" }, status: "done")
+    message.tool_calls.create!(call_id: "c1", name: "read_file", arguments: {"path" => "a.rb"}, status: "done")
     page = render_inline(described_class.new(message:))
 
     expect(page.at_css(".chat")).to be_nil
@@ -27,7 +27,7 @@ RSpec.describe MessageComponent, type: :component do
     message = chat.messages.create!(role: "assistant", thinking: "Hmm", output_tokens: 5)
     expect(render_inline(described_class.new(message:)).at_css(".message")["data-tools-only"]).to be_nil
 
-    message.tool_calls.create!(call_id: "c1", name: "read_file", arguments: { "path" => "a.rb" }, status: "done")
+    message.tool_calls.create!(call_id: "c1", name: "read_file", arguments: {"path" => "a.rb"}, status: "done")
     expect(render_inline(described_class.new(message: message.reload)).at_css(".message")).to have_attribute("data-tools-only")
 
     message.update!(content: "Read it.")

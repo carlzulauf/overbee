@@ -9,7 +9,7 @@ class ApplicationController < ActionController::Base
 
   # The daisyUI theme for each choice. Without one, the system's light or dark
   # setting picks between them, as application.css sets out.
-  THEMES = { "light" => "emerald", "dark" => "abyss" }
+  THEMES = {"light" => "emerald", "dark" => "abyss"}
   THEME_CHOICES = [["Auto", "auto"], ["Light", "light"], ["Dark", "dark"]]
 
   private
@@ -40,7 +40,7 @@ class ApplicationController < ActionController::Base
   # local user (see Overbee.open?)
   def sign_in_locally!
     @current_session = Overbee.local_user.sessions.create!(user_agent: request.user_agent, ip_address: request.remote_ip, checked_at: Time.current)
-    cookies.signed.permanent[SESSION_COOKIE] = { value: @current_session.id, httponly: true, same_site: :lax }
+    cookies.signed.permanent[SESSION_COOKIE] = {value: @current_session.id, httponly: true, same_site: :lax}
   end
 
   def start_session!(user, credentials)
@@ -52,9 +52,9 @@ class ApplicationController < ActionController::Base
       access_token: credentials.token,
       refresh_token: credentials.refresh_token,
       expires_at: credentials.expires_in.to_i.seconds.from_now,
-      checked_at: Time.current,
+      checked_at: Time.current
     )
-    cookies.signed.permanent[SESSION_COOKIE] = { value: @current_session.id, httponly: true, same_site: :lax }
+    cookies.signed.permanent[SESSION_COOKIE] = {value: @current_session.id, httponly: true, same_site: :lax}
   end
 
   def end_session!
@@ -114,12 +114,12 @@ class ApplicationController < ActionController::Base
   # with the ways to the project's other tools
   def desktop_page_info
     return unless @host && @project
-    tool = { "projects" => "rbbot", "chats" => "rbbot", "compactions" => "rbbot", "terminals" => "terminal", "editors" => "editor" }[controller_name]
+    tool = {"projects" => "rbbot", "chats" => "rbbot", "compactions" => "rbbot", "terminals" => "terminal", "editors" => "editor"}[controller_name]
     return unless tool
-    tools = { "rbbot" => host_project_path(@host, @project) }
+    tools = {"rbbot" => host_project_path(@host, @project)}
     tools["terminal"] = host_project_terminal_path(@host, @project) if @project.terminal?
     tools["editor"] = host_project_editor_path(@host, @project) if Editor.available?
-    { host: @host.name, key: @project.key, name: @project.name, tool:, tools: }
+    {host: @host.name, key: @project.key, name: @project.name, tool:, tools:}
   end
 
   # Whether rbbot's chats show their tool calls (see ChatToolsController)

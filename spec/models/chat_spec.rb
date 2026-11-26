@@ -44,7 +44,7 @@ RSpec.describe Chat do
     it "rejects tool calls still waiting on me, so the conversation can go on" do
       chat = new_chat(status: "waiting")
       reply = chat.messages.create!(role: "assistant")
-      call = reply.tool_calls.create!(call_id: "call_1", name: "execute_ruby", arguments: { code: "puts 1" }, status: "waiting")
+      call = reply.tool_calls.create!(call_id: "call_1", name: "execute_ruby", arguments: {code: "puts 1"}, status: "waiting")
 
       chat.ask!("Never mind")
       expect(call.reload).to have_attributes(status: "stopped", result: "I sent a message instead of answering.")
@@ -123,7 +123,7 @@ RSpec.describe Chat do
     it "shows their messages again, with them stopped, once that's committed" do
       chat = new_chat(status: "generating")
       message = chat.messages.create!(role: "assistant", content: "")
-      call = message.tool_calls.create!(call_id: "c1", name: "execute_ruby", arguments: { "code" => "puts 1" })
+      call = message.tool_calls.create!(call_id: "c1", name: "execute_ruby", arguments: {"code" => "puts 1"})
       before = ActionCable.server.pubsub.broadcasts(chat.to_gid_param).size
       broadcasts = -> { ActionCable.server.pubsub.broadcasts(chat.to_gid_param).drop(before) }
       inside = nil
@@ -167,7 +167,7 @@ RSpec.describe Chat do
 
     it "stays queued while a call waits on me, or after the reply's stopped or failed" do
       chat.queue!("Lint it")
-      %w(waiting interrupted failed).each do |status|
+      %w[waiting interrupted failed].each do |status|
         chat.update!(status: status)
         expect { chat.send_queued! }.not_to change(Message, :count)
       end

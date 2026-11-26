@@ -20,19 +20,19 @@ class ToolSwitcherComponent < ViewComponent::Base
     [
       [:rbbot, "rbbot", host_project_path(@host, @project)],
       ([:terminal, "Terminal", host_project_terminal_path(@host, @project)] if @project.terminal?),
-      ([:editor, "Editor", host_project_editor_path(@host, @project)] if Editor.available?),
+      ([:editor, "Editor", host_project_editor_path(@host, @project)] if Editor.available?)
     ].compact
   end
 
   def link(tool, name, path)
     current = tool == @current
-    link_to tool_icon(tool), path, title: name, aria: { label: name, current: ("page" if current) },
-      class: [BUTTON, current ? "btn-primary" : "btn-soft"], data: { turbo: false }
+    link_to tool_icon(tool), path, title: name, aria: {label: name, current: ("page" if current)},
+      class: [BUTTON, current ? "btn-primary" : "btn-soft"], data: {turbo: false}
   end
 
   def kill
     return unless @kill_form && @project.active?
-    tag.button(tool_icon(:kill), type: "submit", form: @kill_form, title: "Kill", aria: { label: "Kill" },
+    tag.button(tool_icon(:kill), type: "submit", form: @kill_form, title: "Kill", aria: {label: "Kill"},
       class: "#{BUTTON} btn-soft btn-error")
   end
 end

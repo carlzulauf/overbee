@@ -3,7 +3,7 @@
 class ThemeColorsController < ApplicationController
   def update
     if params[:id] == "off"
-      cookies.permanent[:overbee_theme_colors] = { value: "off", same_site: :lax }
+      cookies.permanent[:overbee_theme_colors] = {value: "off", same_site: :lax}
     else
       cookies.delete(:overbee_theme_colors)
     end

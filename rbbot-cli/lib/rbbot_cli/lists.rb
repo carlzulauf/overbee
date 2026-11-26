@@ -32,7 +32,7 @@ module RbbotCli
 
     # Marked as the dashboard marks them
     def mark(status)
-      { "generating" => "●", "waiting" => "?" }.fetch(status, "")
+      {"generating" => "●", "waiting" => "?"}.fetch(status, "")
     end
 
     def ago(time, now: Time.now)

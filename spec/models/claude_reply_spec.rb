@@ -14,7 +14,7 @@ RSpec.describe ClaudeReply do
   let(:server) { claude_server(config_dir) }
   let(:model) { claude_model(server) }
   # Probed already, so the examples don't run the probe
-  let(:environment) { { "hostname" => "local", "os" => "Linux", "kernel" => "Linux", "ruby" => "ruby 4", "user" => "carl", "home" => Dir.home, "directory" => directory, "time" => "now", "skills" => {} } }
+  let(:environment) { {"hostname" => "local", "os" => "Linux", "kernel" => "Linux", "ruby" => "ruby 4", "user" => "carl", "home" => Dir.home, "directory" => directory, "time" => "now", "skills" => {}} }
   let(:chat) { project.chats.create!(llm_model: model, environment: environment, auto_run: true) }
 
   # The server's made signed in, before any example changes the fake
@@ -103,11 +103,11 @@ RSpec.describe ClaudeReply do
     ask("What's the capital of France?", :plain)
 
     call = claude_call
-    expect(JSON.parse(call["stdin"])).to eq("type" => "user", "message" => { "role" => "user", "content" => "What's the capital of France?" })
+    expect(JSON.parse(call["stdin"])).to eq("type" => "user", "message" => {"role" => "user", "content" => "What's the capital of France?"})
     expect(call["argv"].each_cons(2).to_h).to include("--model" => "claude-sonnet-5-5", "--effort" => "medium")
     expect(call["argv"][call["argv"].index("--system-prompt") + 1]).to include("You are rbbot", "- Working directory: #{directory}")
-    expect(call["env"].keys).to match_array(%w(HOME USER LANG PATH CLAUDE_CONFIG_DIR DISABLE_AUTOUPDATER
-      CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_ADVISOR_TOOL CLAUDE_CODE_DISABLE_CLAUDE_MDS))
+    expect(call["env"].keys).to match_array(%w[HOME USER LANG PATH CLAUDE_CONFIG_DIR DISABLE_AUTOUPDATER
+      CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_ADVISOR_TOOL CLAUDE_CODE_DISABLE_CLAUDE_MDS])
     expect(File.directory?(ClaudeCli.chat_directory(chat.id))).to be(true)
   ensure
     ENV.delete("ANTHROPIC_API_KEY")
@@ -138,7 +138,7 @@ RSpec.describe ClaudeReply do
       asking, answer = replies
       call = asking.tool_calls.sole
       expect(call).to have_attributes(call_id: "toolu_01Di52AcjakZWoMLkU8Ckxgq", name: "execute_ruby", status: "done",
-        arguments: { "code" => "puts RUBY_VERSION" })
+        arguments: {"code" => "puts RUBY_VERSION"})
       expect(call.result).to include("Exit status 0", HostRuby.version)
       expect(call.scripts.sole).to have_attributes(status: "ran", stdout: "#{HostRuby.version}\n", chat_id: chat.id, model: "claude-sonnet-5-5")
       expect(asking).to have_attributes(output_tokens: 69, input_tokens: 2 + 662 + 703, cached_tokens: 703)
@@ -148,7 +148,7 @@ RSpec.describe ClaudeReply do
     it "shows the model an image it reads, recording the call's result as its line of text" do
       png = "\x89PNG\r\n\x1A\n\x00\x00\x00\rIHDR".b + [1100, 700].pack("NN") + "\x08\x02\x00\x00\x00 pixels".b
       File.binwrite(File.join(directory, "shot.png"), png)
-      ask("What's in shot.png?", :tool_call, rename_tool_use: "mcp__rbbot__read_file", tool_input: { path: "shot.png" })
+      ask("What's in shot.png?", :tool_call, rename_tool_use: "mcp__rbbot__read_file", tool_input: {path: "shot.png"})
 
       call = replies.first.tool_calls.sole
       expect(call).to have_attributes(name: "read_file", status: "done", result: "Image: shot.png (PNG, 1100×700, 36 Bytes)")
@@ -156,8 +156,8 @@ RSpec.describe ClaudeReply do
       # Its blocks as they came, which claude_tool_results joins as text
       given = JSON.parse(File.readlines(File.join(config_dir, "tool_results.jsonl")).sole)
       expect(given["content"]).to eq([
-        { "type" => "text", "text" => "Image: shot.png (PNG, 1100×700, 36 Bytes)" },
-        { "type" => "image", "data" => [png].pack("m0"), "mimeType" => "image/png" },
+        {"type" => "text", "text" => "Image: shot.png (PNG, 1100×700, 36 Bytes)"},
+        {"type" => "image", "data" => [png].pack("m0"), "mimeType" => "image/png"}
       ])
     end
 
@@ -219,15 +219,15 @@ RSpec.describe ClaudeReply do
       ask("Run something", :tool_call, tool_input: {}, rounds: 5)
 
       expect(chat).to have_attributes(status: "failed", error: "The model made 3 bad tool calls in a row, so it was stopped.")
-      expect(chat.tool_calls.map(&:status)).to eq(%w(done done done))
+      expect(chat.tool_calls.map(&:status)).to eq(%w[done done done])
       expect(gone?(claude_call["pid"])).to be(true)
     end
 
     it "lets a model run as many rounds of tools as it likes" do
-      ask("Go", :tool_call, tool_input: { code: "puts 1" }, rounds: 30)
+      ask("Go", :tool_call, tool_input: {code: "puts 1"}, rounds: 30)
 
       expect(chat.status).to eq("idle")
-      expect(chat.tool_calls.map(&:status)).to eq(%w(done) * 30)
+      expect(chat.tool_calls.map(&:status)).to eq(%w[done] * 30)
       expect(chat.scripts.count).to eq(30)
     end
   end
@@ -319,7 +319,7 @@ RSpec.describe ClaudeReply do
     end
 
     it "says how claude ended, when it ends before its result" do
-      ask("Hi", :plain, exit: { status: 3, stderr: "Error: it broke\n" })
+      ask("Hi", :plain, exit: {status: 3, stderr: "Error: it broke\n"})
       expect(chat).to have_attributes(status: "failed", error: "claude exited with status 3 before it finished: Error: it broke")
     end
 
@@ -370,7 +370,7 @@ RSpec.describe ClaudeReply do
     it "asks about parallel calls one after the other" do
       start("Print 6*7 and the platform, at once", :parallel)
       first = waiting_call
-      expect(chat.tool_calls.map(&:status)).to eq(%w(waiting pending))
+      expect(chat.tool_calls.map(&:status)).to eq(%w[waiting pending])
 
       chat.decide!(first, "run")
       second = waiting_call(except: first.id)
@@ -380,7 +380,7 @@ RSpec.describe ClaudeReply do
       finish
 
       expect(chat.status).to eq("idle")
-      expect(chat.tool_calls.map(&:status)).to eq(%w(done done))
+      expect(chat.tool_calls.map(&:status)).to eq(%w[done done])
       expect(chat.scripts.map(&:stdout)).to eq(["42\n", "#{RUBY_PLATFORM}\n"])
     end
 
@@ -417,7 +417,8 @@ RSpec.describe ClaudeReply do
       reply
       expect(chat).to have_attributes(status: "idle", error: nil)
       expect(chat.messages.map { |message| [message.role, message.content.to_s.first(20)] }).to eq(
-        [["user", "What's Ruby's versio"], ["assistant", ""], ["user", "Never mind. What's t"], ["assistant", "Paris."]])
+        [["user", "What's Ruby's versio"], ["assistant", ""], ["user", "Never mind. What's t"], ["assistant", "Paris."]]
+      )
       expect(resumed).to eq("00000000-0000-4000-8000-000000000002")
       expect(sent).to eq("Never mind. What's the capital of France?")
       expect(chat.claude_session_message_id).to eq(replies.last.id)
@@ -466,7 +467,7 @@ RSpec.describe ClaudeReply do
     end
 
     it "stops a running script" do
-      start("Sleep", :tool_call, tool_input: { code: "sleep 30" })
+      start("Sleep", :tool_call, tool_input: {code: "sleep 30"})
       until_true { Script.where(status: "running").exists? }
       chat.reload.stop!
       finish
@@ -480,7 +481,7 @@ RSpec.describe ClaudeReply do
 
     it "stops a script I approved" do
       chat.update!(auto_run: false)
-      start("Sleep", :tool_call, tool_input: { code: "sleep 30" })
+      start("Sleep", :tool_call, tool_input: {code: "sleep 30"})
       chat.decide!(waiting_call, "run")
       until_true { Script.where(status: "running").exists? }
       chat.reload.stop!
@@ -606,24 +607,24 @@ RSpec.describe ClaudeReply do
       openrouter = ModelServer.new(name: "OpenRouter", base_url: "https://openrouter.ai/api/v1", kind: "openrouter", api_key: "or-key")
         .tap { |openrouter| openrouter.save!(validate: false) }
       chat.update!(llm_model: openrouter.llm_models.create!(model_id: "deepseek/deepseek-v3.2", enabled: true))
-      chunks = [{ role: "assistant", content: "Still 4.0.9." }, {}].each_with_index.map do |delta, index|
-        { id: "gen-1", model: "deepseek/deepseek-v3.2", choices: [{ index: 0, delta: delta, finish_reason: ("stop" if index == 1) }],
-          usage: ({ prompt_tokens: 50, completion_tokens: 5 } if index == 1) }.compact
+      chunks = [{role: "assistant", content: "Still 4.0.9."}, {}].each_with_index.map do |delta, index|
+        {id: "gen-1", model: "deepseek/deepseek-v3.2", choices: [{index: 0, delta: delta, finish_reason: ("stop" if index == 1)}],
+         usage: ({prompt_tokens: 50, completion_tokens: 5} if index == 1)}.compact
       end
       body = nil
       stub_request(:post, "https://openrouter.ai/api/v1/chat/completions")
         .with { |request| body = JSON.parse(request.body) }
-        .to_return(status: 200, headers: { "Content-Type" => "text/event-stream" }, body: chunks.map { |chunk| "data: #{chunk.to_json}\n\n" }.join + "data: [DONE]\n\n")
+        .to_return(status: 200, headers: {"Content-Type" => "text/event-stream"}, body: chunks.map { |chunk| "data: #{chunk.to_json}\n\n" }.join + "data: [DONE]\n\n")
       chat.ask!("And on OpenRouter?")
       ChatReply.new(chat.reload).run
 
       expect(chat.reload).to have_attributes(status: "idle", error: nil)
       expect(replies.last).to have_attributes(content: "Still 4.0.9.", llm_model_name: "deepseek/deepseek-v3.2")
       messages = body["messages"]
-      expect(messages.map { |message| message["role"] }).to eq(%w(developer user assistant tool assistant user))
+      expect(messages.map { |message| message["role"] }).to eq(%w[developer user assistant tool assistant user])
       call = chat.tool_calls.sole
-      expect(messages[2]["tool_calls"]).to eq([{ "id" => call.call_id, "type" => "function",
-        "function" => { "name" => "execute_ruby", "arguments" => %({"code":"puts RUBY_VERSION"}) } }])
+      expect(messages[2]["tool_calls"]).to eq([{"id" => call.call_id, "type" => "function",
+                                                "function" => {"name" => "execute_ruby", "arguments" => %({"code":"puts RUBY_VERSION"})}}])
       expect(messages[3]).to include("tool_call_id" => call.call_id, "content" => call.result)
       expect(messages[4]["content"]).to eq("Ruby version is 4.0.9.")
 
@@ -670,7 +671,7 @@ RSpec.describe ClaudeReply do
       expect(resumed).to eq(session_id)
       expect(sent).to eq(Compaction.prompt("Mention the version"))
       expect(compaction).to have_attributes(content: start_with("I'm Claude Opus 5.5"), compacted: false, interrupted: false)
-      expect(chat.messages.where(compacted: true).map(&:role)).to eq(%w(user assistant assistant))
+      expect(chat.messages.where(compacted: true).map(&:role)).to eq(%w[user assistant assistant])
       expect(replies.size).to eq(2)
     end
 
@@ -719,7 +720,7 @@ RSpec.describe ClaudeReply do
   describe "a skill typed as /name" do
     let(:skill) { File.join(directory, "skills", "tidy") }
     let(:environment) do
-      super().merge("skills" => { "user" => [{ "dir" => skill, "frontmatter" => "name: tidy\ndescription: Tidies things" }], "project" => [] })
+      super().merge("skills" => {"user" => [{"dir" => skill, "frontmatter" => "name: tidy\ndescription: Tidies things"}], "project" => []})
     end
 
     before do
@@ -732,7 +733,7 @@ RSpec.describe ClaudeReply do
 
       activated, answer = replies
       call = activated.tool_calls.sole
-      expect(call).to have_attributes(name: "activate_skill", arguments: { "name" => "tidy" }, status: "done")
+      expect(call).to have_attributes(name: "activate_skill", arguments: {"name" => "tidy"}, status: "done")
       expect(call.result).to include(%(<skill_content name="tidy">), "Put everything away.")
       expect(sent).to eq("I activated the tidy skill for this message, which gave:\n\n#{call.result.strip}\n\n/tidy the desk")
       expect(chat).to have_attributes(status: "idle", activated_skills: ["tidy"], claude_session_message_id: answer.id)
@@ -750,14 +751,14 @@ RSpec.describe ClaudeReply do
 
   describe "usage limits" do
     def status_line
-      Nokogiri::HTML.fragment(ApplicationController.render(partial: "chats/status", locals: { chat: chat.reload }))
+      Nokogiri::HTML.fragment(ApplicationController.render(partial: "chats/status", locals: {chat: chat.reload}))
     end
 
     it "keeps each turn's windows on the server, which the chat's status line shows, warning colored past 80%" do
-      ask("Hi", :plain, rate_limit: { five_hour: 0.19, seven_day: 0.85 })
+      ask("Hi", :plain, rate_limit: {five_hour: 0.19, seven_day: 0.85})
 
       expect(server.reload.usage_limits).to include("status" => "allowed", "window" => "five_hour",
-        "windows" => { "five_hour" => include("used" => 0.19, "status" => "allowed"), "seven_day" => include("used" => 0.85, "status" => "allowed") })
+        "windows" => {"five_hour" => include("used" => 0.19, "status" => "allowed"), "seven_day" => include("used" => 0.85, "status" => "allowed")})
       expect(server.usage_limits_at).to be_within(1.minute).of(Time.current)
       limits = status_line.at_css(".chat-limits")
       expect(limits.text).to eq("Session 19% · Week 85%")
@@ -779,7 +780,7 @@ RSpec.describe ClaudeReply do
     end
 
     it "fails the reply when a limit's been hit, saying which, and when it resets in my time" do
-      ask("Hi", :plain, rate_limit: { status: "rejected", window: "five_hour", five_hour: 1.0, resets_in: 2.hours.to_i + 60 })
+      ask("Hi", :plain, rate_limit: {status: "rejected", window: "five_hour", five_hour: 1.0, resets_in: 2.hours.to_i + 60})
 
       resets_at = Time.zone.parse(server.reload.usage_limits["resets_at"])
       expect(resets_at).to be_within(1.minute).of(2.hours.from_now)

@@ -4,7 +4,7 @@
 class ChatToolsController < ApplicationController
   def update
     if params[:id] == "hidden"
-      cookies.permanent[:overbee_chat_tools] = { value: "hidden", same_site: :lax }
+      cookies.permanent[:overbee_chat_tools] = {value: "hidden", same_site: :lax}
     else
       cookies.delete(:overbee_chat_tools)
     end

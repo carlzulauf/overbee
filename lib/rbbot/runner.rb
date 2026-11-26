@@ -85,7 +85,7 @@ module Rbbot
     # --no-write-lock-file, so a flake with no lock is left without one, and
     # no warning about a dirty tree, which would be the script's stderr. On
     # one line, as any login shell passes it on.
-    LAUNCH = <<~'SH'.squish
+    LAUNCH = <<~SH.squish
       dir="$1"; fallback="$2"; shift 2;
       cd "$dir" || exit 1;
       flake="";

@@ -9,7 +9,7 @@ RSpec.describe "the rbbot CLI's API", type: :request do
   let(:tproj) { [TprojProject.new("key" => "app", "abbr" => "ap", "session" => "ap", "dir" => "/src/app", "exists" => true)] }
   let(:server) { ModelServer.new(name: "frix", base_url: "http://frix:11434/v1", kind: "ollama").tap { it.save!(validate: false) } }
   let!(:model) { server.llm_models.create!(model_id: "qwen3.6:35b", enabled: true, context_length: 262144) }
-  let(:here) { { hostname: Socket.gethostname, directory: "/src/app/lib/rbbot" } }
+  let(:here) { {hostname: Socket.gethostname, directory: "/src/app/lib/rbbot"} }
 
   before do
     allow_any_instance_of(Tmux).to receive(:sessions) { [] }
@@ -19,7 +19,7 @@ RSpec.describe "the rbbot CLI's API", type: :request do
   def json = JSON.parse(response.body)
 
   def api(method, path, params = {}, headers: bearer, **more)
-    public_send(method, "/api#{path}", params: params.merge(more), headers: headers, as: (method == :get ? nil : :json))
+    public_send(method, "/api#{path}", params: params.merge(more), headers: headers, as: ((method == :get) ? nil : :json))
   end
 
   it "says its version, signed out, and turns a CLI too old away" do
@@ -68,7 +68,7 @@ RSpec.describe "the rbbot CLI's API", type: :request do
       expect(response).to have_http_status(:created)
       chat = json["chat"]
       expect(chat).to include("slug" => "lint-the-pipelines", "title" => "Lint the pipelines", "status" => "generating", "model" => "qwen3.6-35b",
-        "auto_run" => true, "effort" => "medium", "project" => { "key" => "app", "directory" => "/src/app", "machine" => "local" })
+        "auto_run" => true, "effort" => "medium", "project" => {"key" => "app", "directory" => "/src/app", "machine" => "local"})
       expect(chat["messages"].map { it.values_at("role", "content") }).to eq([["user", "Lint the pipelines"]])
       expect(Project.find_by!(key: "app").accessed_at).to be_present
 
@@ -101,7 +101,7 @@ RSpec.describe "the rbbot CLI's API", type: :request do
 
       it "is shown whole, with its tool calls and their scripts" do
         reply = chat.messages.create!(role: "assistant", content: "**412**", output_tokens: 10, input_tokens: 900, context_tokens: 910, context_length: 262144)
-        call = reply.tool_calls.create!(call_id: "c1", name: "execute_ruby", arguments: { "code" => "puts 412" }, status: "done", result: "412")
+        call = reply.tool_calls.create!(call_id: "c1", name: "execute_ruby", arguments: {"code" => "puts 412"}, status: "done", result: "412")
         Script.create!(tool: "execute_ruby", status: "ran", source: "puts 412", stdout: "412\n", exit_status: 0, duration: 0.2,
           host_name: "local", directory: "/src/app", chat: chat, tool_call: call)
 
@@ -129,7 +129,7 @@ RSpec.describe "the rbbot CLI's API", type: :request do
         queued = chat.queued_messages.reload.sole
         expect(json).to include("queued_message" => include("id" => queued.id, "content" => "Again?"), "chat" => include("status" => "generating"))
         api(:get, "/chats/#{chat.slug}")
-        expect(json["chat"]["queued"]).to eq([ { "id" => queued.id, "content" => "Again?", "created_at" => queued.created_at.iso8601 } ])
+        expect(json["chat"]["queued"]).to eq([{"id" => queued.id, "content" => "Again?", "created_at" => queued.created_at.iso8601}])
 
         api(:delete, "/chats/#{chat.slug}/queued_messages/#{queued.id}")
         expect(json["queued_message"]).to include("content" => "Again?")
@@ -180,7 +180,7 @@ RSpec.describe "the rbbot CLI's API", type: :request do
 
       it "runs or rejects a tool call waiting on me, once" do
         chat.update!(status: "waiting")
-        call = chat.messages.create!(role: "assistant").tool_calls.create!(call_id: "c1", name: "execute_ruby", arguments: { code: "puts 1" }, status: "waiting", question: "Run this script?")
+        call = chat.messages.create!(role: "assistant").tool_calls.create!(call_id: "c1", name: "execute_ruby", arguments: {code: "puts 1"}, status: "waiting", question: "Run this script?")
         api(:post, "/chats/#{chat.slug}/tool_calls/#{call.id}/reject", reason: "Not that")
         expect(call.reload).to have_attributes(decision: "reject", reason: "Not that")
         api(:post, "/chats/#{chat.slug}/tool_calls/#{call.id}/approve")
@@ -192,8 +192,8 @@ RSpec.describe "the rbbot CLI's API", type: :request do
 
   describe "the system prompt" do
     let(:environment) do
-      { "hostname" => "local", "os" => "Linux", "kernel" => "6.1", "ruby" => "ruby 4", "user" => "carl", "home" => "/home/carl",
-        "directory" => "/src/app", "time" => "now", "skills" => {} }
+      {"hostname" => "local", "os" => "Linux", "kernel" => "6.1", "ruby" => "ruby 4", "user" => "carl", "home" => "/home/carl",
+       "directory" => "/src/app", "time" => "now", "skills" => {}}
     end
 
     it "is a new chat's in the directory's project, probed then, measured against the default model" do
@@ -221,4 +221,3 @@ RSpec.describe "the rbbot CLI's API", type: :request do
     end
   end
 end
-

@@ -3,7 +3,7 @@ module Api
   class ModelsController < BaseController
     def index
       default = LlmModel.default
-      render json: { models: LlmModel.pickable.map { model(it, default) } }
+      render json: {models: LlmModel.pickable.map { model(it, default) }}
     end
 
     private
@@ -12,7 +12,7 @@ module Api
       {
         slug: model.slug, name: model.display_name, model_id: model.model_id, server: model.model_server.name, kind: model.model_server.kind,
         context_length: model.effective_context_length, input_price: model.input_price, output_price: model.output_price,
-        tools: model.supports_tools, claude: model.model_server.claude?, default: model == default,
+        tools: model.supports_tools, claude: model.model_server.claude?, default: model == default
       }
     end
   end

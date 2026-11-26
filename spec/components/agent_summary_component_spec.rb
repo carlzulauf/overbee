@@ -12,7 +12,7 @@ RSpec.describe AgentSummaryComponent, type: :component do
     expect(page.css("span").map { |span| [span.text, span["class"]] }).to eq([
       ["● claude", "badge badge-sm badge-soft badge-info"],
       ["? pi", "badge badge-sm badge-soft badge-error"],
-      ["✓ claude", "badge badge-sm badge-soft badge-ghost"],
+      ["✓ claude", "badge badge-sm badge-soft badge-ghost"]
     ])
   end
 

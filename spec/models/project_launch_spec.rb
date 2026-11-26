@@ -10,7 +10,7 @@ RSpec.describe "launching a tproj project" do
     Dir.mktmpdir("overbee-home") do |home|
       previous = ENV.to_h.slice("HOME", "TMUX_TMPDIR")
       FileUtils.mkdir_p(["#{home}/.config", "#{home}/work", "#{home}/tmux"])
-      File.write("#{home}/.config/tproj.yml", { "sample" => { "abbr" => "smp", "dir" => "#{home}/work", "windows" => 2 } }.to_yaml)
+      File.write("#{home}/.config/tproj.yml", {"sample" => {"abbr" => "smp", "dir" => "#{home}/work", "windows" => 2}}.to_yaml)
       ENV.update("HOME" => home, "TMUX_TMPDIR" => "#{home}/tmux")
       begin
         example.run
@@ -29,15 +29,21 @@ RSpec.describe "launching a tproj project" do
 
   it "builds the session and ends up attached to it" do
     reader, writer, pid = PTY.spawn(Host.child_env, *host.launch_command("smp"), unsetenv_others: true)
-    Thread.new { loop { reader.readpartial(65_536) } rescue nil }
+    Thread.new {
+      begin
+        loop { reader.readpartial(65_536) }
+      rescue
+        nil
+      end
+    }
 
     # tproj waits a moment between building windows and attaching
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 8
     sleep 0.1 until host.run("tmux", "list-clients", "-t", "=smp").output.lines.any? ||
-      Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+        Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
 
     expect(host.tmux.windows("smp").size).to eq(2)
-    expect(host.tmux.sessions.first.path).to eq("#{ENV['HOME']}/work")
+    expect(host.tmux.sessions.first.path).to eq("#{ENV["HOME"]}/work")
     expect(host.run("tmux", "list-clients", "-t", "=smp").output.lines.size).to eq(1)
   ensure
     Process.kill("HUP", pid) if pid

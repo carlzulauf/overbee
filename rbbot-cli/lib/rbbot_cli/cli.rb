@@ -71,7 +71,7 @@ module RbbotCli
 
     # Where a new chat goes: this machine, or --machine's, and this directory
     def here
-      { hostname: @hostname, machine: @options.machine, directory: directory }.compact
+      {hostname: @hostname, machine: @options.machine, directory: directory}.compact
     end
 
     def directory

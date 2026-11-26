@@ -29,7 +29,7 @@ module Bench
         "project page" => "/hosts/#{host.name}/projects/#{project.key}",
         "chat, #{chat.messages.count} messages" => "/hosts/#{host.name}/projects/#{project.key}/chats/#{chat.id}",
         "desktop tab strip" => "/desktop/tabs",
-        "stylesheet, from Propshaft" => ActionController::Base.helpers.asset_path("tailwind.css"),
+        "stylesheet, from Propshaft" => ActionController::Base.helpers.asset_path("tailwind.css")
       }
       pages.map do |name, path|
         Bench.measure(group, name, runs: Bench.runs(20), warmup: 3) { get(path) }
@@ -57,7 +57,7 @@ module Bench
         Bench.measure(group, "script round trip, the project's flake", runs: Bench.runs(10), warmup: 1) do
           result = Rbbot::Runner.new(host, Rails.root.to_s).run("puts 1")
           raise "the script failed: #{result.stderr.presence || result.status}" unless result.success?
-        end,
+        end
       ]
     end
 
@@ -77,7 +77,7 @@ module Bench
         message = chat.messages.create!(role: "assistant", content: reply, llm_model_name: "bench-model",
           input_tokens: 4000 + i, output_tokens: 600, tokens_per_second: 42.0)
         next unless (i % 5).zero?
-        message.tool_calls.create!(call_id: "read-#{i}", name: "read_file", arguments: { "path" => "app/models/host.rb" },
+        message.tool_calls.create!(call_id: "read-#{i}", name: "read_file", arguments: {"path" => "app/models/host.rb"},
           status: "done", result: Rails.root.join("app/models/host.rb").read)
       end
       chat.update!(last_message_at: Time.current)
@@ -88,7 +88,7 @@ module Bench
       authority = URI(OVERBEE[:urls].first).then { "#{it.host}:#{it.port}" }
       env = Rack::MockRequest.env_for("http://#{authority}#{path}", "REMOTE_ADDR" => "127.0.0.1", "HTTP_HOST" => authority)
       status, headers, body = Rails.application.call(env)
-      body.each { }
+      body.each {}
       body.close if body.respond_to?(:close)
       return if status == 200
       raise "GET #{path} answered #{status}#{" for #{headers["location"]}" if headers["location"]}"
@@ -102,7 +102,7 @@ module Bench
     def long_reply(sections: 30)
       Array.new(sections) do |i|
         <<~MARKDOWN
-          ## Step #{i + 1}: the **#{%w(host project chat terminal editor).fetch(i % 5)}**
+          ## Step #{i + 1}: the **#{%w[host project chat terminal editor].fetch(i % 5)}**
 
           This step reads `app/models/host.rb` and changes how `Host#run` passes its
           environment, so a child gets the system's `PATH` and [nothing more](https://example.com/#{i}).

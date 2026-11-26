@@ -24,7 +24,7 @@ module RbbotCli
     DOUBLE_CTRL_C = 1.0
     TICK = 0.1
     STATES = {
-      "generating" => "working", "waiting" => "waiting on you", "interrupted" => "interrupted", "failed" => "failed", "idle" => nil,
+      "generating" => "working", "waiting" => "waiting on you", "interrupted" => "interrupted", "failed" => "failed", "idle" => nil
     }
 
     def initialize(client, options:, here:, out: $stdout, err: $stderr, input: $stdin, settings: Settings.new)
@@ -72,9 +72,9 @@ module RbbotCli
         if @chat["archived"]
           @err.print "#{@chat["title"]} is archived. Unarchive it? [y/N] "
           raise Error, "Left archived." unless @input.gets.to_s.strip.match?(/\Ay/i)
-          @chat = @client.patch("/api/chats/#{slug}", { archived: false })["chat"]
+          @chat = @client.patch("/api/chats/#{slug}", {archived: false})["chat"]
         end
-        changes = { model: @options.model, effort: @options.effort, auto_run: (true if @options.auto) }.compact
+        changes = {model: @options.model, effort: @options.effort, auto_run: (true if @options.auto)}.compact
         @chat = @client.patch("/api/chats/#{slug}", changes)["chat"] if changes.any?
         unless @chat["model_usable"]
           raise Error, "This chat's model (#{@chat["model_name"]}) can't be picked any more. Resume it with --model; rbbot --list-models lists them."
@@ -194,7 +194,7 @@ module RbbotCli
       @sending = true
       draw
       if @chat
-        response = @client.post("/api/chats/#{slug}/messages", { content: text })
+        response = @client.post("/api/chats/#{slug}/messages", {content: text})
         if (queued = response["queued_message"])
           @queued += [queued] unless @queued.any? { it["id"] == queued["id"] }
         else
@@ -236,7 +236,7 @@ module RbbotCli
     end
 
     def decide(call, decision, reason = nil)
-      body = (decision == "reject" && !reason.to_s.empty?) ? { reason: reason } : {}
+      body = (decision == "reject" && !reason.to_s.empty?) ? {reason: reason} : {}
       response = @client.post("/api/chats/#{slug}/tool_calls/#{call["id"]}/#{decision}", body)
       merge_call(response["tool_call"])
     rescue Client::HttpError => e
@@ -436,7 +436,7 @@ module RbbotCli
       red, green, blue = answer[%r{rgb:(\h+)/(\h+)/(\h+)}, 0]&.then { it.delete_prefix("rgb:").split("/").map { |part| part.to_i(16).fdiv(16**part.size - 1) } }
       return :dark unless red
       (0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.5) ? :light : :dark
-    rescue StandardError
+    rescue
       :dark
     end
 

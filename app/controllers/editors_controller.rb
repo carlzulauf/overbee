@@ -4,9 +4,9 @@ class EditorsController < ApplicationController
   # VS Code's own themes for each of overbee's choices. Auto follows the
   # system's light or dark setting, as overbee itself does.
   THEMES = {
-    "light" => { "workbench.colorTheme" => "Default Light Modern", "window.autoDetectColorScheme" => false },
-    "dark" => { "workbench.colorTheme" => "Default Dark Modern", "window.autoDetectColorScheme" => false },
-    nil => { "window.autoDetectColorScheme" => true },
+    "light" => {"workbench.colorTheme" => "Default Light Modern", "window.autoDetectColorScheme" => false},
+    "dark" => {"workbench.colorTheme" => "Default Dark Modern", "window.autoDetectColorScheme" => false},
+    nil => {"window.autoDetectColorScheme" => true}
   }
 
   # The proxy's requests are the editor's own, which knows nothing of
@@ -92,7 +92,7 @@ class EditorsController < ApplicationController
     {
       "enableWorkspaceTrust" => false,
       "configurationDefaults" => Editor.settings.merge(THEMES.fetch(current_theme)),
-      "productConfiguration" => { "linkProtectionTrustedDomains" => [Editor::LINKS] },
+      "productConfiguration" => {"linkProtectionTrustedDomains" => [Editor::LINKS]}
     }
   end
 end

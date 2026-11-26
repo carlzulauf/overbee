@@ -7,7 +7,7 @@ module Api
     def destroy
       queued = @chat.queued_messages.find_by(id: params[:id]) or raise Error.new("That message has been sent already, or cancelled.", :not_found)
       queued.destroy!
-      render json: { queued_message: ChatPayload.queued_message(queued) }
+      render json: {queued_message: ChatPayload.queued_message(queued)}
     end
   end
 end

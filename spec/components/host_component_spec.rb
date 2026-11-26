@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe HostComponent, type: :component do
   let(:host) { hosts(:local) }
   let(:session) { Tmux::SessionInfo.new("work", 2, 1, 5.minutes.ago, 1.day.ago, "/tmp") }
-  let(:windows) { { "work" => [Tmux::WindowInfo.new("work", 1, true, "waiting", "claude")] } }
+  let(:windows) { {"work" => [Tmux::WindowInfo.new("work", 1, true, "waiting", "claude")]} }
 
   def tproj(key, exists: true, distrobox: nil)
     TprojProject.new("key" => key, "session" => key, "dir" => "/src/#{key}", "exists" => exists, "distrobox" => distrobox)
@@ -45,25 +45,25 @@ RSpec.describe HostComponent, type: :component do
     host.projects.create!(key: "notes", directory: "/notes", accessed_at: 3.days.ago)
     rows = render_status(sessions: [], tproj: [tproj("app")]).css("li.list-row")
 
-    expect(rows.map { |row| row.at_css(".font-medium").text }).to eq(%w(notes app))
+    expect(rows.map { |row| row.at_css(".font-medium").text }).to eq(%w[notes app])
     expect(rows.map { |row| row.at_css(".text-xs").text }).to eq(["Accessed 3 days ago", "Not yet accessed"])
   end
 
-it "puts rbbot, Terminal, Editor and Kill, each an icon named on hover, in the tools on an active project, none active" do
-  allow(Editor).to receive(:available?).and_return(true)
-  row = render_status(sessions: [session]).at_css("li.list-row")
+  it "puts rbbot, Terminal, Editor and Kill, each an icon named on hover, in the tools on an active project, none active" do
+    allow(Editor).to receive(:available?).and_return(true)
+    row = render_status(sessions: [session]).at_css("li.list-row")
 
-  tools = row.css("nav.join > .btn")
-  expect(tools.map { |tool| tool["title"] }).to eq(%w(rbbot Terminal Editor Kill))
-  expect(tools.map { |tool| tool.at_css("svg[aria-hidden=true]") }).to all(be_present)
-  expect(tools.first(3).map { |tool| tool["href"] }).to eq(%w(/hosts/local/projects/work /hosts/local/projects/work/terminal /hosts/local/projects/work/editor))
-  expect(row.css("nav.join [aria-current], nav.join .btn-primary")).to be_empty
+    tools = row.css("nav.join > .btn")
+    expect(tools.map { |tool| tool["title"] }).to eq(%w[rbbot Terminal Editor Kill])
+    expect(tools.map { |tool| tool.at_css("svg[aria-hidden=true]") }).to all(be_present)
+    expect(tools.first(3).map { |tool| tool["href"] }).to eq(%w[/hosts/local/projects/work /hosts/local/projects/work/terminal /hosts/local/projects/work/editor])
+    expect(row.css("nav.join [aria-current], nav.join .btn-primary")).to be_empty
 
-  form = row.at_css("form##{tools.last["form"]}")
-  expect(form["action"]).to eq("/hosts/local/sessions/work")
-  expect(form.at_css("input[name=_method]")["value"]).to eq("delete")
-  expect(form["data-turbo-confirm"]).to eq("Kill work on local?")
-end
+    form = row.at_css("form##{tools.last["form"]}")
+    expect(form["action"]).to eq("/hosts/local/sessions/work")
+    expect(form.at_css("input[name=_method]")["value"]).to eq("delete")
+    expect(form["data-turbo-confirm"]).to eq("Kill work on local?")
+  end
 
   it "kills the session a tproj project has, by its own name" do
     page = render_status(sessions: [Tmux::SessionInfo.new("ob", 1, 0, Time.current, Time.current, "/x")],
@@ -77,7 +77,7 @@ end
     allow(Editor).to receive(:available?).and_return(false)
     row = render_status(sessions: [], tproj: [tproj("app")]).at_css("li.list-row")
 
-    expect(row.css("nav.join > .btn").map { |tool| tool["title"] }).to eq(%w(rbbot Terminal))
+    expect(row.css("nav.join > .btn").map { |tool| tool["title"] }).to eq(%w[rbbot Terminal])
     expect(row.at_css("form")).to be_nil
   end
 
@@ -86,12 +86,12 @@ end
     host.projects.create!(key: "box", directory: "/src/box", accessed_at: 1.hour.ago)
     row = render_status(sessions: [], tproj: [tproj("box", distrobox: "fedora")]).at_css("li.list-row")
 
-    expect(row.css("nav.join > .btn").map { |tool| tool["title"] }).to eq(%w(rbbot))
+    expect(row.css("nav.join > .btn").map { |tool| tool["title"] }).to eq(%w[rbbot])
   end
 
   it "opens a project's terminal or editor, in its row and under More projects, as the device chose" do
     allow(Editor).to receive(:available?).and_return(true)
-    projects = %w(a b c d e f).map { |key| tproj(key) }
+    projects = %w[a b c d e f].map { |key| tproj(key) }
 
     links = ->(action) do
       page = render_status(sessions: [session], tproj: projects, project_action: action)
@@ -128,14 +128,14 @@ end
   end
 
   it "folds away the inactive projects it doesn't list, launchable first, linking to their pages" do
-    projects = %w(a b c d e f).map { |key| tproj(key) } + [tproj("box", distrobox: "fedora"), tproj("gone", exists: false)]
+    projects = %w[a b c d e f].map { |key| tproj(key) } + [tproj("box", distrobox: "fedora"), tproj("gone", exists: false)]
     page = render_status(sessions: [], tproj: projects)
 
     expect(page.css("li.list-row").size).to eq(5)
     expect(page.at_css("details.collapse summary").text).to eq("More projects (3)")
     links = page.css("details a")
-    expect(links.map(&:text).last(2)).to eq(%w(box gone))
+    expect(links.map(&:text).last(2)).to eq(%w[box gone])
     expect(links.map { |link| link["href"] }).to all(start_with("/hosts/local/projects/"))
-    expect(page.css("li.list-row .font-medium, details a").map(&:text).sort).to eq(%w(a b box c d e f gone))
+    expect(page.css("li.list-row .font-medium, details a").map(&:text).sort).to eq(%w[a b box c d e f gone])
   end
 end

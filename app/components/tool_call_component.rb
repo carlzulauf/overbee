@@ -62,7 +62,7 @@ class ToolCallComponent < ViewComponent::Base
   def script_outcome
     return unless script
     case script.status
-    when "ran" then ["exit #{script.exit_status}", script.exit_status == 0 ? "badge-success" : "badge-error"]
+    when "ran" then ["exit #{script.exit_status}", (script.exit_status == 0) ? "badge-success" : "badge-error"]
     when "timed_out" then ["timed out", "badge-error"]
     when "stopped" then ["stopped", "badge-ghost"]
     when "failed" then ["failed", "badge-error"]
@@ -74,7 +74,7 @@ class ToolCallComponent < ViewComponent::Base
   def duration
     return unless script&.duration
     seconds = script.duration
-    seconds < 10 ? "#{seconds.round(2)}s" : "#{seconds.round}s"
+    (seconds < 10) ? "#{seconds.round(2)}s" : "#{seconds.round}s"
   end
 
   def lint = script&.lint_result

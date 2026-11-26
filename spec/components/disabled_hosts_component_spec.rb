@@ -7,8 +7,8 @@ RSpec.describe DisabledHostsComponent, type: :component do
     expect(page.at_css("details:not([open]) summary").text).to eq("Disabled machines (2)")
     expect(page.css("li.list-row").map { |row| row.at_css("div").text.squish }).to eq(["local this machine", "remote carl@remote"])
     forms = page.css("li.list-row form")
-    expect(forms.map { |form| form["action"] }.uniq).to eq(%w(/hosts/local /hosts/remote))
-    expect(forms.map { |form| form.at_css("input[name=_method]")["value"] }).to eq(%w(patch delete patch delete))
+    expect(forms.map { |form| form["action"] }.uniq).to eq(%w[/hosts/local /hosts/remote])
+    expect(forms.map { |form| form.at_css("input[name=_method]")["value"] }).to eq(%w[patch delete patch delete])
     expect(forms.first.at_css("input[name=enabled]")["value"]).to eq("true")
   end
 

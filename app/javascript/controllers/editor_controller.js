@@ -27,11 +27,18 @@ export default class extends Controller {
         method: "POST",
         headers: { Accept: "application/json", "X-CSRF-Token": this.csrfToken },
       })
+      // a CSRF token gone stale, as when the session was started again, is
+      // fixed by the page once
+      if (response.status === 422 && !sessionStorage.getItem("overbee-editor-reloaded")) {
+        sessionStorage.setItem("overbee-editor-reloaded", "1")
+        return location.reload()
+      }
       status = response.ok ? await response.json() : { state: "failed", error: `The editor couldn't start (${response.status})` }
     } catch {
       status = { state: "starting" } // overbee itself is restarting, or the network blinked
     }
 
+    sessionStorage.removeItem("overbee-editor-reloaded")
     if (status.state === "ready") this.open()
     else if (status.state === "failed") this.fail(status.error)
     else this.timer = setTimeout(() => this.poll(), 1000)

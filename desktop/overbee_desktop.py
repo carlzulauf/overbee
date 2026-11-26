@@ -156,9 +156,8 @@ class Window(Gtk.ApplicationWindow):
         self.add_controller(keys)
         self.connect("notify::fullscreened", self.on_fullscreened)
 
+        self.restored = False
         self.strip.load_uri(f"{self.base}/desktop/tabs")
-        self.restore()
-
     # Web views
 
     def make_view(self, on_message):
@@ -345,6 +344,13 @@ class Window(Gtk.ApplicationWindow):
     def on_strip_load(self, view, event):
         if event == WebKit.LoadEvent.STARTED:
             self.strip_ready = False
+        # The tabs load once the strip has, which has its cookies by then:
+        # loaded side by side, with none yet, each page started a session of
+        # its own, and the last cookie set left the others' CSRF tokens stale
+        # (the editor's start then got a 422)
+        if event == WebKit.LoadEvent.FINISHED and not self.restored:
+            self.restored = True
+            self.restore()
 
     def on_strip_policy(self, view, decision, kind):
         # the strip is one page; it never goes anywhere
@@ -501,6 +507,8 @@ class Window(Gtk.ApplicationWindow):
     # The tabs, kept for next time
 
     def save(self):
+        if not self.restored:
+            return  # nothing's been read back yet to overwrite
         try:
             STATE.parent.mkdir(parents=True, exist_ok=True)
             current = self.current

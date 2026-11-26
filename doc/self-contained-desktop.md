@@ -19,20 +19,21 @@ can be, so it fits a nix workflow and could be released. Two things about it
 aren't normal: it's a Rails app, and it ships a daemon (the editor) to other
 machines.
 
-Status: the benchmark suite is built, and bootsnap stays. The gem spike
-comes next.
+Status: the gem spike worked. A spike `overbee` package boots from the
+store, and a flake check proves it. Step 4 comes next, turning the spike's
+environment-variable settings into the app's own.
 
 ## Progress
 
 - [x] 0. This plan
 - [x] 1. Benchmark suite (`bin/rails bench`), run to decide bootsnap's fate: it stays
 - [ ] 2. tproj copied into the app and run on every host; the seeds gone
-- [ ] 3. Gem spike: the bundle built from the lock, offline, during the build
+- [x] 3. Gem spike: the bundle built from the lock, offline, during the build
 - [ ] 4. The `overbee` package: the app, its bundle, CSS built, a read-only root, `overbee-server`
 - [ ] 5. Tools: tmux, the MCP bridge's ruby, git and diff, systemd-run
 - [ ] 6. rbbot scripts run in the project's flake, locally and over SSH
 - [ ] 7. Desktop: starts the packaged server, single instance, logs under XDG
-- [ ] 8. A flake check that boots the packaged server, and a fresh machine with no clone
+- [ ] 8. A flake check that boots the packaged server (done, `checks.overbee`), and a fresh machine with no clone
 - [ ] 9. Docs: README, and this doc's "As built"
 
 ## Decisions
@@ -199,8 +200,73 @@ before it.
 - **Later:** `rbbot-cli` could use the same function and drop bundix and its
   `gemset.nix`.
 
-The spike proves this out: the bundle builds offline in the sandbox, and the
-packaged app boots and answers `/up`.
+### As built, by the spike
+
+The method works as planned. It's `nix/bundle.nix` (`packages.gems`), used
+by a spike `packages.overbee` (`nix/overbee.nix`, `nix/overbee-server.sh`).
+
+- **Fetching:** 134 gems on x86_64, fetched by the lock's checksums. That's
+  the plain builds plus five platform builds: commonmarker, nokogiri, prism,
+  sqlite3 and tailwindcss-ruby.
+- **Building:** `bundle install --local` runs offline in the sandbox. It
+  compiles 13 extensions (puma, bootsnap, msgpack, json and so on) and
+  installs the precompiled gems as they are. It takes about a minute.
+- **Loading:** with `env -i`, every gem loads, Rust's commonmarker included,
+  and nothing comes from outside the bundle and ruby. No precompiled gem
+  needed `autoPatchelfHook`.
+- **aarch64-linux:** it evaluates and picks the aarch64 platform gems, but
+  it isn't built yet.
+- **Size:** the bundle is 78 MiB, and 182 MiB with its closure (ruby,
+  glibc, openssl). Three trims got it there:
+  - The extensions' `mkmf.log` files named gcc and binutils, which kept the
+    whole compiler in the closure.
+  - tailwindcss-ruby's own Tailwind (104 MiB) never runs, since the CSS is
+    built with nixpkgs'. Its removal is in `flake.nix`, not the function.
+  - The precompiled gems carry an extension for each of rubies 3.2 to 4.0,
+    and only this ruby's is kept.
+
+What the spike's server needed:
+
+- **A UTF-8 locale.** With none, ruby reads text as US-ASCII and
+  commonmarker refuses it. The launcher sets `LANG=C.UTF-8` where nothing
+  has.
+- **Zoneinfo.** tzinfo only looks where distributions keep it, and the
+  build's sandbox has none. `config/boot.rb` now points tzinfo at `TZDIR`
+  when it's set. NixOS sets it, and the launcher sets it to nixpkgs' tzdata
+  where nothing has.
+- **An explicit bind.** Puma, run directly, listened on `[::]`, and the
+  native environment's guard (`config/puma.rb`) stopped it, as designed.
+  The launcher binds `127.0.0.1`.
+- **Puma run directly, not `rails server`,** which makes directories under
+  `tmp/` in `Rails.root`.
+
+The results, from a clean environment (`env -i`, the system's `PATH`, a new
+`XDG_DATA_HOME`):
+
+- `db:prepare` makes the database, and the launcher makes the secret.
+- The dashboard, the desktop tab strip and the CSS answer, and the server
+  listens on 127.0.0.1 only.
+- **First `/up`: 2.56s with the cache the build made, 4.1s without it,**
+  and 5.8s on a new database. Bootsnap's cache comes from booting the app
+  once during the build, after setting every mtime to 1, which is what the
+  store sets. It's read at run time with `BOOTSNAP_READONLY`.
+- The checkout's warm boot is 1.6s. Most of the difference is `db:prepare`
+  booting the app once more before Puma does.
+- `checks.overbee` does the same in the sandbox: a new database, `/up`, and
+  the dashboard, on a machine with no tmux.
+
+**For step 4,** what the spike left as environment variables or
+fallbacks:
+
+- The database is `DATABASE_URL`, and the secret is `SECRET_KEY_BASE`. Both
+  belong in the app's own config.
+- Logs fall back to stderr at WARN, with a warning that `log/` can't be
+  written. They should go to stdout at the native level.
+- `db:prepare` should run in the server's process, which saves a boot,
+  about 1s, on every launch.
+
+**The closure is 625 MiB,** and the server itself is 28 MiB. The editor it
+serves (openvscode-server, node, python, icu) is about 320 MiB of that.
 
 ## 4. The `overbee` package
 

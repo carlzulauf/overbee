@@ -42,6 +42,23 @@
           exec "$@"
         '';
 
+        # The app's gems, built from Gemfile.lock as the dev shell's bundle
+        # install builds them, but when the package is (nix/bundle.nix)
+        gems = (import ./nix/bundle.nix {
+          inherit pkgs ruby;
+          gemdir = ./.;
+          name = "overbee-gems";
+        }).overrideAttrs (_: {
+          # tailwindcss-ruby's own Tailwind, 100MB that never runs: the CSS is
+          # built with nixpkgs' when the package is, as in the dev shell
+          postInstall = ''
+            rm -rf $out/ruby/*/gems/tailwindcss-ruby-*-linux*/exe/*-linux*
+          '';
+        });
+
+        # The server, which the desktop app runs (nix/overbee.nix)
+        overbee = import ./nix/overbee.nix { inherit pkgs ruby gems editor; };
+
         # The rbbot CLI (rbbot-cli/), built from its own lock alone, by way of
         # the gemset.nix bin/rbbot-cli-lock writes with bundix, so each gem is
         # fetched by its hash, built in the store, and copied to every
@@ -116,6 +133,8 @@
         };
       in {
         packages.runtime = runtime;
+        packages.gems = gems;
+        packages.overbee = overbee;
         packages.desktop = desktop;
 
         apps.desktop = {
@@ -128,6 +147,24 @@
           type = "app";
           program = "${rbbot}/bin/rbbot";
         };
+
+        # The packaged server, from nothing: a new database and secret, then
+        # /up and the dashboard, which on a machine with no tmux lists nothing
+        checks.overbee = pkgs.runCommand "overbee-check" { nativeBuildInputs = [ pkgs.curl ]; } ''
+          export HOME=$TMPDIR XDG_DATA_HOME=$TMPDIR/data PORT=3399
+          ${overbee}/bin/overbee-server > server.log 2>&1 &
+          pid=$!
+          for i in $(seq 600); do
+            curl -fs -o /dev/null http://127.0.0.1:$PORT/up && break
+            kill -0 $pid 2>/dev/null || { cat server.log; exit 1; }
+            sleep 0.1
+          done
+          curl -fs -o /dev/null http://127.0.0.1:$PORT/up || { cat server.log; exit 1; }
+          curl -fs -o /dev/null http://localhost:$PORT/ || { cat server.log; exit 1; }
+          kill $pid
+          wait $pid || true
+          touch $out
+        '';
 
         # rbbot --version from the package, and the gem's specs against the
         # store's build of its gems

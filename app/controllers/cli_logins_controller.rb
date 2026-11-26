@@ -24,14 +24,18 @@ class CliLoginsController < ApplicationController
     end
   end
 
+  # The machine approved comes in the flash, since the CLI's next poll may
+  # have used the login up, and deleted it, by the time the page loads
   def show
     @login = CliLogin.find_code(params[:code])
+    @approved_machine = flash[:cli_login_approved] || (@login.machine if @login&.approved?)
   end
 
+  # Redirects, since Turbo won't show a form's response that doesn't
   def approve
-    @login = CliLogin.find_code(params[:code]) or return render(:show, status: :not_found)
-    @login.approve!(current_user) unless @login.approved?
-    log_activity("approve cli", machine: @login.machine)
-    render :show
+    login = CliLogin.find_code(params[:code]) or return render(:show, status: :not_found)
+    login.approve!(current_user) unless login.approved?
+    log_activity("approve cli", machine: login.machine)
+    redirect_to cli_login_path(login.code), flash: { cli_login_approved: login.machine }, status: :see_other
   end
 end

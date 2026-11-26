@@ -35,10 +35,13 @@ RSpec.describe "signing the rbbot CLI in", type: :request do
     expect(page.at_css("h1").text).to eq("Sign in rbbot on frix?")
     expect(page.at_css("#cli-login-code").text).to eq(login["code"])
     post "/cli/logins/#{login["code"].downcase}/approve"
-    expect(page.at_css("h1").text).to eq("rbbot is signed in on frix")
+    expect(response).to redirect_to("/cli/logins/#{login["code"]}")
+    expect(response).to have_http_status(:see_other)
 
     poll(login["secret"])
     token = json.fetch("token")
+    get login["url"]
+    expect(page.at_css("h1").text).to eq("rbbot is signed in on frix")
     expect(CliToken.authenticate(token)).to have_attributes(user: User.last, machine: "frix")
     expect(CliToken.sole.token_digest).not_to include(token)
     poll(login["secret"])

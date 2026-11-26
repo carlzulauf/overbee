@@ -100,7 +100,11 @@ class Editor
 
   def self.socket_dir
     base = ENV["XDG_RUNTIME_DIR"].presence
-    dir = base && File.directory?(base) ? File.join(base, "overbee") : Rails.root.join("tmp/editors").to_s
+    dir = if base && File.directory?(base)
+      File.join(base, "overbee")
+    else
+      File.join(ENV["XDG_CACHE_HOME"].presence || File.expand_path("~/.cache"), "overbee/editors")
+    end
     FileUtils.mkdir_p(dir, mode: 0o700)
     dir
   end

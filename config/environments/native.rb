@@ -1,7 +1,7 @@
 require "active_support/core_ext/integer/time"
 require_relative "../../lib/middleware/loopback_only"
 
-# The desktop app's own overbee, on this machine alone (bin/native): as fast
+# The desktop app's own overbee, on this machine alone (bin/server): as fast
 # as production, with no reloading and everything loaded up front, but with
 # no sign in, as in development (see Overbee.open?). So it only answers
 # loopback requests that came straight here, and config/puma.rb stops it if
@@ -16,8 +16,11 @@ Rails.application.configure do
   config.middleware.insert_before 0, Middleware::LoopbackOnly
 
   # Its own secret, made the first time, like development's
-  # tmp/local_secret.txt, rather than production's credentials
-  secret = Rails.root.join("tmp/native_secret.txt")
+  # tmp/local_secret.txt, rather than production's credentials. The package
+  # keeps it, and the database (config/database.yml), in OVERBEE_DATA_DIR,
+  # since its Rails.root is in the store; a checkout keeps them in its own.
+  data_dir = ENV["OVERBEE_DATA_DIR"].presence
+  secret = data_dir ? Pathname(data_dir).join("secret_key_base") : Rails.root.join("tmp/native_secret.txt")
   unless ENV["SECRET_KEY_BASE"] || secret.exist?
     secret.dirname.mkpath
     File.write(secret, SecureRandom.hex(64), perm: 0o600)
@@ -31,7 +34,9 @@ Rails.application.configure do
   config.assets.sweep_cache = false
   config.public_file_server.headers = { "cache-control" => "public, max-age=#{1.year.to_i}" }
 
+  # To stdout, as production's, which the desktop app writes to its log
   config.log_tags = [ :request_id ]
+  config.logger = ActiveSupport::TaggedLogging.logger(STDOUT)
   config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
   config.silence_healthcheck_path = "/up"
   config.active_support.report_deprecations = false

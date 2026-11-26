@@ -1,0 +1,13 @@
+#!/usr/bin/env ruby
+# The native server in one process: db:prepare, which on a new database is
+# the whole setup, then Puma, on the app that's already booted. bin/native
+# runs it from the checkout, and the package's overbee-server from the
+# store. Arguments go to Puma.
+ENV["RAILS_ENV"] ||= "native"
+require_relative "../config/environment"
+
+Rails.application.load_tasks
+Rake::Task["db:prepare"].invoke
+
+require "puma/cli"
+Puma::CLI.new(["-C", File.expand_path("../config/puma.rb", __dir__), *ARGV]).run

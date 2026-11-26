@@ -61,9 +61,8 @@ pkgs.stdenv.mkDerivation {
     mkdir -p $out/share $out/bin
     cp -r . $app
     find $app -exec touch -h -d @1 {} +
-    (cd $app && env HOME=$TMPDIR LANG=C.UTF-8 RAILS_ENV=native SECRET_KEY_BASE=build \
-      DATABASE_URL=sqlite3:$TMPDIR/build.sqlite3 TZDIR=${pkgs.tzdata}/share/zoneinfo ${bundleEnv} \
-      BOOTSNAP_CACHE_DIR=$app/tmp/cache \
+    (cd $app && env HOME=$TMPDIR LANG=C.UTF-8 RAILS_ENV=native OVERBEE_DATA_DIR=$TMPDIR/data \
+      TZDIR=${pkgs.tzdata}/share/zoneinfo ${bundleEnv} BOOTSNAP_CACHE_DIR=$app/tmp/cache \
       ruby -e 'require "./config/environment"')
     rm -rf $app/log
 

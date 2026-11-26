@@ -19,9 +19,8 @@ can be, so it fits a nix workflow and could be released. Two things about it
 aren't normal: it's a Rails app, and it ships a daemon (the editor) to other
 machines.
 
-Status: the gem spike worked. A spike `overbee` package boots from the
-store, and a flake check proves it. Step 4 comes next, turning the spike's
-environment-variable settings into the app's own.
+Status: steps 1, 3 and 4 are done. The `overbee` package boots from the
+store with its state under XDG, and a flake check proves it.
 
 ## Progress
 
@@ -29,7 +28,7 @@ environment-variable settings into the app's own.
 - [x] 1. Benchmark suite (`bin/rails bench`), run to decide bootsnap's fate: it stays
 - [ ] 2. tproj copied into the app and run on every host; the seeds gone
 - [x] 3. Gem spike: the bundle built from the lock, offline, during the build
-- [ ] 4. The `overbee` package: the app, its bundle, CSS built, a read-only root, `overbee-server`
+- [x] 4. The `overbee` package: the app, its bundle, CSS built, a read-only root, `overbee-server`
 - [ ] 5. Tools: tmux, the MCP bridge's ruby, git and diff, systemd-run
 - [ ] 6. rbbot scripts run in the project's flake, locally and over SSH
 - [ ] 7. Desktop: starts the packaged server, single instance, logs under XDG
@@ -279,16 +278,39 @@ path, so nothing writes under it.
 |---|---|---|
 | Database | `storage/native.sqlite3` | `$XDG_DATA_HOME/overbee/native.sqlite3`, by an env var in `database.yml` |
 | Secret | `tmp/native_secret.txt` | `$XDG_DATA_HOME/overbee/` |
-| Puma's pidfile | `tmp/pids/` | none, or `$XDG_RUNTIME_DIR` (`PIDFILE` is already read) |
+| Puma's pidfile | `tmp/pids/` | none (`PIDFILE` is still read) |
 | Bootsnap's cache | `tmp/cache` | built during the build and read-only (see 1) |
 | Tailwind's output | built by `bin/native` at each start | built once, in the package |
-| The editor's fallback dir | `tmp/editors` | `$XDG_CACHE_HOME/overbee/` |
+| The editor's sockets, without `XDG_RUNTIME_DIR` | `tmp/editors` | `$XDG_CACHE_HOME/overbee/editors`, for both |
 | Logs | `log/` | stdout, which the desktop app writes to its log |
 
 `bin/overbee-server` sets `RAILS_ENV=native`, the bundle's environment and
 these paths. It runs `db:prepare`, which on first start is the whole setup,
 then runs Puma on 127.0.0.1 and the port it's given. `OVERBEE_EDITOR` is the
 editor package, as in the dev shell.
+
+### As built
+
+- **One variable for the state:** `OVERBEE_DATA_DIR`. The native
+  environment keeps its secret there (`secret_key_base`), and
+  `database.yml` its database (`native.sqlite3`). Without it, a checkout
+  keeps both where it always has. `overbee-server` sets it to
+  `$XDG_DATA_HOME/overbee`.
+- **`bin/server`** is the server in one process: it boots the app, runs
+  `db:prepare`, then starts Puma on the app it booted. The checkout's
+  `bin/native` runs it too, after building the CSS.
+- **The bind:** `config/puma.rb` called `port` before the native block set
+  the default host, so Puma bound `[::]` whenever no `-b` was given. The
+  default host now comes first, and nothing passes `-b`.
+- **Logs** go to stdout in native, as production's do.
+- **The editor's sockets,** without `XDG_RUNTIME_DIR`, go in
+  `$XDG_CACHE_HOME/overbee/editors` rather than `tmp/editors`.
+- **The launcher** is left with only what packaging decides: the bundle,
+  bootsnap's read-only cache, the editor, a UTF-8 locale and zoneinfo.
+
+First `/up` from a clean environment is now **1.52s, from 2.56s,** and
+1.82s on a new database, from 5.8s. That's faster than the checkout's
+warm boot (1.6s), which ran `rails server`.
 
 ## 5. Tools
 

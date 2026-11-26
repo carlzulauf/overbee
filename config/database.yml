@@ -22,10 +22,11 @@ development:
 
 # The desktop app's overbee (config/environments/native.rb) has a database of
 # its own, so development's experiments, and its branches' migrations, don't
-# touch it
+# touch it. The package keeps it in OVERBEE_DATA_DIR, as its Rails.root is
+# in the store.
 native:
   <<: *default
-  database: storage/native.sqlite3
+  database: <%= File.join(ENV["OVERBEE_DATA_DIR"].presence || "storage", "native.sqlite3") %>
 
 # Warning: The database defined as "test" will be erased and
 # re-generated from your development database when you run "rake".

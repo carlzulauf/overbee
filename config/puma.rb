@@ -28,20 +28,9 @@
 threads_count = ENV.fetch("RAILS_MAX_THREADS", 3)
 threads threads_count, threads_count
 
-# Specifies the `port` that Puma will listen on to receive requests; default is 3000.
-port ENV.fetch("PORT", 3000)
-
-# Allow puma to be restarted by `bin/rails restart` command.
-plugin :tmp_restart
-
-# Specify the PID file. Defaults to tmp/pids/server.pid in development.
-# In other environments, only set the PID file if requested.
-pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
-
-# rbbot's replies run in this process, and stop with it. Once it's up again,
-# any that were going are marked interrupted.
 # The native environment has no sign in, so it only listens on this machine:
-# 127.0.0.1 unless told otherwise, and it stops when it's been told otherwise
+# 127.0.0.1 unless told otherwise, and it stops when it's been told otherwise.
+# The default host comes first, since `port` binds to whatever it is then.
 if ENV["RAILS_ENV"] == "native"
   set_default_host "127.0.0.1"
   after_booted do
@@ -54,6 +43,18 @@ if ENV["RAILS_ENV"] == "native"
   end
 end
 
+# Specifies the `port` that Puma will listen on to receive requests; default is 3000.
+port ENV.fetch("PORT", 3000)
+
+# Allow puma to be restarted by `bin/rails restart` command.
+plugin :tmp_restart
+
+# Specify the PID file. Defaults to tmp/pids/server.pid in development.
+# In other environments, only set the PID file if requested.
+pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
+
+# rbbot's replies run in this process, and stop with it. Once it's up again,
+# any that were going are marked interrupted.
 after_booted do
   Rails.application.executor.wrap { Chat.interrupt_unfinished! }
 end

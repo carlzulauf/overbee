@@ -19,21 +19,22 @@ can be, so it fits a nix workflow and could be released. Two things about it
 aren't normal: it's a Rails app, and it ships a daemon (the editor) to other
 machines.
 
-Status: steps 1, 3, 4 and 7 are done. The desktop app runs the `overbee`
-package, which boots from the store with its state under XDG, and a flake
-check proves it.
+Status: steps 1 to 7 are built, and the flake check covers them in a
+sandbox with no tmux, tproj or ruby. What's left is trying them where the
+sandbox can't: a fresh machine with no clone, and an SSH host getting
+rbbot-ruby by `nix copy` (step 8).
 
 ## Progress
 
 - [x] 0. This plan
 - [x] 1. Benchmark suite (`bin/rails bench`), run to decide bootsnap's fate: it stays
-- [ ] 2. tproj copied into the app and run on every host; the seeds gone
+- [x] 2. tproj copied into the app and run on every host; the seeds gone
 - [x] 3. Gem spike: the bundle built from the lock, offline, during the build
 - [x] 4. The `overbee` package: the app, its bundle, CSS built, a read-only root, `overbee-server`
-- [ ] 5. Tools: tmux, the MCP bridge's ruby, git and diff, systemd-run
-- [ ] 6. rbbot scripts run in the project's flake, locally and over SSH
+- [x] 5. Tools: tmux, the MCP bridge's ruby, git and diff, systemd-run
+- [x] 6. rbbot scripts run in the project's flake, locally and over SSH (over SSH untried)
 - [x] 7. Desktop: starts the packaged server, single instance, logs under XDG
-- [ ] 8. A flake check that boots the packaged server (done, `checks.overbee`), and a fresh machine with no clone
+- [ ] 8. A flake check that boots the packaged server (done, `checks.overbee`), and a fresh machine with no clone (by hand, to do)
 - [ ] 9. Docs: README, and this doc's "As built"
 
 ## Decisions
@@ -162,6 +163,19 @@ only needs this machine.
   relies on the two hosts seeded for test.
 - **Existing databases (production on nax, development) keep their hosts.**
   Nothing about them changes.
+
+### As built
+
+- **tproj** is `vendor/tproj/tproj`, from dotbox at 86bddfc, with a README
+  saying so. rbbot-ruby (see 6) carries it as `bin/tproj`, with its ruby in
+  the shebang, so it's copied to a host with rbbot-ruby, and nothing is
+  sent on the command line. `Host#tproj` is that, once rbbot-ruby is on
+  the host, and the host's own `tproj` until then, or without a package.
+- **The seeds are gone.** `Host.ensure_this_machine!` makes this machine,
+  by its short hostname, when there are no hosts at all. The dashboard and
+  the CLI's API call it, once a process has found hosts. Deleting this
+  machine on the dashboard sticks unless every host goes. The hosts
+  migration no longer copies anything, so it still works from scratch.
 
 ## 3. Gems: the dev shell's `bundle install`, in the build
 
@@ -333,6 +347,18 @@ by absolute path instead, as `OVERBEE_EDITOR` is.
   start without a scope rather than failing.
 - **ssh and nix** are the machine's, as is **claude**, which is optional.
 
+### As built
+
+- **`OVERBEE_TOOLS`** is the bin of a `buildEnv` of tmux, git and
+  diffutils. `Host.child_path` adds it at the end, after the machine's own,
+  and the launcher puts it at the end of the server's own `PATH`, with
+  coreutils. So the machine's tmux wins where there is one.
+- **The MCP bridge** runs on `RbConfig.ruby`, the server's own ruby.
+- **systemd-run:** `Host#scoped` leaves it out when it isn't on the child
+  `PATH`.
+- `checks.overbee` runs `tmux -V` and tproj through `Host` in a sandbox
+  that has neither.
+
 ## 6. Scripts run with the project's Ruby
 
 Today, `Rbbot::Runner` and `Rbbot::Probe` run `ruby -C <dir>` with the
@@ -386,6 +412,40 @@ a flake, on this machine or a remote one:
   - The project's `Gemfile` and lock aren't touched. Scripts run plain ruby,
     not `bundle exec`, so the gems are found anyway.
   - To check: a dev shell that sets `BUNDLE_PATH` without `GEM_HOME`.
+
+### As built
+
+- **`packages.rbbot-ruby`** (`nix/rbbot-ruby.nix`) is overbee's ruby, with
+  faraday and activesupport from `nix/rbbot-ruby/Gemfile.lock`, built the
+  same way as 3, and tproj. Its gems are added by a file `RUBYOPT`
+  requires, and only in that ruby, so a different ruby a script starts
+  isn't handed gems built for this one. The closure is 118 MiB, mostly
+  ruby and glibc, which an SSH host fetches from its binary cache.
+- **`RbbotRuby.on(host)`** is its path on the host. On this machine that's
+  the package. An SSH host gets it with `nix copy` (`Host#copy_store_path`,
+  which the editor now uses too) and a GC root in
+  `~/.cache/overbee/rbbot-ruby`. One copy runs at a time per host, a
+  failure waits a minute before trying again, and tproj's listing doesn't
+  wait for it.
+- **Choosing the ruby** is `Rbbot::Runner::LAUNCH`, run with `sh -c` on the
+  host. Telling whether a dev shell has a ruby didn't need `nix
+  print-dev-env`. The dev shell's `PATH` comes before the host's, so a
+  `ruby` in it that isn't the host's is the dev shell's own.
+  - `nix develop` gets `--no-write-lock-file`, so a project without a lock
+    is left alone, and `warn-dirty` off, since its warnings would be the
+    script's stderr.
+  - The wrapper starts the script with `RbConfig.ruby`, the ruby it runs
+    on, rather than `ruby` from `PATH`.
+- **Cost:** a script in overbee's checkout, through its flake, takes 269ms
+  against 95ms with the host's ruby (`bench:rbbot`). That's with a dirty
+  tree, which nix copies to the store each time, so the cache the plan
+  allowed for isn't needed yet. A large repo may want it.
+- **Extension gems:** in a dev shell (`IN_NIX_SHELL`), the gems go into the
+  project's `GEM_HOME`, or the user's gem directory when `GEM_HOME` is the
+  store's. Without a flake they still go in `~/.cache/overbee/rbbot/gems`.
+- **Still to check:** a flake git doesn't track yet. nix refuses it, so the
+  script fails with nix's message. And a run over SSH, which the specs only
+  cover as a command.
 
 ## 7. The desktop app
 

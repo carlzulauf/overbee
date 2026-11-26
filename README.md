@@ -4,7 +4,10 @@ Web terminals for tmux. Lists, attaches to and creates tmux sessions on nax and
 other tailnet machines, launches `tproj` projects, and signs in through underbee.
 
 Machines are kept in the database, and added, disabled and deleted on the
-dashboard. A new database starts with the machine overbee runs on.
+dashboard. A new database starts with the machine overbee runs on. A machine
+over SSH needs only nix: overbee copies what it runs there with `nix copy`
+the first time, rbbot-ruby (a ruby with tproj) and the editor. tproj is a
+copy, in `vendor/tproj`, and reads each machine's own `~/.config/tproj.yml`.
 
 The dashboard lists each machine's projects. A project is a directory on a
 machine: a `tproj` project, or a tmux session that matches none, named after
@@ -111,7 +114,10 @@ with different providers.
 A project's page starts a chat with rbbot in its directory, with one of the
 enabled models. The model works by writing Ruby, which runs on the project's
 machine once I've approved it (Run, or Reject with a reason), or straight away
-with Auto on. Replies stream in, and go on with the tab closed; Stop ends one,
+with Auto on. It runs with the project's ruby: in a project with a flake (in
+its directory, or at its git root), in the flake's dev shell, so
+`system("rails", "db:migrate")` works as it would there; otherwise with the
+machine's ruby. rbbot-ruby stands in where there's none. Replies stream in, and go on with the tab closed; Stop ends one,
 and kills a running script. Each tool call is a block in the reply, with the
 script, the linter's corrections and the output, which streams while it runs;
 the Tools toggle hides them, all but those waiting on me. Typing `/name` loads

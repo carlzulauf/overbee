@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_20_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_26_000000) do
   create_table "catalog_endpoints", force: :cascade do |t|
     t.integer "model_server_id", null: false
     t.string "model_id", null: false
@@ -248,6 +248,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_000000) do
     t.datetime "last_signed_in_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "auto_run", default: false, null: false
     t.index ["sub"], name: "index_users_on_sub", unique: true
   end
 

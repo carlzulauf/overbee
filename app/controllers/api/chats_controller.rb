@@ -34,7 +34,9 @@ module Api
       raise Error, "Effort is one of #{ClaudeCli::EFFORTS.join(", ")}." unless effort.in?(ClaudeCli::EFFORTS)
 
       project.touch_access!
-      chat = project.chats.create!(llm_model: model, effort: effort, auto_run: ActiveModel::Type::Boolean.new.cast(params[:auto_run]) || false)
+      auto_run = params.key?(:auto_run) ? ActiveModel::Type::Boolean.new.cast(params[:auto_run]) || false : current_user.auto_run?
+      current_user.update!(auto_run: auto_run)
+      chat = project.chats.create!(llm_model: model, effort: effort, auto_run: auto_run)
       chat.ask!(content)
       log_activity("chat", host: project.host.name, project: project.key, chat: chat.id, model: model.model_id)
       render json: { chat: ChatPayload.chat_with_messages(chat.reload) }, status: :created
@@ -51,6 +53,7 @@ module Api
       attributes[:auto_run] = ActiveModel::Type::Boolean.new.cast(params[:auto_run]) if params.key?(:auto_run)
       attributes[:archived_at] = nil if params.key?(:archived) && !ActiveModel::Type::Boolean.new.cast(params[:archived])
       @chat.update!(attributes)
+      current_user.update!(auto_run: @chat.auto_run?) if attributes.key?(:auto_run)
       render json: { chat: ChatPayload.chat(@chat) }
     end
 

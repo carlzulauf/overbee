@@ -1,4 +1,4 @@
-<%# A new chat, which starts with its first message, on the default model %>
+<%# A new chat, which starts with its first message, on the default model, with the Auto I toggled last %>
 <% models = LlmModel.picker_groups %>
 <% if models.empty? %>
   <div class="grid flex-1 place-items-center p-4 text-center opacity-60">
@@ -22,7 +22,7 @@
         <%= select_tag :effort, options_for_select(ClaudeCli::EFFORTS.map { |effort| [ effort.capitalize, effort ] }, Chat.new.effort),
               form: "new_chat", class: "select select-xs w-auto", aria: { label: "Effort" }, title: "How hard Claude works on a reply", data: { effort_target: "effort" } %>
         <label class="label gap-1 text-xs" title="Run scripts and edits without asking">
-          <%= hidden_field_tag :auto_run, "0", form: "new_chat", id: nil %><%= check_box_tag :auto_run, "1", false, form: "new_chat", class: "toggle toggle-xs" %> Auto
+          <%= hidden_field_tag :auto_run, "0", form: "new_chat", id: nil %><%= check_box_tag :auto_run, "1", current_user.auto_run?, form: "new_chat", class: "toggle toggle-xs" %> Auto
         </label>
         <%= render "chats/tools_toggle" %>
       </div>

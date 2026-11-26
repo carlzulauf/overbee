@@ -40,14 +40,16 @@ class ChatsController < ApplicationController
 
     @project.touch_access!
     effort = params[:effort].presence_in(ClaudeCli::EFFORTS) || Chat.new.effort
-    @chat = @project.chats.create!(llm_model: model, effort:, auto_run: params[:auto_run] == "1")
+    auto_run = params.key?(:auto_run) ? params[:auto_run] == "1" : current_user.auto_run?
+    current_user.update!(auto_run:)
+    @chat = @project.chats.create!(llm_model: model, effort:, auto_run:)
     @chat.ask!(content)
     log_activity("chat", host: @host.name, project: @project.key, chat: @chat.id, model: model.model_id)
     redirect_to_chat
   end
 
   # The model, which must be one that can be picked, its effort, and
-  # auto-run
+  # auto-run, which new chats then start with
   def update
     attributes = params.expect(chat: [:llm_model_id, :effort, :auto_run])
     if attributes.key?(:llm_model_id) && !LlmModel.pickable.exists?(id: attributes[:llm_model_id])
@@ -55,6 +57,7 @@ class ChatsController < ApplicationController
     end
     return redirect_to_chat(alert: "That effort can't be picked") if attributes.key?(:effort) && !attributes[:effort].in?(ClaudeCli::EFFORTS)
     @chat.update!(attributes)
+    current_user.update!(auto_run: @chat.auto_run?) if attributes.key?(:auto_run)
     done
   end
 

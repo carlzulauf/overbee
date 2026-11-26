@@ -98,8 +98,13 @@
           installPhase = ''
             mkdir -p $out/bin $out/share/overbee-desktop $out/share/applications
             cp overbee_desktop.py $out/share/overbee-desktop/
-            # overbee's logo, as the app's icon under its app id
-            install -Dm644 ${./public/icon.svg} $out/share/icons/hicolor/scalable/apps/io.mrks.Overbee.svg
+            # The nav bar's bee, as the app's icon under its app id: its CSS
+            # colours as the light theme's (emerald's neutral and warning),
+            # since an icon has no stylesheet, on a square canvas
+            mkdir -p $out/share/icons/hicolor/scalable/apps
+            sed -e 's/var(--bee-outer)/#333c4d/g' -e 's/var(--bee-inner)/#ffbe00/g' \
+                -e 's/viewBox="5 4.415 241.734 200.585"/viewBox="5 -16.16 241.734 241.734"/' \
+              ${./app/assets/images/bee.svg} > $out/share/icons/hicolor/scalable/apps/io.mrks.Overbee.svg
             makeWrapper ${desktopPython}/bin/python3 $out/bin/overbee-desktop \
               --add-flags $out/share/overbee-desktop/overbee_desktop.py \
               --set FONTCONFIG_FILE ${desktopFonts}

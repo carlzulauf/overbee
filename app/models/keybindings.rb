@@ -23,7 +23,7 @@ class Keybindings
 
   ACTIONS = [
     Action.new("cheat_sheet", "Show shortcuts", "Ctrl+?", "Ctrl+?"),
-    Action.new("focus_search", "Focus search", "/", "/"),
+    Action.new("focus_search", "Search chats (rbbot)", "/", "/"),
     Action.new("dashboard", "Go to projects", "Alt+Shift+H", "Alt+Shift+H"),
     Action.new("settings", "Open settings", "Alt+Shift+S", "Alt+Shift+S"),
     Action.new("fullscreen", "Toggle full screen", "Alt+Shift+F", "F11"),

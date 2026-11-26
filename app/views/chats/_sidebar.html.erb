@@ -8,7 +8,7 @@
           data: { turbo_frame: "chat_list", controller: "search", action: "input->search#submit" } do |form| %>
       <label class="input input-sm w-full">
         <svg aria-hidden="true" class="size-4 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
-        <%= form.search_field :q, placeholder: "Search chats", aria: { label: "Search chats" }, autocomplete: "off", class: "grow" %>
+        <%= form.search_field :q, placeholder: "Search chats", aria: { label: "Search chats" }, data: { shortcut_search: true }, autocomplete: "off", class: "grow" %>
       </label>
     <% end %>
     <%= link_to host_project_path(project.host, project), class: "btn btn-sm btn-square btn-primary", title: "New chat", aria: { label: "New chat" } do %>

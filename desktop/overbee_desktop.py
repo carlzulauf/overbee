@@ -436,11 +436,12 @@ class Window(Gtk.ApplicationWindow):
         elif action in ("next_tab", "prev_tab") and current in ordered:
             step = 1 if action == "next_tab" else -1
             self.show_tab(ordered[(ordered.index(current) + step) % len(ordered)])
-        elif action in ("next_project", "prev_project") and groups:
-            ids = [gid for gid, _ in groups]
-            here = ids.index(current.group) if current else 0
+        elif action in ("next_project", "prev_project") and projects:
+            # the projects' tabs, not the home tab's pages; from there, the first or last
             step = 1 if action == "next_project" else -1
-            self.show_tab(last_shown(groups[(here + step) % len(groups)][1]))
+            ids = [gid for gid, _ in projects]
+            here = ids.index(current.group) if current and current.group in ids else (-1 if step == 1 else 0)
+            self.show_tab(last_shown(projects[(here + step) % len(projects)][1]))
         elif action.startswith("project_") and action[8:].isdigit():
             n = int(action[8:]) - 1
             if n < len(projects):

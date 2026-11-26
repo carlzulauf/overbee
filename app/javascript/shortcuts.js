@@ -68,7 +68,7 @@ const SHELL_ACTIONS = new Set(["dashboard", "settings", "fullscreen", "next_tool
 const actions = {
   cheat_sheet: () => cheatSheet.toggle(),
   focus_search: () => {
-    const field = [...document.querySelectorAll("input[type=search], [data-shortcut-search]")].find((input) => input.offsetParent)
+    const field = [...document.querySelectorAll("[data-shortcut-search]")].find((input) => input.offsetParent)
     if (!field) return false
     field.focus()
     field.select?.()

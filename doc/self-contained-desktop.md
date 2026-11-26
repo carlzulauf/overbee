@@ -19,13 +19,13 @@ can be, so it fits a nix workflow and could be released. Two things about it
 aren't normal: it's a Rails app, and it ships a daemon (the editor) to other
 machines.
 
-Status: planning, with no open questions. The benchmark suite comes next,
-then the gem spike.
+Status: the benchmark suite is built, and bootsnap stays. The gem spike
+comes next.
 
 ## Progress
 
 - [x] 0. This plan
-- [ ] 1. Benchmark suite (`bin/rails bench`), run to decide bootsnap's fate
+- [x] 1. Benchmark suite (`bin/rails bench`), run to decide bootsnap's fate: it stays
 - [ ] 2. tproj copied into the app and run on every host; the seeds gone
 - [ ] 3. Gem spike: the bundle built from the lock, offline, during the build
 - [ ] 4. The `overbee` package: the app, its bundle, CSS built, a read-only root, `overbee-server`
@@ -39,7 +39,8 @@ then the gem spike.
 
 - **Gems: one method for every gem, which is the dev shell's own:**
   `bundle install`, run offline in the build phase (see 3).
-- **Bootsnap stays only if the benchmarks show it's worth it** (see 1).
+- **Bootsnap stays.** A warm cache saves 40% of boot (see 1), so the
+  package builds its cache during the build.
 - **Scripts run with the project's Ruby** (see 6), in this order:
   1. The flake in the project's directory, else at its git root.
   2. `rbbot-ruby`, if that flake's dev shell has no ruby.
@@ -89,11 +90,34 @@ by side.
   - A trivial script's round trip through `Rbbot::Runner` on this machine.
     This later times the project flake's overhead too (see 6).
 
-Bootsnap's verdict: keep it only if it saves a meaningful share of boot,
-judged in development, where boots are frequent. In the package, boot
-happens once per launch of the desktop app. If it goes, so do the gem and
-`config/boot.rb`'s require. If it stays, the package builds its cache during
-the build and runs it read-only.
+**Bootsnap's verdict: it stays.** These are the first full run's medians,
+on enix, at 9917fa0:
+
+| Boot | bootsnap warm | cold | off |
+|---|---|---|---|
+| `rails runner nil`, development | 0.90s | 1.93s | 1.60s |
+| `rails runner nil`, native | 1.53s | 3.04s | 2.55s |
+| `rails server` to its first `/up`, native | 1.61s | 3.17s | 2.57s |
+
+- **A warm cache saves about 0.7s of development's boot and 1s of
+  native's,** about 40% of each.
+- **A cold cache costs 0.3–0.6s more than having no bootsnap,** since
+  bootsnap writes the cache as it goes.
+- **So the package has to start warm.** It builds the cache during the
+  build and runs it read-only, as planned. On the desktop app's spinner,
+  that's 1.6s, not 2.6s.
+- **To find out in the spike:** whether `bootsnap precompile` covers enough
+  of the cache. Its load-path cache is built at run time. If it doesn't, the
+  cache goes in `$XDG_CACHE_HOME/overbee`, and only the first launch after
+  an install or upgrade runs cold.
+
+**The run turned up two other things, outside this work:**
+
+- **A chat with 200 messages takes 470ms to render in native,** and about
+  2s in development. Every other page takes under 20ms.
+- **rbbot's first lint in a process takes 0.8s in native,** even though
+  native requires standard when it boots. After that it takes 18ms.
+  `Rbbot::Lint.warm` exists, but nothing calls it at boot.
 
 ## 2. tproj and the seeds
 
@@ -190,7 +214,7 @@ path, so nothing writes under it.
 | Database | `storage/native.sqlite3` | `$XDG_DATA_HOME/overbee/native.sqlite3`, by an env var in `database.yml` |
 | Secret | `tmp/native_secret.txt` | `$XDG_DATA_HOME/overbee/` |
 | Puma's pidfile | `tmp/pids/` | none, or `$XDG_RUNTIME_DIR` (`PIDFILE` is already read) |
-| Bootsnap's cache | `tmp/cache` | built during the build and read-only, or gone (see 1) |
+| Bootsnap's cache | `tmp/cache` | built during the build and read-only (see 1) |
 | Tailwind's output | built by `bin/native` at each start | built once, in the package |
 | The editor's fallback dir | `tmp/editors` | `$XDG_CACHE_HOME/overbee/` |
 | Logs | `log/` | stdout, which the desktop app writes to its log |

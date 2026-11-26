@@ -165,6 +165,13 @@ to the machine's address.
 `bundle exec rspec` runs the tests. `emulators/README.md` describes how terminal
 emulators plug in.
 
+`bin/rails bench` runs the benchmarks: boot and a native server's start, with
+bootsnap warm, cold and off, the pages, and rbbot's Markdown, lint and script
+runs. Each group runs alone too (`bin/rails -T bench`). `BENCH_JSON=run.json`
+saves a run, and `bin/rails 'bench:compare[a.json,b.json]'` compares two.
+They use a database of their own, so they don't touch development's or
+native's.
+
 ## Production
 
 `bin/deploy` pushes to origin, then builds and restarts the `overbee` user service

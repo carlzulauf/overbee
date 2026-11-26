@@ -17,6 +17,7 @@ Rails.application.routes.draw do
   resource :chat_tools, only: :update
   resource :project_action, only: :update
   get "stats" => "stats#show"
+  get "settings" => "settings#show"
   # Galleries of daisyUI styles, for picking from
   get "preview/buttons" => "previews#buttons", as: :preview_buttons
 

@@ -4,7 +4,7 @@ RSpec.describe AppHeaderComponent, type: :component do
   let(:user) { User.new(name: "Carl Zulauf") }
 
   def header(**options)
-    render_inline(described_class.new(user:, emulator: Emulator.pick(nil, nil), theme: nil, **options))
+    render_inline(described_class.new(user:, theme: nil, **options))
   end
 
   it "has the bee and Overbee by default, both linking home" do

@@ -3,6 +3,13 @@ module Rbbot
   # through Host's argv and SSH path, with only Host::INHERITED_ENV of
   # overbee's environment.
   #
+  # The ruby is the project's (LAUNCH). In a project with a flake, in its
+  # directory or else at its git root, the script runs in the flake's dev
+  # shell, so `system("rails", "db:migrate")` works as it would there. Its
+  # ruby is the dev shell's, or rbbot-ruby (see RbbotRuby) when the dev
+  # shell has none. With no flake, it's the host's ruby, or rbbot-ruby when
+  # the host has none.
+  #
   # The script doesn't go to `ruby -` directly. A small wrapper (WRAPPER)
   # reads it from stdin, hands it to `ruby -` in a process group of its own,
   # and then waits on stdin. Overbee keeps stdin open until the run ends, so
@@ -58,7 +65,7 @@ module Rbbot
         requires.push("-r", File.join(dir, "prelude.rb"))
       end
       reader, writer = IO.pipe
-      pid = spawn("ruby", *requires, "-", in: reader, pgroup: true)
+      pid = spawn(RbConfig.ruby, *requires, "-", in: reader, pgroup: true)
       reader.close
       writer.write(source)
       writer.close
@@ -69,6 +76,32 @@ module Rbbot
       FileUtils.remove_entry(dir) rescue nil
       exit(status.exitstatus || 128 + status.termsig)
     RUBY
+
+    # Run as sh -c on the host, with the directory and rbbot-ruby's path
+    # (empty when there's none) as $1 and $2, and ruby's arguments after.
+    # A dev shell's PATH comes before the host's, so a ruby there that isn't
+    # the one the host's PATH had is the dev shell's own. nix develop gets
+    # --no-write-lock-file, so a flake with no lock is left without one, and
+    # no warning about a dirty tree, which would be the script's stderr. On
+    # one line, as any login shell passes it on.
+    LAUNCH = <<~'SH'.squish
+      dir="$1"; fallback="$2"; shift 2;
+      cd "$dir" || exit 1;
+      flake="";
+      if [ -f flake.nix ]; then flake="$PWD";
+      elif root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f "$root/flake.nix" ]; then flake="$root"; fi;
+      RBBOT_HOST_RUBY=$(command -v ruby); RBBOT_FALLBACK="$fallback"; export RBBOT_HOST_RUBY RBBOT_FALLBACK;
+      pick='host="$RBBOT_HOST_RUBY"; fallback="$RBBOT_FALLBACK"; unset RBBOT_HOST_RUBY RBBOT_FALLBACK;
+        r=$(command -v ruby);
+        if [ -n "$r" ] && [ "$r" != "$host" ]; then exec "$r" "$@"; fi;
+        if [ -n "$fallback" ]; then exec "$fallback/bin/ruby" "$@"; fi;
+        if [ -n "$r" ]; then exec "$r" "$@"; fi;
+        echo "rbbot: there is no ruby here" >&2; exit 127';
+      if [ -n "$flake" ] && command -v nix >/dev/null; then
+        exec nix --quiet --option warn-dirty false develop --no-write-lock-file "$flake" --command sh -c "$pick" sh "$@";
+      fi;
+      RBBOT_HOST_RUBY=""; exec sh -c "$pick" sh "$@"
+    SH
 
     attr_reader :host, :directory, :timeout
 
@@ -91,7 +124,7 @@ module Rbbot
 
     # Host#run's own argv and SSH path
     def command
-      host.command("ruby", "-C", directory, "-e", WRAPPER)
+      host.command("sh", "-c", LAUNCH, "rbbot", directory, RbbotRuby.on(host).to_s, "-e", WRAPPER)
     end
 
     # One run of a script, which can be waited on or stopped

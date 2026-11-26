@@ -13,6 +13,18 @@ RSpec.describe Host do
     expect(Host.child_path).not_to include("/nix/store/")
   end
 
+  it "falls back on the package's tools, after the machine's own" do
+    stub_const("ENV", ENV.to_h.merge("PATH" => "/opt/keep", "OVERBEE_TOOLS" => "/nix/store/abc-overbee-tools/bin"))
+    expect(Host.child_path.split(":").last(2)).to eq(%w(/opt/keep /nix/store/abc-overbee-tools/bin))
+  end
+
+  it "runs tproj from rbbot-ruby once it's on the host, and the host's own until then" do
+    host = Host.new(name: "remote", ssh: "carl@remote")
+    allow(RbbotRuby).to receive(:on).with(host, wait: false).and_return(nil, "/nix/store/abc-rbbot-ruby")
+    expect(host.tproj).to eq(%w(tproj))
+    expect(host.tproj).to eq(%w(/nix/store/abc-rbbot-ruby/bin/tproj))
+  end
+
   it "shell-quotes commands for SSH" do
     host = Host.new(name: "remote", ssh: "carl@remote")
     expect(host.attach_command("my session")).to include("carl@remote", "--", "tmux -u attach -t \\=my\\ session")

@@ -48,7 +48,7 @@ RSpec.configure do |config|
   config.global_fixtures = :hosts
   # What hosts have answered is kept by name, across requests, as is whether
   # this machine's been made
-  config.before { Host.tproj_cache.clear; Host.offline_until.clear; Host.forget_this_machine_ensured }
+  config.before { Host.tproj_cache.clear; Host.offline_until.clear; Host.forget_this_machine_ensured; RbbotRuby.states.clear }
 
   # If you're not using ActiveRecord, or you'd prefer not to run each of your
   # examples within a transaction, remove the following line or assign false

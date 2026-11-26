@@ -2,17 +2,14 @@ require "rails_helper"
 require "tmpdir"
 require "pty"
 
-# Runs the real tproj, in a PTY as a terminal would, against a throwaway home
-# directory and tmux server
+# Runs the real tproj, rbbot-ruby's copy of vendor/tproj, in a PTY as a
+# terminal would, against a throwaway home directory and tmux server
 RSpec.describe "launching a tproj project" do
-  tproj = File.expand_path("~/.local/bin/tproj")
-
   around do |example|
-    next skip("tproj isn't installed") unless File.exist?(tproj)
+    next skip("there's no rbbot-ruby (OVERBEE_RBBOT_RUBY)") unless RbbotRuby.package
     Dir.mktmpdir("overbee-home") do |home|
       previous = ENV.to_h.slice("HOME", "TMUX_TMPDIR")
-      FileUtils.mkdir_p(["#{home}/.local/bin", "#{home}/.config", "#{home}/work", "#{home}/tmux"])
-      FileUtils.ln_s(File.realpath(tproj), "#{home}/.local/bin/tproj")
+      FileUtils.mkdir_p(["#{home}/.config", "#{home}/work", "#{home}/tmux"])
       File.write("#{home}/.config/tproj.yml", { "sample" => { "abbr" => "smp", "dir" => "#{home}/work", "windows" => 2 } }.to_yaml)
       ENV.update("HOME" => home, "TMUX_TMPDIR" => "#{home}/tmux")
       begin

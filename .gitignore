@@ -45,7 +45,7 @@
 !/app/assets/builds/.keep
 
 # nix build's out-link
-/result
+/result*
 
 # Python bytecode, from running the desktop app from the checkout
 __pycache__/

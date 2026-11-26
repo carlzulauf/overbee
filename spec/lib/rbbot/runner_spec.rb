@@ -1,4 +1,5 @@
 require "rails_helper"
+require "tmpdir"
 
 # These run real scripts with this machine's ruby
 RSpec.describe Rbbot::Runner do
@@ -66,9 +67,65 @@ RSpec.describe Rbbot::Runner do
     expect(result.stderr).to include("/nonexistent/rbbot")
   end
 
-  it "runs over SSH with the script's directory as an argument" do
+  it "runs over SSH with the script's directory and rbbot-ruby as arguments" do
+    allow(RbbotRuby).to receive(:on).and_return("/nix/store/abc-rbbot-ruby")
     command = described_class.new(hosts(:remote), "/home/carl/my project").command
     expect(command.first(1) + command.last(2)).to eq(["ssh", "--", command.last])
-    expect(command.last).to start_with("ruby -C /home/carl/my\\ project -e ")
+    expect(Shellwords.split(command.last)).to eq(["sh", "-c", described_class::LAUNCH, "rbbot", "/home/carl/my project",
+      "/nix/store/abc-rbbot-ruby", "-e", described_class::WRAPPER])
+  end
+
+  # LAUNCH alone, with stand-ins for ruby, nix and git that say which they
+  # are: nix runs --command's argv with the dev shell's bin first, as
+  # nix develop does
+  describe "choosing the ruby" do
+    around do |example|
+      Dir.mktmpdir("rbbot-launch") do |dir|
+        @dir = dir
+        example.run
+      end
+    end
+
+    def stand_in(path, body)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, "#!/bin/sh\n#{body}\n")
+      File.chmod(0o755, path)
+    end
+
+    def launch(project, host_ruby: true, shell_ruby: false, fallback: true, git_root: nil)
+      FileUtils.mkdir_p(project)
+      stand_in("#{@dir}/tools/nix", %(while [ "$1" != --command ]; do shift; done; shift; PATH="#{@dir}/shell:$PATH" exec "$@"))
+      stand_in("#{@dir}/tools/git", git_root ? "echo #{git_root}" : "exit 128")
+      FileUtils.rm_rf(%W(#{@dir}/host #{@dir}/shell #{@dir}/fallback))
+      stand_in("#{@dir}/host/ruby", "echo host") if host_ruby
+      stand_in("#{@dir}/shell/ruby", "echo devshell") if shell_ruby
+      stand_in("#{@dir}/fallback/bin/ruby", "echo fallback") if fallback
+      # /bin for sh alone, which NixOS keeps there
+      path = ["#{@dir}/tools", ("#{@dir}/host" if host_ruby), "/bin"].compact.join(":")
+      output, status = Open3.capture2e({"PATH" => path}, "/bin/sh", "-c", described_class::LAUNCH, "rbbot", project,
+        fallback ? "#{@dir}/fallback" : "", "-e", "", unsetenv_others: true)
+      [output.strip, status.exitstatus]
+    end
+
+    it "is the host's without a flake, or rbbot-ruby when the host has none" do
+      expect(launch("#{@dir}/plain")).to eq(["host", 0])
+      expect(launch("#{@dir}/plain", host_ruby: false)).to eq(["fallback", 0])
+      expect(launch("#{@dir}/plain", host_ruby: false, fallback: false)).to eq(["rbbot: there is no ruby here", 127])
+    end
+
+    it "is the dev shell's in a project with a flake, or rbbot-ruby when the dev shell has none" do
+      FileUtils.mkdir_p("#{@dir}/flaked")
+      FileUtils.touch("#{@dir}/flaked/flake.nix")
+      expect(launch("#{@dir}/flaked", shell_ruby: true)).to eq(["devshell", 0])
+      expect(launch("#{@dir}/flaked")).to eq(["fallback", 0])
+      expect(launch("#{@dir}/flaked", fallback: false)).to eq(["host", 0])
+    end
+
+    it "finds the flake at the git root when the project's directory has none" do
+      FileUtils.mkdir_p("#{@dir}/repo/app")
+      FileUtils.touch("#{@dir}/repo/flake.nix")
+      expect(launch("#{@dir}/repo/app", shell_ruby: true, git_root: "#{@dir}/repo")).to eq(["devshell", 0])
+      expect(launch("#{@dir}/repo/app", shell_ruby: true)).to eq(["host", 0])
+    end
   end
 end

@@ -1,0 +1,7 @@
+# The gems rbbot's extensions need (the rbbot-gem lines in lib/rbbot/ext/),
+# already installed in rbbot-ruby, overbee's ruby for hosts (flake.nix).
+# spec/lib/rbbot/extensions_spec.rb checks this keeps up with them.
+source "https://rubygems.org"
+
+gem "faraday", "~> 2.15"
+gem "activesupport", "~> 8.1"

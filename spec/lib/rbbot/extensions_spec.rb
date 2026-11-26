@@ -29,6 +29,14 @@ RSpec.describe Rbbot::Extensions do
         expect(Gem::Requirement.new(*requirements)).to be_satisfied_by(Gem.loaded_specs.fetch(name).version)
       end
     end
+
+    it "are in rbbot-ruby's lock, so it comes with them (nix/rbbot-ruby/)" do
+      locked = Bundler::LockfileParser.new(Rails.root.join("nix/rbbot-ruby/Gemfile.lock").read).specs.to_h { [it.name, it.version] }
+      described_class.gems.each do |name, requirements|
+        expect(locked).to include(name)
+        expect(Gem::Requirement.new(*requirements)).to be_satisfied_by(locked[name])
+      end
+    end
   end
 
   it "reads docs, with their indented lines, and gems from the leading comments" do

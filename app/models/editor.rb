@@ -183,7 +183,7 @@ class Editor
   # cache itself. What's built here isn't signed, which a trusted user's copy
   # doesn't need.
   def copy_command
-    ["nix", "copy", "--no-check-sigs", "--substitute-on-destination", "--to", "ssh-ng://#{host.ssh}", self.class.package]
+    host.copy_store_path_command(self.class.package)
   end
 
   def tunnel_command(remote_socket)
@@ -240,17 +240,7 @@ class Editor
 
   # The error, or nil once it's there
   def copy_to_host
-    Tempfile.create("overbee-editor-copy") do |log|
-      env = Host.child_env.merge("NIX_SSHOPTS" => Host::SSH_OPTIONS.join(" "))
-      pid = Process.spawn(env, *copy_command, unsetenv_others: true, pgroup: true, in: File::NULL, out: log.path, err: [:child, :out])
-      copy = Process.detach(pid)
-      unless copy.join(START_TIMEOUT)
-        Process.kill("KILL", -pid) rescue nil
-        return "copying the editor to #{host.name} took too long"
-      end
-      return if copy.value.success?
-      "couldn't copy the editor to #{host.name}: #{File.read(log.path).lines.last.to_s.strip}"
-    end
+    host.copy_store_path(self.class.package, what: "the editor", timeout: START_TIMEOUT, argv: copy_command)
   end
 
   # The tunnel is overbee's own, and goes when it does. A connection that

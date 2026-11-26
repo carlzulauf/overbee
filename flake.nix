@@ -26,9 +26,20 @@
         # path everywhere: overbee copies it to an SSH host, and the out-link
         # pins it here.
         editor = import ./editor { inherit pkgs; };
+        # The ruby overbee runs on every host where it has nothing better,
+        # with rbbot's extension gems and tproj (nix/rbbot-ruby.nix)
+        rbbotRuby = import ./nix/rbbot-ruby.nix { inherit pkgs ruby; };
         editorEnv = ''
           export OVERBEE_EDITOR="${editor}"
+          export OVERBEE_RBBOT_RUBY="${rbbotRuby}"
         '';
+        # What the package's server falls back on, after the machine's own,
+        # for itself and what it starts here: tmux, and git and diff
+        tools = pkgs.buildEnv {
+          name = "overbee-tools";
+          paths = [ pkgs.tmux pkgs.git pkgs.diffutils ];
+          pathsToLink = [ "/bin" ];
+        };
 
         # What the service runs under: the exact ruby the gems were built
         # against, with the libraries they link pinned by the out-link. tmux
@@ -57,7 +68,7 @@
         });
 
         # The server, which the desktop app runs (nix/overbee.nix)
-        overbee = import ./nix/overbee.nix { inherit pkgs ruby gems editor; };
+        overbee = import ./nix/overbee.nix { inherit pkgs ruby gems editor rbbotRuby tools; };
 
         # The rbbot CLI (rbbot-cli/), built from its own lock alone, by way of
         # the gemset.nix bin/rbbot-cli-lock writes with bundix, so each gem is
@@ -140,6 +151,7 @@
       in {
         packages.runtime = runtime;
         packages.gems = gems;
+        packages.rbbot-ruby = rbbotRuby;
         packages.overbee = overbee;
         packages.overbee-desktop = desktop;
         packages.desktop = desktop;
@@ -157,7 +169,8 @@
         };
 
         # The packaged server, from nothing: a new database and secret, then
-        # /up and the dashboard, which on a machine with no tmux lists nothing
+        # /up and the dashboard, which on a machine with no tmux lists nothing,
+        # and then the package's tmux, tproj and rbbot-ruby
         checks.overbee = pkgs.runCommand "overbee-check" { nativeBuildInputs = [ pkgs.curl ]; } ''
           export HOME=$TMPDIR XDG_DATA_HOME=$TMPDIR/data PORT=3399
           ${overbee}/bin/overbee-server > server.log 2>&1 &
@@ -171,6 +184,15 @@
           curl -fs -o /dev/null http://localhost:$PORT/ || { cat server.log; exit 1; }
           kill $pid
           wait $pid || true
+          # The sandbox has no tmux, tproj or ruby but the package's
+          ${overbee}/bin/overbee-rails runner '
+            host = Host.find_by!(ssh: nil)
+            abort "no tmux" unless host.run("tmux", "-V").success?
+            abort "no tproj" unless host.run(*host.tproj, "--list", "--json").output.strip == "[]"
+            result = Rbbot::Runner.new(host, Dir.pwd).run(%(require "faraday"; puts 1))
+            abort "rbbot-ruby: #{result.stderr}" unless result.stdout == "1
+"
+          '
           touch $out
         '';
 

@@ -1,11 +1,14 @@
 # Overbee's server, as a package: the app, its gems (nix/bundle.nix), its CSS
 # built, and bootsnap's cache made by booting it once, all read-only.
-# bin/overbee-server runs it as the native environment, for the desktop app.
+# bin/overbee-server runs it as the native environment, for the desktop app,
+# and bin/overbee-rails runs bin/rails there.
 {
   pkgs,
   ruby,
   gems,
   editor,
+  rbbotRuby,
+  tools,
 }:
 let
   inherit (pkgs) lib;
@@ -66,15 +69,21 @@ pkgs.stdenv.mkDerivation {
       ruby -e 'require "./config/environment"')
     rm -rf $app/log
 
-    substitute ${./overbee-server.sh} $out/bin/overbee-server \
-      --subst-var-by shell ${pkgs.runtimeShell} \
-      --subst-var-by coreutils ${pkgs.coreutils} \
-      --subst-var-by app $app \
-      --subst-var-by gems ${gems} \
-      --subst-var-by ruby ${ruby} \
-      --subst-var-by editor ${editor} \
-      --subst-var-by tzdata ${pkgs.tzdata}
-    chmod +x $out/bin/overbee-server
+    for script in server rails; do
+      substitute ${./overbee-server.sh} $out/bin/overbee-$script \
+        --subst-var-by name overbee-$script \
+        --subst-var-by script $script \
+        --subst-var-by shell ${pkgs.runtimeShell} \
+        --subst-var-by coreutils ${pkgs.coreutils} \
+        --subst-var-by app $app \
+        --subst-var-by gems ${gems} \
+        --subst-var-by ruby ${ruby} \
+        --subst-var-by editor ${editor} \
+        --subst-var-by rbbotRuby ${rbbotRuby} \
+        --subst-var-by tools ${tools} \
+        --subst-var-by tzdata ${pkgs.tzdata}
+      chmod +x $out/bin/overbee-$script
+    done
     runHook postInstall
   '';
 

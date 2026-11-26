@@ -1,6 +1,7 @@
 require "etc"
 require "open3"
 require "shellwords"
+require "tempfile"
 
 # A machine with tmux on it: the one overbee runs on, or one reached over SSH.
 # Everything that runs a command goes through here, always as an argv array.
@@ -182,12 +183,47 @@ class Host < ApplicationRecord
   end
 
   def launch_command(project)
-    interactive(*scoped("tproj", project))
+    interactive(*scoped(*tproj, project))
   end
 
-  # A new tmux server must outlive overbee, which matters only on this machine
+  # tproj: the copy rbbot-ruby carries (vendor/tproj), once it's on this
+  # host, or else the host's own
+  def tproj
+    ruby = RbbotRuby.on(self, wait: false)
+    ruby ? ["#{ruby}/bin/tproj"] : ["tproj"]
+  end
+
+  # A new tmux server must outlive overbee, which matters only on this
+  # machine. Without systemd-run there, it starts unscoped.
   def scoped(*argv)
-    local? && OVERBEE[:systemd_scope] ? ["systemd-run", "--user", "--scope", "--quiet", *argv] : argv
+    return argv unless local? && OVERBEE[:systemd_scope] && self.class.systemd_run?
+    ["systemd-run", "--user", "--scope", "--quiet", *argv]
+  end
+
+  def self.systemd_run?
+    return @systemd_run if defined?(@systemd_run)
+    @systemd_run = child_path.split(":").any? { |dir| File.executable?(File.join(dir, "systemd-run")) }
+  end
+
+  # Copies a store path here with `nix copy`, the host fetching what it can
+  # from its binary caches, so it needs nothing but nix, trusting its user
+  # to add to the store. The error, or nil once it's there.
+  def copy_store_path(path, what:, timeout:, argv: copy_store_path_command(path))
+    Tempfile.create("overbee-copy") do |log|
+      env = self.class.child_env.merge("NIX_SSHOPTS" => SSH_OPTIONS.join(" "))
+      pid = Process.spawn(env, *argv, unsetenv_others: true, pgroup: true, in: File::NULL, out: log.path, err: [:child, :out])
+      copy = Process.detach(pid)
+      unless copy.join(timeout)
+        Process.kill("KILL", -pid) rescue nil
+        return "copying #{what} to #{name} took too long"
+      end
+      return if copy.value.success?
+      "couldn't copy #{what} to #{name}: #{File.read(log.path).lines.last.to_s.strip}"
+    end
+  end
+
+  def copy_store_path_command(path)
+    ["nix", "copy", "--no-check-sigs", "--substitute-on-destination", "--to", "ssh-ng://#{ssh}", path]
   end
 
   # The argv that runs a command on this host: as it is here, or over SSH
@@ -205,14 +241,17 @@ class Host < ApplicationRecord
     ).tap { |env| env["LANG"] ||= "C.UTF-8" }
   end
 
-  # The system's PATH, without the app's own ruby, gems and dev shell
+  # The system's PATH, without the app's own ruby, gems and dev shell, and
+  # then the package's tools (OVERBEE_TOOLS: tmux, git and diff), for a
+  # machine that hasn't its own
   def self.child_path
     home = Dir.home
     usual = ["#{home}/.local/bin", "/run/wrappers/bin", "/etc/profiles/per-user/#{Etc.getpwuid.name}/bin", "#{home}/.nix-profile/bin", "/run/current-system/sw/bin", "/usr/local/bin", "/usr/bin", "/bin"]
     inherited = ENV.fetch("PATH", "").split(":").reject do |path|
       path.start_with?("/nix/store/", "#{home}/.local/share/gems/", Rails.root.to_s) || path.empty?
     end
-    (usual.select { |path| Dir.exist?(path) } + inherited).uniq.join(":")
+    tools = ENV["OVERBEE_TOOLS"].to_s.split(":").reject(&:empty?)
+    (usual.select { |path| Dir.exist?(path) } + inherited + tools).uniq.join(":")
   end
 
   private
@@ -223,7 +262,7 @@ class Host < ApplicationRecord
   end
 
   def read_tproj_projects
-    result = run("tproj", "--list", "--json", timeout: 5)
+    result = run(*tproj, "--list", "--json", timeout: 5)
     return [] unless result.success?
     JSON.parse(result.output).map { |attributes| TprojProject.new(attributes) }
   rescue JSON::ParserError

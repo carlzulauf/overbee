@@ -74,7 +74,7 @@ RSpec.describe ClaudeCli do
 
     it "starts the bridge to the reply's socket, with a day for a call" do
       expect(JSON.parse(value("--mcp-config"))).to eq("mcpServers" => { "rbbot" => {
-        "command" => "ruby", "args" => [Rails.root.join("bin/rbbot-mcp-bridge").to_s, "/run/user/1000/overbee/mcp-1.sock"], "timeout" => 86_400_000,
+        "command" => RbConfig.ruby, "args" => [Rails.root.join("bin/rbbot-mcp-bridge").to_s, "/run/user/1000/overbee/mcp-1.sock"], "timeout" => 86_400_000,
       } })
     end
 

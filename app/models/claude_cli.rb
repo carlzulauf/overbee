@@ -116,10 +116,11 @@ class ClaudeCli
     ]
   end
 
-  # rbbot's MCP server, as --mcp-config takes it: the bridge, with ruby from
-  # PATH, to the reply's socket
+  # rbbot's MCP server, as --mcp-config takes it: the bridge, with overbee's
+  # own ruby, by its path, since the machine may have none, to the reply's
+  # socket
   def self.mcp_config(socket)
-    { mcpServers: { rbbot: { command: "ruby", args: [BRIDGE, socket], timeout: TOOL_TIMEOUT } } }.to_json
+    { mcpServers: { rbbot: { command: RbConfig.ruby, args: [BRIDGE, socket], timeout: TOOL_TIMEOUT } } }.to_json
   end
 
   # Where a chat's claude runs: a directory of its own, empty, and the same

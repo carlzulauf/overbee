@@ -53,6 +53,11 @@ module Bench
           result = Rbbot::Runner.new(host, Dir.tmpdir).run("puts 1")
           raise "the script failed: #{result.stderr.presence || result.status}" unless result.success?
         end,
+        # The checkout, whose flake's dev shell the script runs in
+        Bench.measure(group, "script round trip, the project's flake", runs: Bench.runs(10), warmup: 1) do
+          result = Rbbot::Runner.new(host, Rails.root.to_s).run("puts 1")
+          raise "the script failed: #{result.stderr.presence || result.status}" unless result.success?
+        end,
       ]
     end
 

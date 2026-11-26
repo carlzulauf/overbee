@@ -1,0 +1,319 @@
+# A self-contained desktop app
+
+The goal: install overbee-desktop on a machine, start it, and have it run its
+own overbee. There's no clone, no dev shell, and no ruby, tmux or anything
+else for the machine to provide beyond nix itself. The package holds the
+whole Rails app, with its gems already built when the package was built.
+The desktop app starts the server as a child it tracks, and the server ends
+when the app does.
+
+Today the app does half of that. It starts and stops a server it owns
+(`start_native`, its watchdog, `App.do_shutdown`), but the server comes from
+a checkout (`OVERBEE_ROOT`, the current directory, or `~/projects/overbee`).
+It runs `bin/native` in the checkout's dev shell, through direnv or
+`nix develop`, with gems that `bundle install` built under
+`~/.local/share/gems`. So a new machine needed the clone first.
+
+Beyond the server, it's packaged as much like a normal nix application as it
+can be, so it fits a nix workflow and could be released. Two things about it
+aren't normal: it's a Rails app, and it ships a daemon (the editor) to other
+machines.
+
+Status: planning, with no open questions. The benchmark suite comes next,
+then the gem spike.
+
+## Progress
+
+- [x] 0. This plan
+- [ ] 1. Benchmark suite (`bin/rails bench`), run to decide bootsnap's fate
+- [ ] 2. tproj copied into the app and run on every host; the seeds gone
+- [ ] 3. Gem spike: the bundle built from the lock, offline, during the build
+- [ ] 4. The `overbee` package: the app, its bundle, CSS built, a read-only root, `overbee-server`
+- [ ] 5. Tools: tmux, the MCP bridge's ruby, git and diff, systemd-run
+- [ ] 6. rbbot scripts run in the project's flake, locally and over SSH
+- [ ] 7. Desktop: starts the packaged server, single instance, logs under XDG
+- [ ] 8. A flake check that boots the packaged server, and a fresh machine with no clone
+- [ ] 9. Docs: README, and this doc's "As built"
+
+## Decisions
+
+- **Gems: one method for every gem, which is the dev shell's own:**
+  `bundle install`, run offline in the build phase (see 3).
+- **Bootsnap stays only if the benchmarks show it's worth it** (see 1).
+- **Scripts run with the project's Ruby** (see 6), in this order:
+  1. The flake in the project's directory, else at its git root.
+  2. `rbbot-ruby`, if that flake's dev shell has no ruby.
+  3. The host's `ruby`, if there's no flake.
+  4. `rbbot-ruby`, if the host has no ruby.
+- **tmux:** the machine's if it has one, else the package's. That applies to
+  this machine only, since remote hosts always use their own.
+- **nix isn't bundled.** Every supported machine has nix, and the editor's
+  `nix copy` uses the machine's.
+- **tproj is copied into the app** and run on `rbbot-ruby` on every host.
+  Its source doesn't change often, and who really owns it gets decided
+  later (see 2).
+- **No seeds.** `config/hosts.yml`, `db/seeds.rb` and `Host.seed!` go.
+  Each host's projects still come from its `tproj.yml`, when it has one.
+- **Extension gems go into the project's gems** when the project's flake
+  has its own ruby (see 6). `rbbot-ruby` comes with them.
+- **Single instance app**, for now.
+- **Data:** the packaged app starts with a fresh database under XDG. The
+  checkout's databases (development, native) stay separate, and nothing is
+  migrated across, since every machine has barely any data yet.
+
+## 1. Benchmarks
+
+A suite of rake tasks: `bin/rails bench` runs all of them, and
+`bin/rails bench:<name>` runs one. They're meant to outlive this work, so
+the rest of the app can use them too. Each case runs several times and
+reports the median and p90. Results print as a table, and `BENCH_JSON=path`
+saves them, so `bin/rails bench:compare[a.json,b.json]` can put two runs side
+by side.
+
+- **`bench:boot`**: fresh processes each time, since boot only happens once
+  in a process.
+  - `rails runner 'nil'` in development and in native. Native loads
+    everything up front, as the package will.
+  - Time from spawning `rails server` to the first 200 from `/up`, which is
+    the desktop app's spinner.
+  - Each of those with bootsnap's cache warm, with it cold (emptied first),
+    and with `DISABLE_BOOTSNAP=1`.
+- **`bench:requests`**: in process, against a seeded database of its own.
+  - The dashboard, a project's page, the desktop tab strip, and a chat with
+    a long history.
+  - An asset served by Propshaft.
+- **`bench:rbbot`**:
+  - Rendering a long reply as Markdown (commonmarker and rouge).
+  - Linting a script with Standard, both the first lint (rubocop's config
+    load) and the ones after it.
+  - A trivial script's round trip through `Rbbot::Runner` on this machine.
+    This later times the project flake's overhead too (see 6).
+
+Bootsnap's verdict: keep it only if it saves a meaningful share of boot,
+judged in development, where boots are frequent. In the package, boot
+happens once per launch of the desktop app. If it goes, so do the gem and
+`config/boot.rb`'s require. If it stays, the package builds its cache during
+the build and runs it read-only.
+
+## 2. tproj and the seeds
+
+**tproj.** Overbee lists a host's projects with `tproj --list --json`
+(`Host#read_tproj_projects`), and launches them with `tproj <name>`
+(`Host#launch_command`), on whatever tproj the host has on its `PATH`. tproj
+is a Ruby script in dotbox (`home/.local/bin/tproj`, about 500 lines, only
+the standard library). It reads `~/.config/tproj.yml`, then
+`~/.config/tproj.<hostname>.yml`, and wraps tmux.
+
+- **A copy lives in this repo** (say `lib/tproj/tproj`), with a note of the
+  dotbox commit it came from. It's copied again by hand when dotbox's
+  changes. dotbox keeps its own for now.
+- **It runs on `rbbot-ruby` on every host** (see 6), so a host needs
+  nothing but nix. Overbee sends the source as
+  `<rbbot-ruby>/bin/ruby -e <source> -- <args>`, which works over `ssh -tt`
+  too, where a launch's stdin is the terminal. tproj only needs the
+  standard library, so it doesn't depend on the host's ruby.
+- **The host's config still decides its projects.** tproj reads that host's
+  `tproj.yml` and `tproj.<hostname>.yml`. A host with neither lists no
+  projects, only its tmux sessions, and that's fine.
+- **tmux, on this machine:** tproj's `PATH` has the directory of the tmux
+  overbee chose (see 5), so a bare machine launches with the package's tmux.
+- **Its features stay as they are,** distrobox and worktrees included.
+  Distrobox projects stay unlaunchable from overbee, as today.
+
+**The seeds.** `config/hosts.yml` lists the machines a new database starts
+with: `Host.seed!` runs from `db/seeds.rb`, and the hosts migration copied
+the file too. It names my machines, so it can't ship, and the desktop app
+only needs this machine.
+
+- `config/hosts.yml`, `db/seeds.rb` and `Host.seed!` go, along with their
+  spec. The migration stops copying the file. A fresh database loads
+  `schema.rb` rather than migrating, but the migration still has to work
+  without the file.
+- **This machine's host exists without a seed:** `Host.local` finds or
+  creates the record with no ssh target, named after the hostname, when the
+  dashboard first needs it. Remote hosts are added on the dashboard, as
+  they are now.
+- **The specs make their own hosts.** `spec/rails_helper.rb` currently
+  relies on the two hosts seeded for test.
+- **Existing databases (production on nax, development) keep their hosts.**
+  Nothing about them changes.
+
+## 3. Gems: the dev shell's `bundle install`, in the build
+
+In the dev shell, `bundle install` fetches each gem from RubyGems. It
+compiles the gems that need compiling (puma, msgpack, json and so on) against
+the shell's libraries, and installs precompiled platform gems (nokogiri,
+sqlite3, prism, commonmarker) as they are. A nix build can do exactly that,
+with one difference: the build has no network, so the gems are fetched
+before it.
+
+- **Fetching.** Every gem in `Gemfile.lock` has a sha256 under `CHECKSUMS`,
+  which is the hash of its `.gem` file. Nix reads the lock when the flake is
+  evaluated, with no generated file and no import-from-derivation. It then
+  fetches each gem with `fetchurl`, using that hash, from
+  `https://rubygems.org/gems/<name>-<version>[-<platform>].gem`. That covers
+  the plain `ruby` builds, plus the platform builds for this system's
+  architecture on glibc Linux.
+- **Building.** A normal derivation puts the fetched gems in `vendor/cache`
+  and runs `bundle install --local`, frozen and without the development and
+  test groups. Its inputs are the dev shell's: ruby, pkg-config, sqlite and
+  libyaml. Bundler picks the same platform gems and compiles the same
+  extensions it does in the dev shell.
+- **Updating a gem** is `bundle update` and a commit. No `gemset.nix` is
+  regenerated, and no hash is updated by hand, because the lock carries them.
+- **If a precompiled gem won't load** on a machine (they do in the dev shell
+  on NixOS today), `autoPatchelfHook` fixes that one gem's install. It's
+  still the same method.
+- **The other options**, for the record:
+  - Generating a `gemset.nix` with bundix and building with `bundlerEnv`, as
+    `rbbot-cli` does, builds each gem as a nix derivation of its own. It
+    doesn't handle platform gems well, and Rust's commonmarker would need a
+    recipe of its own. It's nothing like the dev shell.
+  - Running `bundle install` with network in a fixed-output derivation would
+    need one hash for the whole set, updated by hand. Worse, a fixed-output
+    derivation can't contain compiled extensions that point into the store.
+- **Later:** `rbbot-cli` could use the same function and drop bundix and its
+  `gemset.nix`.
+
+The spike proves this out: the bundle builds offline in the sandbox, and the
+packaged app boots and answers `/up`.
+
+## 4. The `overbee` package
+
+The app's source is filtered with `lib.fileset`, without `spec/`, `tmp/`,
+`log/`, `storage/` or `desktop/`. It's paired with the bundle from 3, and
+its CSS is built once with nixpkgs' `tailwindcss_4`. `Rails.root` is a store
+path, so nothing writes under it.
+
+| What | In the checkout | In the package |
+|---|---|---|
+| Database | `storage/native.sqlite3` | `$XDG_DATA_HOME/overbee/native.sqlite3`, by an env var in `database.yml` |
+| Secret | `tmp/native_secret.txt` | `$XDG_DATA_HOME/overbee/` |
+| Puma's pidfile | `tmp/pids/` | none, or `$XDG_RUNTIME_DIR` (`PIDFILE` is already read) |
+| Bootsnap's cache | `tmp/cache` | built during the build and read-only, or gone (see 1) |
+| Tailwind's output | built by `bin/native` at each start | built once, in the package |
+| The editor's fallback dir | `tmp/editors` | `$XDG_CACHE_HOME/overbee/` |
+| Logs | `log/` | stdout, which the desktop app writes to its log |
+
+`bin/overbee-server` sets `RAILS_ENV=native`, the bundle's environment and
+these paths. It runs `db:prepare`, which on first start is the whole setup,
+then runs Puma on 127.0.0.1 and the port it's given. `OVERBEE_EDITOR` is the
+editor package, as in the dev shell.
+
+## 5. Tools
+
+`Host.child_env` takes every `/nix/store` entry off `PATH` for what overbee
+starts, so a tool the package carries can't simply be on `PATH`. It's passed
+by absolute path instead, as `OVERBEE_EDITOR` is.
+
+- **tmux:** the machine's if it has one, else the package's (an absolute
+  path, `OVERBEE_TMUX` or similar). This applies to this machine only, since
+  remote hosts use their own. A tmux client has to match the server it
+  attaches to. Preferring the machine's tmux keeps the sessions you start
+  yourself visible, as they are today.
+- **The MCP bridge** (`ruby bin/rbbot-mcp-bridge`, for Claude replies) is
+  overbee's own code running on this machine. It runs with the package's
+  ruby, by absolute path.
+- **git and diff,** which overbee's server runs itself (`Rbbot::Diff`): the
+  wrapper adds the package's after the machine's on the server's own `PATH`.
+- **systemd-run** comes with the system. Where it's missing, tmux servers
+  start without a scope rather than failing.
+- **ssh and nix** are the machine's, as is **claude**, which is optional.
+
+## 6. Scripts run with the project's Ruby
+
+Today, `Rbbot::Runner` and `Rbbot::Probe` run `ruby -C <dir>` with the
+host's plain `PATH`, and never load a project's flake. So something like
+`system("rails", "db:migrate")` only works if the host's own ruby and gems
+happen to suit the project. The goal is for that to work in any project with
+a flake, on this machine or a remote one:
+
+- **Which flake:** a `flake.nix` in the project's directory first, else
+  one at its git root (`git rev-parse --show-toplevel`, on the host).
+- **A project with a flake:** the script runs in its dev shell, as
+  `nix develop <dir> --command ruby -C <dir> -e WRAPPER`, over SSH for a
+  remote project, with that machine's nix. `--command` runs the shell hook,
+  so exports like `GEM_HOME` apply, and whatever the script starts inherits
+  the project's environment.
+- **A flake whose dev shell has no ruby:** overbee's fallback environment,
+  `packages.rbbot-ruby` (below), still inside the project's dev shell. The
+  project's other tools stay on `PATH`, with the fallback's ruby after them
+  and before the machine's own `PATH`.
+- **No flake:** the host's ruby. On this machine that's `ruby` on the
+  machine's `PATH`. On a remote one it's `env ruby` in its SSH login.
+- **No flake, and no ruby on the host:** `rbbot-ruby`. On a bare machine,
+  the desktop app's target, scripts then work right away.
+
+**`packages.rbbot-ruby`** is a ruby environment overbee's flake maintains.
+
+- It holds a pinned ruby (overbee's `ruby_4_0`) and the gems rbbot's
+  extensions need, already installed. They come from a small lock, with
+  the same method as 3.
+- It's one store path. On this machine it's part of the package. A remote
+  host gets it by `nix copy`, as the editor does (`Editor`), which sends
+  only what the host lacks.
+- **Telling a dev shell has no ruby:** `nix print-dev-env --json` gives the
+  dev shell's own `PATH`, without the outer one. If no `ruby` is on it, the
+  shell has none. The result goes in the per-project environment cache.
+- Since it comes with the extensions' gems, nothing is installed into it.
+  Installing missing gems only remains a question for a project's own ruby.
+- It runs tproj (see 2) on every host.
+- **Cost:** each run evaluates the dev shell. If `bench:rbbot` shows that's
+  too slow, the environment from `nix print-dev-env` is cached per project,
+  keyed on `flake.nix` and `flake.lock`, and sourced before running ruby.
+- **To check:**
+  - A flake file git doesn't track yet, which nix won't see.
+- **Extension gems, for a project with its own ruby,** go into the
+  project's gems. `Rbbot::Extensions` installs what's missing with
+  `gem install`, in the dev shell's environment:
+  - It installs into the `GEM_HOME` the dev shell sets, as overbee's own
+    does (`~/.local/share/gems/...`).
+  - Without one, the store's gem directory isn't writable, so RubyGems
+    installs to the user's gem directory, which plain ruby also finds.
+  - The project's `Gemfile` and lock aren't touched. Scripts run plain ruby,
+    not `bundle exec`, so the gems are found anyway.
+  - To check: a dev shell that sets `BUNDLE_PATH` without `GEM_HOME`.
+
+## 7. The desktop app
+
+- The wrapper sets `OVERBEE_SERVER` to the `overbee` package's
+  `bin/overbee-server`, and `start_native` runs that directly. There's no
+  direnv or `nix develop` in the way, so `PR_SET_PDEATHSIG` can back up the
+  pipe watchdog.
+- A checkout is used only when `OVERBEE_ROOT` says so, for development. The
+  guessing (the current directory, `~/projects/overbee`) goes away.
+- The server's log is `$XDG_STATE_HOME/overbee-desktop/server.log`, and the
+  failure message points there.
+- **Single instance:** `NON_UNIQUE` goes, and launching the app again opens
+  a new window in the running one. That fixes quitting one copy killing the
+  server under another. The server belongs to that one process.
+- A server already answering on 3337 is used as it is, as today. That's how
+  the checkout's `bin/native` can still stand in.
+
+## 8. Checks
+
+- `checks.overbee`: boots the packaged server against a database in the
+  build's temporary directory, and checks that `/up` answers 200.
+- By hand: a machine with no clone installs overbee-desktop and opens it.
+  The server starts and the dashboard shows. Quitting stops the server, and
+  tmux sessions it started live on.
+
+## Packaging as a normal nix application
+
+- **Outputs:**
+  - `packages.overbee`: the server.
+  - `packages.overbee-desktop`: the desktop app, which depends on
+    `packages.overbee`.
+  - `packages.default`: the desktop app.
+  - The apps that go with them, and `overlays.default`.
+- **`meta`:** description, `mainProgram` and platforms. A license gets
+  chosen if it's ever released.
+- **Nothing at build time or run time reads the checkout.** State lives in
+  XDG directories, and tools are store paths or the machine's.
+- **Later, perhaps:** a NixOS or home-manager module that runs
+  `packages.overbee` as a service. That could replace
+  `config/deploy/overbee.service` for production.
+- **What a release would still need,** beyond this work: the production
+  config names my domains (`config/overbee.yml`, underbee), and the app id
+  is `io.mrks.Overbee`. The native environment doesn't use any of the
+  production config. It would also need a decision on who owns tproj.

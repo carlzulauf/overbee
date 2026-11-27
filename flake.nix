@@ -145,9 +145,15 @@
             sed -e 's/var(--bee-outer)/#333c4d/g' -e 's/var(--bee-inner)/#ffbe00/g' \
                 -e 's/viewBox="5 4.415 241.734 200.585"/viewBox="5 -16.16 241.734 241.734"/' \
               ${./app/assets/images/bee.svg} > $out/share/icons/hicolor/scalable/apps/io.mrks.Overbee.svg
+            # GSK_RENDERER=gl: GTK's default Vulkan renderer can't import the
+            # dmabufs WebKit renders with Mesa's GL on some GPUs (Lunar Lake's
+            # XR24 with modifier 0x0100000000000010), and falls back to
+            # downloading every frame and converting it on the CPU, which made
+            # typing lag. The GL renderer imports them directly.
             makeWrapper ${desktopPython}/bin/python3 $out/bin/overbee-desktop \
               --add-flags $out/share/overbee-desktop/overbee_desktop.py \
               --set FONTCONFIG_FILE ${desktopFonts} \
+              --set-default GSK_RENDERER gl \
               --set-default OVERBEE_SERVER ${overbee}/bin/overbee-server
             substitute overbee-desktop.desktop $out/share/applications/io.mrks.Overbee.desktop \
               --replace-fail "Exec=overbee-desktop" "Exec=$out/bin/overbee-desktop"

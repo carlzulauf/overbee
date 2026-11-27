@@ -36,7 +36,7 @@
   <div class="arch-grid">
     <div class="arch-card"><h4>Finds a server, or starts one</h4>If nothing answers on <code>127.0.0.1:3337</code>, it starts the server it was packaged with, or a checkout's <code>bin/native</code> when <code>OVERBEE_ROOT</code> names one, and stops it on quit or if it dies. A server it found running is left alone.</div>
     <div class="arch-card"><h4>No sign-in, so loopback only</h4>The <code>native</code> environment runs as fast as production with development's open access. <%= arch_file "lib/middleware/loopback_only.rb" %> refuses anything not from a loopback address, or that came through a proxy, and the server won't start bound anywhere else.</div>
-    <div class="arch-card"><h4>Keys a browser keeps</h4>A browser keeps Ctrl+W, Ctrl+Tab and F11 for itself. The window takes the desktop's shortcuts before any page sees them, and in full screen asks the compositor for its shortcuts too. Every binding is rebindable on the settings page, separately for browser and desktop.</div>
+    <div class="arch-card"><h4>Keys a browser keeps</h4>A browser keeps Ctrl+W, Ctrl+Tab and F11 for itself. The window takes the desktop's shortcuts before any page sees them, and leaves the system's own shortcuts to the system, full screen too. Every binding is rebindable on the settings page, separately for browser and desktop.</div>
     <div class="arch-card"><h4>One instance</h4>A <code>Gtk.Application</code> with an application id: launching it again brings up the window it has. Its tabs, zoom and sign-in are kept in <code>~/.local/share</code> and <code>~/.local/state/overbee-desktop</code>.</div>
   </div>
 </section>

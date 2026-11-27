@@ -30,11 +30,24 @@ export default class extends Controller {
     sendToShell({ type: "action", action: "quit" })
   }
 
-  // The strip's own empty space, not its buttons, is the title bar's
+  // The strip's own empty space, not its buttons, is the title bar's. The
+  // move starts once the pointer drags, not on the press: the window manager's
+  // grab would swallow the clicks, and a double click wouldn't maximize.
   drag(event) {
     if (event.button !== 0 || event.target.closest("button")) return
     event.preventDefault()
-    sendToShell({ type: "action", action: "move_window", x: event.screenX, y: event.screenY })
+    const { screenX: startX, screenY: startY } = event
+    const move = (e) => {
+      if (Math.abs(e.screenX - startX) < 4 && Math.abs(e.screenY - startY) < 4) return
+      stop()
+      sendToShell({ type: "action", action: "move_window", x: e.screenX, y: e.screenY })
+    }
+    const stop = () => {
+      window.removeEventListener("mousemove", move)
+      window.removeEventListener("mouseup", stop)
+    }
+    window.addEventListener("mousemove", move)
+    window.addEventListener("mouseup", stop)
   }
 
   maximize(event) {

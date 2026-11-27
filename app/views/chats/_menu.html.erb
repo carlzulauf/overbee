@@ -13,14 +13,15 @@
   <% end %>
   <li class="menu-title pb-0">Slug</li>
   <li class="px-3 pb-1">
+    <%# The menu spaces an item's children apart (gap-2), which would split the join %>
     <%= form_with url: slug_host_project_chat_path(project.host, project, chat), method: :patch,
-          class: "join !flex w-full p-0 hover:bg-transparent",
+          class: "join !flex w-full gap-0 p-0 hover:bg-transparent",
           data: { controller: "slug", slug_check_url_value: slug_check_host_project_chat_path(project.host, project, chat), slug_current_value: chat.slug.to_s } do %>
       <input type="text" name="slug" value="<%= chat.slug %>" required maxlength="<%= Slug::MAX_LENGTH %>"
              autocomplete="off" spellcheck="false" aria-label="Slug" placeholder="slug"
              data-slug-target="input" data-action="input->slug#check"
-             class="input input-sm join-item min-w-0 flex-1 font-mono text-xs">
-      <button type="submit" class="btn btn-sm join-item" title="Save Slug" aria-label="Save Slug" data-slug-target="button">
+             class="input input-sm join-item w-full min-w-0 flex-1 font-mono text-xs">
+      <button type="submit" class="btn btn-sm btn-neutral join-item" title="Save Slug" aria-label="Save Slug" data-slug-target="button">
         <%# A slug: a long, low body, with two eye stalks %>
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor"
              stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

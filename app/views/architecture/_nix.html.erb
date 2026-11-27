@@ -15,7 +15,7 @@
         <%= arch_node x: 15, y: 130, w: 170, title: "flake.nix", sub: ["nixpkgs-unstable,", "ruby 4.0"], kind: "store" %>
         <% outputs = [
           ["packages.overbee", "app · gems · CSS · bootsnap cache", "the desktop app's own server", "#desktop"],
-          ["packages.overbee-desktop", "GTK 4 · WebKitGTK · Python", "nix run .#desktop", "#desktop"],
+          ["packages.overbee-desktop", "Electron · Chromium", "nix run .#desktop", "#desktop"],
           ["packages.rbbot", "the CLI, gems by bundix", "every machine, via dotbox", "#streaming"],
           ["rbbot-ruby", "ruby + extension gems + tproj", "nix copy → each SSH host", "#rbbot"],
           ["editor", "openvscode-server + extensions", "nix copy → each SSH host", "#editor"],

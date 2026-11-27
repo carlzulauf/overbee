@@ -1,0 +1,904 @@
+// Overbee's desktop app: one Electron window of Chromium tabs onto an overbee.
+//
+// Each tab is a web view of its own (a WebContentsView), so switching keeps
+// its terminal, editor or chat as it was. A strip along the top, overbee's own
+// /desktop/tabs page, shows the tabs grouped by project, each with the pill of
+// its tools (Project, rbbot, Terminal, Editor). Pages say which project and
+// tool they are (app/javascript/desktop.js, through preload.js), and send the
+// desktop shortcuts, which the window takes before any page sees them (Ctrl+W,
+// Ctrl+Tab, F11...).
+//
+// With no OVERBEE_URL or --url, it opens this machine's own overbee, the
+// native environment on 127.0.0.1:3337, starting it if it isn't running: the
+// package's overbee-server (OVERBEE_SERVER), or a checkout's bin/native when
+// OVERBEE_ROOT names one. The server it started stops when it quits.
+//
+//     overbee-desktop [--url URL]
+
+const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, clipboard, ipcMain, nativeImage, session, shell } = require("electron")
+const { spawn, spawnSync } = require("node:child_process")
+const fs = require("node:fs")
+const http = require("node:http")
+const https = require("node:https")
+const os = require("node:os")
+const path = require("node:path")
+
+const APP_ID = "io.mrks.Overbee"
+const TOOLS = ["home", "rbbot", "terminal", "editor"]
+const xdg = (name, fallback) => process.env[name] || path.join(os.homedir(), fallback)
+const DATA = path.join(xdg("XDG_DATA_HOME", ".local/share"), "overbee-desktop")
+const CACHE = path.join(xdg("XDG_CACHE_HOME", ".cache"), "overbee-desktop")
+const STATE_DIR = path.join(xdg("XDG_STATE_HOME", ".local/state"), "overbee-desktop")
+const STATE = path.join(STATE_DIR, "tabs.json")
+const SERVER_LOG = path.join(STATE_DIR, "server.log")
+const NATIVE_PORT = parseInt(process.env.OVERBEE_NATIVE_PORT || "3337", 10)
+const STRIP_HEIGHT = 40
+
+// Until the first page sends my bindings (Keybindings' desktop defaults)
+const FALLBACK_BINDINGS = {
+  new_tab: "Ctrl+T", close_tab: "Ctrl+W", next_tab: "Ctrl+Tab", prev_tab: "Ctrl+Shift+Tab",
+  next_project: "Ctrl+PageDown", prev_project: "Ctrl+PageUp", fullscreen: "F11", reload: "F5",
+  zoom_in: "Ctrl+=", zoom_out: "Ctrl+-", zoom_reset: "Ctrl+0", quit: "Ctrl+Q",
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`project_${n}`, `Alt+${n}`])),
+}
+
+// The bindings a page sent, with the defaults for actions it doesn't know, as
+// an overbee older than this app sends. One it sent empty is unbound.
+function pageBindings(sent) {
+  sent = sent && typeof sent === "object" && !Array.isArray(sent) ? sent : {}
+  const merged = { ...FALLBACK_BINDINGS, ...sent }
+  return Object.fromEntries(Object.entries(merged).filter(([, combo]) => combo))
+}
+
+// A browser's zoom steps
+const ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
+// Keys that are another's too, as a browser takes them: Ctrl++ (Shift+=, or the
+// keypad's) zooms in as Ctrl+= does
+const ALIASES = { "Ctrl++": "Ctrl+=", "Ctrl+_": "Ctrl+-" }
+// What the shell does itself; the rest a page does, sent there
+const PAGE_ACTIONS = new Set(["cheat_sheet", "focus_search"])
+
+// DOM key names, as Keybindings.normalize spells them
+const NAMED_KEYS = new Set([
+  "Tab", "Enter", "Escape", "Backspace", "Delete", "Insert", "Home", "End", "PageUp", "PageDown",
+  "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
+])
+
+// /hosts/<host>/projects/<key>[/terminal|/editor|/chats/...], or a session's terminal
+const PROJECT_PATH = /^\/hosts\/([^/]+)\/projects\/([^/]+)(?:\/(terminal|editor|rbbot)$|\/(chats|compactions)\b.*|$)/
+const SESSION_PATH = /^\/hosts\/([^/]+)\/sessions\/([^/]+)$/
+// Pages a tab goes through as it is, wherever they lead
+const PASS_THROUGH = /^\/(editors\/|auth\/|sign_in|sign_out|cli\/|rails\/)/
+// How long a click, or a form's post, stands for the navigation it starts
+const GESTURE_MS = 1000
+
+// A key press's combo, spelt as Keybindings.normalize spells it, from
+// before-input-event's input
+function comboFor(input) {
+  let key = input.key
+  let shiftable = NAMED_KEYS.has(key)
+  if (key === " ") [key, shiftable] = ["Space", true]
+  else if (!shiftable) {
+    if ([...key].length !== 1 || /\s|\p{C}/u.test(key)) return null
+    if (/^[a-z]$/i.test(key)) [key, shiftable] = [key.toUpperCase(), true]
+  }
+  const mods = [
+    input.control && "Ctrl",
+    input.alt && "Alt",
+    shiftable && input.shift && "Shift",
+    input.meta && "Meta",
+  ]
+  return [...mods.filter(Boolean), key].join("+")
+}
+
+// A key as it's typed, which pages get: their own shortcuts.js handles those
+function plain(combo) {
+  return !/(^|\+)(Ctrl|Alt|Meta)\+/.test(combo) && !/^(Shift\+)?F\d+$/.test(combo)
+}
+
+const safeDecode = (s) => { try { return decodeURIComponent(s) } catch { return s } }
+
+let tabCounter = 0
+
+class Tab {
+  constructor(view) {
+    this.id = `tab${++tabCounter}`
+    this.view = view
+    this.page = null // what the page said it is: host, key, name, tool, tools
+    this.guess = null // [host, key, tool] from its URL, until it says
+  }
+
+  get uri() {
+    return this.view.webContents.getURL() || ""
+  }
+
+  get ident() {
+    if (this.page) return [this.page.host, this.page.key, this.page.tool]
+    return this.guess
+  }
+
+  get group() {
+    const ident = this.ident
+    return ident ? `${ident[0]}/${ident[1]}` : "home"
+  }
+
+  get title() {
+    return this.view.webContents.getTitle() || this.uri
+  }
+}
+
+const sameIdent = (a, b) => !!a && !!b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2]
+
+class Window {
+  constructor(base, icon) {
+    this.base = base.replace(/\/+$/, "")
+    this.origin = new URL(this.base).origin
+    this.tabs = []
+    this.history = [] // tab ids, most recently shown last
+    this.bindings = { ...FALLBACK_BINDINGS }
+    this.recording = false
+    this.stripReady = false
+    this.restored = false
+    this.zoom = 1.0 // every tab's, as a browser's is the site's; the strip stays as it is
+    this.visible = null
+
+    // No title bar: the strip is the window's, with its own Quit, and moves
+    // the window when it's dragged (its app-region, below). Frameless, the
+    // window still draws its shadow and resize edges on Wayland.
+    this.win = new BaseWindow({
+      title: "Overbee", width: 1400, height: 900, frame: false, show: false,
+      backgroundColor: "#e5e7eb", icon,
+    })
+    this.win.on("resize", () => this.layout())
+    this.win.on("enter-full-screen", () => this.layout())
+    this.win.on("leave-full-screen", () => this.layout())
+    this.win.on("closed", () => app.quit())
+
+    // The strip is in a session of its own, which only its zoom is: Chromium
+    // zooms an origin, every view onto it, and the strip is overbee's too. Its
+    // requests go through the tabs' session, with their cookies.
+    const stripSession = session.fromPartition("overbee-strip")
+    stripSession.protocol.handle("http", (request) => session.defaultSession.fetch(request, { bypassCustomProtocolHandlers: true }))
+    stripSession.protocol.handle("https", (request) => session.defaultSession.fetch(request, { bypassCustomProtocolHandlers: true }))
+    stripSession.setUserAgent(session.defaultSession.getUserAgent())
+
+    this.strip = this.makeView(stripSession)
+    this.strip.webContents.on("did-start-navigation", (details) => {
+      if (details.isMainFrame && !details.isSameDocument) this.stripReady = false
+    })
+    // The tabs load once the strip has, which has its cookies by then:
+    // loaded side by side, with none yet, each page started a session of
+    // its own, and the last cookie set left the others' CSRF tokens stale
+    // (the editor's start then got a 422)
+    const stripLoaded = () => {
+      this.dressStrip()
+      if (!this.restored) {
+        this.restored = true
+        this.restore()
+      }
+    }
+    this.strip.webContents.on("did-finish-load", stripLoaded)
+    this.strip.webContents.on("did-fail-load", (_e, code, _d, _u, isMainFrame) => isMainFrame && code !== -3 && stripLoaded())
+    // the strip is one page; it never goes anywhere it's clicked to
+    this.strip.webContents.on("will-navigate", (event) => {
+      if (Date.now() - this.strip.clickedAt < GESTURE_MS) event.preventDefault()
+    })
+    this.strip.webContents.setWindowOpenHandler(() => ({ action: "deny" }))
+    this.win.contentView.addChildView(this.strip)
+
+    this.layout()
+    this.strip.webContents.loadURL(`${this.base}/desktop/tabs`)
+    this.win.show()
+  }
+
+  // Web views
+
+  makeView(viewSession) {
+    const view = new WebContentsView({
+      webPreferences: {
+        session: viewSession || session.defaultSession,
+        preload: path.join(__dirname, "preload.js"),
+        contextIsolation: true,
+        sandbox: true,
+        nodeIntegrationInSubFrames: true, // the preload, in every frame, as window.overbeeDesktop was
+        spellcheck: false,
+      },
+    })
+    view.clickedAt = 0 // its last click, and form it posted, for the navigation that follows
+    view.posted = null
+    view.webContents.on("before-input-event", (event, input) => this.onKey(event, input))
+    view.webContents.on("context-menu", (_e, params) => this.contextMenu(view, params))
+    view.webContents.on("did-finish-load", () => this.matchBackground(view))
+    return view
+  }
+
+  // The view's background as its page's, so a resize shows it, not white,
+  // where the page hasn't drawn yet
+  matchBackground(view) {
+    view.webContents.executeJavaScript(
+      `(() => { const s = getComputedStyle(document.body || document.documentElement);
+         const c = s.backgroundColor; return c === "rgba(0, 0, 0, 0)" ? getComputedStyle(document.documentElement).backgroundColor : c })()`,
+    ).then((color) => {
+      const match = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/.exec(color || "")
+      if (!match || match[4] === "0") return
+      const hex = "#" + match.slice(1, 4).map((n) => (+n).toString(16).padStart(2, "0")).join("")
+      view.setBackgroundColor(hex)
+      if (view === this.strip) this.win.setBackgroundColor(hex)
+    }).catch(() => {})
+  }
+
+  // The strip's empty space is the window's title bar: Chromium moves the
+  // window for an app-region drag, which a page can't ask for itself
+  dressStrip() {
+    this.strip.webContents.insertCSS(`
+      [data-controller~="desktop-tabs"] { -webkit-app-region: drag; app-region: drag; }
+      [data-controller~="desktop-tabs"] button, [data-controller~="desktop-tabs"] a,
+      [data-controller~="desktop-tabs"] input { -webkit-app-region: no-drag; app-region: no-drag; }
+    `).catch(() => {})
+  }
+
+  contextMenu(view, params) {
+    const contents = view.webContents
+    const items = []
+    if (params.linkURL) items.push({ label: "Copy Link", click: () => clipboard.writeText(params.linkURL) })
+    if (params.isEditable) {
+      items.push(
+        { label: "Cut", role: "cut", enabled: params.editFlags.canCut },
+        { label: "Copy", role: "copy", enabled: params.editFlags.canCopy },
+        { label: "Paste", role: "paste", enabled: params.editFlags.canPaste },
+        { label: "Select All", role: "selectAll" },
+      )
+    } else if (params.selectionText) {
+      items.push({ label: "Copy", role: "copy" })
+    }
+    if (items.length) items.push({ type: "separator" })
+    items.push({ label: "Inspect Element", click: () => contents.inspectElement(params.x, params.y) })
+    Menu.buildFromTemplate(items).popup()
+  }
+
+  layout() {
+    const { width, height } = this.win.getContentBounds()
+    this.strip.setBounds({ x: 0, y: 0, width, height: STRIP_HEIGHT })
+    // Only the tab that shows is laid out; the others when they're shown, so
+    // a resize doesn't relayout every page
+    if (this.visible) this.visible.view.setBounds({ x: 0, y: STRIP_HEIGHT, width, height: Math.max(0, height - STRIP_HEIGHT) })
+  }
+
+  openTab(uri, { after = null, show = true } = {}) {
+    const tab = new Tab(this.makeView())
+    tab.guess = this.identFor(uri)
+    const contents = tab.view.webContents
+    contents.on("will-navigate", (event) => this.onNavigate(tab, event))
+    contents.setWindowOpenHandler((details) => this.onOpenWindow(tab, details))
+    contents.on("page-title-updated", () => this.changed())
+    contents.on("did-navigate", () => contents.setZoomFactor(this.zoom))
+    contents.on("did-finish-load", () => this.onLoad(tab))
+    contents.on("did-fail-load", (_e, code, _d, _u, isMainFrame) => isMainFrame && code !== -3 && this.onLoad(tab))
+    contents.on("close", () => this.closeTab(tab))
+    tab.view.setVisible(false)
+    // beside the rest of its project's tabs, or after the one it came from
+    const group = tab.group
+    let index = null
+    if (group !== "home") this.tabs.forEach((t, i) => { if (t.group === group) index = i })
+    if (index === null && after && this.tabs.includes(after)) index = this.tabs.indexOf(after)
+    this.tabs.splice(index === null ? this.tabs.length : index + 1, 0, tab)
+    this.win.contentView.addChildView(tab.view)
+    contents.loadURL(uri)
+    if (show) this.showTab(tab)
+    else this.changed()
+    return tab
+  }
+
+  showTab(tab) {
+    if (this.visible !== tab) {
+      const previous = this.visible
+      this.visible = tab
+      this.layout()
+      tab.view.setVisible(true)
+      if (previous && previous !== tab) previous.view.setVisible(false)
+    }
+    this.history = [...this.history.filter((id) => id !== tab.id), tab.id]
+    tab.view.webContents.focus()
+    this.changed()
+  }
+
+  closeTab(tab) {
+    if (!this.tabs.includes(tab)) return
+    this.tabs = this.tabs.filter((t) => t !== tab)
+    this.history = this.history.filter((id) => id !== tab.id)
+    if (this.visible === tab) this.visible = null
+    this.win.contentView.removeChildView(tab.view)
+    tab.view.webContents.close()
+    if (!this.tabs.length) {
+      this.openTab(`${this.base}/`)
+      return
+    }
+    this.showTab((this.history.length && this.find(this.history.at(-1))) || this.tabs.at(-1))
+  }
+
+  get current() {
+    return this.visible && this.tabs.includes(this.visible) ? this.visible : null
+  }
+
+  find(tabId) {
+    return this.tabs.find((t) => t.id === tabId) || null
+  }
+
+  tabFor(contents) {
+    return this.tabs.find((t) => t.view.webContents === contents) || null
+  }
+
+  // Navigation: a project's tool goes to its own tab, and a page that's
+  // no project's to the home tab, so each tab stays one tool
+
+  identFor(uri) {
+    if (!uri.startsWith(this.origin)) return null
+    let pathname
+    try { pathname = new URL(uri).pathname } catch { return null }
+    let match = PROJECT_PATH.exec(pathname)
+    if (match) return [safeDecode(match[1]), safeDecode(match[2]), match[3] || (match[4] ? "rbbot" : "home")]
+    match = SESSION_PATH.exec(pathname)
+    if (match) return [safeDecode(match[1]), `session:${safeDecode(match[2])}`, "terminal"]
+    return null
+  }
+
+  // A page's own navigation (a link, a form, or its script), before it goes;
+  // the shell's loadURL and redirects don't come here
+  onNavigate(tab, event) {
+    if (!event.isMainFrame || event.isSameDocument) return
+    const uri = event.url
+    if (!/^https?:/.test(uri)) return
+    const clicked = Date.now() - tab.view.clickedAt < GESTURE_MS
+    if (!uri.startsWith(this.origin)) {
+      // other sites open in the browser, but signing in goes through here
+      if (clicked) {
+        event.preventDefault()
+        shell.openExternal(uri)
+      }
+      return
+    }
+    const posted = tab.view.posted && Date.now() - tab.view.posted.at < GESTURE_MS && tab.view.posted.url === uri
+    if (PASS_THROUGH.test(new URL(uri).pathname) || posted) return
+    if (this.navigate(uri, { fromTab: tab, scripted: !clicked })) event.preventDefault()
+  }
+
+  // window.open, or a link to a new window
+  onOpenWindow(tab, { url }) {
+    if (!/^https?:/.test(url)) return { action: "deny" }
+    if (!url.startsWith(this.origin)) shell.openExternal(url)
+    else if (!PASS_THROUGH.test(new URL(url).pathname)) this.navigate(url, { fromTab: tab })
+    return { action: "deny" }
+  }
+
+  // Goes to uri in the tab it belongs in. False when that's fromTab, to load there.
+  navigate(uri, { fromTab = null, scripted = false } = {}) {
+    const target = this.identFor(uri)
+    const here = fromTab ? fromTab.ident : null
+    if (target) {
+      const same = this.tabs.find((t) => sameIdent(t.ident, target)) || null
+      if (same && same === fromTab) return false
+      if (same) {
+        if (new URL(uri).pathname !== safePath(same.uri) && target[2] === "rbbot") same.view.webContents.loadURL(uri)
+        this.showTab(same)
+        return true
+      }
+      if (fromTab && here === null && ["", "about:blank"].includes(fromTab.uri)) {
+        fromTab.guess = target
+        return false
+      }
+      this.openTab(uri, { after: fromTab })
+      return true
+    }
+    if (fromTab && here === null) return false
+    const home = [...this.tabs].reverse().find((t) => t.ident === null)
+    if (home) {
+      home.view.webContents.loadURL(uri)
+      this.showTab(home)
+    } else {
+      this.openTab(uri, { after: fromTab })
+    }
+    // a page that went off by itself, like an ended terminal, is done
+    if (scripted && fromTab) this.closeTab(fromTab)
+    return true
+  }
+
+  onLoad(tab) {
+    if (!this.tabs.includes(tab)) return
+    if (tab.page === null) tab.guess = this.identFor(tab.uri) || tab.guess
+    // signing in happened in a tab; the strip was asked before it
+    if (!this.stripReady && tab.uri.startsWith(this.origin) && !PASS_THROUGH.test(safePath(tab.uri))) {
+      this.strip.webContents.loadURL(`${this.base}/desktop/tabs`)
+    }
+    this.changed()
+  }
+
+  // Messages from pages and the strip (preload.js)
+
+  onMessage(contents, raw) {
+    let message
+    try { message = JSON.parse(raw) } catch { message = {} }
+    if (!message || typeof message !== "object") return
+    const kind = message.type
+    if (contents === this.strip.webContents) {
+      if (kind === "strip-ready") {
+        this.stripReady = true
+        this.changed()
+      } else if (kind === "bindings") {
+        this.bindings = pageBindings(message.bindings)
+      } else if (kind === "action") {
+        this.run(message.action, message)
+      }
+      return
+    }
+    const tab = this.tabFor(contents)
+    if (kind === "page" && tab) {
+      tab.page = message.page && typeof message.page === "object" ? message.page : null
+      this.regroup(tab)
+      this.changed()
+    } else if (kind === "bindings") {
+      this.bindings = pageBindings(message.bindings)
+    } else if (kind === "recording") {
+      this.recording = !!message.on
+    } else if (kind === "action") {
+      this.run(message.action, message)
+    }
+  }
+
+  viewFor(contents) {
+    if (contents === this.strip.webContents) return this.strip
+    return this.tabFor(contents)?.view || null
+  }
+
+  // Moves a tab beside the rest of its project's, as it says what it is
+  regroup(tab) {
+    const group = tab.group
+    if (group === "home") return
+    const others = this.tabs.map((t, i) => (t.group === group && t !== tab ? i : -1)).filter((i) => i >= 0)
+    if (others.length && Math.abs(this.tabs.indexOf(tab) - others.at(-1)) > 1) {
+      this.tabs = this.tabs.filter((t) => t !== tab)
+      const last = this.tabs.findLastIndex((t) => t.group === group)
+      this.tabs.splice(last + 1, 0, tab)
+    }
+  }
+
+  // Groups, in the strip's order
+
+  groups() {
+    const groups = new Map()
+    for (const tab of this.tabs) {
+      if (!groups.has(tab.group)) groups.set(tab.group, [])
+      groups.get(tab.group).push(tab)
+    }
+    const rank = (t) => (t.ident && TOOLS.includes(t.ident[2]) ? TOOLS.indexOf(t.ident[2]) : 0)
+    for (const tabs of groups.values()) tabs.sort((a, b) => rank(a) - rank(b))
+    return groups
+  }
+
+  changed() {
+    const current = this.current
+    if (current) this.win.setTitle(current.title || "Overbee")
+    this.save()
+    if (!this.stripReady) return
+    let number = 0
+    const out = []
+    for (const [gid, tabs] of this.groups()) {
+      const page = tabs.find((t) => t.page)?.page
+      const home = gid === "home"
+      if (!home) number += 1
+      const ident = tabs[0].ident
+      out.push({
+        id: gid, home, number: home ? null : number,
+        title: page?.name || (ident ? ident[1].replace(/^session:/, "") : "Overbee"),
+        subtitle: ident ? ident[0] : "",
+        active: tabs.includes(current),
+        tools: page?.tools || {},
+        tabs: tabs.map((t) => ({ id: t.id, title: t.title, tool: t.ident ? t.ident[2] : null, active: t === current })),
+      })
+    }
+    const script = `window.overbeeTabStrip && window.overbeeTabStrip.update(${JSON.stringify({ groups: out })})`
+    this.strip.webContents.executeJavaScript(script).catch(() => {})
+  }
+
+  // Actions, from shortcuts, pages and the strip
+
+  run(action, message = {}) {
+    action = typeof action === "string" ? action : ""
+    const current = this.current
+    const groups = [...this.groups()]
+    const ordered = groups.flatMap(([, tabs]) => tabs)
+    const projects = groups.filter(([gid]) => gid !== "home")
+    const lastShown = (tabs) => tabs.reduce((best, t) => (this.history.indexOf(t.id) > this.history.indexOf(best.id) ? t : best))
+    const groupTabs = (gid) => groups.find(([id]) => id === gid)?.[1]
+    let tab
+
+    if (action === "switch" && (tab = this.find(message.tab))) {
+      this.showTab(tab)
+    } else if (action === "switch_group") {
+      const tabs = groupTabs(message.group)
+      if (tabs) this.showTab(lastShown(tabs))
+    } else if (action === "close" && (tab = this.find(message.tab))) {
+      this.closeTab(tab)
+    } else if (action === "close_group") {
+      for (const t of groupTabs(message.group) || []) this.closeTab(t)
+    } else if (action === "move_group" && groupTabs(message.group)) {
+      // the strip's order, as a group was dropped in it
+      const ids = groups.map(([gid]) => gid).filter((gid) => gid !== message.group)
+      const at = Math.max(0, Math.min(parseInt(message.index, 10) || 0, ids.length))
+      ids.splice(at, 0, message.group)
+      const byGroup = this.groups()
+      this.tabs = ids.flatMap((gid) => byGroup.get(gid))
+      this.changed()
+    } else if (action === "open" && typeof message.url === "string" && message.url) {
+      const url = message.url
+      this.navigate(url.startsWith("http") ? url : this.base + url)
+    } else if (action === "new_tab") {
+      this.openTab(`${this.base}/`, { after: current })
+    } else if (action === "close_tab" && current) {
+      this.closeTab(current)
+    } else if ((action === "next_tab" || action === "prev_tab") && ordered.includes(current)) {
+      const step = action === "next_tab" ? 1 : -1
+      this.showTab(ordered[(ordered.indexOf(current) + step + ordered.length) % ordered.length])
+    } else if ((action === "next_project" || action === "prev_project") && projects.length) {
+      // the projects' tabs, not the home tab's pages; from there, the first or last
+      const step = action === "next_project" ? 1 : -1
+      const ids = projects.map(([gid]) => gid)
+      const here = current && ids.includes(current.group) ? ids.indexOf(current.group) : step === 1 ? -1 : 0
+      this.showTab(lastShown(projects[(here + step + projects.length) % projects.length][1]))
+    } else if (/^project_\d+$/.test(action)) {
+      const n = parseInt(action.slice(8), 10) - 1
+      if (n >= 0 && n < projects.length) this.showTab(lastShown(projects[n][1]))
+    } else if ((action === "next_tool" || action === "prev_tool") && current && current.ident) {
+      this.switchTool(current, action === "next_tool" ? 1 : -1)
+    } else if (action === "quit") {
+      app.quit()
+    } else if (action === "maximize") {
+      if (this.win.isMaximized()) this.win.unmaximize()
+      else this.win.maximize()
+    } else if (action === "move_window") {
+      // the strip's app-region moves the window (dressStrip)
+    } else if (action === "fullscreen") {
+      this.win.setFullScreen(!this.win.isFullScreen())
+    } else if (action === "zoom_in" || action === "zoom_out" || action === "zoom_reset") {
+      this.setZoom(action)
+    } else if (action === "reload" && current) {
+      current.view.webContents.reload()
+    } else if (action === "dashboard") {
+      this.navigate(`${this.base}/`)
+    } else if (action === "settings") {
+      this.navigate(`${this.base}/settings`)
+    } else if (PAGE_ACTIONS.has(action) && current) {
+      current.view.webContents.executeJavaScript(
+        `window.overbeeShortcuts && window.overbeeShortcuts.run(${JSON.stringify(action)})`).catch(() => {})
+    }
+  }
+
+  setZoom(action) {
+    if (action === "zoom_reset") this.zoom = 1.0
+    else if (action === "zoom_in") this.zoom = ZOOMS.find((z) => z > this.zoom + 0.001) ?? ZOOMS.at(-1)
+    else this.zoom = [...ZOOMS].reverse().find((z) => z < this.zoom - 0.001) ?? ZOOMS[0]
+    for (const tab of this.tabs) tab.view.webContents.setZoomFactor(this.zoom)
+    this.save()
+  }
+
+  // The project's next tool, opening it when it has no tab yet
+  switchTool(current, step) {
+    const page = current.page || this.tabs.find((t) => t.group === current.group && t.page)?.page
+    const tools = TOOLS.filter((tool) => (page && page.tools && tool in page.tools) ||
+      this.tabs.some((t) => t.group === current.group && t.ident && t.ident[2] === tool))
+    if (!tools.includes(current.ident[2])) return
+    const tool = tools[(tools.indexOf(current.ident[2]) + step + tools.length) % tools.length]
+    const tab = this.tabs.find((t) => t.group === current.group && t.ident && t.ident[2] === tool)
+    if (tab) this.showTab(tab)
+    else if (page) this.openTab(this.base + page.tools[tool], { after: current })
+  }
+
+  // Keys: the desktop shortcuts are the window's, before any page sees them
+
+  onKey(event, input) {
+    if (input.type !== "keyDown" || this.recording) return
+    const combo = comboFor(input)
+    if (!combo || plain(combo)) return
+    const action = Object.keys(this.bindings).find((a) => [combo, ALIASES[combo]].includes(this.bindings[a]))
+    if (!action) return
+    event.preventDefault()
+    this.run(action)
+  }
+
+  // The tabs, kept for next time
+
+  save() {
+    if (!this.restored) return // nothing's been read back yet to overwrite
+    try {
+      fs.mkdirSync(STATE_DIR, { recursive: true })
+      const current = this.current
+      const tabs = this.tabs.map((t) => t.uri).filter((uri) => uri.startsWith(this.origin))
+      fs.writeFileSync(STATE, JSON.stringify({
+        base: this.base, tabs, zoom: this.zoom, current: current ? this.tabs.indexOf(current) : 0,
+      }))
+    } catch {
+      // kept next time, if it can be
+    }
+  }
+
+  restore() {
+    let state = {}
+    try { state = JSON.parse(fs.readFileSync(STATE, "utf8")) || {} } catch { state = {} }
+    if (typeof state.zoom === "number" && state.zoom >= ZOOMS[0] && state.zoom <= ZOOMS.at(-1)) this.zoom = state.zoom
+    const uris = state.base === this.base && Array.isArray(state.tabs) ? state.tabs.filter((u) => typeof u === "string") : []
+    if (!uris.length) {
+      this.openTab(`${this.base}/`)
+      return
+    }
+    for (const uri of uris) this.openTab(uri, { show: false })
+    const index = Number.isInteger(state.current) && state.current < this.tabs.length ? state.current : 0
+    this.showTab(this.tabs[index])
+  }
+}
+
+function safePath(uri) {
+  try { return new URL(uri).pathname } catch { return "" }
+}
+
+// The server
+
+// Whether an overbee answers at base
+function answering(base) {
+  return new Promise((resolve) => {
+    let url
+    try { url = new URL("/up", base) } catch { return resolve(false) }
+    const request = (url.protocol === "https:" ? https : http).get(url, { timeout: 400 }, (response) => {
+      response.resume()
+      resolve(response.statusCode === 200)
+    })
+    request.on("timeout", () => request.destroy())
+    request.on("error", () => resolve(false))
+  })
+}
+
+const onPath = (name) => (process.env.PATH || "").split(":").some((dir) => {
+  try { fs.accessSync(path.join(dir, name), fs.constants.X_OK); return true } catch { return false }
+})
+
+// How to run this machine's own overbee: from a checkout when OVERBEE_ROOT
+// names one, for working on overbee, in its dev shell, or else the packaged
+// server the wrapper names (OVERBEE_SERVER). [command, args, cwd], or null.
+function serverCommand() {
+  const root = process.env.OVERBEE_ROOT
+  if (root) {
+    if (!fs.existsSync(path.join(root, "bin/native"))) return null
+    if (onPath("direnv")) return ["direnv", ["exec", root, "bin/native"], root]
+    return ["nix", ["develop", root, "--command", "bin/native"], root]
+  }
+  const server = process.env.OVERBEE_SERVER
+  if (server) {
+    try {
+      fs.accessSync(server, fs.constants.X_OK)
+      return [server, [], os.homedir()]
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
+// Runs a command with only stdin, stdout and stderr: a child of Chromium's
+// would otherwise inherit every descriptor it holds open, its sockets, GPU
+// device and data files, and pass them on to the tmux sessions it starts,
+// which outlive the app
+const BASH = process.env.OVERBEE_DESKTOP_BASH || "bash"
+const CLEAN_EXEC = 'for fd in /proc/$$/fd/*; do fd=${fd##*/}; [ "$fd" -gt 2 ] && eval "exec $fd>&-"; done; exec "$@"'
+function spawnClean(command, args, options) {
+  return spawn(BASH, ["-c", CLEAN_EXEC, command, command, ...args], options)
+}
+
+// The server, in a process group of its own, which the app stops when it
+// quits (stopServer). tmux sessions it started outlive it, in their own
+// systemd scopes. Its output goes to SERVER_LOG.
+function startNative([command, args, cwd]) {
+  fs.mkdirSync(STATE_DIR, { recursive: true })
+  const log = fs.openSync(SERVER_LOG, "a")
+  const env = { ...process.env, PORT: String(NATIVE_PORT) }
+  // the wrapper's, for this app alone
+  for (const name of ["CHROME_DESKTOP", "OVERBEE_DESKTOP_BASH", "ELECTRON_FORCE_IS_PACKAGED", "ELECTRON_RUN_AS_NODE"]) delete env[name]
+  const server = spawnClean(command, args, { cwd, env, detached: true, stdio: ["ignore", log, log] })
+  fs.closeSync(log)
+  server.on("error", () => {})
+  // A watchdog with the read end of a pipe only this process holds the
+  // other end of, which stops the server's whole group when the app dies
+  // however it dies, as the pipe closes.
+  const watchdog = spawnClean("sh", ["-c", `read _; kill -TERM -${server.pid} 2>/dev/null; sleep 10; kill -KILL -${server.pid} 2>/dev/null`],
+    { env, detached: true, stdio: ["pipe", "ignore", "ignore"] })
+  watchdog.on("error", () => {})
+  watchdog.unref()
+  server.watchdog = watchdog
+  return server
+}
+
+function running(server) {
+  return server && server.exitCode === null && server.signalCode === null
+}
+
+// The native server this started goes with it; one it found running stays
+function stopServer(server) {
+  if (!running(server)) return
+  try {
+    process.kill(-server.pid, "SIGTERM")
+  } catch {
+    return
+  }
+  // Up to 10 seconds for it to go, as the window has, before it's killed
+  const deadline = Date.now() + 10_000
+  while (Date.now() < deadline) {
+    if (spawnSync("kill", ["-0", `-${server.pid}`]).status !== 0) return
+    spawnSync("sleep", ["0.1"])
+  }
+  try { process.kill(-server.pid, "SIGKILL") } catch { /* gone */ }
+}
+
+// A window that waits for the server, then gives way to the real one
+function waitingWindow(text) {
+  const waiting = new BrowserWindow({ title: "Overbee", width: 1400, height: 900, backgroundColor: "#e5e7eb", autoHideMenuBar: true })
+  const label = (t) => `<p id=label>${t.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])}</p>`
+  const html = `<!doctype html><meta charset=utf-8><title>Overbee</title>
+    <style>
+      html, body { height: 100%; margin: 0; font: 15px system-ui, sans-serif; color: #333c4d; }
+      body { display: grid; place-content: center; justify-items: center; gap: 12px; }
+      .spinner { width: 32px; height: 32px; border-radius: 50%; border: 3px solid #cbd0d8; border-top-color: #333c4d; animation: spin 1s linear infinite; }
+      .stopped .spinner { animation: none; border-top-color: #cbd0d8; }
+      p { max-width: 60ch; text-align: center; margin: 0; }
+      @keyframes spin { to { transform: rotate(360deg) } }
+    </style>
+    <body><div class=spinner></div>${label(text)}</body>`
+  waiting.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+  waiting.fail = (t) => waiting.webContents.executeJavaScript(
+    `document.body.classList.add("stopped"); document.getElementById("label").textContent = ${JSON.stringify(t)}`).catch(() => {})
+  return waiting
+}
+
+function parseArgs(argv) {
+  let url = process.env.OVERBEE_URL || null
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--url" && argv[i + 1]) url = argv[++i]
+    else if (argv[i].startsWith("--url=")) url = argv[i].slice(6)
+    else if (argv[i] === "--help" || argv[i] === "-h") {
+      process.stdout.write(`usage: overbee-desktop [--url URL]\n\n  --url URL  the overbee to open (OVERBEE_URL), or else this machine's own on port ${NATIVE_PORT}
+             (OVERBEE_NATIVE_PORT), started if it isn't running: the packaged server
+             (OVERBEE_SERVER), or a checkout's (OVERBEE_ROOT)\n`)
+      process.exit(0)
+    }
+  }
+  return url
+}
+
+// Puts the package's desktop entry and icon in ~/.local/share, where GNOME
+// finds them. On Wayland the shell ignores a window's own icon: it shows the
+// icon of the desktop entry named for the window's app id (APP_ID), and run
+// with nix run, the package's entry is in no XDG data dir, so the window got
+// a generic one. Copies, rewritten only when they differ, so a later build's
+// Exec and icon replace an earlier one's. Nothing when run from a checkout.
+function installDesktopEntry() {
+  const share = path.resolve(__dirname, "..")
+  const userShare = xdg("XDG_DATA_HOME", ".local/share")
+  const files = [
+    path.join("applications", `${APP_ID}.desktop`),
+    path.join("icons/hicolor/scalable/apps", `${APP_ID}.svg`)
+  ]
+  for (const file of files) {
+    const source = path.join(share, file)
+    const target = path.join(userShare, file)
+    try {
+      if (!fs.statSync(source, { throwIfNoEntry: false })?.isFile()) continue
+      const content = fs.readFileSync(source)
+      if (fs.statSync(target, { throwIfNoEntry: false })?.isFile() && content.equals(fs.readFileSync(target))) continue
+      fs.mkdirSync(path.dirname(target), { recursive: true })
+      const temporary = path.join(path.dirname(target), `.${path.basename(target)}.tmp`)
+      // the store's copy is read-only
+      fs.writeFileSync(temporary, content, { mode: 0o644 })
+      fs.chmodSync(temporary, 0o644)
+      fs.renameSync(temporary, target)
+    } catch (error) {
+      process.stderr.write(`overbee-desktop: couldn't install ${target}: ${error.message}\n`)
+    }
+  }
+}
+
+// The app: one instance. Launching it again presents the window of the one
+// that's running, which owns the server, if it started one.
+
+function main() {
+  // Electron's argv has Chromium's switches and the app's directory too
+  const url = parseArgs(process.argv.slice(1))
+  const base = url || `http://localhost:${NATIVE_PORT}`
+  const native = !url
+
+  app.setName("Overbee")
+  app.setPath("userData", path.join(DATA, "chromium"))
+  app.setPath("sessionData", path.join(DATA, "chromium"))
+  app.commandLine.appendSwitch("disk-cache-dir", path.join(CACHE, "chromium"))
+  if (process.platform === "linux") app.setDesktopName(`${APP_ID}.desktop`)
+  // Chrome's user agent, not Electron's, which some sign-ins turn away, and
+  // OverbeeDesktop, which overbee looks for
+  app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|Overbee|overbee-desktop)\/\S+/g, "") + " OverbeeDesktop/1"
+
+  if (!app.requestSingleInstanceLock()) {
+    app.quit()
+    return
+  }
+  installDesktopEntry()
+
+  let window = null
+  let server = null
+  let failure = null
+
+  app.on("second-instance", () => {
+    const shown = window?.win || BrowserWindow.getAllWindows()[0]
+    if (shown) {
+      if (shown.isMinimized()) shown.restore()
+      shown.show()
+      shown.focus()
+    }
+  })
+
+  // Only overbee's own pages talk to the shell, not a sign-in's on another site
+  const origin = new URL(base).origin
+  ipcMain.on("overbee", (event, raw) => {
+    if (window && typeof raw === "string" && event.senderFrame?.origin === origin) window.onMessage(event.sender, raw)
+  })
+  // a click, or a form posted, in a page: what the navigation that follows came from
+  ipcMain.on("overbee-gesture", (event, kind, url) => {
+    const view = window?.viewFor(event.sender)
+    if (!view) return
+    if (kind === "click") view.clickedAt = Date.now()
+    else if (kind === "post" && typeof url === "string") view.posted = { url, at: Date.now() }
+  })
+
+  // SIGTERM or Ctrl+C quits as the X does, stopping the server this started
+  for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => app.quit())
+  app.on("window-all-closed", () => app.quit())
+  app.on("will-quit", () => stopServer(server))
+
+  app.whenReady().then(async () => {
+    // No menu: its accelerators (Ctrl+W, Ctrl+R...) would be the window's
+    // before the bindings are
+    Menu.setApplicationMenu(null)
+    const iconPath = path.join(__dirname, "..", "icons", "hicolor", "256x256", "apps", `${APP_ID}.png`)
+    const icon = fs.existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : undefined
+
+    const trusted = (url) => typeof url === "string" && (url === origin || url.startsWith(`${origin}/`))
+    // clipboard reads and the like, for overbee's own pages
+    for (const ses of [session.defaultSession, session.fromPartition("overbee-strip")]) {
+      ses.setPermissionRequestHandler((_contents, _permission, callback, details) => callback(trusted(details.requestingUrl)))
+      ses.setPermissionCheckHandler((_contents, _permission, requestingOrigin) => trusted(requestingOrigin))
+    }
+
+    // Only the primary instance gets here, so only it starts a server
+    if (native && !(await answering(base))) {
+      const found = serverCommand()
+      if (found) server = startNative(found)
+      else failure = "No overbee answers here, and there's none to start. Set OVERBEE_ROOT to a checkout, or OVERBEE_URL."
+    }
+
+    if (!server && !failure) {
+      window = new Window(base, icon)
+      return
+    }
+    const waiting = waitingWindow(failure || "Starting overbee on this machine…")
+    if (failure) return
+    const started = Date.now()
+    const check = async () => {
+      if (await answering(base)) {
+        window = new Window(base, icon)
+        waiting.destroy()
+        return
+      }
+      if (!running(server) || Date.now() - started > 180_000) {
+        waiting.fail(`overbee didn't start. See ${SERVER_LOG}`)
+        return
+      }
+      setTimeout(check, 250)
+    }
+    check()
+  })
+}
+
+main()

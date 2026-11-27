@@ -1,11 +1,13 @@
 // The way to the desktop app's shell (desktop/), when a page is in it: its
-// web views set window.overbeeDesktop before any page script runs, and take
-// messages, as JSON, on the overbee handler.
+// preload (desktop/preload.js) sets window.overbeeDesktop before any page
+// script runs, and takes messages, as JSON, on window.overbeeShell. The
+// WebKit app it was took them on the overbee message handler.
 export const desktop = window.overbeeDesktop === true
 
 export function sendToShell(message) {
   if (!desktop) return false
-  window.webkit?.messageHandlers?.overbee?.postMessage(JSON.stringify(message))
+  const shell = window.overbeeShell ?? window.webkit?.messageHandlers?.overbee
+  shell?.postMessage(JSON.stringify(message))
 }
 
 function json(id) {

@@ -105,55 +105,38 @@
             --add-flags $out/share/rbbot-cli/exe/rbbot
         '';
 
-        # The desktop app (desktop/): a GTK 4 window of WebKit tabs onto an
-        # overbee, run with `nix run .#desktop`, which starts the packaged
+        # The desktop app (desktop/): an Electron window of Chromium tabs onto
+        # an overbee, run with `nix run .#desktop`, which starts the packaged
         # server (OVERBEE_SERVER) when this machine's isn't running.
-        # wrapGAppsHook4 gives it the typelibs, GSettings schemas and GIO
-        # modules (TLS) it needs.
-        desktopPython = pkgs.python3.withPackages (ps: [ ps.pygobject3 ]);
-        # WebKit's web processes run in a bubblewrap sandbox that can't follow
-        # NixOS's /etc/fonts, so fontconfig there found no config and drew
-        # every page in DejaVu Sans, whose tall ascent puts text high in its
-        # boxes. This config carries the fonts Chromium settles on here
-        # (Liberation for Arial and friends), with fontconfig's own rules, and
-        # still takes the system's /etc/fonts/conf.d where it can read it.
-        desktopFonts = pkgs.writeText "overbee-desktop-fonts.conf" ''
-          <?xml version="1.0"?>
-          <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
-          <fontconfig>
-            <include>${pkgs.fontconfig.out}/etc/fonts/fonts.conf</include>
-            <include ignore_missing="yes">${pkgs.fontconfig.out}/etc/fonts/conf.d</include>
-            <dir>${pkgs.liberation_ttf}</dir>
-            <dir>${pkgs.dejavu_fonts}</dir>
-            <dir>${pkgs.noto-fonts-color-emoji}</dir>
-          </fontconfig>
-        '';
         desktop = pkgs.stdenv.mkDerivation {
           pname = "overbee-desktop";
           version = "0.1.0";
           src = ./desktop;
-          nativeBuildInputs = [ pkgs.wrapGAppsHook4 pkgs.gobject-introspection pkgs.makeWrapper ];
-          buildInputs = [ pkgs.gtk4 pkgs.webkitgtk_6_0 pkgs.glib-networking pkgs.gsettings-desktop-schemas ];
+          nativeBuildInputs = [ pkgs.makeWrapper pkgs.librsvg ];
           dontBuild = true;
           installPhase = ''
             mkdir -p $out/bin $out/share/overbee-desktop $out/share/applications
-            cp overbee_desktop.py $out/share/overbee-desktop/
+            cp main.js preload.js package.json $out/share/overbee-desktop/
             # The nav bar's bee, as the app's icon under its app id: its CSS
             # colours as the light theme's (emerald's neutral and warning),
-            # since an icon has no stylesheet, on a square canvas
-            mkdir -p $out/share/icons/hicolor/scalable/apps
+            # since an icon has no stylesheet, on a square canvas, and a PNG
+            # of it for the window, which Chromium can't draw from an SVG
+            mkdir -p $out/share/icons/hicolor/scalable/apps $out/share/icons/hicolor/256x256/apps
             sed -e 's/var(--bee-outer)/#333c4d/g' -e 's/var(--bee-inner)/#ffbe00/g' \
                 -e 's/viewBox="5 4.415 241.734 200.585"/viewBox="5 -16.16 241.734 241.734"/' \
               ${./app/assets/images/bee.svg} > $out/share/icons/hicolor/scalable/apps/io.mrks.Overbee.svg
-            # GSK_RENDERER=gl: GTK's default Vulkan renderer can't import the
-            # dmabufs WebKit renders with Mesa's GL on some GPUs (Lunar Lake's
-            # XR24 with modifier 0x0100000000000010), and falls back to
-            # downloading every frame and converting it on the CPU, which made
-            # typing lag. The GL renderer imports them directly.
-            makeWrapper ${desktopPython}/bin/python3 $out/bin/overbee-desktop \
-              --add-flags $out/share/overbee-desktop/overbee_desktop.py \
-              --set FONTCONFIG_FILE ${desktopFonts} \
-              --set-default GSK_RENDERER gl \
+            rsvg-convert -w 256 -h 256 $out/share/icons/hicolor/scalable/apps/io.mrks.Overbee.svg \
+              -o $out/share/icons/hicolor/256x256/apps/io.mrks.Overbee.png
+            # On Wayland, natively, when there's a Wayland display: Chromium
+            # only guesses it from XDG_SESSION_TYPE, which a session started
+            # some other way may not set. CHROME_DESKTOP is its app id there,
+            # which GNOME matches to the .desktop file and its icon. The
+            # server starts through bash, which closes what it'd inherit.
+            makeWrapper ${pkgs.electron}/bin/electron $out/bin/overbee-desktop \
+              --add-flags "\''${WAYLAND_DISPLAY:+--ozone-platform=wayland}" \
+              --add-flags $out/share/overbee-desktop \
+              --set CHROME_DESKTOP io.mrks.Overbee.desktop \
+              --set-default OVERBEE_DESKTOP_BASH ${pkgs.bash}/bin/bash \
               --set-default OVERBEE_SERVER ${overbee}/bin/overbee-server
             substitute overbee-desktop.desktop $out/share/applications/io.mrks.Overbee.desktop \
               --replace-fail "Exec=overbee-desktop" "Exec=$out/bin/overbee-desktop"

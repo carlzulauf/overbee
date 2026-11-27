@@ -1,9 +1,9 @@
 <section id="desktop" class="arch-chapter" data-architecture-target="chapter">
-  <p class="arch-kicker">Chapter 8 · <%= arch_file "desktop/overbee_desktop.py" %> · <%= arch_file "app/javascript/desktop.js" %></p>
+  <p class="arch-kicker">Chapter 8 · <%= arch_file "desktop/main.js" %> · <%= arch_file "app/javascript/desktop.js" %></p>
   <h2>The desktop app</h2>
   <p class="arch-lede">
-    <code>nix run .#desktop</code> opens overbee in a GTK 4 window of WebKit tabs, in about 800 lines of Python with
-    <%= arch_link "PyGObject", "https://pygobject.gnome.org" %>. It can point at any overbee, but by default it runs its own:
+    <code>nix run .#desktop</code> opens overbee in an Electron window of Chromium tabs, in about 900 lines of JavaScript with
+    <%= arch_link "Electron", "https://www.electronjs.org" %>. It can point at any overbee, but by default it runs its own:
     the whole Rails app, packaged by nix, started as a child on <code>127.0.0.1:3337</code>, and stopped when the window closes.
     The tab strip along the top is itself an overbee page.
   </p>
@@ -12,9 +12,9 @@
     <div class="arch-figure-scroll">
       <svg viewBox="0 0 1000 300" role="img" aria-labelledby="desktop-title">
         <title id="desktop-title">The desktop app's window, its pages and its server</title>
-        <%= arch_node x: 15, y: 20, w: 560, h: 265, title: "Gtk.ApplicationWindow · io.mrks.Overbee", kind: "frame" %>
-        <%= arch_node x: 35, y: 50, w: 520, title: "Tab strip: a WebKit view of /desktop/tabs", sub: "tabs grouped by project, each with its tools' pill", kind: "client" %>
-        <%= arch_node x: 35, y: 120, w: 520, h: 145, title: "Gtk.Stack of WebKit views", kind: "frame" %>
+        <%= arch_node x: 15, y: 20, w: 560, h: 265, title: "Electron BaseWindow · io.mrks.Overbee", kind: "frame" %>
+        <%= arch_node x: 35, y: 50, w: 520, title: "Tab strip: a Chromium view of /desktop/tabs", sub: "tabs grouped by project, each with its tools' pill", kind: "client" %>
+        <%= arch_node x: 35, y: 120, w: 520, h: 145, title: "WebContentsViews, one shown at a time", kind: "frame" %>
         <%= arch_node x: 55, y: 160, w: 150, title: "rbbot", sub: "a chat", kind: "client" %>
         <%= arch_node x: 220, y: 160, w: 150, title: "Terminal", sub: "its own tab, kept", kind: "client" %>
         <%= arch_node x: 385, y: 160, w: 150, title: "Editor", sub: "its own tab, kept", kind: "client" %>
@@ -23,20 +23,20 @@
         <%= arch_node x: 660, y: 235, w: 325, title: "tmux sessions it started", sub: "in their own systemd scopes: they outlive it", kind: "remote" %>
         <% announce = "M370 160 C 420 100, 560 90, 658 70" %>
         <% http = "M535 200 C 600 200, 600 175, 658 175" %>
-        <%= arch_edge announce, label: "webkit.messageHandlers", at: [600, 118] %>
+        <%= arch_edge announce, label: "preload · IPC", at: [600, 118] %>
         <%= arch_edge http, label: "HTTP · WS", at: [600, 214] %>
         <%= arch_edge "M822 206 L 822 233" %>
         <%= arch_packet announce, dur: 1.6 %>
         <%= arch_packet http, dur: 1.2, delay: 0.6 %>
       </svg>
     </div>
-    <figcaption>Each page says which project and tool it is (a JSON script tag in its head) and which shortcuts are the shell's; <%= arch_file "app/javascript/desktop.js" %> posts both to <code>window.webkit.messageHandlers.overbee</code>. Following a link to a project's tool opens it in a tab of its own instead of letting Turbo swap it in, so switching leaves a terminal or editor exactly as it was.</figcaption>
+    <figcaption>Each page says which project and tool it is (a JSON script tag in its head) and which shortcuts are the shell's; <%= arch_file "app/javascript/desktop.js" %> posts both to <code>window.overbeeShell</code>, which <%= arch_file "desktop/preload.js" %> puts in every frame and hands to the shell over IPC. Following a link to a project's tool opens it in a tab of its own instead of letting Turbo swap it in, so switching leaves a terminal or editor exactly as it was.</figcaption>
   </figure>
 
   <div class="arch-grid">
     <div class="arch-card"><h4>Finds a server, or starts one</h4>If nothing answers on <code>127.0.0.1:3337</code>, it starts the server it was packaged with, or a checkout's <code>bin/native</code> when <code>OVERBEE_ROOT</code> names one, and stops it on quit or if it dies. A server it found running is left alone.</div>
     <div class="arch-card"><h4>No sign-in, so loopback only</h4>The <code>native</code> environment runs as fast as production with development's open access. <%= arch_file "lib/middleware/loopback_only.rb" %> refuses anything not from a loopback address, or that came through a proxy, and the server won't start bound anywhere else.</div>
     <div class="arch-card"><h4>Keys a browser keeps</h4>A browser keeps Ctrl+W, Ctrl+Tab and F11 for itself. The window takes the desktop's shortcuts before any page sees them, and leaves the system's own shortcuts to the system, full screen too. Every binding is rebindable on the settings page, separately for browser and desktop.</div>
-    <div class="arch-card"><h4>One instance</h4>A <code>Gtk.Application</code> with an application id: launching it again brings up the window it has. Its tabs, zoom and sign-in are kept in <code>~/.local/share</code> and <code>~/.local/state/overbee-desktop</code>.</div>
+    <div class="arch-card"><h4>One instance</h4>Electron's single-instance lock: launching it again brings up the window it has. Its tabs, zoom and sign-in are kept in <code>~/.local/share</code> and <code>~/.local/state/overbee-desktop</code>.</div>
   </div>
 </section>

@@ -479,6 +479,11 @@ a flake, on this machine or a remote one:
   exiting with a message on stderr.
 - `packages.overbee-desktop` and `packages.default` are the desktop app;
   `packages.desktop` stays as their old name.
+- **Since it's Electron** (`desktop/main.js`), there's no
+  `PR_SET_PDEATHSIG`, which Node can't set; the pipe watchdog alone stops
+  the server when the app is killed, and does within a second. The server
+  starts through bash, which closes the descriptors it would inherit from
+  Chromium, as Python's `close_fds` did.
 
 ## 8. Checks
 

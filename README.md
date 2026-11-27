@@ -62,8 +62,8 @@ only the desktop app can use.
 
 ## Desktop app
 
-`nix run .#desktop` (Linux) opens overbee in a GTK 4 window of WebKit tabs,
-`desktop/overbee_desktop.py`: `OVERBEE_URL` or `--url`, or else this machine's
+`nix run .#desktop` (Linux) opens overbee in an Electron window of Chromium
+tabs, `desktop/main.js`: `OVERBEE_URL` or `--url`, or else this machine's
 own overbee. When nothing answers on `127.0.0.1:3337`, it starts the server it
 was packaged with, `packages.overbee`, which needs no checkout, or a
 checkout's `bin/native` when `OVERBEE_ROOT` names one. It stops that server
@@ -84,11 +84,14 @@ loopback. The rbbot CLI asks an overbee in either without a token
 each tool keeps a tab of its own, so switching leaves a terminal or editor as
 it was, and the tools' own pills are left out of their pages. A project's name,
 or a home tab, drags its tab along the strip. The strip stays in full screen.
+Its empty space moves the window, and a double click maximizes it.
 The window takes the desktop shortcuts (Ctrl+T, Ctrl+W, Ctrl+Tab, Alt+1–9,
-Ctrl+= and Ctrl+- to zoom every tab, F11 for full screen...) before any page
+Ctrl+= and Ctrl+- to zoom every tab but not the strip, F11 for full screen...) before any page
 sees them. The system's own shortcuts stay the system's, full screen too, as
 in a browser or VS Code. Its sign-in, open tabs and zoom are
-kept in `~/.local/share/overbee-desktop` and `~/.local/state/overbee-desktop`.
+kept in `~/.local/share/overbee-desktop` (Chromium's profile is its `chromium/`)
+and `~/.local/state/overbee-desktop`. It runs on Wayland natively when there's a
+Wayland display, and the server it starts gets none of Chromium's open files.
 
 ## Models
 

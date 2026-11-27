@@ -2,4 +2,7 @@
 class PreviewsController < ApplicationController
   def buttons
   end
+
+  def inputs
+  end
 end

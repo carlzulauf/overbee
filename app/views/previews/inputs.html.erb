@@ -1,0 +1,594 @@
+<% content_for :title, "Inputs · Overbee" %>
+<% content_for :main_class, "w-full max-w-6xl" %>
+
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="text-lg font-semibold">Inputs</h1>
+    <p class="text-sm opacity-70">daisyUI 5's form controls, and inputs joined with buttons. Open any example's code to copy it. See also <%= link_to "Buttons", preview_buttons_path, class: "link" %>.</p>
+  </div>
+  <%# daisyUI's theme-controller: a checked radio sets the page's theme, for this visit only %>
+  <div class="join" aria-label="Preview theme">
+    <input type="radio" name="preview-theme" class="join-item btn btn-sm theme-controller" aria-label="Current" value="" checked>
+    <input type="radio" name="preview-theme" class="join-item btn btn-sm theme-controller" aria-label="Emerald" value="emerald">
+    <input type="radio" name="preview-theme" class="join-item btn btn-sm theme-controller" aria-label="Abyss" value="abyss">
+  </div>
+</div>
+
+<nav class="flex flex-wrap gap-2 text-sm">
+  <a class="btn btn-sm btn-ghost rounded-full" href="#text">Text inputs</a>
+  <a class="btn btn-sm btn-ghost rounded-full" href="#adorned">Icons & labels</a>
+  <a class="btn btn-sm btn-ghost rounded-full" href="#fieldsets">Fieldsets & validation</a>
+  <a class="btn btn-sm btn-ghost rounded-full" href="#selects">Selects, textareas & files</a>
+  <a class="btn btn-sm btn-ghost rounded-full" href="#choices">Checkboxes, radios & toggles</a>
+  <a class="btn btn-sm btn-ghost rounded-full" href="#ranges">Ranges & ratings</a>
+  <a class="btn btn-sm btn-ghost rounded-full" href="#grouped">With buttons</a>
+</nav>
+
+<%# ---------------------------------------------------------------- Text inputs %>
+<section id="text" class="flex scroll-mt-4 flex-col gap-4">
+  <h2 class="text-base font-semibold">Text inputs</h2>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <%= render layout: "previews/example", locals: { title: "Default", note: "input on an input element. It's w-xs (20rem) unless you give it a width." } do %>
+      <input type="text" class="input" placeholder="Type here">
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Colors", note: "The border takes the color, and the focus ring with it." } do %>
+      <input type="text" class="input input-neutral w-40" placeholder="Neutral">
+      <input type="text" class="input input-primary w-40" placeholder="Primary">
+      <input type="text" class="input input-secondary w-40" placeholder="Secondary">
+      <input type="text" class="input input-accent w-40" placeholder="Accent">
+      <input type="text" class="input input-info w-40" placeholder="Info">
+      <input type="text" class="input input-success w-40" placeholder="Success">
+      <input type="text" class="input input-warning w-40" placeholder="Warning">
+      <input type="text" class="input input-error w-40" placeholder="Error">
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Ghost", note: "No border or background until it's focused. For inputs inside something that already frames them." } do %>
+      <input type="text" class="input input-ghost" placeholder="Ghost">
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Sizes", note: "input-xs to input-xl, matching the buttons' heights." } do %>
+      <input type="text" class="input input-xs w-36" placeholder="Extra small">
+      <input type="text" class="input input-sm w-36" placeholder="Small">
+      <input type="text" class="input w-36" placeholder="Medium">
+      <input type="text" class="input input-lg w-36" placeholder="Large">
+      <input type="text" class="input input-xl w-36" placeholder="Extra large">
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "States", note: "Disabled by the attribute. Read-only keeps its look but can't be changed." } do %>
+      <input type="text" class="input w-44" placeholder="Disabled" disabled>
+      <input type="text" class="input w-44" value="Read-only" readonly>
+      <input type="text" class="input input-error w-44" value="Invalid" aria-invalid="true">
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Input types", note: "The same class on any type. The browser draws its own pickers." } do %>
+      <input type="email" class="input w-52" placeholder="Email">
+      <input type="password" class="input w-52" placeholder="Password">
+      <input type="number" class="input w-28" placeholder="Number" min="0" max="10">
+      <input type="search" class="input w-52" placeholder="Search">
+      <input type="url" class="input w-52" placeholder="https://">
+      <input type="tel" class="input w-52" placeholder="Phone">
+      <input type="date" class="input w-44">
+      <input type="time" class="input w-32">
+      <input type="datetime-local" class="input w-56">
+      <input type="color" class="input w-16 p-1" value="#22c55e" aria-label="Color">
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Monospace", note: "font-mono for slugs, paths and commands." } do %>
+      <input type="text" class="input input-sm w-64 font-mono text-xs" value="quick-changes-thread-the" spellcheck="false">
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Full width", note: "w-full fills its container." } do %>
+      <input type="text" class="input w-full" placeholder="Fills the row">
+    <% end %>
+  </div>
+</section>
+
+<%# ---------------------------------------------------------------- Icons & labels %>
+<section id="adorned" class="flex scroll-mt-4 flex-col gap-4">
+  <h2 class="text-base font-semibold">Icons & labels</h2>
+  <p class="-mt-2 text-sm opacity-70">Put input on a label and the real input inside it: icons, text and badges then sit within the box, and clicking anywhere on it focuses the field.</p>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <%= render layout: "previews/example", locals: { title: "Leading icon" } do %>
+      <label class="input">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+        <input type="search" class="grow" placeholder="Search">
+      </label>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Icon and shortcut", note: "A kbd on the trailing side hints at the key that focuses it." } do %>
+      <label class="input">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+        <input type="search" class="grow" placeholder="Search chats">
+        <kbd class="kbd kbd-sm">/</kbd>
+      </label>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Text before and after", note: "A unit or prefix inside the box." } do %>
+      <label class="input w-56">
+        <span class="label">https://</span>
+        <input type="text" class="grow" placeholder="example.com">
+      </label>
+      <label class="input w-40">
+        <input type="number" class="grow" placeholder="128" min="1">
+        <span class="label">tok/s</span>
+      </label>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Badge inside" } do %>
+      <label class="input">
+        <input type="text" class="grow" value="claude-opus-5-5">
+        <span class="badge badge-soft badge-primary badge-sm">Default</span>
+      </label>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Credentials", note: "Icons for what each field is." } do %>
+      <div class="flex flex-col gap-2">
+        <label class="input">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" /></svg>
+          <input type="email" class="grow" placeholder="Email">
+        </label>
+        <label class="input">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z" /></svg>
+          <input type="password" class="grow" placeholder="API key">
+        </label>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Sizes with icons", note: "Size the label; the inner input follows." } do %>
+      <label class="input input-sm w-44">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-3.5 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+        <input type="search" class="grow" placeholder="Small">
+      </label>
+      <label class="input input-lg w-52">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-5 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+        <input type="search" class="grow" placeholder="Large">
+      </label>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Pill input", note: "rounded-full, as with buttons." } do %>
+      <label class="input rounded-full">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+        <input type="search" class="grow" placeholder="Search projects">
+      </label>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Floating label", note: "floating-label: the placeholder rises above the box as you type." } do %>
+      <label class="floating-label">
+        <span>Project name</span>
+        <input type="text" class="input" placeholder="Project name">
+      </label>
+      <label class="floating-label">
+        <span>Host</span>
+        <input type="text" class="input input-sm" placeholder="Host" value="frix">
+      </label>
+    <% end %>
+  </div>
+</section>
+
+<%# ---------------------------------------------------------------- Fieldsets & validation %>
+<section id="fieldsets" class="flex scroll-mt-4 flex-col gap-4">
+  <h2 class="text-base font-semibold">Fieldsets & validation</h2>
+  <p class="-mt-2 text-sm opacity-70">fieldset groups a legend, controls and help text. validator turns a field red when the browser finds it invalid, and shows the validator-hint below it.</p>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <%= render layout: "previews/example", locals: { title: "Fieldset with help text" } do %>
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend">Slug</legend>
+        <input type="text" class="input font-mono" placeholder="my-chat">
+        <p class="label">Lowercase letters, digits, . and -</p>
+      </fieldset>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Boxed fieldset", note: "A bordered box for a small form." } do %>
+      <fieldset class="fieldset w-xs rounded-box border border-base-300 bg-base-200 p-4">
+        <legend class="fieldset-legend">Model server</legend>
+        <label class="label" for="preview-server-name">Name</label>
+        <input id="preview-server-name" type="text" class="input" placeholder="OpenRouter">
+        <label class="label" for="preview-server-url">URL</label>
+        <input id="preview-server-url" type="url" class="input" placeholder="https://openrouter.ai/api/v1">
+        <button type="button" class="btn btn-neutral mt-4">Save</button>
+      </fieldset>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Validator", note: "Type something that isn't an email, then leave the field." } do %>
+      <div>
+        <input type="email" class="input validator" required placeholder="you@example.com">
+        <p class="validator-hint">Enter an email address</p>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Validator with a pattern", note: "pattern and minlength, as a slug would have." } do %>
+      <div>
+        <label class="input validator">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" /></svg>
+          <input type="text" required pattern="[a-z0-9][a-z0-9.\-]*" minlength="3" maxlength="64" placeholder="slug" class="font-mono">
+        </label>
+        <p class="validator-hint">3 to 64 of a–z, 0–9, . and -, starting with a letter or digit</p>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Error from the server", note: "input-error and a red label, for a check the browser can't make (a taken slug)." } do %>
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend">Slug</legend>
+        <input type="text" class="input input-error font-mono" value="lint-the-pipelines" aria-invalid="true">
+        <p class="label text-error">Another chat has this slug</p>
+      </fieldset>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Inline label", note: "label beside the field rather than above it." } do %>
+      <div class="flex items-center gap-3">
+        <label class="label" for="preview-inline">Effort</label>
+        <select id="preview-inline" class="select select-sm w-32">
+          <option>Low</option>
+          <option selected>Medium</option>
+          <option>High</option>
+        </select>
+      </div>
+    <% end %>
+  </div>
+</section>
+
+<%# ---------------------------------------------------------------- Selects, textareas & files %>
+<section id="selects" class="flex scroll-mt-4 flex-col gap-4">
+  <h2 class="text-base font-semibold">Selects, textareas & files</h2>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <%= render layout: "previews/example", locals: { title: "Select", note: "A disabled, selected first option works as a placeholder." } do %>
+      <select class="select">
+        <option disabled selected>Pick a model</option>
+        <option>Claude Opus 5.5</option>
+        <option>Claude Sonnet 5</option>
+        <option>DeepSeek V4.1 Flash</option>
+      </select>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Select colors and ghost" } do %>
+      <select class="select select-primary w-36"><option>Primary</option></select>
+      <select class="select select-secondary w-36"><option>Secondary</option></select>
+      <select class="select select-accent w-36"><option>Accent</option></select>
+      <select class="select select-success w-36"><option>Success</option></select>
+      <select class="select select-warning w-36"><option>Warning</option></select>
+      <select class="select select-error w-36"><option>Error</option></select>
+      <select class="select select-ghost w-36"><option>Ghost</option></select>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Select sizes" } do %>
+      <select class="select select-xs w-28"><option>Extra small</option></select>
+      <select class="select select-sm w-28"><option>Small</option></select>
+      <select class="select w-28"><option>Medium</option></select>
+      <select class="select select-lg w-32"><option>Large</option></select>
+      <select class="select select-xl w-36"><option>Extra large</option></select>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Select with a label inside", note: "select on a label, as with inputs." } do %>
+      <label class="select">
+        <span class="label">Theme</span>
+        <select>
+          <option>Auto</option>
+          <option>Light</option>
+          <option>Dark</option>
+        </select>
+      </label>
+      <select class="select" disabled><option>Disabled</option></select>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Textarea" } do %>
+      <textarea class="textarea" placeholder="Message rbbot…"></textarea>
+      <textarea class="textarea textarea-primary" placeholder="Primary"></textarea>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Textarea sizes and ghost" } do %>
+      <textarea class="textarea textarea-xs w-40" placeholder="Extra small"></textarea>
+      <textarea class="textarea textarea-sm w-40" placeholder="Small"></textarea>
+      <textarea class="textarea textarea-lg w-48" placeholder="Large"></textarea>
+      <textarea class="textarea textarea-ghost w-48" placeholder="Ghost"></textarea>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Textarea in a fieldset", note: "A full-width field with a count below it." } do %>
+      <fieldset class="fieldset w-full">
+        <legend class="fieldset-legend">System prompt</legend>
+        <textarea class="textarea h-24 w-full" placeholder="You are rbbot…"></textarea>
+        <div class="label justify-between"><span>Markdown is fine</span><span>0 / 4000</span></div>
+      </fieldset>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "File input", note: "file-input, with the same colors, sizes and ghost." } do %>
+      <input type="file" class="file-input">
+      <input type="file" class="file-input file-input-primary">
+      <input type="file" class="file-input file-input-ghost">
+      <input type="file" class="file-input file-input-sm">
+      <input type="file" class="file-input" disabled>
+    <% end %>
+  </div>
+</section>
+
+<%# ---------------------------------------------------------------- Checkboxes, radios & toggles %>
+<section id="choices" class="flex scroll-mt-4 flex-col gap-4">
+  <h2 class="text-base font-semibold">Checkboxes, radios & toggles</h2>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <%= render layout: "previews/example", locals: { title: "Checkbox colors" } do %>
+      <input type="checkbox" class="checkbox" checked aria-label="Default">
+      <input type="checkbox" class="checkbox checkbox-neutral" checked aria-label="Neutral">
+      <input type="checkbox" class="checkbox checkbox-primary" checked aria-label="Primary">
+      <input type="checkbox" class="checkbox checkbox-secondary" checked aria-label="Secondary">
+      <input type="checkbox" class="checkbox checkbox-accent" checked aria-label="Accent">
+      <input type="checkbox" class="checkbox checkbox-info" checked aria-label="Info">
+      <input type="checkbox" class="checkbox checkbox-success" checked aria-label="Success">
+      <input type="checkbox" class="checkbox checkbox-warning" checked aria-label="Warning">
+      <input type="checkbox" class="checkbox checkbox-error" checked aria-label="Error">
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Checkbox sizes and states", note: "The last is disabled; indeterminate is set from JavaScript." } do %>
+      <input type="checkbox" class="checkbox checkbox-xs" checked aria-label="Extra small">
+      <input type="checkbox" class="checkbox checkbox-sm" checked aria-label="Small">
+      <input type="checkbox" class="checkbox" checked aria-label="Medium">
+      <input type="checkbox" class="checkbox checkbox-lg" checked aria-label="Large">
+      <input type="checkbox" class="checkbox checkbox-xl" checked aria-label="Extra large">
+      <input type="checkbox" class="checkbox" disabled checked aria-label="Disabled">
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Checkboxes with labels", note: "label wraps each, so its text toggles it too." } do %>
+      <div class="flex flex-col gap-2">
+        <label class="label"><input type="checkbox" class="checkbox checkbox-sm" checked> Auto-run tool calls</label>
+        <label class="label"><input type="checkbox" class="checkbox checkbox-sm"> Show thinking</label>
+        <label class="label"><input type="checkbox" class="checkbox checkbox-sm" disabled> Zero data retention only</label>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Radios" } do %>
+      <input type="radio" name="preview-radio-1" class="radio" checked aria-label="Default">
+      <input type="radio" name="preview-radio-1" class="radio radio-primary" aria-label="Primary">
+      <input type="radio" name="preview-radio-1" class="radio radio-secondary" aria-label="Secondary">
+      <input type="radio" name="preview-radio-1" class="radio radio-accent" aria-label="Accent">
+      <input type="radio" name="preview-radio-1" class="radio radio-success" aria-label="Success">
+      <input type="radio" name="preview-radio-1" class="radio radio-warning" aria-label="Warning">
+      <input type="radio" name="preview-radio-1" class="radio radio-error" aria-label="Error">
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Radio group with labels", note: "Sizes xs to xl, as with checkboxes." } do %>
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend">Effort</legend>
+        <label class="label"><input type="radio" name="preview-radio-2" class="radio radio-sm radio-primary"> Low</label>
+        <label class="label"><input type="radio" name="preview-radio-2" class="radio radio-sm radio-primary" checked> Medium</label>
+        <label class="label"><input type="radio" name="preview-radio-2" class="radio radio-sm radio-primary"> High</label>
+      </fieldset>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Toggles" } do %>
+      <input type="checkbox" class="toggle" checked aria-label="Default">
+      <input type="checkbox" class="toggle toggle-primary" checked aria-label="Primary">
+      <input type="checkbox" class="toggle toggle-secondary" checked aria-label="Secondary">
+      <input type="checkbox" class="toggle toggle-accent" checked aria-label="Accent">
+      <input type="checkbox" class="toggle toggle-success" checked aria-label="Success">
+      <input type="checkbox" class="toggle toggle-warning" checked aria-label="Warning">
+      <input type="checkbox" class="toggle toggle-error" checked aria-label="Error">
+      <input type="checkbox" class="toggle" disabled aria-label="Disabled">
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Toggle sizes and labels", note: "As the composer's Auto and Tools switches." } do %>
+      <input type="checkbox" class="toggle toggle-xs" checked aria-label="Extra small">
+      <input type="checkbox" class="toggle toggle-sm" checked aria-label="Small">
+      <input type="checkbox" class="toggle" checked aria-label="Medium">
+      <input type="checkbox" class="toggle toggle-lg" checked aria-label="Large">
+      <label class="label text-sm"><input type="checkbox" class="toggle toggle-sm" checked> Auto</label>
+      <label class="label text-sm"><input type="checkbox" class="toggle toggle-sm"> Tools</label>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Toggle with icons", note: "Two svgs inside a label.toggle: the first shows when off, the second when on." } do %>
+      <label class="toggle text-base-content">
+        <input type="checkbox" aria-label="Dark mode">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </label>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Settings list", note: "Rows of label and control, as a settings page would have." } do %>
+      <div class="flex w-full max-w-sm flex-col divide-y divide-base-300 rounded-box border border-base-300 bg-base-100">
+        <label class="flex cursor-pointer items-center justify-between gap-4 p-3">
+          <span><span class="block text-sm font-medium">Theme colors in terminals</span><span class="block text-xs opacity-60">Use the theme's base colors</span></span>
+          <input type="checkbox" class="toggle toggle-sm toggle-primary" checked>
+        </label>
+        <label class="flex cursor-pointer items-center justify-between gap-4 p-3">
+          <span class="text-sm font-medium">Auto-run</span>
+          <input type="checkbox" class="toggle toggle-sm toggle-primary">
+        </label>
+        <label class="flex cursor-pointer items-center justify-between gap-4 p-3">
+          <span class="text-sm font-medium">Email me when a reply finishes</span>
+          <input type="checkbox" class="checkbox checkbox-sm checkbox-primary">
+        </label>
+      </div>
+    <% end %>
+  </div>
+</section>
+
+<%# ---------------------------------------------------------------- Ranges & ratings %>
+<section id="ranges" class="flex scroll-mt-4 flex-col gap-4">
+  <h2 class="text-base font-semibold">Ranges & ratings</h2>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <%= render layout: "previews/example", locals: { title: "Range colors" } do %>
+      <div class="flex w-full flex-col gap-3">
+        <input type="range" class="range" value="40" aria-label="Default">
+        <input type="range" class="range range-primary" value="55" aria-label="Primary">
+        <input type="range" class="range range-secondary" value="70" aria-label="Secondary">
+        <input type="range" class="range range-accent" value="30" aria-label="Accent">
+        <input type="range" class="range range-error" value="85" aria-label="Error">
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Range sizes and steps", note: "step with a scale under it, as for a model's effort." } do %>
+      <div class="flex w-full flex-col gap-3">
+        <input type="range" class="range range-xs" value="30" aria-label="Extra small">
+        <input type="range" class="range range-sm" value="50" aria-label="Small">
+        <input type="range" class="range range-lg" value="70" aria-label="Large">
+        <div class="w-full">
+          <input type="range" min="0" max="3" value="1" step="1" class="range range-sm range-primary w-full" aria-label="Effort">
+          <div class="mt-1 flex justify-between px-1 text-xs opacity-70"><span>Low</span><span>Medium</span><span>High</span><span>Max</span></div>
+        </div>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Rating", note: "Radios with a mask. rating-hidden on the first allows none." } do %>
+      <div class="rating">
+        <input type="radio" name="preview-rating-1" class="mask mask-star-2 bg-warning" aria-label="1 star">
+        <input type="radio" name="preview-rating-1" class="mask mask-star-2 bg-warning" aria-label="2 stars">
+        <input type="radio" name="preview-rating-1" class="mask mask-star-2 bg-warning" aria-label="3 stars" checked>
+        <input type="radio" name="preview-rating-1" class="mask mask-star-2 bg-warning" aria-label="4 stars">
+        <input type="radio" name="preview-rating-1" class="mask mask-star-2 bg-warning" aria-label="5 stars">
+      </div>
+      <div class="rating rating-sm">
+        <input type="radio" name="preview-rating-2" class="rating-hidden" aria-label="No rating">
+        <input type="radio" name="preview-rating-2" class="mask mask-heart bg-error" aria-label="1">
+        <input type="radio" name="preview-rating-2" class="mask mask-heart bg-error" aria-label="2" checked>
+        <input type="radio" name="preview-rating-2" class="mask mask-heart bg-error" aria-label="3">
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Progress", note: "Not an input, but often beside one: a value as a bar." } do %>
+      <div class="flex w-full flex-col gap-3">
+        <progress class="progress w-full" value="20" max="100"></progress>
+        <progress class="progress progress-primary w-full" value="58" max="100"></progress>
+        <progress class="progress progress-warning w-full" value="85" max="100"></progress>
+        <progress class="progress w-full"></progress>
+      </div>
+    <% end %>
+  </div>
+</section>
+
+<%# ---------------------------------------------------------------- With buttons %>
+<section id="grouped" class="flex scroll-mt-4 flex-col gap-4">
+  <h2 class="text-base font-semibold">With buttons</h2>
+  <p class="-mt-2 text-sm opacity-70">join puts inputs, selects and buttons in one box: only the group's outer corners are rounded. Match the sizes (input-sm with btn-sm) so the heights line up.</p>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <%= render layout: "previews/example", locals: { title: "Search pill", note: "Input, select and button, as on the buttons page." } do %>
+      <div class="join">
+        <input class="input join-item rounded-l-full" placeholder="Search chats">
+        <select class="select join-item w-28">
+          <option>All</option>
+          <option>Mine</option>
+          <option>Archived</option>
+        </select>
+        <button class="btn btn-primary join-item rounded-r-full">Go</button>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Input with an icon button", note: "A small square button, labelled for screen readers, as the chat menu's Save Slug." } do %>
+      <div class="join">
+        <input type="text" class="input input-sm join-item font-mono text-xs" value="quick-changes-thread" aria-label="Slug">
+        <button type="button" class="btn btn-sm join-item" title="Save Slug" aria-label="Save Slug">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>
+        </button>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Copy field", note: "A read-only value with a Copy button." } do %>
+      <div class="join w-full max-w-md">
+        <input type="text" class="input join-item w-full font-mono text-sm" value="rbbot --resume quick-changes-thread" readonly>
+        <button type="button" class="btn btn-neutral join-item">Copy</button>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Subscribe", note: "An icon inside the input, and a primary button." } do %>
+      <div class="join">
+        <label class="input join-item">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" /></svg>
+          <input type="email" placeholder="you@example.com" required>
+        </label>
+        <button type="button" class="btn btn-primary join-item">Join</button>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Number stepper", note: "Buttons either side of a centered number." } do %>
+      <div class="join">
+        <button type="button" class="btn btn-square join-item" aria-label="Fewer">−</button>
+        <input type="number" class="input join-item w-20 text-center" value="3" min="1" max="9" aria-label="Count">
+        <button type="button" class="btn btn-square join-item" aria-label="More">+</button>
+      </div>
+      <div class="join">
+        <button type="button" class="btn btn-sm btn-circle btn-soft join-item" aria-label="Fewer">−</button>
+        <input type="number" class="input input-sm join-item w-16 text-center" value="10" aria-label="Count">
+        <button type="button" class="btn btn-sm btn-circle btn-soft join-item" aria-label="More">+</button>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Prefix and suffix as join items", note: "Plain text in a btn without a hover, at the start or end." } do %>
+      <div class="join">
+        <span class="btn join-item pointer-events-none font-normal">https://</span>
+        <input type="text" class="input join-item w-40" placeholder="example.com">
+        <span class="btn join-item pointer-events-none font-normal">:3335</span>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Select then button", note: "Pick and act, as for opening a project on a host." } do %>
+      <div class="join">
+        <select class="select select-sm join-item w-32">
+          <option>frix</option>
+          <option>mrks</option>
+        </select>
+        <input type="text" class="input input-sm join-item w-40" placeholder="~/projects/…">
+        <button type="button" class="btn btn-sm btn-primary join-item">Open</button>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Ghost button inside the input", note: "Not joined: a btn-ghost btn-xs within label.input, as for clearing or revealing." } do %>
+      <label class="input">
+        <input type="password" class="grow" value="sk-or-v1-secret" aria-label="API key">
+        <button type="button" class="btn btn-ghost btn-xs">Show</button>
+      </label>
+      <label class="input rounded-full">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+        <input type="search" class="grow" value="tailwind" aria-label="Search">
+        <button type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="Clear">✕</button>
+      </label>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Vertical stack", note: "join-vertical stacks fields with a button below, as a compact sign-in." } do %>
+      <div class="join join-vertical w-64">
+        <input type="text" class="input join-item w-full" placeholder="Username">
+        <input type="password" class="input join-item w-full" placeholder="Password">
+        <button type="button" class="btn btn-primary join-item">Sign in</button>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Stacked, horizontal on wide screens", note: "join-vertical sm:join-horizontal: one column on a phone, one row above it." } do %>
+      <div class="join join-vertical sm:join-horizontal">
+        <input type="text" class="input join-item" placeholder="Branch name">
+        <select class="select join-item sm:w-32">
+          <option>from main</option>
+          <option>from HEAD</option>
+        </select>
+        <button type="button" class="btn btn-secondary join-item">Create</button>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Composer", note: "A textarea with a send button in its corner, and controls under it." } do %>
+      <div class="flex w-full flex-col gap-2">
+        <div class="relative">
+          <textarea class="textarea textarea-primary w-full resize-none pr-14" rows="2" placeholder="Message rbbot…"></textarea>
+          <button type="button" class="btn btn-primary btn-sm btn-square absolute right-2 bottom-2" aria-label="Send">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5 12 3m0 0 7.5 7.5M12 3v18" /></svg>
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select class="select select-xs w-36"><option>Claude Opus 5.5</option></select>
+          <select class="select select-xs w-24"><option>Medium</option></select>
+          <label class="label text-xs"><input type="checkbox" class="toggle toggle-xs" checked> Auto</label>
+          <label class="label text-xs"><input type="checkbox" class="toggle toggle-xs" checked> Tools</label>
+        </div>
+      </div>
+    <% end %>
+
+    <%= render layout: "previews/example", locals: { title: "Inline form row", note: "Not joined: fields and a button in a row with a gap, each its own box." } do %>
+      <div class="flex flex-wrap items-end gap-2">
+        <label class="floating-label">
+          <span>Name</span>
+          <input type="text" class="input input-sm w-36" placeholder="Name">
+        </label>
+        <label class="floating-label">
+          <span>Port</span>
+          <input type="number" class="input input-sm w-24" placeholder="Port">
+        </label>
+        <button type="button" class="btn btn-sm btn-neutral">Add</button>
+        <button type="button" class="btn btn-sm btn-ghost">Cancel</button>
+      </div>
+    <% end %>
+  </div>
+</section>

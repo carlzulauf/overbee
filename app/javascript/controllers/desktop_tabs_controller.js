@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { sendToShell } from "desktop"
 
-const TOOLS = [["rbbot", "rbbot"], ["terminal", "Terminal"], ["editor", "Editor"]]
+const TOOLS = [["home", "Project"], ["rbbot", "rbbot"], ["terminal", "Terminal"], ["editor", "Editor"]]
 
 // The desktop app's tab strip. The shell calls window.overbeeTabStrip.update
 // with its tabs, grouped by project, and each click asks the shell to switch,

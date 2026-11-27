@@ -1,6 +1,6 @@
 # What clicking a project on the dashboard opens (see ProjectAction), kept in
-# a long-term cookie as the theme is. rbbot is the default, so only the others
-# are kept.
+# a long-term cookie as the theme is. The landing page is the default, so only
+# the others are kept.
 class ProjectActionsController < ApplicationController
   def update
     action = ProjectAction.pick(params[:id])

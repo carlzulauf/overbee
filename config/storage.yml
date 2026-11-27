@@ -1,0 +1,9 @@
+# Files uploaded to a project's page. The desktop app's overbee keeps them in
+# OVERBEE_DATA_DIR, as its Rails.root is in the store.
+local:
+  service: Disk
+  root: <%= File.join(ENV["OVERBEE_DATA_DIR"].presence || Rails.root.join("storage").to_s, "files") %>
+
+test:
+  service: Disk
+  root: <%= Rails.root.join("tmp/storage") %>

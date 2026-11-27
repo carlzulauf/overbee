@@ -49,14 +49,14 @@ RSpec.describe HostComponent, type: :component do
     expect(rows.map { |row| row.at_css(".text-xs").text }).to eq(["Accessed 3 days ago", "Not yet accessed"])
   end
 
-  it "puts rbbot, Terminal, Editor and Kill, each an icon named on hover, in the tools on an active project, none active" do
+  it "puts Project, rbbot, Terminal, Editor and Kill, each an icon named on hover, in the tools on an active project, none active" do
     allow(Editor).to receive(:available?).and_return(true)
     row = render_status(sessions: [session]).at_css("li.list-row")
 
     tools = row.css("nav.join > .btn")
-    expect(tools.map { |tool| tool["title"] }).to eq(%w[rbbot Terminal Editor Kill])
+    expect(tools.map { |tool| tool["title"] }).to eq(%w[Project rbbot Terminal Editor Kill])
     expect(tools.map { |tool| tool.at_css("svg[aria-hidden=true]") }).to all(be_present)
-    expect(tools.first(3).map { |tool| tool["href"] }).to eq(%w[/hosts/local/projects/work /hosts/local/projects/work/terminal /hosts/local/projects/work/editor])
+    expect(tools.first(4).map { |tool| tool["href"] }).to eq(%w[/hosts/local/projects/work /hosts/local/projects/work/rbbot /hosts/local/projects/work/terminal /hosts/local/projects/work/editor])
     expect(row.css("nav.join [aria-current], nav.join .btn-primary")).to be_empty
 
     form = row.at_css("form##{tools.last["form"]}")
@@ -77,7 +77,7 @@ RSpec.describe HostComponent, type: :component do
     allow(Editor).to receive(:available?).and_return(false)
     row = render_status(sessions: [], tproj: [tproj("app")]).at_css("li.list-row")
 
-    expect(row.css("nav.join > .btn").map { |tool| tool["title"] }).to eq(%w[rbbot Terminal])
+    expect(row.css("nav.join > .btn").map { |tool| tool["title"] }).to eq(%w[Project rbbot Terminal])
     expect(row.at_css("form")).to be_nil
   end
 
@@ -86,7 +86,7 @@ RSpec.describe HostComponent, type: :component do
     host.projects.create!(key: "box", directory: "/src/box", accessed_at: 1.hour.ago)
     row = render_status(sessions: [], tproj: [tproj("box", distrobox: "fedora")]).at_css("li.list-row")
 
-    expect(row.css("nav.join > .btn").map { |tool| tool["title"] }).to eq(%w[rbbot])
+    expect(row.css("nav.join > .btn").map { |tool| tool["title"] }).to eq(%w[Project rbbot])
   end
 
   it "opens a project's terminal or editor, in its row and under More projects, as the device chose" do
@@ -101,7 +101,8 @@ RSpec.describe HostComponent, type: :component do
 
     expect(links.call("terminal")).to include("work" => "/hosts/local/projects/work/terminal", "f" => "/hosts/local/projects/f/terminal")
     expect(links.call("editor")).to include("work" => "/hosts/local/projects/work/editor", "f" => "/hosts/local/projects/f/editor")
-    expect(links.call("rbbot")).to include("work" => "/hosts/local/projects/work", "f" => "/hosts/local/projects/f")
+    expect(links.call("rbbot")).to include("work" => "/hosts/local/projects/work/rbbot", "f" => "/hosts/local/projects/f/rbbot")
+    expect(links.call("home")).to include("work" => "/hosts/local/projects/work", "f" => "/hosts/local/projects/f")
     expect(links.call("terminal").size).to eq(7)
   end
 

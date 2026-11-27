@@ -17,7 +17,9 @@ class AppHeaderComponent < ViewComponent::Base
     # the bar.
     bee: [logo("bee.svg", "block h-[4.5125rem]"), "absolute -top-1 left-1/2 z-10 -translate-x-1/2"],
     # Inside the bar, as its detail wants room
-    rbbot: [logo("rbbot.svg", "block size-12"), "absolute top-1/2 left-1/2 z-10 -translate-1/2"]
+    rbbot: [logo("rbbot.svg", "block size-12"), "absolute top-1/2 left-1/2 z-10 -translate-1/2"],
+    # A project's landing page: a honeycomb cell with its folder
+    project: [logo("project.svg", "block size-12"), "absolute top-1/2 left-1/2 z-10 -translate-1/2"]
   }
 
   def initialize(user:, theme:, logo: :bee, title: "Overbee")

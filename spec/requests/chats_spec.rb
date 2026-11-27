@@ -21,6 +21,7 @@ RSpec.describe "rbbot's chats", type: :request do
   let!(:project) { hosts(:local).projects.create!(key: "app", directory: "/src/app") }
   let(:chat) { project.chats.create!(llm_model: model) }
   let(:base) { "/hosts/local/projects/app" }
+  let(:rbbot) { "#{base}/rbbot" }
 
   before do
     allow_any_instance_of(Tmux).to receive(:sessions) { [] }
@@ -40,7 +41,7 @@ RSpec.describe "rbbot's chats", type: :request do
     before { sign_in }
 
     it "offers a new chat on the project's page, with the models to pick" do
-      get base
+      get rbbot
       form = page.at_css("form#new_chat")
       expect(form["action"]).to eq("#{base}/chats")
       expect(form.at_css("textarea[name=content]")).to be_present
@@ -52,11 +53,11 @@ RSpec.describe "rbbot's chats", type: :request do
     it "starts a new chat on the default model, or the last chat's, and offers to resume one in a terminal" do
       gemma = server.llm_models.create!(model_id: "gemma4:12b", enabled: true)
       project.chats.create!(llm_model: gemma)
-      get base
+      get rbbot
       expect(page.at_css("select[name=llm_model_id][form=new_chat] option[selected]").text).to eq("gemma4:12b")
 
       model.update!(default_model: true)
-      get base
+      get rbbot
       expect(page.at_css("select[name=llm_model_id][form=new_chat] option[selected]").text).to eq("qwen3:30b")
       post "#{base}/chats", params: {content: "Lint the pipelines"}
       chat = Chat.last
@@ -68,7 +69,7 @@ RSpec.describe "rbbot's chats", type: :request do
 
     it "sends to the Models page when there's no model to pick" do
       model.update!(enabled: false)
-      get base
+      get rbbot
       expect(page.at_css("form#new_chat")).to be_nil
       expect(page.at_css("a[href='/models']")).to be_present
     end
@@ -92,7 +93,7 @@ RSpec.describe "rbbot's chats", type: :request do
 
     it "won't start an empty chat" do
       expect { post "#{base}/chats", params: {content: " "} }.not_to change(Chat, :count)
-      expect(response).to redirect_to(base)
+      expect(response).to redirect_to(rbbot)
     end
 
     it "shows a chat, subscribed to its broadcasts, with its messages and the sidebar" do
@@ -165,7 +166,7 @@ RSpec.describe "rbbot's chats", type: :request do
         expect(titles).to eq(["Count the files ?", "Tidy the models"])
         expect(page.at_css("a[href='#{base}/chats?archived=1']").text.squish).to eq("Archive 1")
 
-        get base
+        get rbbot
         expect(page.at_css("#chats turbo-cable-stream-source")).to be_present
         expect(titles).to eq(["Count the files ?", "Tidy the models"])
       end
@@ -361,7 +362,7 @@ RSpec.describe "rbbot's chats", type: :request do
 
     it "archives a chat, shown read-only, and unarchives it" do
       post "#{base}/chats/#{chat.id}/archive"
-      expect(response).to redirect_to(base)
+      expect(response).to redirect_to(rbbot)
       expect(chat.reload).to be_archived
 
       get "#{base}/chats/#{chat.id}"

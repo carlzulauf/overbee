@@ -16,7 +16,7 @@ RSpec.describe ProjectPageComponent, type: :component do
 
   it "has the tools, rbbot active, leaving out Editor without an editor" do
     page = render_inline(described_class.new(project:))
-    expect(page.css("header nav.join a").map { |link| link["title"] }).to eq(%w[rbbot Terminal])
+    expect(page.css("header nav.join a").map { |link| link["title"] }).to eq(%w[Project rbbot Terminal])
     expect(page.at_css("header nav.join a[aria-current=page]")["title"]).to eq("rbbot")
   end
 

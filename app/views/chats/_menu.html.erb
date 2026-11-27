@@ -4,7 +4,7 @@
         class="btn btn-ghost btn-sm btn-square text-lg">⋮</button>
 <ul popover id="chat-menu" style="position-anchor: --chat-menu" data-controller="hide-popover"
     class="dropdown dropdown-end menu mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 shadow-md">
-  <li><%= link_to "New chat", host_project_path(project.host, project) %></li>
+  <li><%= link_to "New chat", host_project_rbbot_path(project.host, project) %></li>
   <% unless chat.archived? %>
     <li>
       <button type="submit" form="chat-compact" data-action="hide-popover#hide"

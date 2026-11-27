@@ -4,7 +4,7 @@
 Each tab is a web view of its own in a Gtk.Stack, so switching keeps its
 terminal, editor or chat as it was. A strip along the top, overbee's own
 /desktop/tabs page, shows the tabs grouped by project, each with the pill of
-its tools (rbbot, Terminal, Editor). Pages say which project and tool they
+its tools (Project, rbbot, Terminal, Editor). Pages say which project and tool they
 are (app/javascript/desktop.js), and send the desktop shortcuts, which the
 window takes before any page sees them (Ctrl+W, Ctrl+Tab, F11...).
 
@@ -36,7 +36,7 @@ gi.require_version("WebKit", "6.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, WebKit  # noqa: E402
 
 APP_ID = "io.mrks.Overbee"
-TOOLS = ["rbbot", "terminal", "editor"]
+TOOLS = ["home", "rbbot", "terminal", "editor"]
 DATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "overbee-desktop"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "overbee-desktop"
 STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "overbee-desktop" / "tabs.json"
@@ -91,7 +91,7 @@ NAMED_KEYS = {
 }
 
 # /hosts/<host>/projects/<key>[/terminal|/editor|/chats/...], or a session's terminal
-PROJECT_PATH = re.compile(r"^/hosts/([^/]+)/projects/([^/]+)(?:/(terminal|editor)$|/chats\b.*|/compactions\b.*|$)")
+PROJECT_PATH = re.compile(r"^/hosts/([^/]+)/projects/([^/]+)(?:/(terminal|editor|rbbot)$|/(chats|compactions)\b.*|$)")
 SESSION_PATH = re.compile(r"^/hosts/([^/]+)/sessions/([^/]+)$")
 # Pages a tab goes through as it is, wherever they lead
 PASS_THROUGH = re.compile(r"^/(editors/|auth/|sign_in|sign_out|cli/|rails/)")
@@ -279,7 +279,7 @@ class Window(Gtk.ApplicationWindow):
             return None
         match = PROJECT_PATH.match(parsed.path)
         if match:
-            return (unquote(match[1]), unquote(match[2]), match[3] or "rbbot")
+            return (unquote(match[1]), unquote(match[2]), match[3] or ("rbbot" if match[4] else "home"))
         match = SESSION_PATH.match(parsed.path)
         if match:
             return (unquote(match[1]), f"session:{unquote(match[2])}", "terminal")

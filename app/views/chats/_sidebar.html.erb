@@ -11,7 +11,7 @@
         <%= form.search_field :q, placeholder: "Search chats", aria: { label: "Search chats" }, data: { shortcut_search: true }, autocomplete: "off", class: "grow" %>
       </label>
     <% end %>
-    <%= link_to host_project_path(project.host, project), class: "btn btn-sm btn-square btn-primary", title: "New chat", aria: { label: "New chat" } do %>
+    <%= link_to host_project_rbbot_path(project.host, project), class: "btn btn-sm btn-square btn-primary", title: "New chat", aria: { label: "New chat" } do %>
       <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5v15m7.5-7.5h-15"/></svg>
     <% end %>
   </div>

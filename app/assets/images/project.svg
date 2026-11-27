@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Project</title>
+  <!-- A honeycomb cell, overbee's hive, holding the project's folder -->
+  <g stroke="#3A2606" stroke-width="16" stroke-linejoin="round">
+    <path d="M256 28 453 142 V370 L256 484 59 370 V142 Z" fill="#F5B82E"/>
+    <path d="M256 70 417 163 V349 L256 442 95 349 V163 Z" fill="#FFD465" stroke="none"/>
+    <!-- the folder: its back with the tab, a page, and its front -->
+    <path d="M140 196 a14 14 0 0 1 14 -14 H222 l26 28 H358 a14 14 0 0 1 14 14 V340 H140 Z" fill="#C98A12"/>
+    <rect x="166" y="200" width="180" height="110" rx="6" fill="#FFF8E6"/>
+    <path d="M128 250 a14 14 0 0 1 14 -14 H370 a14 14 0 0 1 14 14 L372 340 a14 14 0 0 1 -14 12 H154 a14 14 0 0 1 -14 -12 Z" fill="#F0A818"/>
+  </g>
+  <!-- a stripe across the front, as the bee's -->
+  <path d="M134 290 H378" stroke="#3A2606" stroke-width="16" stroke-linecap="round"/>
+</svg>

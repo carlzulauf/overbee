@@ -36,20 +36,20 @@ RSpec.describe "what clicking a project opens", type: :request do
     allow(Editor).to receive(:available?).and_return(true)
   end
 
-  it "is the project's rbbot page until another's chosen" do
+  it "is the project's landing page until another's chosen" do
     sign_in
-    expect(pressed).to eq("rbbot")
+    expect(pressed).to eq("home")
     expect(project_link).to eq("/hosts/local/projects/work")
   end
 
   it "is picked on the settings page, with the tools pill, not in the account menu" do
     sign_in
-    expect(picker.css("button").map { |button| [button["title"], button["value"]] }).to eq([%w[rbbot rbbot], %w[Terminal terminal], %w[Editor editor]])
+    expect(picker.css("button").map { |button| [button["title"], button["value"]] }).to eq([%w[Project home], %w[rbbot rbbot], %w[Terminal terminal], %w[Editor editor]])
     expect(picker.ancestors("form").first["action"]).to eq("/project_action")
     expect(picker["class"]).to include("join")
 
     allow(Editor).to receive(:available?).and_return(false)
-    expect(picker.css("button").map { |button| button["title"] }).to eq(%w[rbbot Terminal])
+    expect(picker.css("button").map { |button| button["title"] }).to eq(%w[Project rbbot Terminal])
 
     get "/"
     expect(Nokogiri::HTML(response.body).at_css("[aria-label='Projects open in']")).to be_nil
@@ -66,15 +66,18 @@ RSpec.describe "what clicking a project opens", type: :request do
     expect(project_link).to eq("/hosts/local/projects/work/editor")
 
     patch "/project_action", params: {id: "rbbot"}
+    expect(project_link).to eq("/hosts/local/projects/work/rbbot")
+
+    patch "/project_action", params: {id: "home"}
     expect(cookies[:overbee_project_action]).to be_blank
     expect(project_link).to eq("/hosts/local/projects/work")
   end
 
-  it "goes back to rbbot for anything unknown" do
+  it "goes back to the landing page for anything unknown" do
     sign_in
     patch "/project_action", params: {id: "terminal"}
     patch "/project_action", params: {id: "kill"}
-    expect(pressed).to eq("rbbot")
+    expect(pressed).to eq("home")
   end
 
   it "requires signing in to change" do

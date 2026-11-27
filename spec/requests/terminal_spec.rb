@@ -72,14 +72,14 @@ RSpec.describe "the terminal page", type: :request do
       expect(page.css("link[rel=icon]").map { |icon| icon["href"] }).to contain_exactly(match(%r{\A/assets/tab-terminal-\w+\.svg\z}))
     end
 
-    it "goes to the rbbot, terminal and editor of the project the session is" do
+    it "goes to the landing page, rbbot, terminal and editor of the project the session is" do
       expect(menu_links("/hosts/local/sessions/ob"))
-        .to eq([["rbbot", "/hosts/local/projects/overbee"], ["Terminal", "/hosts/local/projects/overbee/terminal"], ["Editor", "/hosts/local/projects/overbee/editor"]])
+        .to eq([["Project", "/hosts/local/projects/overbee"], ["rbbot", "/hosts/local/projects/overbee/rbbot"], ["Terminal", "/hosts/local/projects/overbee/terminal"], ["Editor", "/hosts/local/projects/overbee/editor"]])
     end
 
     it "or of the tproj project it's launching" do
       expect(menu_links("/hosts/local/sessions/app-main?launch=app"))
-        .to eq([["rbbot", "/hosts/local/projects/app"], ["Terminal", "/hosts/local/projects/app/terminal"], ["Editor", "/hosts/local/projects/app/editor"]])
+        .to eq([["Project", "/hosts/local/projects/app"], ["rbbot", "/hosts/local/projects/app/rbbot"], ["Terminal", "/hosts/local/projects/app/terminal"], ["Editor", "/hosts/local/projects/app/editor"]])
     end
   end
 

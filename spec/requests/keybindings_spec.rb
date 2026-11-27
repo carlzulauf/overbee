@@ -68,6 +68,6 @@ RSpec.describe "keyboard shortcuts", type: :request do
     get "/desktop/tabs", headers: {"User-Agent" => desktop_agent}
     page = Nokogiri::HTML(response.body)
     expect(page.at_css("[data-controller=desktop-tabs]")).to be_present
-    expect(page.css("template[data-tool]").map { it["data-tool"] }).to eq(%w[rbbot terminal editor])
+    expect(page.css("template[data-tool]").map { it["data-tool"] }).to eq(%w[home rbbot terminal editor])
   end
 end

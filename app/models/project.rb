@@ -9,6 +9,8 @@
 class Project < ApplicationRecord
   belongs_to :host
   has_many :chats, dependent: :destroy
+  # Files dropped on its landing page
+  has_many_attached :uploads
 
   attr_accessor :session, :tproj
 
@@ -45,5 +47,18 @@ class Project < ApplicationRecord
   # the first time, and keeps its directory up to date.
   def touch_access!
     update!(accessed_at: Time.current)
+  end
+  # Its checkout's branch, uncommitted changes and last commit, asked of its
+  # host, or nil when its directory isn't a git checkout or can't be reached
+  Git = Data.define(:branch, :changes, :commit)
+
+  def git
+    return @git if defined?(@git)
+    branch = host.run("git", "-C", directory, "rev-parse", "--abbrev-ref", "HEAD")
+    @git = if branch.success && branch.output.present?
+      status = host.run("git", "-C", directory, "status", "--porcelain")
+      commit = host.run("git", "-C", directory, "log", "-1", "--format=%h %s (%cr)")
+      Git.new(branch: branch.output.strip, changes: status.output.lines.size, commit: commit.output.strip.presence)
+    end
   end
 end

@@ -4,7 +4,7 @@ import { Controller } from "@hotwired/stimulus"
 // and goes back to overbee's pages when the editor asks
 export default class extends Controller {
   static targets = ["status", "starting", "failed", "error", "frame"]
-  static values = { startUrl: String, src: String, projectsUrl: String, terminalUrl: String, projectUrl: String }
+  static values = { startUrl: String, src: String, projectsUrl: String, terminalUrl: String, projectUrl: String, homeUrl: String }
 
   connect() {
     this.poll()
@@ -60,6 +60,7 @@ export default class extends Controller {
     const url = {
       projects: this.projectsUrlValue,
       sessions: this.projectsUrlValue,
+      home: this.homeUrlValue,
       project: this.projectUrlValue,
       terminal: this.terminalUrlValue,
       exit: this.projectsUrlValue,

@@ -47,4 +47,7 @@ Rails.application.configure do
   config.hosts = YAML.safe_load(ERB.new(File.read(Rails.root.join("config/overbee.yml"))).result, aliases: true)
     .dig("native", "urls").map { |url| URI(url).host }
   config.host_authorization = {exclude: ->(request) { request.path == "/up" }}
+
+  # Uploads (config/storage.yml)
+  config.active_storage.service = :local
 end

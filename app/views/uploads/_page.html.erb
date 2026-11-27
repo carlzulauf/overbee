@@ -1,0 +1,11 @@
+<%# A page of a project's uploads, and a frame to load the next page into, which then has the frame for the one after %>
+<%= render partial: "uploads/upload", collection: uploads, locals: { project: } %>
+<% if more %>
+  <% next_offset = offset + UploadsController::PER_PAGE %>
+  <%= turbo_frame_tag "uploads_#{next_offset}", class: "contents" do %>
+    <div class="pt-3">
+      <%= link_to "Load #{UploadsController::PER_PAGE} more", host_project_uploads_path(project.host, project, offset: next_offset),
+            class: "btn btn-sm btn-soft w-full" %>
+    </div>
+  <% end %>
+<% end %>

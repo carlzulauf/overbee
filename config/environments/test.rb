@@ -47,4 +47,7 @@ Rails.application.configure do
   config.x.claude_path = Rails.root.join("spec/support/bin/claude").to_s
   # Each chat's directory for claude, out of the way of the real ones
   config.x.claude_chats_dir = Rails.root.join("tmp/claude/chats").to_s
+
+  # Uploads (config/storage.yml)
+  config.active_storage.service = :test
 end

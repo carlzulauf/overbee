@@ -32,11 +32,11 @@ class ChatsController < ApplicationController
     @host = Host.enabled.find_by(name: params[:host_name]) or return head(:not_found)
     @project = HostProjects.for(@host).find(params[:key]) or return head(:not_found)
     content = params[:content].to_s.strip
-    return redirect_to(host_project_url(@host, @project), alert: "Write a message first", status: :see_other) if content.empty?
-    return redirect_to(host_project_url(@host, @project), alert: "There's nothing to compact yet", status: :see_other) if Compaction.command(content)
+    return redirect_to(host_project_rbbot_url(@host, @project), alert: "Write a message first", status: :see_other) if content.empty?
+    return redirect_to(host_project_rbbot_url(@host, @project), alert: "There's nothing to compact yet", status: :see_other) if Compaction.command(content)
 
     model = LlmModel.pickable.find_by(id: params[:llm_model_id]) || LlmModel.default
-    return redirect_to(host_project_url(@host, @project), alert: "Enable a model on the Models page first", status: :see_other) unless model
+    return redirect_to(host_project_rbbot_url(@host, @project), alert: "Enable a model on the Models page first", status: :see_other) unless model
 
     @project.touch_access!
     effort = params[:effort].presence_in(ClaudeCli::EFFORTS) || Chat.new.effort
@@ -68,7 +68,7 @@ class ChatsController < ApplicationController
 
   def archive
     @chat.archive!
-    redirect_to host_project_url(@host, @project), status: :see_other
+    redirect_to host_project_rbbot_url(@host, @project), status: :see_other
   end
 
   def unarchive

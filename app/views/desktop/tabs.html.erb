@@ -18,7 +18,7 @@
       <path d="M6 18 18 6M6 6l12 12"/>
     </svg>
   </button>
-  <% %w(rbbot terminal editor).each do |tool| %>
+  <% %w(home rbbot terminal editor).each do |tool| %>
     <template data-desktop-tabs-target="icon" data-tool="<%= tool %>"><%= tool_icon(tool) %></template>
   <% end %>
 </div>

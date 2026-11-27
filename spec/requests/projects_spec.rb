@@ -42,7 +42,7 @@ RSpec.describe "a project", type: :request do
     describe "its page" do
       it "has rbbot's navbar, the project's name and host, and its tools" do
         stub_const("ENV", ENV.to_h.merge("OVERBEE_EDITOR" => "/nix/store/abcdefgh12-openvscode-server-1.0"))
-        get "/hosts/local/projects/overbee"
+        get "/hosts/local/projects/overbee/rbbot"
 
         page = Nokogiri::HTML(response.body)
         expect(page.at_css("title").text).to eq("overbee · local · rbbot | overbee")
@@ -53,7 +53,7 @@ RSpec.describe "a project", type: :request do
         expect(navbar.css("a").map { |link| link["href"] }.uniq.first).to eq("/")
         expect(page.at_css("section header h1").text.squish).to eq("overbee@local")
         expect(page.css("section header nav.join a").map { |link| [link["title"], link["href"]] })
-          .to eq([["rbbot", "/hosts/local/projects/overbee"], ["Terminal", "/hosts/local/projects/overbee/terminal"], ["Editor", "/hosts/local/projects/overbee/editor"]])
+          .to eq([["Project", "/hosts/local/projects/overbee"], ["rbbot", "/hosts/local/projects/overbee/rbbot"], ["Terminal", "/hosts/local/projects/overbee/terminal"], ["Editor", "/hosts/local/projects/overbee/editor"]])
         expect(page.at_css("#project-chat")).to be_present
       end
 

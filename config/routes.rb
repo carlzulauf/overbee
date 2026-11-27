@@ -86,11 +86,17 @@ Rails.application.routes.draw do
     get "sessions/:name/socket" => "terminals#socket", :as => :host_session_socket
     get "sessions/:name/capture" => "terminals#capture", :as => :host_session_capture
     get "sessions/:name/detached" => "terminals#detached", :as => :host_session_detached
-    get "projects/:key" => "projects#show", :as => :host_project
+    # The project's landing page, its default tool, and rbbot's page beside it
+    get "projects/:key" => "project_homes#show", :as => :host_project
+    get "projects/:key/rbbot" => "projects#show", :as => :host_project_rbbot
     get "projects/:key/terminal" => "projects#terminal", :as => :host_project_terminal
     get "projects/:key/editor" => "editors#show", :as => :host_project_editor
     # rbbot's chats in the project
     scope "projects/:key", as: :host_project do
+      # Files dropped on the project's landing page, ten at a time
+      resources :uploads, only: [:index, :create, :show, :destroy], constraints: {id: /\d+/} do
+        get :download, on: :member
+      end
       resources :chats, only: [:index, :create, :show, :update], constraints: {id: /\d+/} do
         member do
           post :stop

@@ -1,0 +1,89 @@
+require "rails_helper"
+require_relative "../support/sign_in_helpers"
+
+RSpec.describe "a project's landing page", type: :request do
+  let(:sessions) { [Tmux::SessionInfo.new("ob", 2, 0, Time.current, Time.current, "/src/overbee")] }
+  let(:tproj) { [TprojProject.new("key" => "overbee", "abbr" => "ob", "session" => "ob", "dir" => "/src/overbee", "exists" => true)] }
+
+  before do
+    allow_any_instance_of(Tmux).to receive(:sessions) { sessions }
+    allow_any_instance_of(Host).to receive(:tproj_projects) { tproj }
+    allow_any_instance_of(Project).to receive(:git) { Project::Git.new(branch: "main", changes: 2, commit: "abc123 A commit") }
+  end
+
+  def file(name, type, body = "hello")
+    Rack::Test::UploadedFile.new(StringIO.new(body), type, original_filename: name)
+  end
+
+  def project = hosts(:local).projects.find_by!(key: "overbee")
+
+  it "needs a sign in" do
+    get "/hosts/local/projects/overbee"
+    expect(response).to redirect_to(sign_in_url)
+  end
+
+  context "signed in" do
+    before { sign_in }
+
+    it "shows the project, its host and branch, with Project first and active in the tools" do
+      get "/hosts/local/projects/overbee"
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.text).to include("/src/overbee", "main", "2 changes", "abc123 A commit", "Drop files here")
+      tools = page.css("nav.join a")
+      expect(tools.map { it["title"] }.first(2)).to eq(%w[Project rbbot])
+      expect(tools.first["aria-current"]).to eq("page")
+      expect(tools[1]["href"]).to eq("/hosts/local/projects/overbee/rbbot")
+    end
+
+    it "uploads files, lists ten at a time, newest first, and loads the next ten" do
+      post "/hosts/local/projects/overbee/uploads", params: {files: (1..12).map { file("f#{it}.txt", "text/plain") }}
+      expect(response).to redirect_to("/hosts/local/projects/overbee")
+      expect(project.uploads.count).to eq(12)
+
+      get "/hosts/local/projects/overbee"
+      page = Nokogiri::HTML(response.body)
+      expect(page.css("#uploads a.link").size).to eq(10)
+      more = page.at_css("turbo-frame#uploads_10 a")
+      expect(more.text).to eq("Load 10 more")
+
+      get more["href"]
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("turbo-frame#uploads_10").css("a.link").size).to eq(2)
+      expect(page.at_css("turbo-frame#uploads_20")).to be_nil
+    end
+
+    it "answers the drop area's fetch with no content" do
+      post "/hosts/local/projects/overbee/uploads", params: {files: [file("a.txt", "text/plain")]}, xhr: true
+      expect(response).to have_http_status(:no_content)
+    end
+
+    it "shows safe files in place, downloads the rest, and deletes them" do
+      post "/hosts/local/projects/overbee/uploads", params: {files: [file("a.txt", "text/plain"), file("x.html", "text/html", "<script>1</script>")]}
+      text, html = project.uploads.sort_by(&:id)
+
+      get "/hosts/local/projects/overbee/uploads/#{text.id}"
+      expect(response.body).to eq("hello")
+      expect(response.headers["Content-Disposition"]).to start_with("inline")
+      expect(response.headers["Content-Security-Policy"]).to include("sandbox")
+
+      get "/hosts/local/projects/overbee/uploads/#{html.id}"
+      expect(response.headers["Content-Disposition"]).to start_with("attachment")
+
+      get "/hosts/local/projects/overbee/uploads/#{text.id}/download"
+      expect(response.headers["Content-Disposition"]).to start_with("attachment")
+
+      delete "/hosts/local/projects/overbee/uploads/#{text.id}"
+      expect(response).to redirect_to("/hosts/local/projects/overbee")
+      expect(project.uploads.count).to eq(1)
+    end
+
+    it "won't serve another project's upload" do
+      post "/hosts/local/projects/overbee/uploads", params: {files: [file("a.txt", "text/plain")]}
+      other = hosts(:local).projects.create!(key: "other", directory: "/src/other")
+      get "/hosts/local/projects/other/uploads/#{project.uploads.first.id}"
+      expect(response).to have_http_status(:not_found)
+      expect(other.uploads).to be_empty
+    end
+  end
+end

@@ -1,5 +1,5 @@
-# The way between a project's tools, the same everywhere: rbbot, Terminal
-# and Editor as a small pill of icons, named on hover, with the page's own
+# The way between a project's tools, the same everywhere: its landing page,
+# rbbot, Terminal and Editor as a small pill of icons, named on hover, with the page's own
 # tool active. A project that can't have a terminal, or no editor package,
 # leaves that one out. The machines' list adds Kill, for an active project,
 # which submits the form kill_form names.
@@ -18,7 +18,8 @@ class ToolSwitcherComponent < ViewComponent::Base
 
   def tools
     [
-      [:rbbot, "rbbot", host_project_path(@host, @project)],
+      [:home, "Project", host_project_path(@host, @project)],
+      [:rbbot, "rbbot", host_project_rbbot_path(@host, @project)],
       ([:terminal, "Terminal", host_project_terminal_path(@host, @project)] if @project.terminal?),
       ([:editor, "Editor", host_project_editor_path(@host, @project)] if Editor.available?)
     ].compact

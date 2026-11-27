@@ -5,7 +5,7 @@ require "rails"
 require "active_model/railtie"
 require "active_job/railtie"
 require "active_record/railtie"
-# require "active_storage/engine"
+require "active_storage/engine"
 require "action_controller/railtie"
 # require "action_mailer/railtie"
 # require "action_mailbox/engine"
@@ -87,6 +87,14 @@ module Overbee
     # A Claude chat's reply that waits on my approval keeps its thread for as
     # long as I'm away, hours maybe (see ClaudeReply), so the pool has room
     # for a few of those beyond the threads replies that are going need.
+    # Uploads are served by UploadsController, behind sign-in, not Active
+    # Storage's own public routes
+    config.active_storage.draw_routes = false
+    # Uploads are kept as they are: nothing reads them after, as there's no
+    # image library to, and no previews or variants are made
+    config.active_storage.analyzers = []
+    config.active_storage.previewers = []
+
     config.active_job.queue_adapter = ActiveJob::QueueAdapters::AsyncAdapter.new(
       max_threads: ENV.fetch("RAILS_MAX_THREADS", 5).to_i + 5
     )

@@ -1,9 +1,9 @@
 # What clicking a project on the dashboard opens, as this device chose in the
-# account menu: its rbbot page, its terminal or its editor. The ⋮ menu still
-# has all of them.
+# account menu: its landing page, its rbbot page, its terminal or its editor.
+# The ⋮ menu still has all of them.
 module ProjectAction
-  CHOICES = [["rbbot", "rbbot"], ["Terminal", "terminal"], ["Editor", "editor"]]
-  DEFAULT = "rbbot"
+  CHOICES = [["Project", "home"], ["rbbot", "rbbot"], ["Terminal", "terminal"], ["Editor", "editor"]]
+  DEFAULT = "home"
 
   def self.pick(value)
     value.presence_in(CHOICES.map(&:last)) || DEFAULT
@@ -19,6 +19,7 @@ module ProjectAction
   def self.path(host, project, action)
     routes = Rails.application.routes.url_helpers
     case action
+    when "rbbot" then return routes.host_project_rbbot_path(host, project)
     when "terminal" then return routes.host_project_terminal_path(host, project) if project.terminal?
     when "editor" then return routes.host_project_editor_path(host, project) if Editor.available?
     end

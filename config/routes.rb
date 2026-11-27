@@ -102,6 +102,8 @@ Rails.application.routes.draw do
           post :stop
           post :archive
           post :unarchive
+          patch :slug
+          get :slug_check
         end
         resources :messages, only: :create
         resources :compactions, only: [:create, :show], constraints: {id: /\d+/}

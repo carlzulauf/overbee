@@ -75,4 +75,17 @@ class ChatsController < ApplicationController
     @chat.unarchive!
     redirect_to_chat
   end
+
+  # A new slug, from the ⋮ menu, cleaned as a model's is (see Slug.clean)
+  def slug
+    @chat.slug = Slug.clean(params[:slug])
+    return redirect_to_chat if @chat.save
+    redirect_to_chat(alert: "Slug #{@chat.errors[:slug].to_sentence}")
+  end
+
+  # Whether another chat has a slug, for the ⋮ menu's box to say so as it's typed
+  def slug_check
+    slug = Slug.clean(params[:slug])
+    render json: {slug:, taken: slug.present? && Chat.where(slug:).where.not(id: @chat.id).exists?}
+  end
 end

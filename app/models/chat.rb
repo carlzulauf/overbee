@@ -23,7 +23,8 @@
 # a reply (claude's --effort). Other models don't use it.
 #
 # Its slug, which the rbbot CLI resumes it by, is made from its title when
-# it gets one, with its first message, and never changes (see Slug).
+# it gets one, with its first message (see Slug), and after that changes
+# only by hand, from the chat's ⋮ menu.
 class Chat < ApplicationRecord
   STATUSES = %w[idle generating waiting interrupted failed]
   TITLE_LENGTH = 80
@@ -40,6 +41,9 @@ class Chat < ApplicationRecord
 
   validates :status, inclusion: {in: STATUSES}
   validates :effort, inclusion: {in: ClaudeCli::EFFORTS}
+  # Only checked when it's changed by hand (see ChatsController#slug)
+  validates :slug, presence: true, uniqueness: {message: "is taken"}, length: {maximum: Slug::MAX_LENGTH},
+    format: {with: Slug::FORMAT, message: "uses lowercase letters, digits, . and -"}, if: :slug_changed?
 
   before_save :name_model, if: :llm_model_id_changed?
   after_save :assign_slug, if: -> { slug.nil? && title.present? }

@@ -22,9 +22,13 @@
 # Its effort, picked beside the model, is how hard a Claude model works on
 # a reply (claude's --effort). Other models don't use it.
 #
-# Its slug, which the rbbot CLI resumes it by, is made from its title when
-# it gets one, with its first message (see Slug), and after that changes
-# only by hand, from the chat's ⋮ menu.
+# Its title is cut from my first message, and then, if the Models page has
+# picked a summarizer, written by it (see ChatTitle), and written again at
+# /compact, and when I ask, from the chat's ⋮ menu. Its slug, which the
+# rbbot CLI resumes it by, is made from its title each time (see Slug).
+# Either can be set by hand there too, which _custom marks, and a model
+# never changes it after that; set blank, it's written again. The slugs it
+# had before still find it (ChatSlugAlias, see find_by_slug).
 class Chat < ApplicationRecord
   STATUSES = %w[idle generating waiting interrupted failed]
   TITLE_LENGTH = 80
@@ -38,6 +42,7 @@ class Chat < ApplicationRecord
   has_many :tool_calls, through: :messages
   has_many :scripts, -> { order(:id) }, dependent: :nullify
   has_many :queued_messages, -> { order(:id) }, dependent: :delete_all, inverse_of: :chat
+  has_many :slug_aliases, class_name: "ChatSlugAlias", dependent: :delete_all, inverse_of: :chat
 
   validates :status, inclusion: {in: STATUSES}
   validates :effort, inclusion: {in: ClaudeCli::EFFORTS}
@@ -47,9 +52,12 @@ class Chat < ApplicationRecord
 
   before_save :name_model, if: :llm_model_id_changed?
   after_save :assign_slug, if: -> { slug.nil? && title.present? }
+  after_save :record_slug_alias, if: :saved_change_to_slug?
   after_update_commit :broadcast_item
-  # Its model, effort and Auto change from the page too
-  after_update_commit :broadcast_status_json, if: -> { saved_change_to_llm_model_id? || saved_change_to_effort? || saved_change_to_auto_run? || saved_change_to_archived_at? }
+  after_update_commit :broadcast_names, if: -> { saved_change_to_title? || saved_change_to_slug? || saved_change_to_title_custom? || saved_change_to_slug_custom? }
+  # Its model, effort and Auto change from the page too, and its title and
+  # slug from a job
+  after_update_commit :broadcast_status_json, if: -> { saved_change_to_llm_model_id? || saved_change_to_effort? || saved_change_to_auto_run? || saved_change_to_archived_at? || saved_change_to_title? || saved_change_to_slug? }
 
   scope :active, -> { where(archived_at: nil) }
   scope :archived, -> { where.not(archived_at: nil) }
@@ -81,6 +89,16 @@ class Chat < ApplicationRecord
       chat.interrupt!("overbee restarted before it was answered.") if chat.claude?
     end
     Script.where(status: "running").update_all(status: "stopped", note: "overbee restarted while it ran", updated_at: Time.current)
+  end
+
+  # A chat by its slug, or by one it had before
+  def self.find_by_slug(slug)
+    find_by(slug: slug.to_s) || ChatSlugAlias.find_by(slug: slug.to_s)&.chat
+  end
+
+  # Whether a slug is another chat's, or was
+  def self.slug_taken?(slug, except: nil)
+    where(slug:).where.not(id: except).exists? || ChatSlugAlias.where(slug:).where.not(chat_id: except).exists?
   end
 
   # The last chat's model, if it can still be picked
@@ -125,6 +143,52 @@ class Chat < ApplicationRecord
     title.presence || "New chat"
   end
 
+  # A title given by hand, which a model won't change, and the slug made
+  # from it, unless that's custom. Blank, it's written again.
+  def rename!(new_title)
+    new_title = new_title.to_s.squish.truncate(TITLE_LENGTH)
+    return retitle_later!(reset: :title) if new_title.empty?
+    name!(new_title, by_hand: true)
+  end
+
+  # A slug given by hand, cleaned as a model's is (see Slug.clean), which a
+  # title won't change. Blank, it's made from the title again. Says
+  # whether it was saved: one that's taken isn't.
+  def reslug!(new_slug)
+    new_slug = Slug.clean(new_slug)
+    return update(slug: new_slug, slug_custom: true) if new_slug.present?
+    update!(slug_custom: false, slug: automatic_slug(title))
+  end
+
+  # Writes the title again, and the slug from it, as far as they aren't
+  # custom, in a job (see #retitle!). reset is the one that's no longer
+  # custom, if either.
+  def retitle_later!(reset: nil)
+    update!("#{reset}_custom": false) if reset
+    ChatTitleJob.perform_later(id)
+  end
+
+  # The summarizer's title (see ChatTitle), or else, with no summarizer, my
+  # first message, cut, as the title and slug, as far as they aren't custom
+  def retitle!
+    generated = ChatTitle.generate(self)
+    generated ||= messages.where(role: "user").first&.content.to_s.squish.truncate(TITLE_LENGTH).presence
+    name!(generated) if generated
+  end
+
+  # A title, a model's or one given by hand, as the chat's title, unless
+  # it's custom and this isn't by hand, and its slug, unless that's custom.
+  # The slug it replaces still finds the chat.
+  def name!(new_title, by_hand: false)
+    reload
+    self.title = new_title if by_hand || !title_custom?
+    self.title_custom = true if by_hand
+    self.slug = automatic_slug(new_title) unless slug_custom?
+    save!
+  rescue ActiveRecord::RecordNotUnique
+    retry
+  end
+
   # Adds my message and starts the model's reply. Tool calls still waiting
   # on an approval are rejected, since I've said something else instead.
   # Any messages queued are sent first, in the same message. /compact
@@ -164,17 +228,21 @@ class Chat < ApplicationRecord
   end
 
   # The compaction's summary is written: what came before it is compacted,
-  # and the chat starts afresh from it. A Claude session, which holds the
+  # and the chat starts afresh from it, and takes the title written with it
+  # (see Compaction), as far as its title and slug aren't custom. A Claude session, which holds the
   # whole conversation, isn't resumed, and skills are activated again as
   # they're needed, since the summary doesn't hold their instructions.
   def compacted!(compaction)
+    summary, new_title = Compaction.split_title(compaction.reload.content)
     transaction do
+      compaction.update!(content: summary) if new_title
       messages.in_context.where(id: ...compaction.id).update_all(compacted: true, updated_at: Time.current)
       update!(status: "idle", error: nil, activated_skills: [],
         claude_session_id: nil, claude_model_server_id: nil, claude_session_message_id: nil, claude_session_cost_usd: nil)
     end
     compaction.reload.broadcast_replace
     broadcast_status
+    name!(new_title) if new_title
   end
 
   # A compaction that stopped or failed before its summary was written is
@@ -323,6 +391,7 @@ class Chat < ApplicationRecord
     content = [*queued, content].compact_blank.join("\n\n")
     queued_messages.destroy_all
     close_open_tool_calls("I sent a message instead of answering.")
+    summarize_first_message if title.nil?
     self.title ||= content.squish.truncate(TITLE_LENGTH)
     update!(status: "generating", error: nil, last_message_at: Time.current)
     messages.create!(role: "user", content: content)
@@ -372,9 +441,34 @@ class Chat < ApplicationRecord
 
   # Another chat may take the same one meanwhile, which the index turns away
   def assign_slug
-    base = Slug.from_title(title) || "chat-#{id}"
-    update_column(:slug, Slug.unused(base) { Chat.where(slug: it).where.not(id: id).exists? })
+    update_column(:slug, automatic_slug(title))
   rescue ActiveRecord::RecordNotUnique
     retry
+  end
+
+  # A slug made from a title, unless another chat has it, or had it. One it
+  # had itself is fine.
+  def automatic_slug(from_title)
+    base = Slug.from_title(from_title) || "chat-#{id}"
+    Slug.unused(base) { Chat.slug_taken?(it, except: id) }
+  end
+
+  # The slug it had still finds it, and the one it has now is no other
+  # chat's alias, nor its own
+  def record_slug_alias
+    old_slug, new_slug = saved_change_to_slug
+    ChatSlugAlias.where(slug: new_slug).delete_all
+    ChatSlugAlias.create!(chat: self, slug: old_slug) if old_slug.present?
+  end
+
+  # The title the summarizer writes, once my first message is in, if
+  # there's one to write it
+  def summarize_first_message
+    ActiveRecord.after_all_transactions_commit { ChatTitleJob.perform_later(id) } if LlmModel.summarizer
+  end
+
+  # Its title and slug in its ⋮ menu, as a job writes them
+  def broadcast_names
+    broadcast_replace_to self, target: ActionView::RecordIdentifier.dom_id(self, :names), partial: "chats/names", locals: {chat: self}
   end
 end

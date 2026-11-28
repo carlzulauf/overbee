@@ -109,7 +109,7 @@ RSpec.describe ModelServer do
         "loginExpiresAt" => "2026-12-01T12:00:00.000Z")
       expect(server.auth_status).to have_attributes(plan: "Team", email: "me@example.com", login_expires_at: Time.utc(2026, 12, 1, 12))
       expect(server.llm_models.map { |model| [model.model_id, model.name, model.context_length, model.supports_tools, model.enabled?] }).to eq([
-        ["claude-opus-5-5", "Claude Opus 5.5", 1_000_000, true, false], ["claude-sonnet-5-5", "Claude Sonnet 5.5", 1_000_000, true, false]
+        ["claude-haiku-5-5", "Claude Haiku 5.5", 1_000_000, true, false], ["claude-opus-5-5", "Claude Opus 5.5", 1_000_000, true, false], ["claude-sonnet-5-5", "Claude Sonnet 5.5", 1_000_000, true, false]
       ])
       expect { server.client }.to raise_error(ArgumentError)
     end
@@ -174,7 +174,7 @@ RSpec.describe ModelServer do
 
       expect(server.refresh).to be(true)
       expect(server.reload.auth_status.plan).to eq("Max")
-      expect(ids(server)).to eq([["claude-opus-5-5", false, false], ["claude-sonnet-5-5", true, false], ["claude-gone-1", false, true]])
+      expect(ids(server)).to eq([["claude-haiku-5-5", false, false], ["claude-opus-5-5", false, false], ["claude-sonnet-5-5", true, false], ["claude-gone-1", false, true]])
       expect(sonnet.reload.context_length).to eq(200_000)
     end
 
@@ -186,7 +186,7 @@ RSpec.describe ModelServer do
       expect(server.refresh).to be(false)
       expect(server.errors.full_messages).to eq(["Claude isn't signed in at #{dir}"])
       expect(server.reload).to be_signed_out
-      expect(server.llm_models.count).to eq(2)
+      expect(server.llm_models.count).to eq(3)
     end
 
     it "says on refresh when claude fails, leaving its account alone" do

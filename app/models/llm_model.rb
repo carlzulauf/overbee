@@ -8,7 +8,8 @@
 #
 # Its slug, which the rbbot CLI picks it by, is made from its id when it's
 # created, and kept if the server renames it (see Slug). One model at most
-# is the default, which a new chat starts on.
+# is the default, which a new chat starts on, and one the summarizer, which
+# writes chats' titles (see ChatTitle). The Models page picks both.
 class LlmModel < ApplicationRecord
   # What a client needs to talk to the model: an OpenAI-compatible base URL,
   # its key if any, the model's id there, and options for the request's body
@@ -30,6 +31,7 @@ class LlmModel < ApplicationRecord
 
   before_validation :assign_slug, on: :create
   before_save :undefault_others, if: -> { default_model? && default_model_changed? }
+  before_save :unsummarize_others, if: -> { summarizer_model? && summarizer_model_changed? }
 
   scope :pickable, -> { where(enabled: true, missing: false).joins(:model_server).includes(:model_server).order("model_servers.name", :model_id) }
 
@@ -37,6 +39,19 @@ class LlmModel < ApplicationRecord
   # the last chat's model, or else the first that can be picked
   def self.default
     pickable.find_by(default_model: true) || Chat.last_model || pickable.first
+  end
+
+  # What writes chats' titles, or nil for none, when they're cut from my
+  # first message. It needn't be enabled for chats, only still there.
+  def self.summarizer
+    where(summarizer_model: true, missing: false).includes(:model_server).first
+  end
+
+  # The models that can write titles: any still there, enabled or not,
+  # as grouped_options_for_select takes them
+  def self.summarizer_options
+    where(missing: false).joins(:model_server).includes(:model_server).order("model_servers.name", :model_id)
+      .group_by(&:model_server).map { |server, models| [server.name, models.map { [it.display_name, it.id] }] }
   end
 
   # The picker's choices, as { server => [models] }, servers by name
@@ -149,6 +164,10 @@ class LlmModel < ApplicationRecord
   # Before this is saved, as the index takes one only
   def undefault_others
     LlmModel.where(default_model: true).where.not(id: id).update_all(default_model: false, updated_at: Time.current)
+  end
+
+  def unsummarize_others
+    LlmModel.where(summarizer_model: true).where.not(id: id).update_all(summarizer_model: false, updated_at: Time.current)
   end
 
   # A model's configured once with each set of providers. A JSON column

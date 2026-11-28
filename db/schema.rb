@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_000200) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_000300) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -73,6 +73,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_000200) do
     t.index ["model_server_id", "slug"], name: "index_catalog_providers_on_model_server_id_and_slug", unique: true
   end
 
+  create_table "chat_slug_aliases", force: :cascade do |t|
+    t.integer "chat_id", null: false
+    t.string "slug", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["chat_id"], name: "index_chat_slug_aliases_on_chat_id"
+    t.index ["slug"], name: "index_chat_slug_aliases_on_slug", unique: true
+  end
+
   create_table "chats", force: :cascade do |t|
     t.integer "project_id", null: false
     t.integer "llm_model_id"
@@ -93,6 +102,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_000200) do
     t.string "effort", default: "medium", null: false
     t.float "claude_session_cost_usd"
     t.string "slug"
+    t.boolean "title_custom", default: false, null: false
+    t.boolean "slug_custom", default: false, null: false
     t.index ["claude_model_server_id"], name: "index_chats_on_claude_model_server_id"
     t.index ["llm_model_id"], name: "index_chats_on_llm_model_id"
     t.index ["project_id", "archived_at", "last_message_at"], name: "index_chats_on_project_id_and_archived_at_and_last_message_at"
@@ -160,10 +171,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_000200) do
     t.float "output_price"
     t.boolean "default_model", default: false, null: false
     t.string "slug"
+    t.boolean "summarizer_model", default: false, null: false
     t.index ["default_model"], name: "index_llm_models_on_one_default", unique: true, where: "default_model"
     t.index ["model_server_id", "model_id", "providers", "zero_retention"], name: "index_llm_models_uniquely", unique: true
     t.index ["model_server_id"], name: "index_llm_models_on_model_server_id"
     t.index ["slug"], name: "index_llm_models_on_slug", unique: true
+    t.index ["summarizer_model"], name: "index_llm_models_on_one_summarizer", unique: true, where: "summarizer_model"
   end
 
   create_table "messages", force: :cascade do |t|
@@ -326,6 +339,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_000200) do
   add_foreign_key "catalog_endpoints", "model_servers"
   add_foreign_key "catalog_models", "model_servers"
   add_foreign_key "catalog_providers", "model_servers"
+  add_foreign_key "chat_slug_aliases", "chats"
   add_foreign_key "chats", "llm_models", on_delete: :nullify
   add_foreign_key "chats", "model_servers", column: "claude_model_server_id", on_delete: :nullify
   add_foreign_key "chats", "projects", on_delete: :cascade

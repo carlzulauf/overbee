@@ -14,7 +14,8 @@ class ClaudeCli
   # than this, which its replies say, and that replaces it (see ModelServer).
   MODELS = [
     ModelServerClient::Listing.new(id: "claude-opus-5-5", name: "Claude Opus 5.5", context_length: 1_000_000, max_context_length: nil, supports_tools: true),
-    ModelServerClient::Listing.new(id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", context_length: 1_000_000, max_context_length: nil, supports_tools: true)
+    ModelServerClient::Listing.new(id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", context_length: 1_000_000, max_context_length: nil, supports_tools: true),
+    ModelServerClient::Listing.new(id: "claude-haiku-5-5", name: "Claude Haiku 5.5", context_length: 1_000_000, max_context_length: nil, supports_tools: true)
   ].freeze
 
   # How hard the model works on a reply, as --effort takes it, from least
@@ -22,6 +23,8 @@ class ClaudeCli
   EFFORTS = %w[low medium high xhigh max].freeze
 
   AUTH_TIMEOUT = 15
+  # How long a one-off question (see ask) may take, in seconds
+  ASK_TIMEOUT = 180
   # rbbot's tools reach claude as an MCP server: this, started by claude, and
   # connected to the reply's socket (see Rbbot::McpServer)
   BRIDGE = Rails.root.join("bin/rbbot-mcp-bridge").to_s
@@ -205,11 +208,36 @@ class ClaudeCli
     AuthStatus.from_json(json)
   end
 
+  # Asks a model one thing, as a single turn with no tools, session or
+  # settings, and returns its answer's text, such as a chat's title (see
+  # ChatTitle). The prompt goes on stdin, as it may be long.
+  def self.ask(config_dir, model:, prompt:, system_prompt:, timeout: ASK_TIMEOUT)
+    output, errors = run(config_dir, *ask_arguments(model:, system_prompt:), stdin: prompt, timeout:, extra_env: REPLY_ENV)
+    json = parse(output)
+    raise Error, "claude didn't answer#{": #{errors.lines.first.strip}" if errors.present?}" unless json
+    raise Error, "claude failed: #{json["result"].presence || json["subtype"]}" if json["is_error"]
+    json["result"].to_s
+  end
+
+  def self.ask_arguments(model:, system_prompt:)
+    [
+      "-p", "--output-format", "json", "--model", model, "--system-prompt", system_prompt,
+      "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence"
+    ]
+  end
+
   # Runs claude to completion, in a process group of its own so a timeout
-  # kills whatever it started too, returning its stdout and stderr
-  def self.run(config_dir, *args, timeout:)
-    Open3.popen3(env(config_dir), binary, *args, unsetenv_others: true, pgroup: true, chdir: Dir.home) do |stdin, stdout, stderr, wait|
-      stdin.close
+  # kills whatever it started too, returning its stdout and stderr. stdin,
+  # if any, is written to it, on a thread, so a long one can't block.
+  def self.run(config_dir, *args, timeout:, stdin: nil, extra_env: {})
+    Open3.popen3(env(config_dir).merge(extra_env), binary, *args, unsetenv_others: true, pgroup: true, chdir: Dir.home) do |input, stdout, stderr, wait|
+      Thread.new do
+        input.write(stdin) if stdin
+      rescue IOError, SystemCallError
+        nil
+      ensure
+        input.close unless input.closed?
+      end
       readers = [stdout, stderr].map { |io| Thread.new { io.read.to_s } }
       unless wait.join(timeout)
         Process.kill("KILL", -wait.pid)

@@ -67,7 +67,7 @@ RSpec.describe "the Models page's components", type: :component do
     it "adds a server, its kind detected unless chosen" do
       page = render_inline(ModelServerFormComponent.new(server: ModelServer.new))
 
-      expect(page.at_css("button[popovertarget=new-model-server]").text).to eq("Add Ollama/OpenAI")
+      expect(page.at_css("button[popovertarget=new-model-server]").text.strip).to eq("Add Ollama/OpenAI")
       form = page.at_css("[popover]#new-model-server form[action='/models/servers']")
       # OpenRouter has a form of its own
       expect(form.css("select option").map(&:text)).to eq(["Detect", "Ollama", "OpenAI-compatible"])
@@ -109,8 +109,8 @@ RSpec.describe "the Models page's components", type: :component do
       expect(links.map { |link| link["href"] }).to eq(["/models/servers/#{other.id}", "/models/servers/#{server.id}"])
       expect(page.css("a.menu-active").map(&:text)).to eq([links.last.text])
       expect(page.at_css("button[popovertarget=new-model-server]")).to be_present
-      expect(page.at_css("button[popovertarget=new-openrouter-server]").text).to eq("Add OpenRouter")
-      expect(page.at_css("button[popovertarget=new-claude-server]").text).to eq("Add Claude")
+      expect(page.at_css("button[popovertarget=new-openrouter-server]").text.strip).to eq("Add OpenRouter")
+      expect(page.at_css("button[popovertarget=new-claude-server]").text.strip).to eq("Add Claude")
     end
 
     it "counts an OpenRouter server's configured models" do
@@ -137,7 +137,7 @@ RSpec.describe "the Models page's components", type: :component do
 
     it "asks for a name and claude's config directory, to add a server or edit one" do
       page = render_inline(ClaudeServerFormComponent.new(server: ModelServer.new(kind: "claude")))
-      expect(page.at_css("button[popovertarget=new-claude-server]").text).to eq("Add Claude")
+      expect(page.at_css("button[popovertarget=new-claude-server]").text.strip).to eq("Add Claude")
       form = page.at_css("[popover]#new-claude-server form[action='/models/servers']")
       expect(form.at_css("input[type=hidden][name='model_server[kind]']")["value"]).to eq("claude")
       expect(form.at_css("input[name='model_server[config_dir]']")["placeholder"]).to eq("~/.config/claude-personal")

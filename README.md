@@ -124,6 +124,29 @@ the chosen models with those providers pinned, so OpenRouter sends requests
 for them to those providers alone. A model can be configured more than once,
 with different providers.
 
+**Add Claude** takes a Claude subscription, by the config directory `claude
+auth login` signed in; its models are Opus, Sonnet and Haiku (a server added
+before Haiku gets it on Refresh).
+
+The **Chat models** card, below the servers, picks the **default** a new chat
+starts on (with none, the last chat's model), and the **summarizer**, which
+titles chats. The summarizer can be any model still there, enabled for
+chats or not. With none, a chat's title is cut from its first message.
+
+## Chat titles
+
+A chat's title starts as its first message, cut, and the summarizer then
+writes one from the whole chat (every message, without thinking or tool
+calls), starting with an emoji, so a written title stands out. `/compact`
+writes one too, with its summary, and the chat's ⋮ menu has **Regenerate**
+beside its title and slug. The slug, which `rbbot --resume` takes, is made
+from the title each time, and the slugs a chat had before still find it.
+
+A title or slug saved by hand in the ⋮ menu is custom, and kept from then
+on, though the other is still written; saved blank, it's written again.
+`bin/rails chat:summarize` writes every active chat's title and slug again,
+but what's custom, each time it's run.
+
 ## rbbot
 
 A project's page starts a chat with rbbot in its directory, with one of the

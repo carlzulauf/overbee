@@ -78,7 +78,7 @@ module Api
 
     def find_chat
       slug = params[:chat_slug] || params[:slug]
-      @chat = Chat.includes(project: :host).find_by(slug: slug.to_s) or raise Error.new(unknown_chat(slug), :not_found)
+      @chat = Chat.includes(project: :host).find_by_slug(slug) or raise Error.new(unknown_chat(slug), :not_found)
     end
 
     def unknown_chat(slug)

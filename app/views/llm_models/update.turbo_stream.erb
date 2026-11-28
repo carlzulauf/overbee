@@ -1,9 +1,9 @@
-<% [@model, @undefaulted&.reload].compact.each do |model| %>
-  <% if model.model_server.openrouter? %>
-    <%= turbo_stream.replace dom_id(model.model_server, :configured), ConfiguredModelsComponent.new(server: model.model_server) %>
-  <% else %>
-    <%= turbo_stream.replace dom_id(model), LlmModelRowComponent.new(model: model) %>
-  <% end %>
+<% if @model.model_server.openrouter? %>
+  <%= turbo_stream.replace dom_id(@model.model_server, :configured), ConfiguredModelsComponent.new(server: @model.model_server) %>
+<% else %>
+  <%= turbo_stream.replace dom_id(@model), LlmModelRowComponent.new(model: @model) %>
 <% end %>
 <%= turbo_stream.replace dom_id(@model.model_server, :item), ModelServerItemComponent.new(server: @model.model_server, current: true) %>
+<%# Enabling or disabling a model changes what can be the default %>
+<%= turbo_stream.replace "model-roles", ModelRolesComponent.new %>
 <%= turbo_stream.update "model-alerts", FlashComponent.new(alert: flash.now[:alert], notice: nil) %>

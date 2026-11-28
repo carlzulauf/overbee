@@ -5,7 +5,10 @@
 <div id="model-alerts" class="empty:hidden"></div>
 
 <div class="grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(14rem,1fr)_2fr]">
-  <%= render ModelServerListComponent.new(servers: @servers, current: @server, new_server: @new_server || ModelServer.new) %>
+  <div class="flex flex-col gap-4">
+    <%= render ModelServerListComponent.new(servers: @servers, current: @server, new_server: @new_server || ModelServer.new) %>
+    <%= render ModelRolesComponent.new %>
+  </div>
   <% if @server %>
     <%= render LlmModelListComponent.new(server: @server, editing: @editing) %>
   <% end %>

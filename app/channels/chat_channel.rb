@@ -4,7 +4,7 @@
 # the same as Turbo Streams of rendered HTML instead.
 class ChatChannel < ApplicationCable::Channel
   def subscribed
-    chat = Chat.find_by(slug: params[:slug].to_s) or return reject
+    chat = Chat.find_by_slug(params[:slug]) or return reject
     stream_for chat
   end
 end

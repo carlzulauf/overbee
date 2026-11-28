@@ -86,11 +86,27 @@ class ChatsController < ApplicationController
     redirect_to_chat
   end
 
-  # A new slug, from the ⋮ menu, cleaned as a model's is (see Slug.clean)
+  # A new slug, from the ⋮ menu, cleaned as a model's is (see Slug.clean),
+  # which is custom from then on. Blank, it's made from the title again.
   def slug
-    @chat.slug = Slug.clean(params[:slug])
-    return redirect_to_chat if @chat.save
+    return redirect_to_chat if @chat.reslug!(params[:slug])
     redirect_to_chat(alert: "Slug #{@chat.errors[:slug].to_sentence}")
+  end
+
+  # A new title, from the ⋮ menu, custom from then on. Blank, it's written
+  # again, as Regenerate writes it.
+  def title
+    @chat.rename!(params[:title])
+    redirect_to_chat
+  end
+
+  # The title and slug written again, as far as they aren't custom, by the
+  # summarizer, or else cut from my first message (see Chat#retitle!), in a
+  # job, which the page and sidebar are sent once it's done
+  def retitle
+    @chat.retitle_later!
+    model = LlmModel.summarizer
+    redirect_to_chat(notice: model ? "#{model.display_name} is writing a new title…" : "No summarizer is picked on the Models page, so the title's cut from the first message")
   end
 
   # The chat as an exported file (see ChatTransfer), which another

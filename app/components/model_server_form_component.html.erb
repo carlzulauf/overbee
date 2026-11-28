@@ -6,7 +6,7 @@
     </svg>
   </button>
 <% else %>
-  <button type="button" popovertarget="<%= id %>" style="anchor-name: --<%= id %>" class="btn btn-sm">Add Ollama/OpenAI</button>
+  <button type="button" popovertarget="<%= id %>" style="anchor-name: --<%= id %>" class="btn btn-sm btn-secondary btn-outline w-full"><%= ServerLogos.svg(:ollama) %> Add Ollama/OpenAI</button>
 <% end %>
 <%= tag.div popover: "", id: id, style: "position-anchor: --#{id}",
       class: "dropdown #{editing? ? "dropdown-end" : "dropdown-start"} card card-sm mt-1 w-80 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md",

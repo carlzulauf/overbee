@@ -1,6 +1,7 @@
 # Compacting a chat (see Chat#compact!): what the model's asked, to write
-# a summary of the conversation that the next model can go on from, and how
-# that summary's given to the model in place of the conversation.
+# a summary of the conversation that the next model can go on from, and a
+# title for the chat after it (see ChatTitle), and how that summary's given
+# to the model in place of the conversation.
 module Compaction
   # What I type to compact the chat: /compact, and anything after it, which
   # the summary's to keep in mind
@@ -20,7 +21,12 @@ module Compaction
     7. Next steps: what was being worked on just now, and what's still to do, in order. Only what I've asked for, or what follows directly from it.
 
     Be complete about specifics, such as names, paths, values and error messages, and brief about everything else. Leave out what no longer matters.
+
+    Last, after the summary, give the whole conversation a title, for my list of chats, on a line of its own, as <title>…</title>. Start it with one emoji that suits what the conversation is about, then a space, then 3 to 8 words, in sentence case, naming the feature, file, bug, tool or topic it's for, with no quotes and no full stop at the end. Chats are listed by project, so don't name the project you're working in.
   TEXT
+
+  # The title after the summary, as the prompt asks for it
+  TITLE = %r{\s*<title>(.*?)</title>\s*\z}m
 
   module_function
 
@@ -29,6 +35,14 @@ module Compaction
   def command(content)
     match = COMMAND.match(content.to_s.strip) or return
     match[1].to_s.strip
+  end
+
+  # The summary, without the title the model wrote after it, and that title
+  # (see ChatTitle.clean), or nil if it didn't write one
+  def split_title(content)
+    content = content.to_s
+    match = TITLE.match(content) or return [content, nil]
+    [content[0...match.begin(0)], ChatTitle.clean(match[1])]
   end
 
   # What the model's asked, with my instructions for this compaction

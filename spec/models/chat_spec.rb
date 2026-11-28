@@ -393,14 +393,99 @@ RSpec.describe Chat do
     expect(Chat.busy_by_project([project.id, other.id])).to eq(project.id => "waiting", other.id => "generating")
   end
 
-  describe "slugs" do
-    it "gets one from its title with its first message, which never changes" do
+  describe "titles and slugs" do
+    let(:summarizer) { server.llm_models.create!(model_id: "gemma4:12b", summarizer_model: true) }
+
+    def titled(title = "Lint the pipelines")
+      new_chat.tap { it.ask!(title) }.reload
+    end
+
+    it "has the summarizer write its title after my first message, and only then, if there's a summarizer" do
+      expect { new_chat.ask!("Hi") }.not_to have_enqueued_job(ChatTitleJob)
+      summarizer
+      chat = new_chat
+      expect { chat.ask!("Hi") }.to have_enqueued_job(ChatTitleJob).with(chat.id)
+      expect { chat.ask!("Again") }.not_to have_enqueued_job(ChatTitleJob)
+    end
+
+    it "takes the summarizer's title and a slug from it, the old slug still finding the chat" do
+      chat = titled
+      allow(ChatTitle).to receive(:generate).with(chat).and_return("🧹 Fix the pipeline's lint")
+      expect { chat.retitle! }.to have_broadcasted_to(chat.to_gid_param).with(a_string_including(%(target="names_chat_#{chat.id}"), "🧹 Fix the pipeline"))
+      expect(chat.reload).to have_attributes(title: "🧹 Fix the pipeline's lint", slug: "fix-the-pipelines-lint", title_custom: false, slug_custom: false)
+      expect(Chat.find_by_slug("lint-the-pipelines")).to eq(chat)
+      expect(Chat.find_by_slug("fix-the-pipelines-lint")).to eq(chat)
+      expect(Chat.find_by_slug("nope")).to be_nil
+    end
+
+    it "cuts my first message again with no summarizer" do
+      chat = titled
+      chat.update!(title: "Something else")
+      chat.retitle!
+      expect(chat.reload.title).to eq("Lint the pipelines")
+    end
+
+    it "keeps a title or slug given by hand, writing only the other" do
+      chat = titled
+      allow(ChatTitle).to receive(:generate).and_return("🧹 Fix the lint")
+      chat.rename!("  My   pipeline  ")
+      expect(chat.reload).to have_attributes(title: "My pipeline", title_custom: true, slug: "my-pipeline", slug_custom: false)
+      chat.retitle!
+      expect(chat.reload).to have_attributes(title: "My pipeline", slug: "fix-the-lint")
+
+      expect(chat.reslug!("Pipes!")).to be(true)
+      expect(chat.reload).to have_attributes(slug: "pipes", slug_custom: true)
+      chat.retitle!
+      expect(chat.reload).to have_attributes(title: "My pipeline", slug: "pipes")
+      expect(Chat.find_by_slug("fix-the-lint")).to eq(chat)
+    end
+
+    it "writes a title or slug cleared by hand again" do
+      chat = titled
+      chat.rename!("Mine")
+      chat.reslug!("mine")
+      expect { chat.rename!(" ") }.to have_enqueued_job(ChatTitleJob).with(chat.id)
+      expect(chat.reload).to have_attributes(title: "Mine", title_custom: false)
+      chat.reslug!("")
+      expect(chat.reload).to have_attributes(slug: "mine", slug_custom: false)
+    end
+
+    it "won't take another chat's slug by hand, but takes one it had, dropping it as an alias" do
+      other = titled("Other things")
+      other.update!(slug: "other-renamed")
+      chat = titled
+      expect(chat.reslug!("other-renamed")).to be(false)
+      expect(chat.errors[:slug]).to eq(["is taken"])
+      expect(chat.reload.reslug!("other-things")).to be(true)
+      expect(Chat.find_by_slug("other-things")).to eq(chat)
+      expect(ChatSlugAlias.where(slug: "other-things")).to be_empty
+    end
+
+    it "makes no slug another chat had" do
+      titled.update!(slug: "renamed")
+      expect(titled.slug).to eq("lint-the-pipelines-2")
+    end
+
+    it "gets one from its title with its first message, which a title changed otherwise doesn't change" do
       chat = new_chat
       expect(chat.slug).to be_nil
       chat.ask!("Lint the pipeline's errors")
       expect(chat.reload.slug).to eq("lint-the-pipelines")
       chat.update!(title: "Something else")
       expect(chat.reload.slug).to eq("lint-the-pipelines")
+    end
+
+    it "takes the title written with a compaction's summary, without it" do
+      chat = titled
+      compaction = chat.messages.create!(role: "compaction", content: "## Summary\n\nLints.\n\n<title>📋 Pipeline lint summary</title>\n")
+      chat.compacted!(compaction)
+      expect(compaction.reload.content).to eq("## Summary\n\nLints.")
+      expect(chat.reload).to have_attributes(title: "📋 Pipeline lint summary", slug: "pipeline-lint-summary")
+
+      other = chat.messages.create!(role: "compaction", content: "No title")
+      chat.compacted!(other)
+      expect(other.reload.content).to eq("No title")
+      expect(chat.reload.title).to eq("📋 Pipeline lint summary")
     end
 
     it "numbers one already taken, archived chats' included, and names one with no words by its id" do

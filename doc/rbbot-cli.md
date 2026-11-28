@@ -174,8 +174,9 @@ Status: built on branch `rbbot-cli`, ready to merge; dotbox's half waits on that
 ### The default model
 
 - `llm_models.default_model`, true on at most one, by a partial unique
-  index. Set with a **Default** star on the Models page, beside each
-  enabled model's toggle.
+  index. Picked in the Models page's **Chat models** card, below the
+  servers, from the enabled models (it was a star beside each model's
+  toggle at first).
 - **A new chat starts on it, on the web and in the CLI.** `Chat.last_model`
   becomes `LlmModel.default`: the starred model, if it's pickable, or else
   the last one used, as now, or else the first that can be picked. The

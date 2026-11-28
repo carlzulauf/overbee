@@ -26,7 +26,7 @@ class ChatTransfer
     cat "$f"
   SH
 
-  CHAT_ATTRIBUTES = %w[title slug status error auto_run effort activated_skills environment last_message_at archived_at created_at llm_model_name]
+  CHAT_ATTRIBUTES = %w[title title_custom slug slug_custom status error auto_run effort activated_skills environment last_message_at archived_at created_at llm_model_name]
   SKIPPED = %w[id chat_id message_id tool_call_id ruby_process_id]
 
   # This machine's transfer token, made if there's none
@@ -142,7 +142,7 @@ class ChatTransfer
   # Its slug, or one like it if this overbee has a chat by it already
   def unused_slug(slug)
     return if slug.blank?
-    Slug.unused(slug) { Chat.exists?(slug: it) }
+    Slug.unused(slug) { Chat.slug_taken?(it) }
   end
 
   def model(source)

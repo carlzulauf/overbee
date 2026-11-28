@@ -77,7 +77,7 @@ RSpec.describe "the Models page", type: :request do
     expect(model.reload).to be_enabled
     streams = page.css("turbo-stream")
     expect(streams.map { |stream| [stream["action"], stream["target"]] }).to eq([
-      ["replace", "llm_model_#{model.id}"], ["replace", "item_model_server_#{server.id}"], ["update", "model-alerts"]
+      ["replace", "llm_model_#{model.id}"], ["replace", "item_model_server_#{server.id}"], ["replace", "model-roles"], ["update", "model-alerts"]
     ])
     expect(streams[1].text.squish).to include("1 / 2")
     expect(LlmModel.pickable).to eq([model])
@@ -178,7 +178,7 @@ RSpec.describe "the Models page", type: :request do
       form = page.at_css("[popover]#new-claude-server form[action='/models/servers']")
       expect(form.at_css("input[type=hidden][name='model_server[kind]']")["value"]).to eq("claude")
       expect(form.css("input:not([type=hidden]):not([type=submit])").map { |input| input["name"] }).to eq(["model_server[name]", "model_server[config_dir]"])
-      expect(page.at_css("button[popovertarget=new-claude-server]").text).to eq("Add Claude")
+      expect(page.at_css("button[popovertarget=new-claude-server]").text.strip).to eq("Add Claude")
     end
 
     it "is added signed in, with its models disabled, and its page shows the account" do
@@ -186,16 +186,16 @@ RSpec.describe "the Models page", type: :request do
 
       expect(response).to redirect_to("/models/servers/#{server.id}")
       follow_redirect!
-      expect(page.text).to include("Added Claude (personal), with 2 models, all disabled")
-      expect(page.at_css("a[aria-current=page]").css("span").map(&:text)).to eq(["Claude (personal)", "Claude subscription", "0 / 2"])
+      expect(page.text).to include("Added Claude (personal), with 3 models, all disabled")
+      expect(page.at_css("a[aria-current=page]").css("span").map(&:text)).to eq(["Claude (personal)", "Claude subscription", "0 / 3"])
       expect(page.at_css("#model-server-name + p").text).to include("Claude subscription · #{server.config_dir}")
       account = page.at_css("#account_model_server_#{server.id}")
       expect(account.css("dt").map(&:text)).to eq(["Plan", "Email", "Organization", "Login expires"])
       expect(account.css("dd").map { |dd| dd.text.squish }).to eq(["Pro", "me@example.com", "Example Organization", "in 12 days"])
       expect(account.at_css("#usage_limits_model_server_#{server.id}")).to be_nil
       rows = page.css("li.list-row[data-model-list-target=row]")
-      expect(rows.map { |row| row.at_css(".font-medium").text }).to eq(["Claude Opus 5.5", "Claude Sonnet 5.5"])
-      expect(rows.map { |row| row.at_css("button[popovertarget^=context_]").text.squish }).to eq(%w[1M 1M])
+      expect(rows.map { |row| row.at_css(".font-medium").text }).to eq(["Claude Haiku 5.5", "Claude Opus 5.5", "Claude Sonnet 5.5"])
+      expect(rows.map { |row| row.at_css("button[popovertarget^=context_]").text.squish }).to eq(%w[1M 1M 1M])
       expect(page.at_css("[popover]#edit-model-server input[name='model_server[config_dir]']")["value"]).to eq(server.config_dir)
     end
 
@@ -259,7 +259,7 @@ RSpec.describe "the Models page", type: :request do
       form = page.at_css("[popover]#new-openrouter-server form[action='/models/servers']")
       expect(form.css("input:not([type=hidden]):not([type=submit])").map { |input| input["name"] }).to eq(["model_server[api_key]", "model_server[base_url]"])
       expect(form.at_css("input[type=url]")["value"]).to eq("https://openrouter.ai/api/v1")
-      expect(page.at_css("button[popovertarget=new-model-server]").text).to eq("Add Ollama/OpenAI")
+      expect(page.at_css("button[popovertarget=new-model-server]").text.strip).to eq("Add Ollama/OpenAI")
 
       server = nil
       expect { server = add_openrouter }.to have_enqueued_job(ModelCatalogJob)
@@ -304,7 +304,7 @@ RSpec.describe "the Models page", type: :request do
       post "/models/servers/#{server.id}/models", params: {model_ids: %w[deepseek/deepseek-v3.2 mistralai/mistral-nemo], providers: %w[siliconflow gmicloud]}, as: :turbo_stream
       expect(server.llm_models.reload.map { |model| [model.model_id, model.providers, model.enabled?] }).to eq([["deepseek/deepseek-v3.2", %w[gmicloud siliconflow], true]])
       expect(page.css("turbo-stream").map { |stream| [stream["action"], stream["target"]] }).to eq([
-        ["replace", "configured_model_server_#{server.id}"], ["replace", "item_model_server_#{server.id}"], ["update", "model-alerts"]
+        ["replace", "configured_model_server_#{server.id}"], ["replace", "item_model_server_#{server.id}"], ["replace", "model-roles"], ["update", "model-alerts"]
       ])
       expect(page.at_css("turbo-stream[target=model-alerts]").text).to include("Added 1 model, skipped 1")
       row = page.at_css("turbo-stream[target=configured_model_server_#{server.id}] li")
@@ -332,23 +332,32 @@ RSpec.describe "the Models page", type: :request do
     end
   end
 
-  it "stars the default model, filled in, and makes another the default by its star, unstarring the one before" do
+  it "picks the default and the summarizer below the servers, either of them none, the summarizer enabled for chats or not" do
     frix = add_frix
     gemma, qwen = frix.llm_models.order(:model_id).to_a
     gemma.update!(enabled: true)
     get "/models/servers/#{frix.id}"
-    expect(page.at_css("#llm_model_#{gemma.id} form[action='/models/#{gemma.id}'] button[title='Make Default'] svg[fill=none]")).to be_present
-    expect(page.at_css("#llm_model_#{qwen.id} button[disabled][title^=Enable] svg")).to be_present
+    roles = page.at_css("#model-roles form[action='/models/roles']")
+    expect(roles.css("select[name=default_model_id] option").map(&:text)).to eq(["None: the last chat's model", gemma.display_name])
+    expect(roles.css("select[name=summarizer_model_id] option").map(&:text)).to eq(["None: cut from the first message", gemma.display_name, qwen.display_name])
+    expect(page.at_css("[title='Make Default']")).to be_nil
 
-    qwen.update!(enabled: true)
-    patch "/models/#{gemma.id}", params: {llm_model: {default_model: "1"}}, as: :turbo_stream
-    expect(gemma.reload.default_model).to be(true)
-    expect(page.at_css("turbo-stream[target=llm_model_#{gemma.id}] [title=Default] svg[fill=currentColor]")).to be_present
+    patch "/models/roles", params: {default_model_id: gemma.id, summarizer_model_id: qwen.id}
+    expect(response).to redirect_to("/models")
+    expect([gemma.reload.default_model, qwen.reload.summarizer_model]).to eq([true, true])
+    expect(LlmModel.summarizer).to eq(qwen)
+    get "/models/servers/#{frix.id}"
+    expect(page.at_css("select[name=default_model_id] option[selected]").text).to eq(gemma.display_name)
+    expect(page.at_css("select[name=summarizer_model_id] option[selected]").text).to eq(qwen.display_name)
 
-    patch "/models/#{qwen.id}", params: {llm_model: {default_model: "1"}}, as: :turbo_stream
-    expect([gemma.reload.default_model, qwen.reload.default_model]).to eq([false, true])
-    expect(page.at_css("turbo-stream[target=llm_model_#{qwen.id}] [title=Default] svg[fill=currentColor]")).to be_present
-    expect(page.at_css("turbo-stream[target=llm_model_#{gemma.id}] button[title='Make Default'] svg[fill=none]")).to be_present
+    # A disabled model can't be the default
+    patch "/models/roles", params: {default_model_id: qwen.id, summarizer_model_id: gemma.id}
+    expect([gemma.reload.default_model, qwen.reload.default_model]).to eq([false, false])
+    expect([gemma.summarizer_model, qwen.reload.summarizer_model]).to eq([true, false])
+
+    patch "/models/roles", params: {default_model_id: "", summarizer_model_id: ""}
+    expect(LlmModel.where(default_model: true).or(LlmModel.where(summarizer_model: true))).to be_empty
+    expect(LlmModel.summarizer).to be_nil
   end
 
   it "shows each model's slug, which can be changed, uniquely" do

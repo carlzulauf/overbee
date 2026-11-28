@@ -40,6 +40,49 @@ RSpec.describe "rbbot's chats", type: :request do
   context "signed in" do
     before { sign_in }
 
+    describe "the ⋮ menu's title and slug" do
+      let(:chat) { project.chats.create!(llm_model: model).tap { it.ask!("Lint the pipelines") }.reload }
+      let(:chat_path) { "#{base}/chats/#{chat.id}" }
+
+      it "shows them, each with Regenerate, and marks the custom ones" do
+        get chat_path
+        names = page.at_css("#names_chat_#{chat.id}")
+        expect(names.at_css("form[action='#{chat_path}/title'] input[name=title]")["value"]).to eq("Lint the pipelines")
+        expect(names.at_css("form[action='#{chat_path}/slug'] input[name=slug]")["value"]).to eq("lint-the-pipelines")
+        expect(names.css("button[form=chat-retitle]:not([disabled])").size).to eq(2)
+        expect(page.at_css("form#chat-retitle")["action"]).to eq("#{chat_path}/retitle")
+        expect(names.text).not_to include("custom")
+
+        chat.update!(title_custom: true, slug_custom: true)
+        get chat_path
+        expect(page.css("#names_chat_#{chat.id} .badge").map(&:text)).to eq(%w[custom custom])
+        expect(page.css("button[form=chat-retitle][disabled]").size).to eq(2)
+      end
+
+      it "saves a title by hand, custom from then on, and its slug with it" do
+        patch "#{chat_path}/title", params: {title: "Pipelines, linted"}
+        expect(response).to redirect_to(chat_path)
+        expect(chat.reload).to have_attributes(title: "Pipelines, linted", title_custom: true, slug: "pipelines-linted", slug_custom: false)
+      end
+
+      it "saves a slug by hand, or makes it from the title again when it's blank" do
+        patch "#{chat_path}/slug", params: {slug: "My Lint"}
+        expect(chat.reload).to have_attributes(slug: "my-lint", slug_custom: true)
+        patch "#{chat_path}/slug", params: {slug: ""}
+        expect(chat.reload).to have_attributes(slug: "lint-the-pipelines", slug_custom: false)
+      end
+
+      it "writes both again in a job, saying with what" do
+        expect { post "#{chat_path}/retitle" }.to have_enqueued_job(ChatTitleJob).with(chat.id)
+        follow_redirect!
+        expect(page.text).to include("No summarizer is picked")
+        server.llm_models.create!(model_id: "gemma4:12b", summarizer_model: true)
+        post "#{chat_path}/retitle"
+        follow_redirect!
+        expect(page.text).to include("gemma4:12b is writing a new title")
+      end
+    end
+
     it "offers a new chat on the project's page, with the models to pick" do
       get rbbot
       form = page.at_css("form#new_chat")

@@ -79,6 +79,8 @@ Rails.application.routes.draw do
   # Model servers, and their models picked for rbbot's chats
   scope "models" do
     get "/" => "model_servers#index", :as => :models
+    # The default model, and the summarizer
+    patch "roles" => "model_roles#update", :as => :model_roles
     resources :model_servers, path: "servers", only: [:show, :create, :update, :destroy] do
       post :refresh, on: :member
       # OpenRouter's catalog, for its page to filter, and the models configured from it
@@ -128,6 +130,8 @@ Rails.application.routes.draw do
           post :archive
           post :unarchive
           patch :slug
+          patch :title
+          post :retitle
           get :slug_check
           # The chat as a file, to import into another overbee (see ChatTransfer)
           get :export

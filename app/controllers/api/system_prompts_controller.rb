@@ -7,7 +7,7 @@ module Api
   class SystemPromptsController < BaseController
     def show
       if params[:chat].present?
-        @chat = Chat.includes(project: :host).find_by(slug: params[:chat].to_s) or raise Error.new(unknown_chat(params[:chat]), :not_found)
+        @chat = Chat.includes(project: :host).find_by_slug(params[:chat]) or raise Error.new(unknown_chat(params[:chat]), :not_found)
         project = @chat.project
       else
         project = find_project

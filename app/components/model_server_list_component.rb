@@ -12,7 +12,7 @@ class ModelServerListComponent < ViewComponent::Base
       safe_join([
         tag.h2("Servers", class: "menu-title"),
         servers,
-        tag.div(class: "flex flex-wrap gap-2 p-2") do
+        tag.div(class: "flex flex-col gap-2 p-2") do
           safe_join([
             render(ModelServerFormComponent.new(server: generic_server, open: generic_server.errors.any?)),
             render(OpenRouterFormComponent.new(server: openrouter_server, open: openrouter_server.errors.any?)),

@@ -125,6 +125,14 @@ RSpec.describe "the rbbot CLI's API", type: :request do
         expect(shown["last_reply"]).to include("context_tokens" => 910, "text" => "910 / 256k")
       end
 
+      it "finds a chat by a slug it had before, giving its slug now" do
+        old_slug = chat.slug
+        chat.update!(slug: "renamed")
+        api(:get, "/chats/#{old_slug}")
+        expect(response).to have_http_status(:ok)
+        expect(json["chat"]).to include("slug" => "renamed")
+      end
+
       it "says which chats are nearest a slug that's wrong" do
         api(:get, "/chats/how-many-ruby-filez")
         expect(response).to have_http_status(:not_found)

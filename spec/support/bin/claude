@@ -10,6 +10,9 @@
 # own keys (merged over a Pro login's), or "fail" for a claude that breaks,
 # or "hang" for one that never answers. With none, it's signed out.
 #
+# A question asked once (claude -p --output-format json) reads all of its
+# stdin, and answers with fake.json's "answer", or its "answer_error".
+#
 # A reply (claude -p) has its arguments checked, aborting on anything a
 # reply's shouldn't be, reads my message, the first line of its stdin,
 # says it back (--replay-user-messages), and replays a stream
@@ -428,6 +431,14 @@ case ARGV
 in ["auth", "status", "--json"]
   note
   auth_status
+in ["-p", "--output-format", "json", *]
+  # A question asked once (ClaudeCli.ask): its whole stdin noted, and
+  # fake.json's "answer" given back, or with "answer_error", an error
+  stdin = $stdin.read
+  note(stdin: stdin)
+  error = SCRIPT["answer_error"]
+  puts({type: "result", subtype: error ? "error_during_execution" : "success", is_error: !!error,
+        result: error || SCRIPT.fetch("answer", "🧪 A title")}.to_json)
 in ["-p", *]
   stdin = $stdin.gets.to_s
   note(stdin: stdin)

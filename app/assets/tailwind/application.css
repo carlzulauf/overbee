@@ -130,7 +130,10 @@
   audio { width: 100%; max-width: 32rem; }
   iframe.media { display: block; width: 100%; border: 0; border-radius: var(--radius-box); }
   iframe.media-video { max-width: 48rem; aspect-ratio: 16 / 9; }
-  iframe.media-tweet { max-width: 550px; height: 24rem; }
+  /* A tweet's page declares no color-scheme, so it's light: a frame whose
+     scheme differs from its page's gets an opaque white canvas, which showed
+     around the card's corners on a dark page. The card rounds its own. */
+  iframe.media-tweet { max-width: 550px; height: 24rem; color-scheme: light; border-radius: 0; }
   /* A script's sandboxed frame (Markdown::Embed), as tall as it says it is (application.js) */
   iframe.media-embed { height: 8rem; max-height: 60rem; background: white; color-scheme: light; border: 1px solid var(--color-base-300); }
   /* Media from a host that isn't trusted, waiting for a click (blocked_media_controller.js) */

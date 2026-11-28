@@ -65,9 +65,12 @@ window.addEventListener("message", (event) => {
   if (frame) frame.style.height = `${Math.min(Math.ceil(height) + 2, 960)}px`
 })
 
-// A tweet's or an embed's height, set above, is kept through a morph
+// A tweet's or an embed's height, set above, is kept through a morph, as is
+// the theme a tweet's src was given (tweet_controller.js), which would
+// otherwise reload it dark
 document.addEventListener("turbo:before-morph-attribute", (event) => {
   if (event.target.matches?.("iframe.media-tweet, iframe.media-embed") && event.detail.attributeName === "style") event.preventDefault()
+  if (event.target.matches?.("iframe.media-tweet") && event.detail.attributeName === "src") event.preventDefault()
   // Tool calls and thinking I opened stay open through a morph (one waiting
   // on my approval still opens)
   const { attributeName, mutationType } = event.detail

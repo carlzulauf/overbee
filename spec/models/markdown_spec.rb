@@ -81,12 +81,13 @@ RSpec.describe Markdown do
       "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=65",
       "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
       "https://player.vimeo.com/video/76979871",
-      "https://platform.twitter.com/embed/Tweet.html?id=20&dnt=true",
+      "https://platform.twitter.com/embed/Tweet.html?id=20&dnt=true&theme=dark",
       "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
-      "https://platform.twitter.com/embed/Tweet.html?id=20&dnt=true"
+      "https://platform.twitter.com/embed/Tweet.html?id=20&dnt=true&theme=dark"
     ])
     expect(frames.first.to_h).to include("title" => "talk", "class" => "media media-video", "sandbox" => Markdown::Media::SANDBOX)
-    expect(frames[3]["class"]).to eq("media media-tweet")
+    expect(frames[3].to_h).to include("class" => "media media-tweet", "scrolling" => "no", "data-controller" => "tweet")
+    expect(frames.first.to_h).not_to include("scrolling", "data-controller")
     expect(frames.flat_map { it.attributes.keys }).not_to include("onload", "width")
     expect(fragment.css("script, blockquote")).to be_empty
   end

@@ -127,12 +127,19 @@ module Markdown
       end
     end
 
+    # A tweet is dark here, which the page can't know it isn't, as a
+    # broadcast renders one message for everyone: tweet_controller.js makes
+    # it light on a light page. It never scrolls, as its frame is sized to it.
     def frame(img, player)
       title = img["alt"].presence || img["title"].presence || player.kind.to_s.titleize
       img.document.create_element("iframe",
         "src" => player.src, "title" => title, "class" => "media media-#{player.kind}",
         "loading" => "lazy", "sandbox" => SANDBOX, "allow" => ALLOW, "allowfullscreen" => "",
-        "referrerpolicy" => "strict-origin-when-cross-origin")
+        "referrerpolicy" => "strict-origin-when-cross-origin").tap do |frame|
+        next unless player.kind == :tweet
+        frame["scrolling"] = "no"
+        frame["data-controller"] = "tweet"
+      end
     end
 
     def image(node, src, alt)
@@ -147,7 +154,7 @@ module Markdown
       extension = File.extname(uri.path.to_s).downcase
       if (id = youtube_id(host, uri.path, query)) then Player.new(:video, youtube_src(id, query))
       elsif (id = vimeo_id(host, uri.path)) then Player.new(:video, "https://player.vimeo.com/video/#{id}")
-      elsif (id = tweet_id(host, uri.path, query)) then Player.new(:tweet, "https://platform.twitter.com/embed/Tweet.html?id=#{id}&dnt=true")
+      elsif (id = tweet_id(host, uri.path, query)) then Player.new(:tweet, "https://platform.twitter.com/embed/Tweet.html?id=#{id}&dnt=true&theme=dark")
       elsif VIDEO.include?(extension) then Player.new(:video, nil)
       elsif AUDIO.include?(extension) then Player.new(:audio, nil)
       end

@@ -981,8 +981,10 @@ runs as a one-off through the runner. The plan and what was built are in
   which sizes its frame. Images show (`Markdown::Media`),
   and an image of a video or audio file, a YouTube or Vimeo video, or a
   tweet is its player, in a sandboxed iframe for the last three; the
-  model's own embed code for them works too. The page would fetch URLs the
-  model wrote, which a model led astray by something it read could fill
+  model's own embed code for them works too. A tweet renders dark, with no
+  scrollbar, and `tweet_controller.js` makes it light on a light page (a
+  broadcast is rendered once for everyone, so the server can't know). The
+  page would fetch URLs the model wrote, which a model led astray by something it read could fill
   with what it read, so media loads by itself only from trusted hosts
   (`Markdown::Trust`): the domains in Settings' Trusted media
   (`TrustedMediaHost`, seeded with Wikipedia, Giphy, Google's image search,

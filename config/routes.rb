@@ -52,6 +52,8 @@ Rails.application.routes.draw do
     get "system_prompt" => "system_prompts#show"
     resources :chats, only: [:index, :create, :show, :update], param: :slug, constraints: {slug: /[a-z0-9][a-z0-9.-]*/} do
       post :stop, on: :member
+      # The chat's Ruby process's REPL, a WebSocket, for the CLI's /pry
+      resource :repl, only: :show
       resources :messages, only: :create
       resources :queued_messages, only: :destroy, constraints: {id: /\d+/}
       resources :tool_calls, only: [], constraints: {id: /\d+/} do

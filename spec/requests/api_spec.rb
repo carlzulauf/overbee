@@ -42,6 +42,19 @@ RSpec.describe "the rbbot CLI's API", type: :request do
     expect(response).to have_http_status(:unauthorized)
   end
 
+  it "has a chat's REPL, as a WebSocket, for /pry, signed in" do
+    project = hosts(:local).projects.create!(key: "app", directory: "/src/app")
+    chat = project.chats.create!(llm_model: model, slug: "counting")
+    api(:get, "/chats/counting/repl", headers: {})
+    expect(response).to have_http_status(:unauthorized)
+    api(:get, "/chats/counting/repl")
+    expect(response).to have_http_status(:upgrade_required)
+    expect(json["error"]).to eq("This is a WebSocket.")
+    api(:get, "/chats/countin/repl")
+    expect(response).to have_http_status(:not_found)
+    expect(chat.reload).to be_persisted
+  end
+
   it "lists the models that can be picked, the default marked" do
     server.llm_models.create!(model_id: "gemma4:12b", enabled: true, default_model: true)
     server.llm_models.create!(model_id: "off")

@@ -20,6 +20,10 @@ module RbbotCli
   #   again at the terminal's width
   # - Ctrl+C clears what's typed, and twice within a second exits; so does
   #   Ctrl+D with nothing typed
+  #
+  # Slash commands, the CLI's own, aren't sent: /pry opens a REPL in the
+  # chat's Ruby process, where its scripts run (see Repl), until Pry's
+  # exit. Others, as /compact, go to overbee as messages.
   class Session
     DOUBLE_CTRL_C = 1.0
     TICK = 0.1
@@ -184,12 +188,20 @@ module RbbotCli
       end
     end
 
-    # Sends what's typed, once the model's done, or runs a call waiting on me
+    # The CLI's own commands, which aren't sent
+    SLASH_COMMANDS = {"/pry" => :pry}
+
+    # Sends what's typed, once the model's done, or runs a call waiting on
+    # me, or does a slash command of the CLI's own
     def enter
       text = @editor.text.strip
       if text.empty?
         call = waiting_call and decide(call, "approve")
         return
+      end
+      if (command = SLASH_COMMANDS[text])
+        @editor.clear
+        return send(command)
       end
       @sending = true
       draw
@@ -212,6 +224,23 @@ module RbbotCli
       @editor.clear
     ensure
       @sending = false
+    end
+
+    # A REPL in the chat's Ruby process, in this terminal, then the chat
+    # again as it was. A new session has no chat, so no process, until its
+    # first message.
+    def pry
+      return @notice = "Send a message first: /pry opens a REPL in the chat's Ruby process, once there's a chat" unless @chat
+      @screen.clear
+      @out.write("\e[?2004l", "Pry in this chat's Ruby process, where its scripts run. exit comes back here; exit! ends the process.\r\n")
+      @out.flush
+      Repl.new(@client.origin, @client.token_to_send, slug, input: @input, out: @out).run
+    rescue Error => e
+      @notice = e.message
+    ensure
+      @out.write("\e[?2004h\r\n")
+      trap_resize
+      rewrite
     end
 
     # The last queued message back in the input, cancelled, unless it's

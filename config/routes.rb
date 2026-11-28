@@ -32,6 +32,9 @@ Rails.application.routes.draw do
   # Galleries of daisyUI styles, for picking from
   get "preview/buttons" => "previews#buttons", :as => :preview_buttons
   get "preview/inputs" => "previews#inputs", :as => :preview_inputs
+  # Toasts to try out, without doing anything real
+  get "preview/notifications" => "previews#notifications", :as => :preview_notifications
+  post "preview/notifications" => "previews#notify"
 
   # the host comes from the form, whose CSRF token is tied to this one path
   post "sessions" => "terminals#create", :as => :sessions

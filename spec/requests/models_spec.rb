@@ -77,7 +77,7 @@ RSpec.describe "the Models page", type: :request do
     expect(model.reload).to be_enabled
     streams = page.css("turbo-stream")
     expect(streams.map { |stream| [stream["action"], stream["target"]] }).to eq([
-      ["replace", "llm_model_#{model.id}"], ["replace", "item_model_server_#{server.id}"], ["replace", "model-roles"], ["update", "model-alerts"]
+      ["replace", "llm_model_#{model.id}"], ["replace", "item_model_server_#{server.id}"], ["replace", "model-roles"], ["append", "toasts"]
     ])
     expect(streams[1].text.squish).to include("1 / 2")
     expect(LlmModel.pickable).to eq([model])
@@ -95,7 +95,7 @@ RSpec.describe "the Models page", type: :request do
     expect(page.at_css("turbo-stream[target=llm_model_#{model.id}] button[popovertarget^=context_]").text.squish).to eq("64k*")
 
     patch "/models/#{model.id}", params: {llm_model: {context_length_override: "-1"}}, as: :turbo_stream
-    expect(page.at_css("turbo-stream[target=model-alerts] [role=alert]").text).to include("must be greater than 0")
+    expect(page.at_css("turbo-stream[target=toasts] [role=alert]").text).to include("must be greater than 0")
     expect(model.reload.context_length_override).to eq(65536)
 
     patch "/models/#{model.id}", params: {llm_model: {context_length_override: ""}}, as: :turbo_stream
@@ -304,9 +304,9 @@ RSpec.describe "the Models page", type: :request do
       post "/models/servers/#{server.id}/models", params: {model_ids: %w[deepseek/deepseek-v3.2 mistralai/mistral-nemo], providers: %w[siliconflow gmicloud]}, as: :turbo_stream
       expect(server.llm_models.reload.map { |model| [model.model_id, model.providers, model.enabled?] }).to eq([["deepseek/deepseek-v3.2", %w[gmicloud siliconflow], true]])
       expect(page.css("turbo-stream").map { |stream| [stream["action"], stream["target"]] }).to eq([
-        ["replace", "configured_model_server_#{server.id}"], ["replace", "item_model_server_#{server.id}"], ["replace", "model-roles"], ["update", "model-alerts"]
+        ["replace", "configured_model_server_#{server.id}"], ["replace", "item_model_server_#{server.id}"], ["replace", "model-roles"], ["append", "toasts"]
       ])
-      expect(page.at_css("turbo-stream[target=model-alerts]").text).to include("Added 1 model, skipped 1")
+      expect(page.at_css("turbo-stream[target=toasts]").text).to include("Added 1 model, skipped 1")
       row = page.at_css("turbo-stream[target=configured_model_server_#{server.id}] li")
       expect(row.css(".badge").map(&:text)).to eq(%w[GMICloud SiliconFlow])
       expect(row.text.squish).to include("DeepSeek: DeepSeek V3.2", "160k", "$0.8/M out")
@@ -318,7 +318,7 @@ RSpec.describe "the Models page", type: :request do
       chat = hosts(:local).projects.create!(key: "p", directory: "/tmp/p").chats.create!(llm_model: model)
       expect(chat.llm_model_name).to eq("deepseek/deepseek-v3.2 · deepinfra")
       delete "/models/#{model.id}", as: :turbo_stream
-      expect(page.at_css("turbo-stream[target=model-alerts]").text).to include("Removed DeepSeek: DeepSeek V3.2 · DeepInfra")
+      expect(page.at_css("turbo-stream[target=toasts]").text).to include("Removed DeepSeek: DeepSeek V3.2 · DeepInfra")
       expect(server.llm_models.count).to eq(1)
       expect(chat.reload).to have_attributes(llm_model: nil, llm_model_name: "deepseek/deepseek-v3.2 · deepinfra")
     end
@@ -369,7 +369,7 @@ RSpec.describe "the Models page", type: :request do
     patch "/models/#{gemma.id}", params: {llm_model: {slug: "gemma"}}, as: :turbo_stream
     expect(gemma.reload.slug).to eq("gemma")
     patch "/models/#{gemma.id}", params: {llm_model: {slug: "qwen3-30b"}}, as: :turbo_stream
-    expect(page.at_css("turbo-stream[target=model-alerts] [role=alert]").text).to include("Slug has already been taken")
+    expect(page.at_css("turbo-stream[target=toasts] [role=alert]").text).to include("Slug has already been taken")
     expect(gemma.reload.slug).to eq("gemma")
   end
 end

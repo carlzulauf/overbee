@@ -8,9 +8,10 @@
     <%= javascript_importmap_tags %>
   </head>
   <body>
-    <% if alert || notice %>
-      <div class="toast toast-top toast-center z-50"><%= render FlashComponent.new(alert: alert, notice: notice) %></div>
-    <% end %>
+    <%# No nav bar here, so toasts come down from the top of the window %>
+    <div id="toasts" class="pointer-events-none fixed inset-x-0 top-0 z-50 isolate flex flex-col items-center gap-2 px-4 pt-4">
+      <%= render FlashComponent.new(alert: alert, notice: notice) %>
+    </div>
     <%= yield %>
   </body>
 </html>

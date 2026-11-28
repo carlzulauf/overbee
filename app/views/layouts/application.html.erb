@@ -11,8 +11,14 @@
   <body class="flex min-h-screen flex-col bg-base-200">
     <%# A page can have rbbot's header, the width of the window, or a width of its own %>
     <%= render AppHeaderComponent.new(user: current_user, theme: current_theme, **(@app_header || {})) %>
+    <%# Toasts, over the page: just below the nav bar, or at the top of the window once it's scrolled away.
+        Each is drawn beneath the ones before (toast_controller.js). %>
+    <div class="sticky top-0 z-20 h-0">
+      <div id="toasts" class="pointer-events-none absolute inset-x-0 top-0 isolate flex flex-col items-center gap-2 px-4 pt-2">
+        <%= render FlashComponent.new(alert: alert, notice: notice) %>
+      </div>
+    </div>
     <main class="<%= content_for?(:wide) ? "flex w-full flex-1 flex-col gap-4 p-4" : "mx-auto flex w-full flex-1 #{content_for(:main_class) || "max-w-3xl"} flex-col gap-6 p-4" %>">
-      <%= render FlashComponent.new(alert: alert, notice: notice) %>
       <%= yield %>
     </main>
     <%# On the pages that ask for it, at the bottom of the window, or below the page when it scrolls %>

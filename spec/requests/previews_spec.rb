@@ -41,3 +41,28 @@ RSpec.describe "the input gallery", type: :request do
     expect(code.css(".join > .join-item").size).to eq(2)
   end
 end
+
+RSpec.describe "the notification preview", type: :request do
+  it "needs signing in" do
+    get "/preview/notifications"
+    expect(response).to redirect_to("/sign_in")
+  end
+
+  it "appends a toast with a turbo stream" do
+    sign_in
+    get "/preview/notifications"
+    expect(Nokogiri::HTML(response.body).at_css("#toasts")).to be_present
+
+    post "/preview/notifications", params: {kind: "alert"}, as: :turbo_stream
+    stream = Nokogiri::HTML(response.body).at_css("turbo-stream[action=append][target=toasts]")
+    expect(stream.at_css("[role=alert][data-controller=toast]").text).to include("A sample alert")
+  end
+
+  it "shows a toast on the next page, after a redirect" do
+    sign_in
+    post "/preview/notifications", params: {kind: "notice"}
+    expect(response).to redirect_to("/preview/notifications")
+    follow_redirect!
+    expect(Nokogiri::HTML(response.body).at_css("#toasts [role=status]").text).to include("A sample notice")
+  end
+end

@@ -1,4 +1,4 @@
 <%= turbo_stream.replace dom_id(@server, :configured), ConfiguredModelsComponent.new(server: @server.reload) %>
 <%= turbo_stream.replace dom_id(@server, :item), ModelServerItemComponent.new(server: @server, current: true) %>
 <%= turbo_stream.replace "model-roles", ModelRolesComponent.new %>
-<%= turbo_stream.update "model-alerts", FlashComponent.new(alert: flash.now[:alert], notice: flash.now[:notice]) %>
+<%= turbo_stream.append "toasts", FlashComponent.new(alert: flash.now[:alert], notice: flash.now[:notice]) %>

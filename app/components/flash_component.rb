@@ -1,4 +1,6 @@
-# The flash, as a dismissable alert. Layouts place it: below the nav bar, or as a toast.
+# The flash, as a toast that closes by itself after a few seconds, or when
+# dismissed. Layouts stack them in #toasts, and turbo streams append to it.
+# It's temporary, so a page Turbo caches doesn't show it again.
 class FlashComponent < ViewComponent::Base
   def initialize(alert:, notice:)
     @alert, @notice = alert, notice
@@ -9,12 +11,13 @@ class FlashComponent < ViewComponent::Base
   end
 
   def call
-    tag.div(role: @alert ? "alert" : "status", class: ["alert", @alert ? "alert-error" : "alert-info"],
-      data: {controller: "dismiss"}) do
+    tag.div(role: @alert ? "alert" : "status",
+      class: ["alert pointer-events-auto w-full max-w-lg shadow-lg", @alert ? "alert-error" : "alert-info"],
+      data: {controller: "toast", turbo_temporary: true}) do
       safe_join([
         tag.span(@alert || @notice, class: "flex-1"),
         tag.button("✕", type: "button", class: "btn btn-ghost btn-xs btn-circle", aria: {label: "Dismiss"},
-          data: {action: "dismiss#close"})
+          data: {action: "toast#close"})
       ])
     end
   end

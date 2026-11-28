@@ -6,4 +6,4 @@
 <%= turbo_stream.replace dom_id(@model.model_server, :item), ModelServerItemComponent.new(server: @model.model_server, current: true) %>
 <%# Enabling or disabling a model changes what can be the default %>
 <%= turbo_stream.replace "model-roles", ModelRolesComponent.new %>
-<%= turbo_stream.update "model-alerts", FlashComponent.new(alert: flash.now[:alert], notice: nil) %>
+<%= turbo_stream.append "toasts", FlashComponent.new(alert: flash.now[:alert], notice: nil) %>

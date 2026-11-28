@@ -72,11 +72,18 @@ RSpec.describe "the settings page's Context section", type: :request do
     expect(tool).to start_with(%({\n  "name": "read_file",))
     raw = Rbbot::SystemPrompt.new(Rbbot::Context.new(host: hosts(:local), directory: Dir.tmpdir)).tools.find { it[:name] == "read_file" }
     expect(preview.at_css("#piece-tool-read_file summary").text).to include("#{JSON.generate(raw).size.to_fs(:delimited)} chars")
+    expect(preview.css("nav[aria-label='Sections'] a").map { it["href"] }).to eq(%w[#chat #compaction #summarization])
+    expect(preview.at_css("#chat #piece-instructions")).to be_present
+    expect(preview.at_css("#compaction-prompt pre").text).to start_with(Compaction::PROMPT.lines.first.chomp)
+    expect(preview.at_css("#compaction-context pre").text).to include("<compacted_context>")
+    expect(preview.at_css("#summarization-system pre").text).to eq(ChatTitle::SYSTEM_PROMPT)
+    expect(preview.at_css("#summarization-prompt pre").text).to include("<conversation>", "#{project.name}'s")
   end
 
   it "previews nothing when there are no projects" do
     sign_in
     get "/settings/context"
     expect(response.body).to include("There are no projects yet")
+    expect(Nokogiri::HTML(response.body).at_css("#compaction-prompt")).to be_present
   end
 end

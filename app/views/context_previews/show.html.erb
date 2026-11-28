@@ -1,74 +1,128 @@
 <% content_for :title, "Context preview · Overbee" %>
 <% content_for :main_class, "max-w-5xl" %>
 <% tokens = ->(chars) { number_with_delimiter(Rbbot::SystemPrompt.tokens(chars)) } %>
+<% sizes = ->(text) { "#{number_with_delimiter(text.size)} chars · ~#{tokens.(text.size)} tokens" } %>
+<% project_name = @project&.name || "<project>" %>
+<% sections = { "chat" => "Chat", "compaction" => "Compaction", "summarization" => "Summarization" } %>
 
 <div class="flex flex-wrap items-center justify-between gap-2">
   <div>
     <h1 class="text-lg font-semibold">Context preview</h1>
-    <p class="text-sm opacity-70">What a new chat in the project gives the model before the conversation, piece by piece, as <code>rbbot --system-prompt</code> shows it.</p>
+    <p class="text-sm opacity-70">The prompts rbbot sends to models: for a chat, for compacting one, and for titling one.</p>
   </div>
   <%= link_to "Back to Settings", settings_path(anchor: "context"), class: "btn btn-ghost btn-sm" %>
 </div>
 
-<% if @project.nil? %>
-  <p class="text-sm opacity-60">There are no projects yet, on an enabled machine.</p>
-<% else %>
-  <%= form_with url: context_preview_path, method: :get, class: "flex items-center gap-2",
-        data: { controller: "auto-submit", action: "change->auto-submit#submit", turbo_action: "advance" } do %>
-    <label for="project" class="text-sm opacity-70">Project</label>
-    <%= select_tag :project, options_for_select(@projects.map { |project| ["#{project.key} @#{project.host.name}", project.id] }, @project.id),
-          class: "select select-sm w-auto" %>
-  <% end %>
+<%# The sections down the side, following the one on screen (section_nav_controller.js), as on Settings %>
+<div class="flex flex-col gap-4 md:flex-row md:items-start" data-controller="section-nav">
+  <nav class="sticky top-0 z-5 -mx-4 bg-base-200/90 px-4 py-2 backdrop-blur md:mx-0 md:w-48 md:shrink-0 md:px-0 md:py-0 md:top-4" aria-label="Sections">
+    <ul class="menu menu-horizontal menu-sm w-full flex-nowrap overflow-x-auto md:menu-vertical">
+      <% sections.each do |id, name| %>
+        <li><a href="#<%= id %>" class="whitespace-nowrap aria-[current]:menu-active" data-section-nav-target="link"><%= name %></a></li>
+      <% end %>
+    </ul>
+  </nav>
 
-  <section class="card card-sm bg-base-100 shadow-sm">
-    <div class="card-body">
-      <h2 class="card-title text-base">
-        <%= @project.key %> @<%= @project.host.name %> ·
-        <%= @model ? "#{@model.slug}#{", #{number_to_human(@model.effective_context_length, units: {thousand: "k", million: "M"}, format: "%n%u")} context" if @model.effective_context_length}" : "no model" %>
-      </h2>
-      <div class="overflow-x-auto">
-        <table class="table table-sm">
-          <thead><tr><th>Piece</th><th class="text-right">Chars</th><th class="text-right">~Tokens</th><th>Source</th></tr></thead>
-          <tbody>
-            <% @pieces.each do |piece| %>
-              <% [[piece, false], *piece.pieces.map { [it, true] }].each do |row, nested| %>
-                <tr class="<%= "opacity-70" if nested %>">
-                  <td class="font-mono <%= "pl-6" if nested %>"><a href="#piece-<%= piece.name.parameterize %>" class="link link-hover"><%= row.name %></a></td>
-                  <td class="text-right tabular-nums"><%= number_with_delimiter(row.text.size) %></td>
-                  <td class="text-right tabular-nums"><%= tokens.(row.text.size) %></td>
-                  <td class="font-mono text-xs opacity-70"><%= row.source %></td>
-                </tr>
-              <% end %>
-            <% end %>
-          </tbody>
-          <tfoot>
-            <tr>
-              <th>total</th>
-              <th class="text-right tabular-nums"><%= number_with_delimiter(@chars) %></th>
-              <th class="text-right tabular-nums"><%= tokens.(@chars) %></th>
-              <th>
-                <% if (length = @model&.effective_context_length) %>
-                  <%= (100.0 * Rbbot::SystemPrompt.tokens(@chars) / length).round(1) %>% of the context
-                <% end %>
-              </th>
-            </tr>
-          </tfoot>
-        </table>
+  <div class="flex min-w-0 flex-1 flex-col gap-8">
+    <%# What a new chat gives the model before the conversation (Rbbot::SystemPrompt) %>
+    <section id="chat" class="flex scroll-mt-16 flex-col gap-4" data-section-nav-target="section">
+      <div>
+        <h2 class="text-base font-semibold">Chat</h2>
+        <p class="text-sm opacity-70">What a new chat in the project gives the model before the conversation, piece by piece, as <code>rbbot --system-prompt</code> shows it.</p>
       </div>
-    </div>
-  </section>
 
-  <div class="flex flex-col gap-2">
-    <% @pieces.each do |piece| %>
-      <details id="piece-<%= piece.name.parameterize %>" class="collapse collapse-arrow scroll-mt-16 bg-base-100 shadow-sm" open>
-        <summary class="collapse-title text-sm">
-          <span class="font-mono font-medium"><%= piece.name %></span>
-          <span class="opacity-60"> · <%= [piece.source, "#{number_with_delimiter(piece.text.size)} chars", "~#{tokens.(piece.text.size)} tokens"].compact.join(" · ") %></span>
-        </summary>
-        <div class="collapse-content">
-          <pre class="overflow-x-auto whitespace-pre-wrap break-words rounded-box bg-base-200 p-3 font-mono text-xs"><%= Rbbot::SystemPrompt.readable(piece.text) %></pre>
+      <% if @project.nil? %>
+        <p class="text-sm opacity-60">There are no projects yet, on an enabled machine.</p>
+      <% else %>
+        <%= form_with url: context_preview_path, method: :get, class: "flex items-center gap-2",
+              data: { controller: "auto-submit", action: "change->auto-submit#submit", turbo_action: "advance" } do %>
+          <label for="project" class="text-sm opacity-70">Project</label>
+          <%= select_tag :project, options_for_select(@projects.map { |project| ["#{project.key} @#{project.host.name}", project.id] }, @project.id),
+                class: "select select-sm w-auto" %>
+        <% end %>
+
+        <div class="card card-sm bg-base-100 shadow-sm">
+          <div class="card-body">
+            <h3 class="card-title text-base">
+              <%= @project.key %> @<%= @project.host.name %> ·
+              <%= @model ? "#{@model.slug}#{", #{number_to_human(@model.effective_context_length, units: {thousand: "k", million: "M"}, format: "%n%u")} context" if @model.effective_context_length}" : "no model" %>
+            </h3>
+            <div class="overflow-x-auto">
+              <table class="table table-sm">
+                <thead><tr><th>Piece</th><th class="text-right">Chars</th><th class="text-right">~Tokens</th><th>Source</th></tr></thead>
+                <tbody>
+                  <% @pieces.each do |piece| %>
+                    <% [[piece, false], *piece.pieces.map { [it, true] }].each do |row, nested| %>
+                      <tr class="<%= "opacity-70" if nested %>">
+                        <td class="font-mono <%= "pl-6" if nested %>"><a href="#piece-<%= piece.name.parameterize %>" class="link link-hover"><%= row.name %></a></td>
+                        <td class="text-right tabular-nums"><%= number_with_delimiter(row.text.size) %></td>
+                        <td class="text-right tabular-nums"><%= tokens.(row.text.size) %></td>
+                        <td class="font-mono text-xs opacity-70"><%= row.source %></td>
+                      </tr>
+                    <% end %>
+                  <% end %>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th>total</th>
+                    <th class="text-right tabular-nums"><%= number_with_delimiter(@chars) %></th>
+                    <th class="text-right tabular-nums"><%= tokens.(@chars) %></th>
+                    <th>
+                      <% if (length = @model&.effective_context_length) %>
+                        <%= (100.0 * Rbbot::SystemPrompt.tokens(@chars) / length).round(1) %>% of the context
+                      <% end %>
+                    </th>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
         </div>
-      </details>
-    <% end %>
+
+        <div class="flex flex-col gap-2">
+          <% @pieces.each do |piece| %>
+            <%= render "context_previews/prompt", id: "piece-#{piece.name.parameterize}", name: piece.name,
+                  about: [piece.source, sizes.(piece.text)].compact.join(" · "), text: Rbbot::SystemPrompt.readable(piece.text) %>
+          <% end %>
+        </div>
+      <% end %>
+    </section>
+
+    <%# What /compact asks the chat's model, after the conversation, and how its summary stands in for it (Compaction) %>
+    <section id="compaction" class="flex scroll-mt-16 flex-col gap-4" data-section-nav-target="section">
+      <div>
+        <h2 class="text-base font-semibold">Compaction</h2>
+        <p class="text-sm opacity-70">
+          What <code>/compact</code> asks the chat's own model, after the chat's prompts above and the conversation, with no tools.
+          Anything typed after <code>/compact</code> is added at the end, as instructions for the summary.
+          The summary then replaces the conversation, given to the model as the second prompt.
+        </p>
+      </div>
+      <div class="flex flex-col gap-2">
+        <% [["compaction-prompt", "summary request", Compaction.prompt("…")],
+            ["compaction-context", "compacted context", Compaction.context("…")]].each do |id, name, text| %>
+          <%= render "context_previews/prompt", id:, name:, about: sizes.(text), text: %>
+        <% end %>
+      </div>
+    </section>
+
+    <%# What the summarizer's asked for a chat's title (ChatTitle) %>
+    <section id="summarization" class="flex scroll-mt-16 flex-col gap-4" data-section-nav-target="section">
+      <div>
+        <h2 class="text-base font-semibold">Summarization</h2>
+        <p class="text-sm opacity-70">
+          What the summarizer model is asked to title a chat:
+          <%= @summarizer ? tag.span(@summarizer.slug, class: "font-mono") : "no summarizer is picked on the Models page, so chats are titled from their first message" %>.
+          The conversation is every message of mine and the model's, with the oldest left out if it doesn't fit the summarizer's context.
+        </p>
+      </div>
+      <div class="flex flex-col gap-2">
+        <% prompt = "<conversation>\n…\n</conversation>\n\n#{format(ChatTitle::PROMPT, project: project_name)}" %>
+        <% [["summarization-system", "system prompt", ChatTitle::SYSTEM_PROMPT],
+            ["summarization-prompt", "title request", prompt]].each do |id, name, text| %>
+          <%= render "context_previews/prompt", id:, name:, about: sizes.(text), text: %>
+        <% end %>
+      </div>
+    </section>
   </div>
-<% end %>
+</div>

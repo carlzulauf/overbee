@@ -16,8 +16,7 @@
       <%= @title %><% if Host.enabled.many? %><span class="font-normal opacity-60">@<%= @host.name %></span><% end %>
     </span>
     <nav hidden data-terminal-target="windows"></nav>
-    <%= button_to "End process", host_project_ruby_process_path(@host, @project, @name), method: :delete, class: "btn btn-ghost btn-sm",
-          form: { data: { turbo_confirm: "End this Ruby process? Everything its scripts kept goes with it." } } %>
+    <%= button_to "End process", host_project_ruby_process_path(@host, @project, @name), method: :delete, class: "btn btn-ghost btn-sm" %>
     <button type="button" class="btn btn-ghost btn-sm btn-square text-lg" aria-label="Menu" data-action="terminal#openMenu">⋯</button>
   </header>
   <button type="button" hidden

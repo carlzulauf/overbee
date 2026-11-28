@@ -10,8 +10,8 @@
     <h2 class="card-title text-base">From a turbo stream</h2>
     <p class="text-sm opacity-70">Appended to the page, as the Models page's are.</p>
     <div class="flex flex-wrap gap-2">
-      <%= button_to "Notice", preview_notifications_path, params: {kind: "notice"}, class: "btn btn-info" %>
-      <%= button_to "Alert", preview_notifications_path, params: {kind: "alert"}, class: "btn btn-error" %>
+      <%= button_to "Notice", notifications_previews_path, params: {kind: "notice"}, class: "btn btn-info" %>
+      <%= button_to "Alert", notifications_previews_path, params: {kind: "alert"}, class: "btn btn-error" %>
     </div>
   </div>
 </div>
@@ -21,8 +21,8 @@
     <h2 class="card-title text-base">After a redirect</h2>
     <p class="text-sm opacity-70">The flash on the next page, as most actions show it.</p>
     <div class="flex flex-wrap gap-2">
-      <%= button_to "Notice", preview_notifications_path, params: {kind: "notice"}, class: "btn btn-outline btn-info", data: {turbo: false} %>
-      <%= button_to "Alert", preview_notifications_path, params: {kind: "alert"}, class: "btn btn-outline btn-error", data: {turbo: false} %>
+      <%= button_to "Notice", notifications_previews_path, params: {kind: "notice"}, class: "btn btn-outline btn-info", data: {turbo: false} %>
+      <%= button_to "Alert", notifications_previews_path, params: {kind: "alert"}, class: "btn btn-outline btn-error", data: {turbo: false} %>
     </div>
   </div>
 </div>

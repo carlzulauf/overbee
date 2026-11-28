@@ -1,0 +1,22 @@
+<% content_for :title, "Previews · Overbee" %>
+<% content_for :footer, true %>
+
+<div>
+  <h1 class="text-lg font-semibold">Previews</h1>
+  <p class="text-sm opacity-70">Galleries of styles to pick from, and parts of the app to try out.</p>
+</div>
+
+<ul class="list rounded-box bg-base-100 shadow-sm">
+  <% [
+    ["Buttons", buttons_previews_path, "daisyUI 5's buttons and button groups."],
+    ["Inputs", inputs_previews_path, "daisyUI 5's form controls, and inputs joined with buttons."],
+    ["Notifications", notifications_previews_path, "The flash's toasts, from a turbo stream or after a redirect."]
+  ].each do |name, path, about| %>
+    <li class="list-row">
+      <div>
+        <%= link_to name, path, class: "link link-hover font-medium" %>
+        <p class="text-sm opacity-70"><%= about %></p>
+      </div>
+    </li>
+  <% end %>
+</ul>

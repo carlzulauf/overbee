@@ -29,12 +29,18 @@ Rails.application.routes.draw do
   resources :trusted_media_hosts, path: "settings/trusted-media", only: [:create, :destroy], constraints: {id: /\d+/}
   # How overbee works, for developers
   get "architecture" => "architecture#show"
-  # Galleries of daisyUI styles, for picking from
-  get "preview/buttons" => "previews#buttons", :as => :preview_buttons
-  get "preview/inputs" => "previews#inputs", :as => :preview_inputs
-  # Toasts to try out, without doing anything real
-  get "preview/notifications" => "previews#notifications", :as => :preview_notifications
-  post "preview/notifications" => "previews#notify"
+  # Galleries of daisyUI styles, for picking from, and toasts to try out,
+  # without doing anything real
+  resources :previews, only: :index do
+    collection do
+      get :buttons
+      get :inputs
+      get :notifications
+      post :notifications, action: :notify
+    end
+  end
+  # Their old addresses, for bookmarks
+  get "preview/:page" => redirect("/previews/%{page}"), :constraints => {page: /buttons|inputs|notifications/}
 
   # the host comes from the form, whose CSRF token is tied to this one path
   post "sessions" => "terminals#create", :as => :sessions

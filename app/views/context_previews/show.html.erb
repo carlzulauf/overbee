@@ -1,5 +1,6 @@
 <% content_for :title, "Context preview · Overbee" %>
 <% content_for :main_class, "max-w-5xl" %>
+<% content_for :footer, true %>
 <% tokens = ->(chars) { number_with_delimiter(Rbbot::SystemPrompt.tokens(chars)) } %>
 <% sizes = ->(text) { "#{number_with_delimiter(text.size)} chars · ~#{tokens.(text.size)} tokens" } %>
 <% project_name = @project&.name || "<project>" %>
@@ -124,5 +125,8 @@
         <% end %>
       </div>
     </section>
+
+    <%# Room below the last section, so it can scroll up to the top and the sidebar marks it %>
+    <div class="h-[50vh] shrink-0" aria-hidden="true"></div>
   </div>
 </div>

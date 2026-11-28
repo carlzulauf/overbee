@@ -35,10 +35,26 @@ module Rbbot
         lint = script.lint_result
         return rejected(lint) if script.status == "rejected"
         return "The script wasn't run: #{(script.note || "declined").chomp(".")}." if script.status == "declined"
-        [ran(script), warnings(script, lint), output(script)].compact.join("\n\n")
+        [ran(script), script.note.presence, warnings(script, lint), output(script), value(script), definitions(script)].compact.join("\n\n")
       end
 
+      KINDS = {"locals" => "locals", "ivars" => "instance variables", "globals" => "globals",
+               "constants" => "constants", "methods" => "methods"}
+
       private
+
+      # The script's last value, from its resident process, as `=> …`
+      def value(script)
+        "=> #{script.value}" if script.value.present?
+      end
+
+      # What the script defined, which later scripts in the chat can use
+      def definitions(script)
+        kinds = script.definitions.to_h.filter_map do |kind, names|
+          "#{KINDS.fetch(kind, kind)} #{names.first(20).map { |name| "`#{name}`" }.join(", ")}#{" and #{names.size - 20} more" if names.size > 20}" if names.present?
+        end
+        "Defined: #{kinds.join("; ")}." if kinds.any?
+      end
 
       def rejected(lint)
         <<~TEXT.strip

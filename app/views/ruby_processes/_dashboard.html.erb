@@ -1,0 +1,13 @@
+<%# Every running Ruby process, on the dashboard, replaced as they change (see RubyProcessesBroadcast) %>
+<% processes = RubyProcess.running.includes(:chat, :host, :project).newest_first.to_a %>
+<section id="ruby_processes" class="card card-sm mb-4 bg-base-100 shadow-md <%= "hidden" if processes.empty? %>">
+  <div class="card-body">
+    <h2 class="card-title text-sm">Ruby processes</h2>
+    <ul class="w-full p-0">
+      <% processes.group_by(&:host).each do |host, running| %>
+        <% if Host.enabled.many? %><li class="px-2 pt-1 text-xs font-semibold opacity-60"><%= host.name %></li><% end %>
+        <%= render partial: "ruby_processes/row", collection: running, as: :process, locals: { project_name: true } %>
+      <% end %>
+    </ul>
+  </div>
+</section>

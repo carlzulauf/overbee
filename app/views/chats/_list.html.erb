@@ -1,6 +1,7 @@
 <%# The sidebar's list: the active chats, the archived ones, or what a search found %>
 <% chats = project.persisted? ? project.chats : Chat.none %>
 <% if view == :active %>
+  <%= render "ruby_processes/sidebar", project: project %>
   <h2 class="px-2 text-xs font-semibold opacity-60">Active chats</h2>
   <ul id="<%= dom_id(project, :active_chats) %>" class="menu menu-sm w-full flex-1 flex-nowrap overflow-y-auto p-0">
     <%= render partial: "chats/item", collection: chats.active.recent, as: :chat, locals: { current: local_assigns[:current] } %>

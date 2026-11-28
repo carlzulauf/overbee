@@ -25,6 +25,9 @@
   <% end %>
 </div>
 
+<%= turbo_stream_from :ruby_processes %>
+<%= render "ruby_processes/dashboard" %>
+
 <%# Each machine stays whole in one column, and the disabled ones pack in after them %>
 <div class="machine-columns">
   <% enabled.each do |host| %>

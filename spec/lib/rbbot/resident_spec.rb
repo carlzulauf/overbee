@@ -1,0 +1,122 @@
+require "rails_helper"
+require "tmpdir"
+
+# These start a real resident process on this machine, in a directory with
+# no flake or bundle, so it's the host's ruby (or rbbot-ruby). Each example's
+# processes are ended after it (spec/support/resident_processes.rb).
+RSpec.describe Rbbot::Resident do
+  let(:host) { hosts(:local) }
+  let(:directory) { Dir.mktmpdir("resident") }
+  let(:name) { "chat-9001" }
+
+  after { FileUtils.remove_entry(directory) }
+
+  def run(source, timeout: 30, &block)
+    described_class.start(host, directory, source, name:, run: {id: SecureRandom.hex(4)}, timeout:, &block).wait
+  end
+
+  it "keeps what a script defines for the next, and returns its last value" do
+    first = run(%(count = 41\n@seen = [1]\n$total = 2\ndef double(x) = x * 2\nclass Thing; end\ncount + 1))
+    expect(first).to have_attributes(status: :ran, exit_status: 0, value: "42", started: true)
+    expect(first.definitions).to eq("locals" => ["count"], "ivars" => ["@seen"], "globals" => ["$total"],
+      "constants" => ["Thing"], "methods" => ["double"])
+
+    second = run(%(puts double(count)\n@seen << 2\n[@seen, $total, Thing.name]))
+    expect(second).to have_attributes(stdout: "82\n", value: %([[1, 2], 2, "Thing"]), started: false)
+    expect(second.process).to include("pid" => first.process["pid"], "scripts" => 2)
+  end
+
+  it "runs in the directory, with output from Ruby and child processes in the order it was written" do
+    chunks = []
+    result = run(%(puts Dir.pwd\nsystem("echo", "child")\nwarn "oops"\nputs "after"\nnil)) { |stream, text| chunks << [stream, text] }
+    expect(result.stdout).to eq("#{File.realpath(directory)}\nchild\nafter\n")
+    expect(result.stderr).to eq("oops\n")
+    expect(result.value).to be_nil
+    expect(chunks.map(&:first)).to include(:stdout, :stderr)
+  end
+
+  it "takes exit and abort as the exit status, without ending the process" do
+    expect(run("exit 3")).to have_attributes(status: :ran, exit_status: 3)
+    expect(run(%(abort "no"))).to have_attributes(exit_status: 1, stderr: "no\n")
+    expect(run("1")).to have_attributes(exit_status: 0, started: false)
+  end
+
+  it "reports an exception with the script's own lines" do
+    result = run(%(def boom = raise(ArgumentError, "bad")\n\nboom))
+    expect(result.exit_status).to eq(1)
+    expect(result.stderr).to match(%r{\A.*/scripts/\w+\.rb:1:in 'Object#boom': bad \(ArgumentError\)\n\tfrom .*\.rb:3:in '<main>'\n\z})
+    expect(result.stderr).not_to include("server.rb")
+  end
+
+  it "refuses what would change every script's process, saying what to do instead" do
+    expect(run(%(Dir.chdir("/tmp"))).stderr).to include("Dir.chdir isn't allowed here", "chdir:")
+    expect(run("fork { }").stderr).to include("fork isn't allowed here")
+    expect(run(%(exec "true")).stderr).to include("exec isn't allowed here")
+    expect(run(%(trap("INT") { }))).to have_attributes(exit_status: 1, stderr: include("Signal.trap isn't allowed here"))
+    expect(run(%(ENV["RBBOT_TEST"] = "1"\nputs ENV["RBBOT_TEST"])).stderr).to include("ENV is shared by every script")
+  end
+
+  it "lets a script capture its own $stdout without taking every script's" do
+    result = run(%(require "stringio"\nold = $stdout\n$stdout = StringIO.new\nputs "hidden"\ncaptured = $stdout.string\n$stdout = old\nputs captured.upcase))
+    expect(result.stdout).to eq("HIDDEN\n")
+  end
+
+  it "stops a script, killing its child processes" do
+    started = Time.now
+    handle = described_class.start(host, directory, %(system("sleep", "30")), name:, run: {id: "slow"})
+    sleep 1
+    handle.stop
+    expect(handle.wait).to have_attributes(status: :stopped)
+    expect(Time.now - started).to be < 10
+    expect(run("1").value).to eq("1")
+  end
+
+  it "times a script out" do
+    expect(run("sleep 30", timeout: 1)).to have_attributes(status: :timed_out, exit_status: 130)
+  end
+
+  it "runs scripts in parallel, sharing their state" do
+    run("@hits = Queue.new")
+    handles = 3.times.map do |index|
+      described_class.start(host, directory, %(sleep 1\n@hits << #{index}), name:, run: {id: "p#{index}"})
+    end
+    started = Time.now
+    results = handles.map(&:wait)
+    expect(Time.now - started).to be < 2.5
+    expect(results.map(&:status)).to all(eq(:ran))
+    expect(run("@hits.size").value).to eq("3")
+  end
+
+  it "passes on what a script's threads wrote after it ended, with the next script's output" do
+    run(%(Thread.new { sleep 0.3; puts "late" }\nputs "early"\nnil))
+    sleep 1
+    expect(run("puts 'next'\nnil").stdout).to match(/\A\[output from run \w+'s threads, after it ended\]\nlate\n\[end of run \w+'s output\]\nnext\n\z/)
+  end
+
+  it "lists the processes, and ends one" do
+    run("1")
+    processes = described_class.processes(host)
+    expect(processes).to contain_exactly(include("name" => name, "scripts" => 1, "memory" => be > 0))
+    expect(described_class.shutdown(host, name)).to be(true)
+    expect(described_class.processes(host)).to eq([])
+    expect(run("1").started).to be(true)
+  end
+
+  it "says when the process ends while a script runs" do
+    result = run("exit!")
+    expect(result.status).to eq(:failed)
+    expect(result.stderr).to include("The Ruby process ended while the script ran")
+    expect(run("1").started).to be(true)
+  end
+
+  it "starts a process for a REPL, saying how it is" do
+    ready = described_class.ensure_running(host, directory, name:)
+    expect(ready).to include("type" => "ready", "started" => true, "process" => include("name" => name, "scripts" => 0))
+    expect(described_class.ensure_running(host, directory, name:)).to include("started" => false)
+  end
+
+  it "keeps another overbee's processes apart, by its database" do
+    expect(described_class.instance).to match(/\A\h{12}\z/)
+    expect(described_class.local_directory).to end_with("/ruby/#{described_class.instance}")
+  end
+end

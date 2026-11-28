@@ -177,6 +177,9 @@ class Host < ApplicationRecord
     end
   end
 
+  # What a PTY runs: the command, here or over ssh -tt
+  def interactive_command(*argv) = interactive(*argv)
+
   # What a PTY runs to attach to a session
   def attach_command(session)
     interactive("tmux", "-u", "attach", "-t", "=#{session}")

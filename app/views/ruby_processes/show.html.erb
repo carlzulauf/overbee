@@ -1,0 +1,73 @@
+<%# A REPL in a resident Ruby process: the terminal page, its PTY attached to Pry in the process, not tmux %>
+<div class="fixed inset-x-0 top-0 flex h-(--viewport-height) flex-col pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
+     data-controller="terminal"
+     data-terminal-adapter-value="<%= current_emulator.adapter_module %>"
+     data-terminal-socket-url-value="<%= socket_host_project_ruby_process_path(@host, @project, @name) %>"
+     data-terminal-ended-url-value="<%= @back %>"
+     data-terminal-detached-url-value="<%= @back %>"
+     data-terminal-font-value="<%= current_font.stack %>"
+     data-terminal-theme-colors-value="<%= theme_colors? %>"
+     style="--terminal-font: <%= current_font.stack %>">
+  <header class="flex items-center gap-2 border-b border-base-300 px-1 py-1 select-none"
+          data-terminal-target="header" data-action="dblclick->terminal#headerDoubleClick">
+    <%= link_to "‹", @back, class: "btn btn-ghost btn-sm btn-square text-lg", aria: { label: "Back" }, data: { turbo: false } %>
+    <span class="status status-warning" data-terminal-target="status" data-state="connecting"></span>
+    <span class="min-w-0 flex-1 truncate text-sm font-semibold" title="<%= @name %>">
+      <%= @title %><% if Host.enabled.many? %><span class="font-normal opacity-60">@<%= @host.name %></span><% end %>
+    </span>
+    <nav hidden data-terminal-target="windows"></nav>
+    <%= button_to "End process", host_project_ruby_process_path(@host, @project, @name), method: :delete, class: "btn btn-ghost btn-sm",
+          form: { data: { turbo_confirm: "End this Ruby process? Everything its scripts kept goes with it." } } %>
+    <button type="button" class="btn btn-ghost btn-sm btn-square text-lg" aria-label="Menu" data-action="terminal#openMenu">⋯</button>
+  </header>
+  <button type="button" hidden
+          class="btn btn-circle btn-neutral pointer-events-none fixed top-[calc(env(safe-area-inset-top)+0.5rem)] right-[calc(env(safe-area-inset-right)+0.5rem)] z-20 text-lg opacity-0 shadow-md transition-opacity duration-300"
+          aria-label="Menu" data-terminal-target="floatingMenu" data-action="terminal#openMenu">⋯</button>
+
+  <%# terminal-screen is what the emulators' stylesheets select %>
+  <main class="terminal-screen min-h-0 flex-1 touch-pan-x overflow-hidden bg-(--terminal-background)" data-terminal-target="screen"></main>
+
+  <%= render KeyBarComponent.new %>
+
+  <%= render SheetComponent.new(data: { terminal_target: "composeDialog" }) do |sheet| %>
+    <textarea class="textarea w-full" data-terminal-target="composeText" rows="6" placeholder="Write something to send…"></textarea>
+    <% sheet.with_actions do %>
+      <button type="button" class="btn" data-action="terminal#closeCompose">Cancel</button>
+      <button type="button" class="btn" data-action="terminal#sendCompose" data-terminal-submit-param="false">Insert</button>
+      <button type="button" class="btn btn-primary" data-action="terminal#sendCompose" data-terminal-submit-param="true">Send</button>
+    <% end %>
+  <% end %>
+
+  <%= render SheetComponent.new(data: { terminal_target: "menu" }) do |sheet| %>
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" class="btn" data-action="terminal#openCompose terminal#closeMenu">Compose</button>
+      <button type="button" class="btn" data-action="terminal#toggleKeybar">Key bar</button>
+      <div class="join">
+        <button type="button" class="btn join-item flex-1" aria-label="Smaller text" data-action="terminal#fontStep" data-terminal-step-param="-1">A−</button>
+        <button type="button" class="btn join-item flex-1" aria-label="Larger text" data-action="terminal#fontStep" data-terminal-step-param="1">A+</button>
+      </div>
+      <button type="button" class="btn" data-terminal-target="fullscreen" data-action="terminal#toggleFullscreen" hidden>Full screen</button>
+    </div>
+    <p class="mt-4 mb-2 text-sm opacity-60">Terminal emulator</p>
+    <%= render PickerComponent.new(url: emulator_path, label: "Terminal emulator",
+          choices: Emulator.choices, current: current_emulator.id, pill: true) %>
+    <p class="mt-4 mb-2 text-sm opacity-60">Theme</p>
+    <div class="flex flex-wrap items-center gap-4">
+      <%= render PickerComponent.new(url: theme_path, label: "Theme",
+            choices: ApplicationController::THEME_CHOICES, current: current_theme || "auto") %>
+      <%= form_with url: theme_colors_path, method: :patch, data: { turbo: false } do |form| %>
+        <label class="label">
+          <%= form.check_box :id, { checked: theme_colors?, class: "toggle toggle-primary",
+                data: { action: "change->terminal#submitForm" } }, "on", "off" %>
+          Theme colors
+        </label>
+      <% end %>
+    </div>
+    <p class="mt-4 mb-2 text-sm opacity-60">Font</p>
+    <%= render PickerComponent.new(url: font_path, label: "Font",
+          choices: TerminalFont.choices, current: current_font.id) %>
+    <% sheet.with_actions do %>
+      <form method="dialog"><button class="btn btn-primary">Close</button></form>
+    <% end %>
+  <% end %>
+</div>

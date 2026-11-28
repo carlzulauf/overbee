@@ -44,6 +44,8 @@ group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem "debug", platforms: %i[mri windows], require: "debug/prelude"
   gem "rspec-rails"
+  # The REPL in rbbot's Ruby processes (lib/rbbot/ext/pry.rb), as it loads in overbee's own
+  gem "pry", "~> 0.16", require: false
 end
 
 group :development do

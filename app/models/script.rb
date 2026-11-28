@@ -14,6 +14,7 @@ class Script < ApplicationRecord
 
   belongs_to :chat, optional: true
   belongs_to :tool_call, optional: true
+  belongs_to :ruby_process, optional: true
 
   validates :tool, :source, :host_name, :directory, presence: true
   validates :status, inclusion: {in: STATUSES}

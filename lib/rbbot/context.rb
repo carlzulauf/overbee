@@ -96,23 +96,51 @@ module Rbbot
     # load twice. A chat that outlives its context passes them on.
     attr_reader :activated_skills
 
+    # Whether the model's scripts run in the chat's resident Ruby process
+    # (see Rbbot::Resident), so what one defines is there for the next,
+    # rather than each in a ruby of its own. Only a chat has one.
+    def resident? = chat.present? && @resident != false
+
+    attr_writer :resident
+
     private
 
-    # Recorded as running first, so the chat can show it while it runs
+    # Recorded as running first, so the chat can show it while it runs.
+    # The model's scripts run in the chat's resident process, when it has
+    # one; everything else as a one-off.
     def run(script, prelude: nil, record_stdout: nil)
       script.update!(status: "running")
-      run = Runner.new(host, directory, timeout:).start(script.source_run, prelude:, &on_output)
+      resident = script.tool == "execute_ruby" && resident?
+      run = resident ? start_resident(script) : Runner.new(host, directory, timeout:).start(script.source_run, prelude:, &on_output)
       @lock.synchronize do
         @run = run
         run.stop if stopped?
       end
       result = run.wait
       @lock.synchronize { @run = nil }
-      script.update!(status: result.status.to_s, stdout: record_stdout ? record_stdout.call(result.stdout) : result.stdout,
+      script.assign_attributes(status: result.status.to_s, stdout: record_stdout ? record_stdout.call(result.stdout) : result.stdout,
         stderr: result.stderr, exit_status: result.exit_status, duration: result.duration,
         note: ("Output was cut short at #{Runner::KEEP.to_fs(:human_size)} a stream" if result.truncated))
+      record_resident(script, result) if resident
+      script.save!
       script.full_stdout = result.stdout
       script
+    end
+
+    def start_resident(script)
+      Resident.start(host, directory, script.source_run, name: Resident.name_for(chat:), chat:, timeout:,
+        run: {id: script.id, tool_call_id:, chat: chat.id, model:}, &on_output)
+    end
+
+    # The value, what the script defined, and the process it ran in, with a
+    # note when the script started the process, or the process had to end
+    def record_resident(script, result)
+      process = RubyProcess.track!(host:, name: Resident.name_for(chat:), info: result.process, chat:)
+      notes = [script.note]
+      notes << process.fresh_note if result.started && process
+      notes << "The script's threads wouldn't stop, so its Ruby process was ended, and everything scripts had defined with it. The next script starts a fresh one." if result.abandoned
+      script.assign_attributes(value: result.value, definitions: result.definitions, ruby_process: process,
+        note: notes.compact.join("\n").presence)
     end
 
     def refuse(script, status, note = nil)

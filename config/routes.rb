@@ -98,6 +98,12 @@ Rails.application.routes.draw do
       resources :uploads, only: [:index, :create, :show, :destroy], constraints: {id: /\d+/} do
         get :download, on: :member
       end
+      # Its resident Ruby processes: a chat's (chat-29), or its own
+      # (project-7), with a REPL page and its socket
+      resources :ruby_processes, path: "ruby", only: [:show, :create, :destroy], param: :name,
+        constraints: {name: /(chat|project)-\d+/} do
+        get :socket, on: :member
+      end
       resources :chats, only: [:index, :create, :show, :update], constraints: {id: /\d+/} do
         member do
           post :stop

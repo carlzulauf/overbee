@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_26_231729) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_000000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -217,6 +217,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_231729) do
     t.index ["chat_id"], name: "index_queued_messages_on_chat_id"
   end
 
+  create_table "ruby_processes", force: :cascade do |t|
+    t.integer "host_id", null: false
+    t.integer "project_id"
+    t.integer "chat_id"
+    t.string "name", null: false
+    t.integer "pid"
+    t.string "ruby"
+    t.string "status", default: "running", null: false
+    t.datetime "started_at", null: false
+    t.datetime "last_activity_at"
+    t.integer "scripts_count", default: 0, null: false
+    t.integer "memory", limit: 8
+    t.boolean "repl", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["chat_id"], name: "index_ruby_processes_on_chat_id"
+    t.index ["host_id", "name", "status"], name: "index_ruby_processes_on_host_id_and_name_and_status"
+    t.index ["host_id"], name: "index_ruby_processes_on_host_id"
+    t.index ["project_id"], name: "index_ruby_processes_on_project_id"
+  end
+
   create_table "scripts", force: :cascade do |t|
     t.string "tool", null: false
     t.string "status", null: false
@@ -235,7 +256,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_231729) do
     t.integer "tool_call_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "value"
+    t.json "definitions"
+    t.integer "ruby_process_id"
     t.index ["chat_id"], name: "index_scripts_on_chat_id"
+    t.index ["ruby_process_id"], name: "index_scripts_on_ruby_process_id"
     t.index ["tool_call_id"], name: "index_scripts_on_tool_call_id"
   end
 
@@ -295,6 +320,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_231729) do
   add_foreign_key "messages", "chats", on_delete: :cascade
   add_foreign_key "projects", "hosts", on_delete: :cascade
   add_foreign_key "queued_messages", "chats", on_delete: :cascade
+  add_foreign_key "ruby_processes", "chats", on_delete: :cascade
+  add_foreign_key "ruby_processes", "hosts", on_delete: :cascade
+  add_foreign_key "ruby_processes", "projects", on_delete: :cascade
   add_foreign_key "sessions", "users"
   add_foreign_key "tool_calls", "messages", on_delete: :cascade
 

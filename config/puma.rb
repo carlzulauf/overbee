@@ -54,7 +54,17 @@ plugin :tmp_restart
 pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
 
 # rbbot's replies run in this process, and stop with it. Once it's up again,
-# any that were going are marked interrupted.
+# any that were going are marked interrupted. The chats' Ruby processes are
+# stopped too, on every host, so none outlives a change to how they work,
+# in a thread of their own, as an SSH host can be slow to answer; then
+# they're checked on every minute (see RubyProcess).
 after_booted do
   Rails.application.executor.wrap { Chat.interrupt_unfinished! }
+  Thread.new do
+    Thread.current.name = "ruby-process-stop-all"
+    Rails.application.executor.wrap { RubyProcess.stop_all! }
+    RubyProcess.monitor
+  rescue => e
+    Rails.logger.warn "[overbee] stopping the Ruby processes at boot failed: #{e.class}: #{e.message}"
+  end
 end

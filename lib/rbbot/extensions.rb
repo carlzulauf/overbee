@@ -93,11 +93,14 @@ module Rbbot
     def self.gems(extensions = all) = extensions.flat_map(&:gems).uniq
 
     # The file ruby requires before a model's script, or nil when there are
-    # no extensions
-    def self.prelude(extensions = all)
+    # no extensions. A resident process (see Rbbot::Resident) activates the
+    # gems itself, as the project's bundle may have them, so its prelude
+    # leaves that out.
+    def self.prelude(extensions = all, resident: false)
       return if extensions.empty?
-      header = "# rbbot's extensions, from overbee's lib/rbbot/ext/, loaded before the script\n\n#{GEM_DIR}"
-      [header, *extensions.map { |extension| section(extension) }].join("\n")
+      header = "# rbbot's extensions, from overbee's lib/rbbot/ext/, loaded before the script\n\n"
+      header += GEM_DIR unless resident
+      [header, *extensions.map { |extension| section(extension, activate: !resident) }].join("\n")
     end
 
     # Installs missing gems on the context's host, returning what the probe
@@ -147,8 +150,8 @@ module Rbbot
 
     # An extension as it goes in the prelude: its gems activated, and then
     # its source, with a LoadError from either a warning
-    def self.section(extension)
-      activations = extension.gems.map { |name, requirements| "gem #{[name, *requirements].map(&:inspect).join(", ")}\n" }
+    def self.section(extension, activate: true)
+      activations = activate ? extension.gems.map { |name, requirements| "gem #{[name, *requirements].map(&:inspect).join(", ")}\n" } : []
       <<~RUBY
         # #{extension.name}.rb
         begin

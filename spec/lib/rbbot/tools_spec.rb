@@ -60,6 +60,7 @@ RSpec.describe Rbbot::Tools do
 
     it "mentions each kind of warning once in a chat" do
       context = Rbbot::Context.new(host: hosts(:local), directory:, chat: Struct.new(:id).new(4242))
+      context.resident = false
       allow(context).to receive(:skills).and_return(no_skills)
       first = described_class.call("execute_ruby", {"code" => "puts 'a'"}, context)
       second = described_class.call("execute_ruby", {"code" => "puts 'b'\nputs 1 , 2"}, context)

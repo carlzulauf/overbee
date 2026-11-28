@@ -69,7 +69,7 @@ module Overbee
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    config.autoload_lib(ignore: %w[assets tasks middleware rbbot/skills rbbot/ext])
+    config.autoload_lib(ignore: %w[assets tasks middleware rbbot/skills rbbot/ext rbbot/resident/server.rb rbbot/resident/client.rb])
 
     # Configuration for the application, engines, and railties goes here.
     #

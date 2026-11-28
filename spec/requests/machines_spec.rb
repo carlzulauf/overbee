@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe "the dashboard", type: :request do
+RSpec.describe "the machines page", type: :request do
   def sign_in
     auth = OmniAuth::AuthHash.new(
       provider: "underbee", uid: "user-1",

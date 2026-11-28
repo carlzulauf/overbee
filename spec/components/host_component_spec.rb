@@ -11,7 +11,7 @@ RSpec.describe HostComponent, type: :component do
 
   def status(sessions:, windows: {}, tproj: [])
     projects = sessions && HostProjects.new(host, sessions:, tproj:, records: host.projects.to_a)
-    DashboardController::HostStatus.new(host, projects, windows)
+    MachinesController::HostStatus.new(host, projects, windows)
   end
 
   def render_status(project_action: ProjectAction::DEFAULT, **)

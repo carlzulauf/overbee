@@ -8,7 +8,7 @@ Rails.application.routes.draw do
   get "auth/status" => "sessions#status"
   delete "sign_out" => "sessions#destroy"
 
-  root "dashboard#show"
+  root "machines#index"
 
   resource :emulator, only: :update
   resource :font, only: :update
@@ -92,7 +92,7 @@ Rails.application.routes.draw do
   # tmux session names can hold anything but : and ., and a project is keyed
   # by its tproj name or its session's
   scope "hosts/:host_name", constraints: {host_name: /[^\/]+/, name: /[^\/]+/, key: /[^\/]+/}, format: false do
-    get "/" => "dashboard#host", :as => :host
+    get "/" => "machines#show", :as => :host
     patch "/" => "hosts#update"
     delete "/" => "hosts#destroy"
     get "sessions/:name" => "terminals#show", :as => :host_session

@@ -1,17 +1,19 @@
-class DashboardController < ApplicationController
+# The machines overbee knows, each with its projects: the home page, and
+# each machine's frame in it
+class MachinesController < ApplicationController
   # projects is a HostProjects, or nil when the host can't be reached
   HostStatus = Data.define(:host, :projects, :windows) do
     def online? = !projects.nil?
   end
 
-  def show
+  def index
     Host.ensure_this_machine!
     @hosts = Host.ordered.to_a
   end
 
-  # One host's turbo frame, so a slow machine only delays its own section.
+  # One machine's turbo frame, so a slow machine only delays its own section.
   # A disabled one isn't asked.
-  def host
+  def show
     host = Host.enabled.find_by(name: params[:host_name]) or return head(:not_found)
     render HostComponent.new(status: status_for(host), project_action: current_project_action), layout: false
   end

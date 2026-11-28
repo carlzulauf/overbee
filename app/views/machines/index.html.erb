@@ -3,9 +3,8 @@
 <% content_for :main_class, "w-full" %>
 <% content_for :footer, true %>
 
-<div class="flex items-center gap-1"
+<div class="flex items-center justify-end gap-1"
      data-controller="refresh-all" data-refresh-all-poll-outlet="[data-controller~='poll']" data-action="poll:changed@window->refresh-all#sync">
-  <h1 class="mr-auto text-lg font-semibold">Projects</h1>
   <% if enabled.any? %>
     <%= render NewSessionFormComponent.new(hosts: enabled) %>
   <% end %>

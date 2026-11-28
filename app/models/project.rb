@@ -23,6 +23,9 @@ class Project < ApplicationRecord
 
   def name = key
 
+  # Its directory, for people, with ~ for its host's home directory
+  def display_directory = host.display_path(directory)
+
   # Whether it has a tmux session
   def active?
     session.present?

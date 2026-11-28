@@ -11,9 +11,9 @@
      data-editor-home-url-value="<%= host_project_path(@host, @project) %>">
   <div class="grid flex-1 place-items-center p-4 text-center" data-editor-target="status" role="status">
     <div class="flex flex-col items-center gap-3">
-      <p class="text-sm font-semibold" title="<%= @project.directory %>">
+      <p class="text-sm font-semibold" title="<%= @project.display_directory %>">
         <%= @project.name %><% if Host.enabled.many? %><span class="font-normal opacity-60">@<%= @host.name %></span><% end %>
-        <span class="block font-normal opacity-60"><%= @project.directory %></span>
+        <span class="block font-normal opacity-60"><%= @project.display_directory %></span>
       </p>
       <div class="flex flex-col items-center gap-3" data-editor-target="starting">
         <span class="loading loading-spinner loading-lg"></span>

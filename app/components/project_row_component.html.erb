@@ -1,5 +1,5 @@
 <li class="list-row items-center">
-  <%= link_to path, data: { turbo: false }, title: @project.directory, class: "list-col-grow" do %>
+  <%= link_to path, data: { turbo: false }, title: @project.display_directory, class: "list-col-grow" do %>
     <div class="flex items-center gap-2 font-medium"><%= @project.name %><%= chat_marker %></div>
     <div class="text-xs opacity-60"><%= details %></div>
     <%= render AgentSummaryComponent.new(windows: @windows) %>

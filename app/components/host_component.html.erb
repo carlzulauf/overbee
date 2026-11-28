@@ -19,7 +19,7 @@
       <summary class="collapse-title">More projects (<%= unlisted.size %>)</summary>
       <div class="collapse-content flex flex-wrap gap-2">
         <% unlisted.each do |project| %>
-          <%= link_to project.name, project_path(project), title: project.directory, data: { turbo: false },
+          <%= link_to project.name, project_path(project), title: project.display_directory, data: { turbo: false },
                 class: ["btn btn-sm", ("btn-ghost opacity-60" unless project.launchable?)] %>
         <% end %>
       </div>

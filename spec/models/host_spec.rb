@@ -68,6 +68,27 @@ RSpec.describe Host do
     end
   end
 
+  describe "#display_path" do
+    let(:host) { Host.new(name: "remote", ssh: "carl@remote") }
+
+    before { allow(host).to receive(:home).and_return("/home/carl") }
+
+    it "shows a path under the home directory with ~" do
+      expect(host.display_path("/home/carl/projects")).to eq("~/projects")
+      expect(host.display_path("/home/carl")).to eq("~")
+    end
+
+    it "leaves other paths as they are" do
+      expect(host.display_path("/home/carlos/projects")).to eq("/home/carlos/projects")
+      expect(host.display_path("/srv/app")).to eq("/srv/app")
+    end
+
+    it "leaves a path as it is when the home directory can't be found" do
+      allow(host).to receive(:home).and_return(nil)
+      expect(host.display_path("/home/carl/projects")).to eq("/home/carl/projects")
+    end
+  end
+
   describe "#tproj_projects" do
     it "never hands a concurrent request an unfinished cache" do
       host = Host.new(name: "local")

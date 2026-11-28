@@ -166,15 +166,24 @@ class Host < ApplicationRecord
     relative.empty? ? home : File.join(home, relative)
   end
 
-  # The home directory on this host, asked of the remote one over SSH
+  # The home directory on this host, asked of the remote one over SSH, and
+  # kept a day, so pages showing its paths don't ask on every request
   def home
     return @home if defined?(@home)
     @home = if local?
       Dir.home
     else
-      result = run("printenv", "HOME")
-      result.output.strip.presence if result.success?
+      Rails.cache.fetch([self, "home"], expires_in: 1.day, skip_nil: true) do
+        result = run("printenv", "HOME")
+        result.output.strip.presence if result.success?
+      end
     end
+  end
+
+  # A path on this host, for people: under its home directory, it starts
+  # with ~, as /home/carl/projects is ~/projects
+  def display_path(path)
+    ChatTransfer.home_relative(path.to_s, home)
   end
 
   # What a PTY runs: the command, here or over ssh -tt

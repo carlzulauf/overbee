@@ -382,6 +382,15 @@ RSpec.describe Chat do
       expect { chat.unarchive! }.to have_broadcasted_to(stream)
         .with(a_string_including(%(action="prepend")))
     end
+
+    it "keeps the title a job wrote meanwhile, when another copy of the chat changes" do
+      chat = new_chat(title: "Hi", status: "generating")
+      Chat.find(chat.id).update!(title: "🧹 Fix the pipeline")
+      expect { chat.update!(status: "idle") }.to have_broadcasted_to(stream)
+        .with(a_string_including(%(target="item_chat_#{chat.id}"), "🧹 Fix the pipeline"))
+      expect { chat.update!(last_message_at: Time.current) }.to have_broadcasted_to(stream)
+        .with(a_string_including(%(action="prepend"), "🧹 Fix the pipeline"))
+    end
   end
 
   it "says which projects have a chat working, or waiting on me, which wins" do

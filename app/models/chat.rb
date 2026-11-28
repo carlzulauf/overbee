@@ -380,7 +380,7 @@ class Chat < ApplicationRecord
 
   # ...and to the CLI, as JSON (ChatChannel)
   def broadcast_status_json
-    ChatChannel.broadcast_to(self, ChatPayload.status_event(self))
+    ChatChannel.broadcast_to(self, ChatPayload.status_event(fresh))
   end
 
   private
@@ -418,21 +418,28 @@ class Chat < ApplicationRecord
 
   # Its entry in the project page's sidebar: moved to the top of the active
   # chats when it's started or had a message, taken out when it's archived,
-  # and otherwise replaced, for its title and state
+  # and otherwise replaced, for its title and state. It's rendered as it's
+  # saved, since the reply loop's copy of the chat doesn't know the title a
+  # job wrote meanwhile, and would put the old one back.
   def broadcast_item
     stream = [project, :chats]
     item = ActionView::RecordIdentifier.dom_id(self, :item)
     if saved_change_to_archived_at? && archived?
       broadcast_remove_to stream, target: item
     elsif saved_change_to_archived_at? || saved_change_to_last_message_at?
-      broadcast_prepend_to stream, target: ActionView::RecordIdentifier.dom_id(project, :active_chats), partial: "chats/item", locals: {chat: self}
+      broadcast_prepend_to stream, target: ActionView::RecordIdentifier.dom_id(project, :active_chats), partial: "chats/item", locals: {chat: fresh}
     elsif saved_change_to_status? || saved_change_to_title?
       replace_item
     end
   end
 
   def replace_item
-    broadcast_replace_to [project, :chats], target: ActionView::RecordIdentifier.dom_id(self, :item), partial: "chats/item", locals: {chat: self}
+    broadcast_replace_to [project, :chats], target: ActionView::RecordIdentifier.dom_id(self, :item), partial: "chats/item", locals: {chat: fresh}
+  end
+
+  # The chat as it's saved now, or this copy if it's gone
+  def fresh
+    Chat.find_by(id: id) || self
   end
 
   def name_model

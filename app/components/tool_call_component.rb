@@ -80,6 +80,14 @@ class ToolCallComponent < ViewComponent::Base
 
   def lint = script&.lint_result
 
+  # What a script defined in its chat's Ruby process, as the model's told
+  def definitions
+    names = script&.definitions.to_h.filter_map do |kind, list|
+      "#{Rbbot::Tools::ExecuteRuby::KINDS.fetch(kind, kind)} #{list.join(", ")}" if list.present?
+    end
+    "Defined #{names.join("; ")}" if names.present?
+  end
+
   # The script as it ran (after the linter's corrections, for an old one), or as it was sent
   def source
     script ? script.source_run.presence || script.source : tool_call.arguments["code"].to_s

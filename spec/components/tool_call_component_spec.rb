@@ -31,6 +31,18 @@ RSpec.describe ToolCallComponent, type: :component do
     expect(details.at_css("pre.tool-output").text).to eq("12\n")
   end
 
+  it "shows a script's value, what it defined in its chat's Ruby process, and the process's note" do
+    tool_call = call("execute_ruby", {"code" => "rows = load\nrows.size"})
+    script(tool_call, status: "ran", exit_status: 0, duration: 0.1, value: "42",
+      definitions: {"locals" => ["rows"], "methods" => ["load", "save"]}, note: "This script started the chat's Ruby process.")
+    page = render_call(tool_call)
+
+    expect(page.text).not_to include("No output")
+    expect(page.at_css("pre[data-value]").text).to eq("=> 42")
+    expect(page.at_css("[data-definitions]").text).to eq("Defined locals rows; methods load, save")
+    expect(page.text).to include("This script started the chat's Ruby process.")
+  end
+
   it "shows the linter's warnings, and a failing exit with stderr" do
     tool_call = call("execute_ruby", {"code" => "puts 'x'"})
     lint = Rbbot::Lint.check("puts 'x'")

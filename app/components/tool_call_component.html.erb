@@ -46,10 +46,14 @@
           <h3 class="mb-1 text-xs font-semibold opacity-60">Output</h3>
           <% if script.output.present? %>
             <pre class="tool-output"><% if script.stdout.present? %><%= output_text(script.stdout) %><% end %><% if script.stderr.present? %><span class="text-error"><%= output_text(script.stderr) %></span><% end %></pre>
-          <% else %>
+          <% elsif script.value.blank? %>
             <p class="text-xs opacity-60">No output</p>
           <% end %>
-          <% if script.note.present? %><p class="mt-1 text-xs opacity-60"><%= script.note %></p><% end %>
+          <% if script.value.present? %>
+            <pre class="tool-output mt-1" data-value>=&gt; <%= output_text(script.value) %></pre>
+          <% end %>
+          <% if definitions %><p class="mt-1 text-xs opacity-70" data-definitions><%= definitions %></p><% end %>
+          <% if script.note.present? %><p class="mt-1 text-xs whitespace-pre-line opacity-60"><%= script.note %></p><% end %>
         </section>
       <% elsif tool_call.result.present? && lint&.errors.blank? %>
         <p class="text-xs opacity-70"><%= tool_call.result %></p>

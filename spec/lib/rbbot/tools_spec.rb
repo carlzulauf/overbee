@@ -36,17 +36,39 @@ RSpec.describe Rbbot::Tools do
   end
 
   describe "execute_ruby" do
-    it "returns the corrected code, advice and output" do
+    it "runs the script as written, returning lint warnings and output" do
       body = (1..11).map { "  puts 'line'" }.join("\n")
       result = call("execute_ruby", {code: "def long\n#{body}\nend\nlong\nwarn 'done'"}.to_json)
       expect(result).to start_with("Exit status 0, in ")
-      expect(result).to include("The linter corrected the script. This is what ran:\n```ruby\ndef long\n  puts \"line\"")
-      expect(result).to include("Advice (it didn't stop the script):\n- line 1: Metrics/MethodLength")
+      expect(result).not_to include("corrected")
+      expect(result).to include("Lint warnings (the script still ran; each is mentioned once in a chat):\n")
+      expect(result).to include("- line 1: Metrics/MethodLength")
+      expect(result).to match(/- line 2: Style\/StringLiterals: .* \(also lines 3, 4, .*12, 15\)/)
       expect(result).to include("stdout:\n```\nline\n", "stderr:\n```\ndone\n```")
+      expect(Script.last.source_run).to eq(Script.last.source)
     end
 
-    it "says when the linter rejects a script" do
-      expect(call("execute_ruby", {"code" => %(eval("1"))})).to start_with("The script wasn't run. The linter found problems")
+    it "runs what the linter used to reject" do
+      result = call("execute_ruby", {"code" => %(puts eval("1 + 1"))})
+      expect(result).to start_with("Exit status 0, in ")
+      expect(result).to include("Style/EvalWithLocation", "stdout:\n```\n2\n```")
+    end
+
+    it "rejects a script with syntax errors" do
+      expect(call("execute_ruby", {"code" => "def ("})).to start_with("The script wasn't run, because of syntax errors:\n- line 1")
+    end
+
+    it "mentions each kind of warning once in a chat" do
+      context = Rbbot::Context.new(host: hosts(:local), directory:, chat: Struct.new(:id).new(4242))
+      allow(context).to receive(:skills).and_return(no_skills)
+      first = described_class.call("execute_ruby", {"code" => "puts 'a'"}, context)
+      second = described_class.call("execute_ruby", {"code" => "puts 'b'\nputs 1 , 2"}, context)
+      elsewhere = call("execute_ruby", {"code" => "puts 'c'"})
+
+      expect(first).to include("Style/StringLiterals")
+      expect(second).not_to include("Style/StringLiterals")
+      expect(second).to include("Layout/SpaceBeforeComma")
+      expect(elsewhere).to include("Style/StringLiterals")
     end
 
     it "cuts long output down for the model, keeping it all in the record" do

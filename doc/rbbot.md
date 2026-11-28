@@ -19,9 +19,9 @@ and the open questions.
   Sonnet are reached through Claude Code's `claude` rather than an API (see
   [claude_too.md](claude_too.md)).
 - **The main tool, `execute_ruby`**: the model sends a script. The harness
-  checks its syntax, runs standardrb over it with autocorrect, and gives the
-  model an error if anything is left that the linter can't fix. Code that
-  passes is run, and the model gets its output.
+  checks its syntax, which is the only thing that stops a script, and runs
+  standardrb over it. The script runs as written, and the model gets its
+  output, with the linter's warnings to learn from.
 - **Style**: the tool's instructions ask for simple imperative scripts, with
   methods once a script gets long and classes or structs where they fit.
   Readability over brevity.
@@ -170,7 +170,7 @@ In the style of ChatGPT and Open WebUI: history above, input at the bottom.
 - **Tool calls** sit in the model's turn, where they happened, as collapsed
   blocks: the tool and a one-line summary (for `execute_ruby`, the script's
   first line, and its exit status and duration). Opened, a block shows the
-  highlighted script, any lint autocorrections as a diff, and the output.
+  highlighted script, any lint warnings, and the output.
   `edit_file` shows its diff.
 - **Approval**: a call waiting for approval is open, with Run and Reject
   buttons (Reject takes an optional reason, which goes to the model). It
@@ -404,8 +404,8 @@ Gotchas:
   ones) handle it well. Small local models emit malformed calls, call tools in
   prose, or loop. The harness has to tolerate a bad call (tell the model and
   carry on) and cap retries.
-- **Ruby quality varies.** Weaker models will bounce off the linter more. The
-  autocorrect step (below) keeps that to real errors, not style.
+- **Ruby quality varies.** Weaker models write less idiomatic Ruby. The
+  linter only warns (below), so style never stops a script.
 
 ### Libraries
 
@@ -448,13 +448,14 @@ Gotchas:
 
 1. **Parse** with Prism. A syntax error goes straight back to the model with
    its location.
-2. **Lint and autocorrect** with standard. What's left after autocorrect is an
-   error back to the model, with the cop names, lines and messages.
-3. **Return the corrected code** along with the output, or a note that it
-   changed, so the model sees what actually ran and drifts toward standard's
-   style.
-4. **Run** the corrected script (see "Where scripts run").
-5. **Record** the script (as written and as run), the lint result, stdout,
+2. **Lint** with standard, without autocorrect. Offenses are warnings, not
+   errors: the cop names, lines and messages go back with the output, so the
+   model drifts toward standard's style. Each cop is mentioned once in a
+   chat, to save context. `Lint/UselessAssignment`, `Style/GlobalVars` and
+   `Lint/Void` are off, as they'd flag values deliberately left for later
+   (see [persistent-ruby.md](persistent-ruby.md)).
+3. **Run** the script exactly as written (see "Where scripts run").
+4. **Record** the script (as written and as run), the lint result, stdout,
    stderr, exit status, duration, model, chat, host and directory.
 
 Standard turns off RuboCop's Metrics cops, so "break it into methods" is a
@@ -704,12 +705,12 @@ started with the extension from before.
 
 What the chat is built on, all in `lib/rbbot/` but the `Script` model:
 
-- **`Rbbot::Lint.check(source)`**: Prism, then standard in process with
-  autocorrect. Returns a `Result` with the corrected source, its diff, the
-  offenses left (which reject the script) and Metrics advice (which
-  doesn't). The config is built once; the first check costs about half a
-  second, and later ones a few milliseconds. A missing final newline is
-  added before linting, so it isn't reported as a correction every time.
+- **`Rbbot::Lint.check(source)`**: Prism, then standard in process, with no
+  autocorrect. Returns a `Result` with the syntax errors (which reject the
+  script), the offenses and Metrics advice (`#warnings`, neither of which
+  does). Records from before linting was informational keep their
+  corrected source and diff. The config is built once; the first check
+  costs about half a second, and later ones a few milliseconds.
 - **`Rbbot::Runner`**: `ruby -C <directory> -e <wrapper>` through `Host`'s
   argv/SSH path, with `Host.child_env`. The wrapper reads the script from
   stdin and runs it with `ruby -` in a process group of its own, then waits
@@ -721,7 +722,7 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
   any thread and `wait`ed on, with a timeout (666s by default) and output
   streamed to a block. Up to 4 MB of each stream is kept.
 - **`Script`**: every script run, or refused, with its status (`running`,
-  `ran`, `timed_out`, `stopped`, `failed`, `rejected` by the linter,
+  `ran`, `timed_out`, `stopped`, `failed`, `rejected` for a syntax error,
   `declined` by me), source as written and as run, lint result, output,
   exit status, duration, model, host name, directory, and `chat_id` and
   `tool_call_id` columns for the chat's records to associate. `tool` says

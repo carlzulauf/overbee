@@ -26,14 +26,14 @@
       <% end %>
       <% if lint && lint.errors.any? %>
         <section>
-          <h3 class="mb-1 text-xs font-semibold text-error">Lint errors, so it didn't run</h3>
+          <h3 class="mb-1 text-xs font-semibold text-error">Syntax errors, so it didn't run</h3>
           <ul class="list-disc pl-5 font-mono text-xs"><% lint.errors.each do |error| %><li><%= error %></li><% end %></ul>
         </section>
       <% end %>
-      <% if lint && lint.advice.any? %>
+      <% if lint && lint.warnings.any? %>
         <section>
-          <h3 class="mb-1 text-xs font-semibold opacity-60">Advice</h3>
-          <ul class="list-disc pl-5 font-mono text-xs"><% lint.advice.each do |advice| %><li><%= advice %></li><% end %></ul>
+          <h3 class="mb-1 text-xs font-semibold opacity-60">Lint warnings</h3>
+          <ul class="list-disc pl-5 font-mono text-xs"><% lint.warnings.each do |warning| %><li><%= warning %></li><% end %></ul>
         </section>
       <% end %>
       <% if live_output %>

@@ -1,5 +1,6 @@
 # A Ruby script rbbot ran on a host, or refused to: as the model wrote it,
-# as it ran after autocorrect, the linter's verdict, and its output. Model
+# as it ran (the same, now that nothing is autocorrected), the linter's
+# findings, and its output. Model
 # scripts come from execute_ruby; the other tools and the environment probe
 # run their own Ruby the same way, so they're kept too.
 #

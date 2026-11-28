@@ -1,29 +1,35 @@
 require "rails_helper"
 
 RSpec.describe Rbbot::Lint do
-  it "autocorrects style and shows what changed" do
+  it "warns about style without correcting it" do
     result = described_class.check("x = 'hi'\nputs x , 1\n")
     expect(result).to be_ok
-    expect(result).to be_changed
-    expect(result.corrected).to eq(%(x = "hi"\nputs x, 1\n))
-    expect(result.diff).to include(%(-x = 'hi'), %(+x = "hi"))
+    expect(result).not_to be_changed
+    expect(result.corrected).to eq(result.source)
+    expect(result.diff).to eq("")
+    expect(result.warnings.map(&:cop)).to eq(["Style/StringLiterals", "Layout/SpaceBeforeComma"])
+    expect(result.warnings.first.to_s).to start_with("line 1: Style/StringLiterals: ")
   end
 
   it "leaves standard code alone" do
     result = described_class.check(%(puts "hi"\n))
     expect(result).to be_ok
-    expect(result).not_to be_changed
-    expect(result.diff).to eq("")
+    expect(result.warnings).to be_empty
   end
 
-  it "rejects what autocorrect can't fix, with the cop and line" do
+  it "only warns about what autocorrect couldn't fix before, rather than rejecting" do
     result = described_class.check(%(puts 1\neval("1")\n))
-    expect(result).not_to be_ok
+    expect(result).to be_ok
+    expect(result.errors).to be_empty
     expect(result.offenses.map(&:cop)).to eq(["Style/EvalWithLocation"])
-    expect(result.errors.first).to start_with("line 2: Style/EvalWithLocation: Pass a binding")
   end
 
-  it "reports syntax errors with their line and column, without linting" do
+  it "doesn't warn about values left for later scripts" do
+    result = described_class.check(%(users = [1, 2]\n$cache = {}\n1 + 1\nputs "x"\n))
+    expect(result.warnings).to be_empty
+  end
+
+  it "rejects syntax errors, with their line and column, without linting" do
     result = described_class.check("def a(\nputs 1\n")
     expect(result).not_to be_ok
     expect(result.syntax_errors).to be_present
@@ -32,11 +38,22 @@ RSpec.describe Rbbot::Lint do
     expect(result.corrected).to eq(result.source)
   end
 
-  it "gives Metrics as advice, which doesn't reject" do
+  it "gives Metrics as advice, among the warnings" do
     body = (1..12).map { |n| "  puts #{n}" }.join("\n")
     result = described_class.check("def long\n#{body}\nend\nlong\n")
     expect(result).to be_ok
     expect(result.advice.map(&:cop)).to eq(["Metrics/MethodLength"])
+    expect(result.warnings.map(&:cop)).to eq(["Metrics/MethodLength"])
+  end
+
+  it "reads back a record from when it autocorrected and rejected" do
+    old = {"source" => "puts 'x'\neval('1')\n", "corrected" => %(puts "x"\neval("1")\n), "syntax_errors" => [],
+           "offenses" => [{"cop" => "Style/EvalWithLocation", "line" => 2, "column" => 1, "message" => "Pass a binding"}],
+           "advice" => [], "duration" => 0.01}
+    result = Rbbot::Lint::Result.from_h(old)
+    expect(result).to be_changed
+    expect(result.diff).to include(%(+puts "x"))
+    expect(result.warnings.map(&:cop)).to eq(["Style/EvalWithLocation"])
   end
 
   it "round-trips through a record's JSON" do

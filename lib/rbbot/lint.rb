@@ -3,9 +3,14 @@ require "prism"
 require "standard"
 
 module Rbbot
-  # Checks a model's script before it runs: Prism for its syntax, then
-  # standard with autocorrect. What autocorrect can't fix rejects the script.
-  # Metrics cops, which standard turns off, come back as advice that doesn't.
+  # Checks a model's script before it runs: Prism for its syntax, which
+  # rejects the script, then standard, whose offenses are only warnings for
+  # the model to learn from. Nothing is autocorrected: the script runs as
+  # written. Metrics cops, which standard turns off, come back as advice.
+  #
+  # Records from before linting was informational have autocorrections
+  # (corrected, #diff) and offenses that rejected their script, and are
+  # read back as they were.
   #
   # RuboCop runs in process, with its config built once, so a script takes
   # milliseconds rather than RuboCop's boot time.
@@ -23,14 +28,15 @@ module Rbbot
           offenses: offenses[hash[:offenses]], advice: offenses[hash[:advice]], duration: hash[:duration])
       end
 
-      def ok? = syntax_errors.empty? && offenses.empty?
+      def ok? = syntax_errors.empty?
       def changed? = corrected != source
       def diff = changed? ? Diff.unified(source, corrected, "script.rb") : ""
 
       # What the model is told when its script is rejected
-      def errors
-        (syntax_errors.map { |error| "line #{error.line}, column #{error.column}: #{error.message}" } + offenses.map(&:to_s))
-      end
+      def errors = syntax_errors.map { |error| "line #{error.line}, column #{error.column}: #{error.message}" }
+
+      # Style offenses and advice, neither of which stops a script
+      def warnings = offenses + advice
 
       def to_h = super.merge(syntax_errors: syntax_errors.map(&:to_h), offenses: offenses.map(&:to_h), advice: advice.map(&:to_h))
     end
@@ -40,6 +46,10 @@ module Rbbot
       Metrics/AbcSize Metrics/BlockNesting Metrics/ClassLength Metrics/CyclomaticComplexity
       Metrics/MethodLength Metrics/ModuleLength Metrics/ParameterLists Metrics/PerceivedComplexity
     ]
+    # On in standard, but they'd flag what scripts are meant to do: leave
+    # values in variables, globals included, for later scripts, and end with
+    # a value to show
+    OFF = %w[Lint/UselessAssignment Style/GlobalVars Lint/Void]
     # RuboCop needs a path for the script, though nothing is read from it
     PATH = "/rbbot/script.rb"
 
@@ -70,15 +80,15 @@ module Rbbot
     # RuboCop's runner and config aren't safe to share between threads
     def self.standard(source)
       LOCK.synchronize do
-        options = {stdin: source.dup, autocorrect: true, safe_autocorrect: true, cache: "false", formatters: []}
+        options = {stdin: source.dup, cache: "false", formatters: []}
         runner = RuboCop::Runner.new(options, config_store)
         collector = collector_for(runner)
         runner.run([PATH])
-        remaining = Array(collector.offenses).reject(&:corrected?).map do |offense|
+        found = Array(collector.offenses).map do |offense|
           Offense.new(cop: offense.cop_name, line: offense.line, column: offense.column + 1, message: offense.message.delete_prefix("#{offense.cop_name}: "))
         end
-        advice, offenses = remaining.partition { |offense| ADVICE.include?(offense.cop) }
-        [options[:stdin], offenses, advice]
+        advice, offenses = found.partition { |offense| ADVICE.include?(offense.cop) }
+        [source, offenses, advice]
       end
     end
 
@@ -97,6 +107,7 @@ module Rbbot
         store = Standard::BuildsConfig.new.call([], Rails.root.to_s).rubocop_config_store
         config = store.instance_variable_get(:@options_config)
         ADVICE.each { |cop| config[cop] = config[cop].to_h.merge("Enabled" => true) }
+        OFF.each { |cop| config[cop] = config[cop].to_h.merge("Enabled" => false) }
         store
       end
     end

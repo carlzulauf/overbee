@@ -3,7 +3,7 @@
   <h2>rbbot &amp; <code>execute_ruby</code></h2>
   <p class="arch-lede">
     rbbot is a chat in a project's directory whose model works almost entirely by <strong>writing Ruby</strong>.
-    Its main tool, <code>execute_ruby</code>, takes a script, checks and autocorrects it, waits for a person's approval,
+    Its main tool, <code>execute_ruby</code>, takes a script, checks and lints it, waits for a person's approval,
     and runs it on the project's machine with the project's own ruby. Forcing every action into readable, linted Ruby makes
     what the model does easy to read before it runs and easy to search afterwards.
   </p>
@@ -14,13 +14,13 @@
         <title id="rbbot-pipeline-title">The execute_ruby pipeline, from the model's tool call to its result</title>
         <%= arch_node x: 15, y: 30, w: 130, title: "The model", sub: ["execute_ruby", "{ code: … }"], kind: "model", steps: [1, 9] %>
         <%= arch_node x: 175, y: 30, w: 125, title: "Prism", sub: ["syntax, with", "line & column"], kind: "server", steps: 2 %>
-        <%= arch_node x: 330, y: 30, w: 135, title: "standard", sub: ["autocorrect,", "in process"], kind: "server", steps: 3 %>
+        <%= arch_node x: 330, y: 30, w: 135, title: "standard", sub: ["warnings only,", "in process"], kind: "server", steps: 3 %>
         <%= arch_node x: 495, y: 30, w: 135, title: "Approval", sub: ["Run · Reject", "or Auto"], kind: "client", steps: 4 %>
         <%= arch_node x: 660, y: 30, w: 150, title: "Rbbot::Runner", sub: ["sh -c LAUNCH", "here or over ssh"], kind: "server", steps: 5 %>
         <%= arch_node x: 830, y: 190, w: 160, title: "The host", sub: ["ruby -e WRAPPER", "script in its pgroup"], kind: "remote", steps: [5, 6] %>
         <%= arch_node x: 640, y: 190, w: 165, title: "Live output", sub: ["stdout · stderr,", "streamed to the chat"], kind: "client", steps: 7 %>
         <%= arch_node x: 440, y: 190, w: 165, title: "Script", sub: ["SQLite + FTS5,", "as written & as run"], kind: "store", steps: 8 %>
-        <%= arch_node x: 175, y: 190, w: 230, title: "The result", sub: ["exit status · corrections", "advice · output, cut down"], kind: "model", steps: 9 %>
+        <%= arch_node x: 175, y: 190, w: 230, title: "The result", sub: ["exit status · warnings", "output, cut down"], kind: "model", steps: 9 %>
 
         <%= arch_edge "M145 63 L 173 63" %>
         <%= arch_edge "M300 63 L 328 63" %>
@@ -47,13 +47,13 @@
     <%= render layout: "architecture/stepper_bar", locals: { count: 9 } do %>
       <p data-architecture-stepper-target="caption"><strong>The model writes a script.</strong> <code>execute_ruby</code> is how it does anything: read files, run commands, change things. Its instructions ask for simple, top-to-bottom scripts, and commands as argv arrays (<code>system("git", "status")</code>), never shell strings or backticks.</p>
       <p data-architecture-stepper-target="caption"><strong>Prism parses it.</strong> Ruby's own parser checks the syntax first, in microseconds. A syntax error goes straight back to the model with its line and column, and the host is never touched.</p>
-      <p data-architecture-stepper-target="caption"><strong>standard autocorrects it.</strong> RuboCop runs in overbee's process, with its config built once: about half a second for the first script, milliseconds after. What autocorrect can't fix rejects the script; the Metrics cops standard turns off come back as advice only.</p>
+      <p data-architecture-stepper-target="caption"><strong>standard lints it.</strong> RuboCop runs in overbee's process, with its config built once: about half a second for the first script, milliseconds after. Only a syntax error rejects the script. Nothing is autocorrected, and offenses, with the Metrics cops standard turns off, come back as warnings, each cop once a chat.</p>
       <p data-architecture-stepper-target="caption"><strong>A person approves it.</strong> Unless the chat is on Auto, the corrected script waits for Run, or Reject with a reason the model is told. On the web page or in the CLI, whichever gets there first.</p>
       <p data-architecture-stepper-target="caption"><strong>The runner sends it.</strong> <code>sh -c LAUNCH rbbot &lt;dir&gt; &lt;rbbot-ruby&gt; -e WRAPPER</code> goes through <code>Host#command</code>, so it's local or over ssh like everything else. <code>LAUNCH</code> picks the project's ruby (the flowchart below).</p>
       <p data-architecture-stepper-target="caption"><strong>The wrapper runs it.</strong> A few lines of Ruby read the sizes, the script and the prelude from stdin, spawn <code>ruby -r sync.rb -r prelude.rb -</code> in a process group of its own, and then wait on stdin. Closing stdin is the Stop button.</p>
       <p data-architecture-stepper-target="caption"><strong>Output streams.</strong> stdout and stderr are unbuffered, so they reach the chat as they're written: broadcast every half second, the last 64 KB of each, to the page and the CLI. Up to 4 MB of each stream is kept.</p>
       <p data-architecture-stepper-target="caption"><strong>Everything is recorded.</strong> A <code>Script</code> keeps the source as written and as run, the lint result, output, exit status, duration, model, host and directory, with an FTS5 index over source and output, ranked by bm25.</p>
-      <p data-architecture-stepper-target="caption"><strong>The model reads the result.</strong> Exit status and time, the corrections (so it drifts toward standard's style), any advice, and the output, cut to its start and end when it's long.</p>
+      <p data-architecture-stepper-target="caption"><strong>The model reads the result.</strong> Exit status and time, any lint warnings (so it drifts toward standard's style), and the output, cut to its start and end when it's long.</p>
     <% end %>
   </figure>
 

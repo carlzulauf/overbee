@@ -3,18 +3,25 @@ require "rails_helper"
 RSpec.describe Rbbot::Context do
   let(:context) { described_class.new(host: hosts(:local), directory: Dir.home, model: "qwen3-coder:30b") }
 
-  it "lints, runs and records a script" do
+  it "lints, runs as written and records a script" do
     script = context.run_ruby("puts 'hi'")
     expect(script).to be_persisted
-    expect(script).to have_attributes(tool: "execute_ruby", status: "ran", source: "puts 'hi'", source_run: %(puts "hi"\n),
+    expect(script).to have_attributes(tool: "execute_ruby", status: "ran", source: "puts 'hi'", source_run: "puts 'hi'",
       stdout: "hi\n", exit_status: 0, model: "qwen3-coder:30b", host_name: "local", directory: Dir.home)
-    expect(script.lint_result).to be_changed
+    expect(script.lint_result).not_to be_changed
+    expect(script.lint_result.warnings.map(&:cop)).to eq(["Style/StringLiterals"])
   end
 
-  it "records a script the linter rejects, without running it" do
+  it "runs a script with lint offenses, recording them" do
     script = context.run_ruby(%(eval("puts 1")))
+    expect(script).to have_attributes(status: "ran", stdout: "1\n", exit_status: 0)
+    expect(script.lint_result.offenses.map(&:cop)).to eq(["Style/EvalWithLocation"])
+  end
+
+  it "records a script with syntax errors, without running it" do
+    script = context.run_ruby("def (")
     expect(script).to have_attributes(status: "rejected", stdout: nil, exit_status: nil)
-    expect(script.lint_result.offenses).to be_present
+    expect(script.lint_result.syntax_errors).to be_present
   end
 
   it "asks for approval with the script as it will run, and records a decline" do
@@ -24,9 +31,7 @@ RSpec.describe Rbbot::Context do
       Rbbot::Approval.reject("Not now")
     }
     script = context.run_ruby("puts 'hi'")
-    expect(asked.first).to eq(:script)
-    expect(asked.last).to include(source: %(puts "hi"\n), original: "puts 'hi'")
-    expect(asked.last[:diff]).to include(%(+puts "hi"))
+    expect(asked).to eq([:script, {source: "puts 'hi'", original: "puts 'hi'"}])
     expect(script).to have_attributes(status: "declined", note: "Not now", stdout: nil)
   end
 

@@ -3,8 +3,9 @@ module Rbbot
   #
   # Whatever asks for it is an approver: a callable taking (kind, payload,
   # context) and returning an Approval. kind is :script or :edit. A script's
-  # payload has :source (as it will run), :original (as the model wrote it),
-  # :diff (the autocorrections) and :advice; an edit's has :path and :diff.
+  # payload has :source (as it will run) and :original (as the model wrote
+  # it), which are the same now that nothing is autocorrected; an edit's has
+  # :path and :diff.
   #
   # An approver may block until I decide. A reply runs in an Active Job
   # thread, not a request, so it can wait on the GUI: the approver records

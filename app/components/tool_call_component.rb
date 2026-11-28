@@ -1,8 +1,9 @@
 # A tool the model called, where it called it in its turn: a collapsed block
 # with the tool's name and a line about the call (for execute_ruby, the
 # script's first line, its exit status and how long it took). Opened, it
-# shows what the tool did: the highlighted script, the linter's corrections
-# as a diff and the output, or edit_file's diff, or what the tool returned.
+# shows what the tool did: the highlighted script, the linter's warnings (or,
+# for scripts from before they were warnings, its corrections as a diff) and
+# the output, or edit_file's diff, or what the tool returned.
 #
 # A call waiting on my approval is open, with Run and Reject, and is the one
 # kind shown when tool calls are hidden (see application.css).
@@ -66,7 +67,7 @@ class ToolCallComponent < ViewComponent::Base
     when "timed_out" then ["timed out", "badge-error"]
     when "stopped" then ["stopped", "badge-ghost"]
     when "failed" then ["failed", "badge-error"]
-    when "rejected" then ["lint failed", "badge-error"]
+    when "rejected" then ["syntax error", "badge-error"]
     when "declined" then ["declined", "badge-ghost"]
     end
   end
@@ -79,7 +80,7 @@ class ToolCallComponent < ViewComponent::Base
 
   def lint = script&.lint_result
 
-  # The script as it ran, after the linter's corrections, or as it was sent
+  # The script as it ran (after the linter's corrections, for an old one), or as it was sent
   def source
     script ? script.source_run.presence || script.source : tool_call.arguments["code"].to_s
   end

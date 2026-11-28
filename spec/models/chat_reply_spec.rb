@@ -201,7 +201,7 @@ RSpec.describe ChatReply do
       expect(chat.status).to eq("waiting")
       call = chat.tool_calls.sole
       expect(call).to have_attributes(status: "waiting", decision: nil, result: nil)
-      expect(call.question).to include(%(```ruby\nputs "approved"\n```))
+      expect(call.question).to include(%(```ruby\nputs 'approved'\n```))
       expect(Script.count).to eq(0)
 
       expect { chat.decide!(call, "run") }.to have_enqueued_job(ChatReplyJob)

@@ -27,7 +27,7 @@ RSpec.describe Rbbot::RubyLlmTool do
     chat.ask("Say approved")
     expect(chat).to be_waiting
     question = chat.pending_questions.first
-    expect(question.message).to include(%(```ruby\nputs "approved"\n```))
+    expect(question.message).to include(%(```ruby\nputs 'approved'\n```))
     expect(Script.count).to eq(0)
 
     chat.answer(question, decision: "run")

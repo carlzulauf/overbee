@@ -11,12 +11,12 @@ module Rbbot
         Run commands with `system` or `Open3` (capture2e, capture3) and an argv array,
         such as `system("git", "status")`, never a shell string or backticks. When a
         skill's instructions say to run a shell command or a script, do it that way.
-        The script is checked with standard (Ruby's linter) first, and its style is
-        autocorrected: you get back the corrected code, which is what ran, so write in
-        that style next time. Anything the linter can't fix is an error, and the script
-        doesn't run. Advice about method length and complexity comes back with the
-        output but doesn't stop a script. Scripts run with a timeout of about 11
-        minutes, and long output is cut down to its start and end.
+        The script runs exactly as written. Only a syntax error stops it. It's also
+        checked with standard (Ruby's linter), and what that finds comes back as
+        warnings with the output, so write in that style next time. Each kind of
+        warning is mentioned once in a chat, so you're not told about the same thing
+        twice. Scripts run with a timeout of about 11 minutes, and long output is cut
+        down to its start and end.
       TEXT
       parameters properties: {code: {type: "string", description: "The Ruby script"}}, required: %w[code]
 
@@ -35,14 +35,14 @@ module Rbbot
         lint = script.lint_result
         return rejected(lint) if script.status == "rejected"
         return "The script wasn't run: #{(script.note || "declined").chomp(".")}." if script.status == "declined"
-        [ran(script), corrected(lint), advice(lint), output(script)].compact.join("\n\n")
+        [ran(script), warnings(script, lint), output(script)].compact.join("\n\n")
       end
 
       private
 
       def rejected(lint)
         <<~TEXT.strip
-          The script wasn't run. The linter found problems it couldn't fix:
+          The script wasn't run, because of syntax errors:
           #{lint.errors.map { |error| "- #{error}" }.join("\n")}
         TEXT
       end
@@ -57,14 +57,25 @@ module Rbbot
         end
       end
 
-      def corrected(lint)
-        return unless lint&.changed?
-        "The linter corrected the script. This is what ran:\n```ruby\n#{lint.corrected.chomp}\n```"
+      # The linter's findings, a line for each cop not already mentioned in
+      # the chat, with the other lines it found the same thing on
+      def warnings(script, lint)
+        return if lint.nil?
+        seen = reported_cops(script)
+        fresh = lint.warnings.reject { |offense| seen.include?(offense.cop) }.group_by(&:cop)
+        return if fresh.empty?
+        lines = fresh.values.map do |offenses|
+          also = offenses.drop(1).map(&:line).uniq
+          "- #{offenses.first}#{" (also line#{"s" if also.size > 1} #{also.join(", ")})" if also.any?}"
+        end
+        "Lint warnings (the script still ran; each is mentioned once in a chat):\n#{lines.join("\n")}"
       end
 
-      def advice(lint)
-        return if lint.nil? || lint.advice.empty?
-        "Advice (it didn't stop the script):\n#{lint.advice.map { |offense| "- #{offense}" }.join("\n")}"
+      # Cops the chat's earlier scripts were warned about
+      def reported_cops(script)
+        return Set.new unless script.chat_id
+        earlier = Script.where(chat_id: script.chat_id, tool: name).where(id: ...script.id).where.not(lint: nil)
+        earlier.filter_map(&:lint_result).flat_map { |lint| lint.warnings.map(&:cop) }.to_set
       end
 
       def output(script)

@@ -31,26 +31,36 @@ RSpec.describe ToolCallComponent, type: :component do
     expect(details.at_css("pre.tool-output").text).to eq("12\n")
   end
 
-  it "shows the linter's corrections as a diff, its advice, and a failing exit with stderr" do
+  it "shows the linter's warnings, and a failing exit with stderr" do
     tool_call = call("execute_ruby", {"code" => "puts 'x'"})
     lint = Rbbot::Lint.check("puts 'x'")
-    script(tool_call, status: "ran", exit_status: 1, duration: 12.6, source_run: lint.corrected, lint: lint.to_h, stderr: "boom")
+    script(tool_call, status: "ran", exit_status: 1, duration: 12.6, source_run: "puts 'x'", lint: lint.to_h, stderr: "boom")
     page = render_call(tool_call)
 
     expect(page.at_css("summary").text.squish).to end_with("13s exit 1")
     expect(page.at_css("summary .badge")["class"]).to include("badge-error")
-    expect(page.css("h3").map(&:text)).to include("Autocorrected")
-    expect(page.css("pre.highlight .gd").map(&:text).join).to include("-puts 'x'")
-    expect(page.css("pre.highlight .gi").map(&:text).join).to include(%(+puts "x"))
+    expect(page.css("h3").map(&:text)).to eq(["Script", "Lint warnings", "Output"])
+    expect(page.css("li").map(&:text)).to include(a_string_starting_with("line 1: Style/StringLiterals: "))
     expect(page.at_css("pre.tool-output .text-error").text).to eq("boom")
   end
 
-  it "says the linter stopped a script" do
+  it "still shows an old script's autocorrections as a diff" do
+    tool_call = call("execute_ruby", {"code" => "puts 'x'"})
+    lint = {source: "puts 'x'\n", corrected: %(puts "x"\n), syntax_errors: [], offenses: [], advice: [], duration: 0.01}
+    script(tool_call, status: "ran", exit_status: 0, source_run: %(puts "x"\n), lint:)
+    page = render_call(tool_call)
+
+    expect(page.css("h3").map(&:text)).to include("Autocorrected")
+    expect(page.css("pre.highlight .gd").map(&:text).join).to include("-puts 'x'")
+    expect(page.css("pre.highlight .gi").map(&:text).join).to include(%(+puts "x"))
+  end
+
+  it "says a syntax error stopped a script" do
     tool_call = call("execute_ruby", {"code" => "def ("}, result: "The script wasn't run.")
     script(tool_call, status: "rejected", lint: Rbbot::Lint.check("def (").to_h)
     page = render_call(tool_call)
-    expect(page.at_css("summary .badge").text).to eq("lint failed")
-    expect(page.text).to include("Lint errors")
+    expect(page.at_css("summary .badge").text).to eq("syntax error")
+    expect(page.text).to include("Syntax errors, so it didn't run")
   end
 
   it "shows a running script's output so far" do

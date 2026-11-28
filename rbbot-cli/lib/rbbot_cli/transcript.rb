@@ -228,7 +228,7 @@ module RbbotCli
       case script["status"]
       when "ran" then script["exit_status"].to_i.zero? ? @t.paint("✓ #{duration}", :green) : @t.paint("✗ exit #{script["exit_status"]} #{duration}", :red)
       when "timed_out" then @t.paint("✗ timed out", :red)
-      when "rejected" then @t.paint("✗ lint failed", :red)
+      when "rejected" then @t.paint("✗ syntax error", :red)
       when "declined" then @t.paint("declined", :gray)
       when "stopped" then @t.paint("stopped", :gray)
       else @t.paint("✗ #{script["status"]}", :red)

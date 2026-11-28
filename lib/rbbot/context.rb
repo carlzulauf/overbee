@@ -33,8 +33,10 @@ module Rbbot
     end
 
     # Lints (unless lint: false), asks for approval (unless approve: false),
-    # runs and records source, returning the saved Script. A rejected or
-    # declined script is recorded too, without running. rbbot's extensions
+    # runs and records source, returning the saved Script. Only a syntax
+    # error rejects a script; the linter's other findings are recorded as
+    # warnings, and it runs as written. A rejected or declined script is
+    # recorded too, without running. rbbot's extensions
     # (see Rbbot::Extensions) are loaded before it when extensions is true,
     # as they are for the model's scripts, the ones that are linted.
     #
@@ -51,12 +53,10 @@ module Rbbot
         result = Lint.check(source)
         script.lint = result.to_h
         return refuse(script, "rejected") unless result.ok?
-        script.source_run = result.corrected
       end
 
       if approve
-        decision = request_approval(:script, source: script.source_run, original: source,
-          diff: result&.diff.to_s, advice: result&.advice.to_a)
+        decision = request_approval(:script, source: script.source_run, original: source)
         return refuse(script, "declined", decision.reason) unless decision.approved?
       end
 

@@ -8,9 +8,9 @@ module Markdown
   # attribute, which #show and #links resolve after, against the chat's
   # project. They're served by overbee itself (UploadsController), so
   # they're trusted, and shown inline only as UploadsController::INLINE
-  # would serve them: an image, video or audio plays, PDF and plain text
-  # are a link that opens them, and anything else, SVG and HTML among them,
-  # is a link to download it.
+  # would serve them: an image (SVG too) or video or audio plays, PDF and
+  # plain text are a link that opens them, and anything else, HTML among
+  # them, is a link to download it.
   module Attached
     ATTRIBUTE = "data-attachment"
 

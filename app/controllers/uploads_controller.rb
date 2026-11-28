@@ -3,9 +3,10 @@
 # served here, behind sign-in, rather than by Active Storage's public routes.
 class UploadsController < ApplicationController
   PER_PAGE = 10
-  # What a browser may show in place: anything else, HTML and SVG among
-  # them, which could run script as overbee, downloads instead
-  INLINE = %r{\A(image/(png|jpeg|gif|webp|avif|bmp)|video/.+|audio/.+|application/pdf|text/plain)\z}
+  # What a browser may show in place: anything else, HTML among them,
+  # downloads instead. An SVG opened by itself can run its own script, but
+  # #serve's sandbox keeps that in an origin of its own, away from overbee.
+  INLINE = %r{\A(image/(png|jpeg|gif|webp|avif|bmp|svg\+xml)|video/.+|audio/.+|application/pdf|text/plain)\z}
 
   before_action :find_project
   before_action :find_upload, only: [:show, :download, :destroy]
@@ -58,7 +59,10 @@ class UploadsController < ApplicationController
   private
 
   def serve(disposition)
-    response.headers["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox"
+    # Sandboxed without allow-same-origin: an SVG's own script runs, in an
+    # opaque origin that can't reach overbee's cookies or pages, and fetches
+    # nothing from elsewhere
+    response.headers["Content-Security-Policy"] = "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; sandbox allow-scripts"
     response.headers["X-Content-Type-Options"] = "nosniff"
     send_file ActiveStorage::Blob.service.path_for(@upload.blob.key),
       filename: @upload.filename.to_s, type: @upload.content_type.presence || "application/octet-stream", disposition:

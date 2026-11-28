@@ -51,12 +51,18 @@ RSpec.describe Markdown::Attached do
     expect(html.css("img")).to be_empty
   end
 
-  it "never shows SVG or HTML in the page" do
+  it "shows an SVG as an image, which runs no script there" do
     svg = attach("logo.svg", "image/svg+xml")
+    img = render("![](attachment:#{svg.id})").at_css("a > img")
+    expect(img["src"]).to eq("#{base}/#{svg.id}")
+    expect(Attachments.markdown(svg)).to eq("![logo.svg](attachment:#{svg.id})")
+  end
+
+  it "never shows HTML in the page" do
     page = attach("page.html", "text/html")
-    html = render("![](attachment:#{svg.id}) <img src=\"attachment:#{page.id}\">")
+    html = render("<img src=\"attachment:#{page.id}\">")
     expect(html.css("img, iframe")).to be_empty
-    expect(html.css("a.attachment-download").map { it["href"] }).to eq(["#{base}/#{svg.id}/download", "#{base}/#{page.id}/download"])
+    expect(html.at_css("a.attachment-download")["href"]).to eq("#{base}/#{page.id}/download")
   end
 
   it "links to a file from a link" do

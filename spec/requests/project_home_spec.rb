@@ -88,6 +88,15 @@ RSpec.describe "a project's landing page", type: :request do
       expect(project.uploads.count).to eq(1)
     end
 
+    it "serves an SVG in place, its script sandboxed in an origin of its own" do
+      post "/hosts/local/projects/overbee/uploads", params: {files: [file("logo.svg", "image/svg+xml", "<svg xmlns='http://www.w3.org/2000/svg'/>")]}
+      get "/hosts/local/projects/overbee/uploads/#{project.uploads.last.id}"
+      expect(response.headers["Content-Disposition"]).to start_with("inline")
+      policy = response.headers["Content-Security-Policy"]
+      expect(policy).to include("sandbox allow-scripts", "default-src 'none'")
+      expect(policy).not_to include("allow-same-origin")
+    end
+
     it "says which chat a model's upload came from, linked to the message" do
       post "/hosts/local/projects/overbee/uploads", params: {files: [file("mine.txt", "text/plain")]}
       chat = project.chats.create!(title: "Draw a chart")

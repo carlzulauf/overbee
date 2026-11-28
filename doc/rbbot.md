@@ -991,8 +991,11 @@ runs as a one-off through the runner. The plan and what was built are in
   query for each id a render), so another project's id is "not found". They're
   overbee's own, so they load without a click, and show only as
   `UploadsController::INLINE` would serve them: an image, a video or audio
-  player, a link that opens a PDF or plain text, and a link to download
-  anything else, SVG and HTML included. My messages stay as typed, but the
+  player (an SVG as an `<img>`, which runs no script), a link that opens a
+  PDF or plain text, and a link to download anything else, HTML included.
+  Opened by itself, an attachment is served sandboxed (`sandbox
+  allow-scripts`, no `allow-same-origin`), so an SVG's own script runs in
+  an opaque origin, fetching nothing. My messages stay as typed, but the
   `[Attached: …, attachment:ID]` line the composer puts in for a file
   dropped or pasted on it (uploaded to the project, as on its page) shows
   the file the same way.

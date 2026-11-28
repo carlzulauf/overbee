@@ -10,13 +10,14 @@
 #   Attachments.markdown(upload)       # => "![chart.png](attachment:42)"
 #
 # What's shown inline follows UploadsController::INLINE, what the browser
-# is served inline, so SVG and HTML are only ever links to download.
+# is served inline: images (SVG among them, which an <img> never runs
+# script in), video and audio. HTML is only ever a link to download.
 class Attachments
   # The most a model can upload, or copy onto a host, in bytes
   LIMIT = 100.megabytes
   SCHEME = "attachment:"
   REFERENCE = /\Aattachment:(\d+)\z/
-  IMAGE = %r{\Aimage/(png|jpeg|gif|webp|avif|bmp)\z}
+  IMAGE = %r{\Aimage/(png|jpeg|gif|webp|avif|bmp|svg\+xml)\z}
 
   attr_reader :project
 

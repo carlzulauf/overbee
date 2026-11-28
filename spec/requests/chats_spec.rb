@@ -64,7 +64,7 @@ RSpec.describe "rbbot's chats", type: :request do
       expect(chat).to have_attributes(llm_model: model, slug: "lint-the-pipelines")
 
       get "#{base}/chats/#{chat.id}"
-      expect(page.at_css("#chat-menu [data-controller=clipboard] code").text).to eq("rbbot --resume lint-the-pipelines")
+      expect(page.at_css("#chat-menu [data-controller=clipboard] input[readonly]")["value"]).to eq("rbbot --resume lint-the-pipelines")
     end
 
     it "sends to the Models page when there's no model to pick" do

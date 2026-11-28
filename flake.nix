@@ -132,7 +132,11 @@
             # some other way may not set. CHROME_DESKTOP is its app id there,
             # which GNOME matches to the .desktop file and its icon. The
             # server starts through bash, which closes what it'd inherit.
-            makeWrapper ${pkgs.electron}/bin/electron $out/bin/overbee-desktop \
+            # Electron 44 (Chromium 152) or later, which renders to the
+            # display's colour space (GNOME's gamma 2.2) as Chrome does, so
+            # pages' dark colours match Chrome's. Electron 43 (Chromium 150)
+            # tagged its frames sRGB unconverted, and they came out darker.
+            makeWrapper ${pkgs.electron_44}/bin/electron $out/bin/overbee-desktop \
               --add-flags "\''${WAYLAND_DISPLAY:+--ozone-platform=wayland}" \
               --add-flags $out/share/overbee-desktop \
               --set CHROME_DESKTOP io.mrks.Overbee.desktop \

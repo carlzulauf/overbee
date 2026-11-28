@@ -1,7 +1,7 @@
 require "rails_helper"
 require_relative "../support/sign_in_helpers"
 
-RSpec.describe "a project's landing page", type: :request do
+RSpec.describe "a project's page", type: :request do
   let(:sessions) { [Tmux::SessionInfo.new("ob", 2, 0, Time.current, Time.current, "/src/overbee")] }
   let(:tproj) { [TprojProject.new("key" => "overbee", "abbr" => "ob", "session" => "ob", "dir" => "/src/overbee", "exists" => true)] }
 
@@ -33,7 +33,7 @@ RSpec.describe "a project's landing page", type: :request do
       tools = page.css("nav.join a")
       expect(tools.map { it["title"] }.first(2)).to eq(%w[Project rbbot])
       expect(tools.first["aria-current"]).to eq("page")
-      expect(tools[1]["href"]).to eq("/hosts/local/projects/overbee/rbbot")
+      expect(tools[1]["href"]).to eq("/hosts/local/projects/overbee/chats/new")
     end
 
     it "uploads files, lists ten at a time, newest first, and loads the next ten" do

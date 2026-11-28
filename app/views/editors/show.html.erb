@@ -6,8 +6,8 @@
      data-editor-start-url-value="<%= host_editor_path(@host) %>"
      data-editor-src-value="<%= @editor.url(@project.directory) %>"
      data-editor-projects-url-value="<%= root_path %>"
-     data-editor-terminal-url-value="<%= host_project_terminal_path(@host, @project) %>"
-     data-editor-project-url-value="<%= host_project_rbbot_path(@host, @project) %>"
+     data-editor-terminal-url-value="<%= new_host_project_terminal_path(@host, @project) %>"
+     data-editor-project-url-value="<%= new_host_project_chat_path(@host, @project) %>"
      data-editor-home-url-value="<%= host_project_path(@host, @project) %>">
   <div class="grid flex-1 place-items-center p-4 text-center" data-editor-target="status" role="status">
     <div class="flex flex-col items-center gap-3">

@@ -299,7 +299,7 @@ pid, socket, started_at, last_activity_at, script count, status (`running`,
 processes: the chat's title (or "Project"), its age and memory, a console
 button that attaches a REPL, and a kill button.
 
-**Project dashboard:** a card on the project's dashboard (`project_homes#show`)
+**Project dashboard:** a card on the project's dashboard (`projects#show`)
 with the same rows, the project's processes, each with REPL and kill buttons.
 
 ### Linting

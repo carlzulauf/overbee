@@ -21,6 +21,6 @@ class ChatImportsController < ApplicationController
   private
 
   def back(alert)
-    redirect_to host_project_rbbot_url(@host, @project), alert:, status: :see_other
+    redirect_to new_host_project_chat_url(@host, @project), alert:, status: :see_other
   end
 end

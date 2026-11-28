@@ -39,10 +39,10 @@ RSpec.describe "a project", type: :request do
   context "signed in" do
     before { sign_in }
 
-    describe "its page" do
+    describe "its new chat page" do
       it "has rbbot's navbar, the project's name and host, and its tools" do
         stub_const("ENV", ENV.to_h.merge("OVERBEE_EDITOR" => "/nix/store/abcdefgh12-openvscode-server-1.0"))
-        get "/hosts/local/projects/overbee/rbbot"
+        get "/hosts/local/projects/overbee/chats/new"
 
         page = Nokogiri::HTML(response.body)
         expect(page.at_css("title").text).to eq("overbee · local · rbbot | overbee")
@@ -50,10 +50,10 @@ RSpec.describe "a project", type: :request do
         navbar = page.at_css(".navbar")
         expect(navbar.at_css("a.btn").text).to eq("rbbot")
         expect(navbar.at_css("a[aria-label=rbbot] svg title").text).to eq("Robot frog")
-        expect(navbar.css("a").map { |link| link["href"] }.uniq.first).to eq("/hosts/local/projects/overbee/rbbot")
+        expect(navbar.css("a").map { |link| link["href"] }.uniq.first).to eq("/hosts/local/projects/overbee/chats/new")
         expect(page.at_css("section header h1").text.squish).to eq("overbee@local")
         expect(page.css("section header nav.join a").map { |link| [link["title"], link["href"]] })
-          .to eq([["Project", "/hosts/local/projects/overbee"], ["rbbot", "/hosts/local/projects/overbee/rbbot"], ["Terminal", "/hosts/local/projects/overbee/terminal"], ["Editor", "/hosts/local/projects/overbee/editor"]])
+          .to eq([["Project", "/hosts/local/projects/overbee"], ["rbbot", "/hosts/local/projects/overbee/chats/new"], ["Terminal", "/hosts/local/projects/overbee/terminal/new"], ["Editor", "/hosts/local/projects/overbee/editor"]])
         expect(page.at_css("#project-chat")).to be_present
       end
 
@@ -82,15 +82,22 @@ RSpec.describe "a project", type: :request do
       end
     end
 
-    describe "its terminal" do
+    it "sends the old rbbot and terminal addresses to the new ones" do
+      get "/hosts/local/projects/my%20notes/rbbot"
+      expect(response).to redirect_to("http://www.example.com/hosts/local/projects/my%20notes/chats/new")
+      get "/hosts/local/projects/overbee/terminal"
+      expect(response).to redirect_to("http://www.example.com/hosts/local/projects/overbee/terminal/new")
+    end
+
+    describe "its new terminal" do
       it "opens an active project's session" do
-        get "/hosts/local/projects/overbee/terminal"
+        get "/hosts/local/projects/overbee/terminal/new"
         expect(response).to redirect_to("http://www.example.com/hosts/local/sessions/ob")
         expect(accessed_at("overbee")).to be_present
       end
 
       it "launches an inactive tproj project in the terminal" do
-        get "/hosts/local/projects/app/terminal"
+        get "/hosts/local/projects/app/terminal/new"
         expect(response).to redirect_to("http://www.example.com/hosts/local/sessions/ap?launch=ap")
         expect(accessed_at("app")).to be_present
       end
@@ -99,7 +106,7 @@ RSpec.describe "a project", type: :request do
         hosts(:local).projects.create!(key: "notes", directory: "/notes")
         expect_any_instance_of(Tmux).to receive(:create).with("notes", directory: "/notes").and_return(true)
 
-        get "/hosts/local/projects/notes/terminal"
+        get "/hosts/local/projects/notes/terminal/new"
         expect(response).to redirect_to("http://www.example.com/hosts/local/sessions/notes")
       end
 
@@ -107,12 +114,12 @@ RSpec.describe "a project", type: :request do
         hosts(:local).projects.create!(key: "notes", directory: "/notes")
         expect_any_instance_of(Tmux).not_to receive(:create)
 
-        get "/hosts/local/projects/notes/terminal", headers: {"Sec-Fetch-Site" => "same-site"}
+        get "/hosts/local/projects/notes/terminal/new", headers: {"Sec-Fetch-Site" => "same-site"}
         expect(response).to redirect_to("http://www.example.com/hosts/local/projects/notes")
       end
 
       it "says when a project can't be launched" do
-        get "/hosts/local/projects/box/terminal"
+        get "/hosts/local/projects/box/terminal/new"
         expect(response).to redirect_to(root_url)
         expect(flash[:alert]).to eq("box can't be started on local")
         expect(accessed_at("box")).to be_nil

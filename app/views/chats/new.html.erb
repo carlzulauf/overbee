@@ -1,0 +1,12 @@
+<% content_for :title, "#{@project.name} · #{@project.host.name} · rbbot | overbee" %>
+<% content_for :tab_icon, "rbbot.svg" %>
+<% content_for :wide, true %>
+
+<%= render ProjectPageComponent.new(project: @project) do |page| %>
+  <% page.with_sidebar do %>
+    <%= render "chats/sidebar", project: @project %>
+  <% end %>
+  <% page.with_chat do %>
+    <%= render "chats/new", project: @project %>
+  <% end %>
+<% end %>

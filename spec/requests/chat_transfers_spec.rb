@@ -53,7 +53,7 @@ RSpec.describe "sending, exporting and importing chats", type: :request do
     expect(response.headers["Content-Disposition"]).to include("count.overbee-chat.json")
     file = Rack::Test::UploadedFile.new(StringIO.new(response.body), "application/json", original_filename: "count.overbee-chat.json")
 
-    get "#{base}/rbbot"
+    get "#{base}/chats/new"
     expect(response.body).to include("Import chat")
     expect { post "#{base}/chats/import", params: {file:} }.to change(Chat, :count).by(1)
     imported = Chat.order(:id).last

@@ -19,8 +19,8 @@ module ProjectAction
   def self.path(host, project, action)
     routes = Rails.application.routes.url_helpers
     case action
-    when "rbbot" then return routes.host_project_rbbot_path(host, project)
-    when "terminal" then return routes.host_project_terminal_path(host, project) if project.terminal?
+    when "rbbot" then return routes.new_host_project_chat_path(host, project)
+    when "terminal" then return routes.new_host_project_terminal_path(host, project) if project.terminal?
     when "editor" then return routes.host_project_editor_path(host, project) if Editor.available?
     end
     routes.host_project_path(host, project)

@@ -17,7 +17,7 @@
         <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6.75 7.5 3 2.25-3 2.25m4.5 0h3M5.25 20.25h13.5a2.25 2.25 0 0 0 2.25-2.25V6a2.25 2.25 0 0 0-2.25-2.25H5.25A2.25 2.25 0 0 0 3 6v12a2.25 2.25 0 0 0 2.25 2.25Z"/></svg>
       <% end %>
     <% end %>
-    <%= link_to host_project_rbbot_path(project.host, project), class: "btn btn-sm btn-square btn-primary", title: "New chat", aria: { label: "New chat" } do %>
+    <%= link_to new_host_project_chat_path(project.host, project), class: "btn btn-sm btn-square btn-primary", title: "New chat", aria: { label: "New chat" } do %>
       <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5v15m7.5-7.5h-15"/></svg>
     <% end %>
   </div>

@@ -21,7 +21,7 @@ RSpec.describe "rbbot's chats", type: :request do
   let!(:project) { hosts(:local).projects.create!(key: "app", directory: "/src/app") }
   let(:chat) { project.chats.create!(llm_model: model) }
   let(:base) { "/hosts/local/projects/app" }
-  let(:rbbot) { "#{base}/rbbot" }
+  let(:rbbot) { "#{base}/chats/new" }
 
   before do
     allow_any_instance_of(Tmux).to receive(:sessions) { [] }

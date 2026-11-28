@@ -60,13 +60,13 @@ RSpec.describe "what clicking a project opens", type: :request do
     patch "/project_action", params: {id: "terminal"}
     expect(response).to have_http_status(:see_other)
     expect(pressed).to eq("terminal")
-    expect(project_link).to eq("/hosts/local/projects/work/terminal")
+    expect(project_link).to eq("/hosts/local/projects/work/terminal/new")
 
     patch "/project_action", params: {id: "editor"}
     expect(project_link).to eq("/hosts/local/projects/work/editor")
 
     patch "/project_action", params: {id: "rbbot"}
-    expect(project_link).to eq("/hosts/local/projects/work/rbbot")
+    expect(project_link).to eq("/hosts/local/projects/work/chats/new")
 
     patch "/project_action", params: {id: "home"}
     expect(cookies[:overbee_project_action]).to be_blank

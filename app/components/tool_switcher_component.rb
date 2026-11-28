@@ -19,8 +19,8 @@ class ToolSwitcherComponent < ViewComponent::Base
   def tools
     [
       [:home, "Project", host_project_path(@host, @project)],
-      [:rbbot, "rbbot", host_project_rbbot_path(@host, @project)],
-      ([:terminal, "Terminal", host_project_terminal_path(@host, @project)] if @project.terminal?),
+      [:rbbot, "rbbot", new_host_project_chat_path(@host, @project)],
+      ([:terminal, "Terminal", new_host_project_terminal_path(@host, @project)] if @project.terminal?),
       ([:editor, "Editor", host_project_editor_path(@host, @project)] if Editor.available?)
     ].compact
   end

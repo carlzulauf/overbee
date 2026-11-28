@@ -56,7 +56,7 @@ RSpec.describe HostComponent, type: :component do
     tools = row.css("nav.join > .btn")
     expect(tools.map { |tool| tool["title"] }).to eq(%w[Project rbbot Terminal Editor Kill])
     expect(tools.map { |tool| tool.at_css("svg[aria-hidden=true]") }).to all(be_present)
-    expect(tools.first(4).map { |tool| tool["href"] }).to eq(%w[/hosts/local/projects/work /hosts/local/projects/work/rbbot /hosts/local/projects/work/terminal /hosts/local/projects/work/editor])
+    expect(tools.first(4).map { |tool| tool["href"] }).to eq(%w[/hosts/local/projects/work /hosts/local/projects/work/chats/new /hosts/local/projects/work/terminal/new /hosts/local/projects/work/editor])
     expect(row.css("nav.join [aria-current], nav.join .btn-primary")).to be_empty
 
     form = row.at_css("form##{tools.last["form"]}")
@@ -99,9 +99,9 @@ RSpec.describe HostComponent, type: :component do
       rows.merge(page.css("details a").to_h { |link| [link.text, link["href"]] })
     end
 
-    expect(links.call("terminal")).to include("work" => "/hosts/local/projects/work/terminal", "f" => "/hosts/local/projects/f/terminal")
+    expect(links.call("terminal")).to include("work" => "/hosts/local/projects/work/terminal/new", "f" => "/hosts/local/projects/f/terminal/new")
     expect(links.call("editor")).to include("work" => "/hosts/local/projects/work/editor", "f" => "/hosts/local/projects/f/editor")
-    expect(links.call("rbbot")).to include("work" => "/hosts/local/projects/work/rbbot", "f" => "/hosts/local/projects/f/rbbot")
+    expect(links.call("rbbot")).to include("work" => "/hosts/local/projects/work/chats/new", "f" => "/hosts/local/projects/f/chats/new")
     expect(links.call("home")).to include("work" => "/hosts/local/projects/work", "f" => "/hosts/local/projects/f")
     expect(links.call("terminal").size).to eq(7)
   end

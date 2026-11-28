@@ -14,7 +14,7 @@ class RubyProcessesController < ApplicationController
   end
 
   def show
-    @back = @chat ? host_project_chat_path(@host, @project, @chat) : host_project_rbbot_path(@host, @project)
+    @back = @chat ? host_project_chat_path(@host, @project, @chat) : new_host_project_chat_path(@host, @project)
     @title = @chat ? "Ruby: #{@chat.title_or_default.truncate(40)}" : "Ruby: #{@project.name}"
   end
 
@@ -36,7 +36,7 @@ class RubyProcessesController < ApplicationController
     Rbbot::Resident.shutdown(@host, @name)
     RubyProcess.running.where(host: @host, name: @name).find_each { |process| process.update!(status: "stopped") }
     log_activity("kill_ruby", host: @host.name, project: @project.key, process: @name)
-    redirect_back_or_to host_project_rbbot_url(@host, @project), notice: "Ended the Ruby process", status: :see_other
+    redirect_back_or_to new_host_project_chat_url(@host, @project), notice: "Ended the Ruby process", status: :see_other
   end
 
   private

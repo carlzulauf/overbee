@@ -64,8 +64,8 @@ const NAMED_KEYS = new Set([
   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
 ])
 
-// /hosts/<host>/projects/<key>[/terminal|/editor|/chats/...], or a session's terminal
-const PROJECT_PATH = /^\/hosts\/([^/]+)\/projects\/([^/]+)(?:\/(terminal|editor|rbbot)$|\/(chats|compactions)\b.*|$)/
+// /hosts/<host>/projects/<key>[/terminal/new|/editor|/chats/...], or a session's terminal
+const PROJECT_PATH = /^\/hosts\/([^/]+)\/projects\/([^/]+)(?:\/(editor)$|\/(terminal)\/new$|\/(chats|compactions)\b.*|$)/
 const SESSION_PATH = /^\/hosts\/([^/]+)\/sessions\/([^/]+)$/
 // Pages a tab goes through as it is, wherever they lead
 const PASS_THROUGH = /^\/(editors\/|auth\/|sign_in|sign_out|cli\/|rails\/)/
@@ -336,7 +336,7 @@ class Window {
     let pathname
     try { pathname = new URL(uri).pathname } catch { return null }
     let match = PROJECT_PATH.exec(pathname)
-    if (match) return [safeDecode(match[1]), safeDecode(match[2]), match[3] || (match[4] ? "rbbot" : "home")]
+    if (match) return [safeDecode(match[1]), safeDecode(match[2]), match[3] || match[4] || (match[5] ? "rbbot" : "home")]
     match = SESSION_PATH.exec(pathname)
     if (match) return [safeDecode(match[1]), `session:${safeDecode(match[2])}`, "terminal"]
     return null

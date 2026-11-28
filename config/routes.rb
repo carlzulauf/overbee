@@ -100,13 +100,16 @@ Rails.application.routes.draw do
     get "sessions/:name/socket" => "terminals#socket", :as => :host_session_socket
     get "sessions/:name/capture" => "terminals#capture", :as => :host_session_capture
     get "sessions/:name/detached" => "terminals#detached", :as => :host_session_detached
-    # The project's landing page, its default tool, and rbbot's page beside it
-    get "projects/:key" => "project_homes#show", :as => :host_project
-    get "projects/:key/rbbot" => "projects#show", :as => :host_project_rbbot
-    get "projects/:key/terminal" => "projects#terminal", :as => :host_project_terminal
+    # The project's page, its default tool
+    get "projects/:key" => "projects#show", :as => :host_project
+    # The new chat and terminal pages' old addresses, for bookmarks and saved tabs
+    get "projects/:key/rbbot" => redirect("/hosts/%{host_name}/projects/%{key}/chats/new")
+    get "projects/:key/terminal" => redirect("/hosts/%{host_name}/projects/%{key}/terminal/new")
     get "projects/:key/editor" => "editors#show", :as => :host_project_editor
     # rbbot's chats in the project
     scope "projects/:key", as: :host_project do
+      # Its terminal: starts the project's tmux session, then goes to it
+      resource :terminal, only: :new
       # Files dropped on the project's landing page, ten at a time
       resources :uploads, only: [:index, :create, :show, :destroy], constraints: {id: /\d+/} do
         get :download, on: :member
@@ -119,7 +122,7 @@ Rails.application.routes.draw do
       end
       # An exported chat's file, imported from the new chat page
       resources :chat_imports, path: "chats/import", only: :create
-      resources :chats, only: [:index, :create, :show, :update], constraints: {id: /\d+/} do
+      resources :chats, only: [:index, :new, :create, :show, :update], constraints: {id: /\d+/} do
         member do
           post :stop
           post :archive

@@ -4,7 +4,7 @@
 class ChatsController < ApplicationController
   include ChatScoped
 
-  before_action :find_chat, except: [:index, :create, :show]
+  before_action :find_chat, except: [:index, :new, :create, :show]
 
   # The sidebar's list, in its frame: the active chats, the archived ones
   # (archived=1), or what a search (q) finds
@@ -19,24 +19,34 @@ class ChatsController < ApplicationController
     @results = ChatSearch.new(@project, @query).results if @view == :search
   end
 
+  # rbbot's page for the project: the chat sidebar, and the composer in the
+  # chat's place. Opening it counts as an access.
+  def new
+    @host = Host.enabled.find_by(name: params[:host_name]) or return head(:not_found)
+    @project = HostProjects.for(@host).find(params[:key]) or
+      return redirect_to(root_url, alert: "There's no project #{params[:key]} on #{@host.name}")
+    @project.touch_access!
+    @app_header = {logo: :rbbot, title: "rbbot", href: new_host_project_chat_path(@host, @project)}
+  end
+
   def show
     @host = Host.enabled.find_by(name: params[:host_name]) or return head(:not_found)
     @project = HostProjects.for(@host).find(params[:key]) or
       return redirect_to(root_url, alert: "There's no project #{params[:key]} on #{@host.name}")
     @chat = @project.persisted? && @project.chats.find_by(id: params[:id]) or return head(:not_found)
     @project.touch_access!
-    @app_header = {logo: :rbbot, title: "rbbot", href: host_project_rbbot_path(@host, @project)}
+    @app_header = {logo: :rbbot, title: "rbbot", href: new_host_project_chat_path(@host, @project)}
   end
 
   def create
     @host = Host.enabled.find_by(name: params[:host_name]) or return head(:not_found)
     @project = HostProjects.for(@host).find(params[:key]) or return head(:not_found)
     content = params[:content].to_s.strip
-    return redirect_to(host_project_rbbot_url(@host, @project), alert: "Write a message first", status: :see_other) if content.empty?
-    return redirect_to(host_project_rbbot_url(@host, @project), alert: "There's nothing to compact yet", status: :see_other) if Compaction.command(content)
+    return redirect_to(new_host_project_chat_url(@host, @project), alert: "Write a message first", status: :see_other) if content.empty?
+    return redirect_to(new_host_project_chat_url(@host, @project), alert: "There's nothing to compact yet", status: :see_other) if Compaction.command(content)
 
     model = LlmModel.pickable.find_by(id: params[:llm_model_id]) || LlmModel.default
-    return redirect_to(host_project_rbbot_url(@host, @project), alert: "Enable a model on the Models page first", status: :see_other) unless model
+    return redirect_to(new_host_project_chat_url(@host, @project), alert: "Enable a model on the Models page first", status: :see_other) unless model
 
     @project.touch_access!
     effort = params[:effort].presence_in(ClaudeCli::EFFORTS) || Chat.new.effort
@@ -68,7 +78,7 @@ class ChatsController < ApplicationController
 
   def archive
     @chat.archive!
-    redirect_to host_project_rbbot_url(@host, @project), status: :see_other
+    redirect_to new_host_project_chat_url(@host, @project), status: :see_other
   end
 
   def unarchive

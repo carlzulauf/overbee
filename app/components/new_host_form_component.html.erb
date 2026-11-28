@@ -17,7 +17,7 @@
         <p class="validator-hint hidden">Letters, numbers, ., - and _</p>
 
         <%= form.label :ssh, "SSH target", class: "label" %>
-        <%= form.text_field :ssh, placeholder: "user@host", maxlength: 255, pattern: SSH_PATTERN,
+        <%= form.text_field :ssh, placeholder: "user@host", data: { controller: "placeholder-fill" }, maxlength: 255, pattern: SSH_PATTERN,
               autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input validator w-full" %>
         <p class="label">Empty for the machine overbee runs on</p>
 

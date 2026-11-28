@@ -25,7 +25,7 @@
               autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input w-full" %>
 
         <%= form.label :base_url, "Base URL", class: "label" %>
-        <%= form.url_field :base_url, required: true, maxlength: 255, placeholder: "http://frix:11434/v1",
+        <%= form.url_field :base_url, required: true, maxlength: 255, placeholder: "http://frix:11434/v1", data: { controller: "placeholder-fill" },
               autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input w-full" %>
         <p class="label whitespace-normal">An OpenAI-compatible API, whose models are at /models</p>
 

@@ -23,11 +23,11 @@
 
         <% unless editing? %><%= form.hidden_field :kind, value: "claude", id: "#{id}_kind" %><% end %>
         <%= form.label :name, "Name", class: "label", for: "#{id}_name" %>
-        <%= form.text_field :name, required: true, maxlength: 63, autofocus: !editing?, id: "#{id}_name", placeholder: "Claude (personal)",
+        <%= form.text_field :name, required: true, maxlength: 63, autofocus: !editing?, id: "#{id}_name", placeholder: "Claude (personal)", data: { controller: "placeholder-fill" },
               autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input w-full" %>
 
         <%= form.label :config_dir, "Config directory", class: "label", for: "#{id}_config_dir" %>
-        <%= form.text_field :config_dir, required: true, maxlength: 255, id: "#{id}_config_dir", placeholder: "~/.config/claude-personal",
+        <%= form.text_field :config_dir, required: true, maxlength: 255, id: "#{id}_config_dir", placeholder: "~/.config/claude-personal", data: { controller: "placeholder-fill" },
               autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input w-full" %>
         <p class="label whitespace-normal">Where claude keeps the subscription's login, as CLAUDE_CONFIG_DIR. It's checked with claude auth status before it's saved.</p>
 

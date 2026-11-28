@@ -26,7 +26,7 @@
         <fieldset class="fieldset">
           <legend class="fieldset-legend">Context length</legend>
           <%= form.number_field :context_length_override, min: 1, step: 1, id: "#{menu_id}_length",
-                placeholder: @model.context_length || "tokens", class: "input w-full",
+                placeholder: @model.context_length || "tokens", data: { controller: "placeholder-fill" }, class: "input w-full",
                 aria: { label: "Context length of #{@model.display_name}, in tokens" } %>
           <p class="label whitespace-normal">
             <% if @model.context_length %>

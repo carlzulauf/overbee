@@ -68,11 +68,14 @@ module ExecuteClient
     exit 1
   end
 
+  # Each part, by its size in bytes. A read of a length comes back as
+  # binary, which JSON won't take with anything but ASCII in it, so the
+  # parts, which are UTF-8 text, are read as that.
   def read_payload(header)
     sizes = header.fetch("sizes", {})
     %w[source prelude server].each_with_object({}) do |part, payload|
       size = sizes[part].to_i
-      payload[part] = (size > 0) ? $stdin.read(size).to_s : ""
+      payload[part] = ((size > 0) ? $stdin.read(size).to_s : +"").force_encoding(Encoding::UTF_8)
     end
   end
 

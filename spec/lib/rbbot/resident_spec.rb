@@ -35,6 +35,11 @@ RSpec.describe Rbbot::Resident do
     expect(chunks.map(&:first)).to include(:stdout, :stderr)
   end
 
+  it "runs a script with more than ASCII in it" do
+    result = run(%(# Say "…"\nputs "⋮ café"\n"…"))
+    expect(result).to have_attributes(status: :ran, exit_status: 0, stdout: "⋮ café\n", value: %("…"))
+  end
+
   it "takes exit and abort as the exit status, without ending the process" do
     expect(run("exit 3")).to have_attributes(status: :ran, exit_status: 3)
     expect(run(%(abort "no"))).to have_attributes(exit_status: 1, stderr: "no\n")

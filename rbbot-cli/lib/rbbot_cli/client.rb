@@ -33,6 +33,18 @@ module RbbotCli
     def patch(path, body = {}) = request(Net::HTTP::Patch, path, body)
     def delete(path) = request(Net::HTTP::Delete, path)
 
+    # A file, as multipart form data (file, with fields beside it), read
+    # from disk as it's sent
+    def upload(path, file, fields = {})
+      File.open(file, "rb") do |io|
+        form = [*fields.compact.map { |name, value| [name.to_s, value.to_s] },
+          ["file", io, {filename: File.basename(file), content_type: "application/octet-stream"}]]
+        request(Net::HTTP::Post, path, nil, form: form)
+      end
+    rescue SystemCallError => e
+      raise Error, "Couldn't read #{file}: #{e.message}"
+    end
+
     def token = credentials.token(origin)
 
     # Without a token, as signing in and the version check are
@@ -62,17 +74,17 @@ module RbbotCli
 
     private
 
-    def request(method, path, body = nil)
+    def request(method, path, body = nil, form: nil)
       check_version!
       @login.sign_in! unless token || open?
-      send_request(method, path, body, token: token_to_send)
+      send_request(method, path, body, token: token_to_send, form: form)
     rescue HttpError => e
       raise unless e.status == 401 && @login.interactive?
       @login.sign_in!(again: true)
-      send_request(method, path, body, token: token)
+      send_request(method, path, body, token: token, form: form)
     end
 
-    def send_request(method, path, body, token:)
+    def send_request(method, path, body, token:, form: nil)
       uri = URI("#{origin}#{path}")
       if method == Net::HTTP::Get && body.is_a?(Hash) && body.any?
         uri.query = URI.encode_www_form(body.compact)
@@ -82,7 +94,10 @@ module RbbotCli
       request["Accept"] = "application/json"
       request["X-Rbbot-Version"] = VERSION
       request["Authorization"] = "Bearer #{token}" if token
-      if body
+      if form
+        form.each { |(_, value)| value.rewind if value.respond_to?(:rewind) }
+        request.set_form(form, "multipart/form-data")
+      elsif body
         request["Content-Type"] = "application/json"
         request.body = JSON.generate(body)
       end

@@ -17,7 +17,7 @@
       </div>
     <% else %>
       <%= render "chats/composer", url: host_project_chat_messages_path(project.host, project, chat), id: dom_id(chat, :input),
-            placeholder: "Message rbbot…", chat: chat %>
+            placeholder: "Message rbbot…", chat: chat, uploads: host_project_uploads_path(project.host, project) %>
     <% end %>
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
       <% unless chat.archived? %>

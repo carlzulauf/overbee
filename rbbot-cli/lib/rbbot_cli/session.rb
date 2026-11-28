@@ -21,12 +21,21 @@ module RbbotCli
   # - Ctrl+C clears what's typed, and twice within a second exits; so does
   #   Ctrl+D with nothing typed
   #
-  # Slash commands, the CLI's own, aren't sent: /pry opens a REPL in the
-  # chat's Ruby process, where its scripts run (see Repl), until Pry's
-  # exit. Others, as /compact, go to overbee as messages.
+  # Commands, typed as the input's last line, aren't sent:
+  #
+  # - /pry, on its own, opens a REPL in the chat's Ruby process, where its
+  #   scripts run (see Repl), until Pry's exit
+  # - /attach path uploads a file from here to the project's attachments,
+  #   and puts the line that says so in its place, for the model to read
+  # - /open ID opens attachment ID's page in the browser, as Ctrl+click on
+  #   an attachment:ID link does
+  #
+  # Other slash commands, as /compact, go to overbee as messages.
   class Session
     DOUBLE_CTRL_C = 1.0
     TICK = 0.1
+    # The commands the input's last line can be
+    COMMAND = %r{\A/(attach|open)(\s|\z)}
     STATES = {
       "generating" => "working", "waiting" => "waiting on you", "interrupted" => "interrupted", "failed" => "failed", "idle" => nil
     }
@@ -54,6 +63,7 @@ module RbbotCli
       prepare
       @highlighter = Highlighter.new(@t, mode: theme)
       @transcript = Transcript.new(@t, @highlighter, show_tools: @settings["show_tools"] == true)
+      @transcript.attachments = attachments_url
       @screen = Screen.new(@out, @t)
       @wake_reader, @wake_writer = IO.pipe
       trap_resize
@@ -91,6 +101,50 @@ module RbbotCli
     end
 
     def slug = @chat&.fetch("slug")
+
+    # The project's uploads on overbee, which attachment:ID is under
+    def attachments_url
+      project = @chat ? @chat["project"] : @project
+      return unless project
+      escape = ->(part) { part.to_s.b.gsub(/[^A-Za-z0-9._~-]/) { format("%%%02X", it.ord) } }
+      "#{@client.origin}/hosts/#{escape.call(project["machine"])}/projects/#{escape.call(project["key"])}/uploads/"
+    end
+
+    # /attach or /open, on the input's last line
+    def command(text)
+      *before, last = text.lines
+      name, argument = last.strip.split(/\s+/, 2)
+      raise Error, "#{name} needs #{(name == "/attach") ? "a file" : "an attachment's id"}" if argument.to_s.empty?
+      if name == "/attach"
+        @editor.edit("#{before.join}#{attach(argument)}\n")
+      else
+        open_attachment(argument)
+        @editor.edit(before.join.chomp)
+      end
+    end
+
+    # The line saying it's attached, once it's uploaded
+    def attach(path)
+      file = File.expand_path(path)
+      raise Error, "There's no file #{path}" unless File.file?(file)
+      @notice = "Attaching #{File.basename(file)}…"
+      draw
+      endpoint = @chat ? "/api/chats/#{slug}/attachments" : "/api/project/attachments"
+      attachment = @client.upload(endpoint, file, @chat ? {} : @here)["attachment"]
+      @notice = "Attached #{attachment["filename"]} as attachment #{attachment["id"]}"
+      attachment["line"]
+    end
+
+    def open_attachment(id)
+      id = id.strip.delete_prefix("attachment:")
+      raise Error, "/open takes an attachment's id, a number" unless id.match?(/\A\d+\z/)
+      url = "#{attachments_url}#{id}"
+      opener = RUBY_PLATFORM.include?("darwin") ? "open" : "xdg-open"
+      Process.detach(Process.spawn(opener, url, in: File::NULL, out: File::NULL, err: File::NULL))
+      @notice = "Opened #{url}"
+    rescue SystemCallError => e
+      raise Error, "Couldn't open #{url}: #{e.message}"
+    end
 
     def load_chat(slug)
       chat = @client.get("/api/chats/#{slug}")["chat"]
@@ -199,10 +253,11 @@ module RbbotCli
         call = waiting_call and decide(call, "approve")
         return
       end
-      if (command = SLASH_COMMANDS[text])
+      if (slash = SLASH_COMMANDS[text])
         @editor.clear
-        return send(command)
+        return send(slash)
       end
+      return command(text) if text.lines.last.to_s.match?(COMMAND)
       @sending = true
       draw
       if @chat

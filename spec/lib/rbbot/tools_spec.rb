@@ -12,7 +12,7 @@ RSpec.describe Rbbot::Tools do
 
   describe "the registry" do
     it "finds every tool in lib/rbbot/tools" do
-      expect(described_class.all.map(&:name)).to eq(%w[activate_skill edit_file execute_ruby read_file search_scripts])
+      expect(described_class.all.map(&:name)).to eq(%w[activate_skill edit_file execute_ruby list_attachments read_attachment read_file search_scripts upload_attachment])
     end
 
     it "leaves activate_skill out when there are no skills" do
@@ -59,7 +59,7 @@ RSpec.describe Rbbot::Tools do
     end
 
     it "mentions each kind of warning once in a chat" do
-      context = Rbbot::Context.new(host: hosts(:local), directory:, chat: Struct.new(:id).new(4242))
+      context = Rbbot::Context.new(host: hosts(:local), directory:, chat: Struct.new(:id, :project).new(4242, nil))
       context.resident = false
       allow(context).to receive(:skills).and_return(no_skills)
       first = described_class.call("execute_ruby", {"code" => "puts 'a'"}, context)

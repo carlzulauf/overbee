@@ -49,8 +49,11 @@ module Rbbot
 
     # What the person is asked, in Markdown
     def self.question(kind, payload)
-      if kind == :edit
+      case kind
+      when :edit
         "Edit #{payload[:path]}?\n\n```diff\n#{payload[:diff].chomp}\n```"
+      when :transfer
+        "#{payload[:summary]}?\n\n```ruby\n#{payload[:source].chomp}\n```"
       else
         "Run this script?\n\n```ruby\n#{payload[:source].chomp}\n```"
       end

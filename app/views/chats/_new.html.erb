@@ -14,7 +14,8 @@
       </div>
     </div>
     <div class="mx-auto flex w-full max-w-4xl flex-col gap-2 px-3 pb-3 sm:px-4">
-      <%= render "chats/composer", url: host_project_chats_path(project.host, project), id: "new_chat", placeholder: "Ask rbbot about #{project.name}…" %>
+      <%= render "chats/composer", url: host_project_chats_path(project.host, project), id: "new_chat", placeholder: "Ask rbbot about #{project.name}…",
+            uploads: host_project_uploads_path(project.host, project) %>
       <%# The model, its effort and Auto are the form's, by their form attribute %>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" data-controller="effort" data-action="change->effort#toggle">
         <%= select_tag :llm_model_id, grouped_options_for_select(LlmModel.picker_options(models), LlmModel.default&.id),

@@ -193,6 +193,18 @@ end
   that's data, which would only bloat the record and its search index,
   can be left out of it with `record_stdout:`, a lambda from the output to
   what's kept; the returned script still has it all in `full_stdout`.
+- **A file's bytes**, bigger than the 4 MB `run_ruby` keeps of a stream,
+  move with `context.copy_from_host(path, to: io, limit:, tool:, summary:)`
+  and `context.copy_to_host(path, from: io, size:, tool:, summary:)`, as
+  `upload_attachment` and `read_attachment`'s `save_to` do. Each asks for
+  approval (a `:transfer`, with summary, a sentence saying what's copied
+  where), streams through `Rbbot::Transfer`, and records a `Script` without
+  the bytes. `Context.failure(script)` is what to tell the model when it
+  didn't work.
+- **Plain Ruby shared with a host script**, as `Rbbot::ImageHeader` and
+  `Rbbot::NumberedLines` are, can be a file in `lib/rbbot/` with nothing
+  of overbee's in it, whose source the tool's script carries (see
+  `ReadFile::SCRIPT`), and which the tool can also use in overbee.
 - **`available?(context)`** leaves the tool out of a chat, as
   `activate_skill` is when there are no skills. `description(context)` and
   `parameters(context)` can be overridden when they depend on the chat.

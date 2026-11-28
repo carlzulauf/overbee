@@ -9,7 +9,7 @@ import "shortcuts"
 // a frame after this event, so it's checked then.
 document.addEventListener("turbo:before-stream-render", (event) => {
   const render = event.detail.render
-  event.detail.render = (stream) => stale(stream) || render(stream)
+  event.detail.render = (stream) => stale(stream) || render(morphingMedia(stream))
 })
 
 function stale(stream) {
@@ -19,3 +19,39 @@ function stale(stream) {
   if (!current?.dataset.version || !incoming.dataset.version) return false
   return Number(incoming.dataset.version) < Number(current.dataset.version)
 }
+
+// A message showing images, video, audio or embeds (Markdown::Media) is
+// morphed rather than replaced, so they stay as they are, playing or not,
+// as it streams, rather than loading again with each broadcast. Each has
+// an id, which keeps it matched. Media I clicked to load stays loaded,
+// rather than going back to the button the server sends.
+function morphingMedia(stream) {
+  const current = stream.action === "replace" && document.getElementById(stream.target)
+  if (current?.classList.contains("message") && current.querySelector(".markdown :is(img, video, audio, iframe, .media-blocked)")) {
+    stream.setAttribute("method", "morph")
+  }
+  return stream
+}
+
+document.addEventListener("turbo:before-morph-element", (event) => {
+  if (event.target.dataset?.mediaLoaded !== undefined) event.preventDefault()
+})
+
+// A tweet's embed says how tall it is as it lays itself out. Its height
+// is kept through a morph, which would otherwise take the style away.
+window.addEventListener("message", (event) => {
+  if (event.origin !== "https://platform.twitter.com") return
+  let data = event.data
+  if (typeof data === "string") {
+    try { data = JSON.parse(data) } catch { return }
+  }
+  const embed = data?.["twttr.embed"]
+  const height = embed?.method === "twttr.private.resize" && embed.params?.[0]?.height
+  if (!height) return
+  const frame = [...document.querySelectorAll("iframe.media-tweet")].find((iframe) => iframe.contentWindow === event.source)
+  if (frame) frame.style.height = `${Math.ceil(height)}px`
+})
+
+document.addEventListener("turbo:before-morph-attribute", (event) => {
+  if (event.target.matches?.("iframe.media-tweet") && event.detail.attributeName === "style") event.preventDefault()
+})

@@ -13,6 +13,11 @@
     <p class="truncate text-xs opacity-60">
       <%= number_to_human_size(upload.byte_size) %> ·
       <time datetime="<%= upload.created_at.iso8601 %>" title="<%= l(upload.created_at, format: :long) %>"><%= time_ago_in_words(upload.created_at) %> ago</time>
+      <% chat, message = Attachments.origin(upload, project) %>
+      <% if chat %>
+        · from <%= link_to chat.title_or_default, host_project_chat_path(host, project, chat, anchor: (dom_id(message) if message)),
+              class: "link link-hover", data: { turbo_frame: "_top" } %>
+      <% end %>
     </p>
   </div>
   <div class="join shrink-0">

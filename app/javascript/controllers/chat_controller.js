@@ -15,7 +15,7 @@ export default class extends Controller {
     this.pinned = true
     if (this.hasMessagesTarget) {
       this.observer = new MutationObserver(() => this.changed())
-      this.observer.observe(this.messagesTarget, { childList: true, subtree: true })
+      this.observer.observe(this.messagesTarget, { childList: true, subtree: true, characterData: true, attributeFilter: ["open"] })
       if (this.hasQueuedTarget) this.observer.observe(this.queuedTarget, { childList: true })
       this.sourceObserver = new MutationObserver(() => this.subscribed())
       this.sourceObserver.observe(this.element, { attributes: true, subtree: true, attributeFilter: ["connected"] })

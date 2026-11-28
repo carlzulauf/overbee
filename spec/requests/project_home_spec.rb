@@ -53,6 +53,16 @@ RSpec.describe "a project's landing page", type: :request do
       expect(page.at_css("turbo-frame#uploads_20")).to be_nil
     end
 
+    it "answers the chat composer's fetch with the line for each file" do
+      post "/hosts/local/projects/overbee/uploads", params: {files: [file("a.txt", "text/plain"), file("b.csv", "text/csv", "x,y")]},
+        headers: {"Accept" => "application/json"}, xhr: true
+      a, b = project.uploads.order(:id)
+      expect(JSON.parse(response.body)).to eq("attachments" => [
+        {"id" => a.id, "line" => "[Attached: a.txt (text/plain, 5 Bytes), attachment:#{a.id}]"},
+        {"id" => b.id, "line" => "[Attached: b.csv (text/csv, 3 Bytes), attachment:#{b.id}]"}
+      ])
+    end
+
     it "answers the drop area's fetch with no content" do
       post "/hosts/local/projects/overbee/uploads", params: {files: [file("a.txt", "text/plain")]}, xhr: true
       expect(response).to have_http_status(:no_content)
@@ -76,6 +86,22 @@ RSpec.describe "a project's landing page", type: :request do
       delete "/hosts/local/projects/overbee/uploads/#{text.id}"
       expect(response).to redirect_to("/hosts/local/projects/overbee")
       expect(project.uploads.count).to eq(1)
+    end
+
+    it "says which chat a model's upload came from, linked to the message" do
+      post "/hosts/local/projects/overbee/uploads", params: {files: [file("mine.txt", "text/plain")]}
+      chat = project.chats.create!(title: "Draw a chart")
+      message = chat.messages.create!(role: "assistant")
+      call = message.tool_calls.create!(call_id: "c1", name: "upload_attachment", arguments: {"path" => "chart.png"}, status: "done")
+      blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("png"), filename: "chart.png", content_type: "image/png",
+        metadata: {"source" => "rbbot", "chat_id" => chat.id, "tool_call_id" => call.id})
+      project.uploads.attach(blob)
+
+      get "/hosts/local/projects/overbee"
+      rows = Nokogiri::HTML(response.body).css("#uploads p.text-xs")
+      expect(rows.first.text.squish).to end_with("ago · from Draw a chart")
+      expect(rows.first.at_css("a")["href"]).to eq("/hosts/local/projects/overbee/chats/#{chat.id}#message_#{message.id}")
+      expect(rows.last.text).not_to include("from")
     end
 
     it "won't serve another project's upload" do

@@ -124,7 +124,38 @@
     background: var(--color-base-200);
   }
   input[type="checkbox"] { margin-right: 0.35em; vertical-align: middle; }
+  /* Images and players, from Markdown::Media */
+  img, video { display: inline-block; max-width: 100%; max-height: 32rem; height: auto; border-radius: var(--radius-box); }
+  a:has(> img) { display: inline-block; }
+  audio { width: 100%; max-width: 32rem; }
+  iframe.media { display: block; width: 100%; border: 0; border-radius: var(--radius-box); }
+  iframe.media-video { max-width: 48rem; aspect-ratio: 16 / 9; }
+  iframe.media-tweet { max-width: 550px; height: 24rem; }
+  /* Media from a host that isn't trusted, waiting for a click (blocked_media_controller.js) */
+  .media-blocked button {
+    display: inline-flex; align-items: center; gap: 0.4em; max-width: 100%;
+    padding: 0.35em 0.75em; font-size: 0.85em; cursor: pointer;
+    border: 1px dashed var(--color-base-content); border-radius: var(--radius-field);
+    opacity: 0.7; overflow-wrap: anywhere; text-align: left;
+  }
+  .media-blocked button::before { content: "⤓"; }
+  .media-blocked button:hover { opacity: 1; background: var(--color-base-200); }
+  .media-loaded { display: contents; }
+  /* The project's files that don't show in the page (Markdown::Attached) */
+  .attachment-file a::before { content: "↗ "; text-decoration: none; display: inline-block; margin-right: 0.15em; }
+  .attachment-file a.attachment-download::before { content: "⤓ "; }
+  .attachment-file small { opacity: 0.6; }
 }
+
+/* Files dragged over the chat's composer, and being attached (composer_controller.js) */
+.composer.composer-dropping { border-color: var(--color-primary); border-style: dashed; background: color-mix(in oklab, var(--color-primary) 8%, var(--color-base-100)); }
+.composer.composer-attaching textarea { opacity: 0.6; }
+/* The files I attached, shown in my message's bubble (MessageComponent#user_html) */
+.chat-bubble .attached { display: block; white-space: normal; margin: 0.25em 0; }
+.chat-bubble .attached img, .chat-bubble .attached video { max-width: 100%; max-height: 20rem; border-radius: var(--radius-box); }
+.chat-bubble .attached audio { width: 100%; max-width: 24rem; }
+.chat-bubble .attached a { text-decoration: underline; text-underline-offset: 2px; }
+.chat-bubble .attached .attachment-file small { opacity: 0.7; }
 
 /* Code highlighted by Rouge, in GitHub's light and dark colours, which follow the theme's color-scheme */
 pre.highlight {

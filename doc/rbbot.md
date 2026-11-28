@@ -362,6 +362,22 @@ counts, for a running cost per chat.
 | `edit_file` | Replaces an exact string, which must occur once, or creates a file |
 | `search_scripts` | Full-text search over every script models have run |
 | `activate_skill` | Loads a skill's instructions (see Skills) |
+| `list_attachments` | Lists the project's attachments, newest first, with the Markdown that shows each |
+| `read_attachment` | Reads an attachment's text, or its image for the model to look at, or copies it onto the host (`save_to`) |
+| `upload_attachment` | Uploads a file from the host to the project's attachments |
+
+The attachment tools work on the chat's project's attachments, the files
+on its page (`Project#uploads`; see [chat-attachments.md](chat-attachments.md)),
+and are offered only in a chat. Reading happens in overbee, where the files
+are kept. Copying one onto the host (`save_to`) and uploading one off it
+need my approval (a `:transfer`, asked with a sentence saying what goes
+where, and the Ruby that does it on the host), and stream the bytes
+(`Rbbot::Transfer`, through `Context#copy_to_host` and `#copy_from_host`),
+100 MB at most. Each is recorded as a `Script` whose output says how much
+was copied, never the bytes. An upload's blob is marked as the model's
+(`source`, `chat_id`, `tool_call_id` in its metadata), so the project page
+says which chat it came from. A reply shows one as `![alt](attachment:ID)`
+(see The chat page).
 
 `read_file` and `edit_file` act on the chat's host, relative to its
 directory, like `execute_ruby`. They're implemented as Ruby that overbee runs
@@ -743,6 +759,12 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
   through the chat instead, with a question whose fields are `decision`
   (`run` or `reject`) and an optional `reason`. `stop` kills the running
   script and refuses more. `environment` and `skills` probe the host once.
+  `copy_from_host` and `copy_to_host` move a file's bytes, after a
+  `:transfer` approval, through `Rbbot::Transfer`: `ruby -e` in the runner's
+  launch line, its stdout or stdin streamed to or from an IO in overbee
+  rather than kept, so they're as big as the limit says, not 4 MB. An upload
+  to the host goes through a temporary file beside the target, renamed only
+  once it's all there.
 - **`Rbbot::Tool` and `Rbbot::Tools`**: a tool declares `description` and
   `parameters` (JSON Schema), and implements `call(arguments, context)`,
   returning the text the model reads; it may override `description`,
@@ -943,12 +965,37 @@ runs as a one-off through the runner. The plan and what was built are in
   opens and outlines.
 - **Messages**: `MessageComponent` and `ToolCallComponent`, which the
   partials render. The model's Markdown is `Markdown.to_html`: Commonmarker
-  with GitHub's extensions, raw HTML escaped, links opening a new tab, and
-  code blocks highlighted by Rouge, coloured in `application.css` with
-  GitHub's light and dark palettes through `light-dark()`, which follows the
-  daisyUI theme's `color-scheme`. Images are links to them rather than
-  images, so the page never fetches a URL the model wrote, which a model
-  led astray by something it read could fill with what it read.
+  with GitHub's extensions, links opening a new tab, and code blocks
+  highlighted by Rouge, coloured in `application.css` with GitHub's light
+  and dark palettes through `light-dark()`, which follows the daisyUI
+  theme's `color-scheme`. The model's HTML is kept, sanitized to an
+  allowlist of tags and attributes: no scripts, forms, iframes, ids or
+  classes, and styles cleaned by Loofah. Images show (`Markdown::Media`),
+  and an image of a video or audio file, a YouTube or Vimeo video, or a
+  tweet is its player, in a sandboxed iframe for the last three; the
+  model's own embed code for them works too. The page would fetch URLs the
+  model wrote, which a model led astray by something it read could fill
+  with what it read, so media loads by itself only from trusted hosts
+  (`Markdown::Trust`): the domains in Settings' Trusted media
+  (`TrustedMediaHost`, seeded with Wikipedia, Giphy, Google's image search,
+  my sites and the players), hosts without a dot (the tailnet and the local
+  network) and `.local` ones, but never an IP address. Anything else is a
+  button saying what it is and from where, with the URL on hover, and the
+  media in a `<template>` till it's clicked (`blocked_media_controller.js`,
+  which remembers it for the tab). A message with media is morphed rather
+  than replaced when it's broadcast (`application.js`), so players keep
+  playing as the reply streams, and what I loaded stays loaded.
+- **Attachments** (`Markdown::Attached`): `![alt](attachment:ID)` shows
+  the project's attachment of that id, and `[text](attachment:ID)` links to
+  it, resolved against the chat's own project only (`Attachments`, one
+  query for each id a render), so another project's id is "not found". They're
+  overbee's own, so they load without a click, and show only as
+  `UploadsController::INLINE` would serve them: an image, a video or audio
+  player, a link that opens a PDF or plain text, and a link to download
+  anything else, SVG and HTML included. My messages stay as typed, but the
+  `[Attached: …, attachment:ID]` line the composer puts in for a file
+  dropped or pasted on it (uploaded to the project, as on its page) shows
+  the file the same way.
 - **Tool calls**: a `<details>` each, open while waiting on me. Broadcasts
   replace a message whole, so `chat_controller.js` puts back the tool calls
   I opened or closed. Hidden tool calls are CSS
@@ -1078,5 +1125,6 @@ Decisions made along the way, to revisit:
   models added then. It could be a checkbox of its own beside Add.
 - **OpenRouter's catalog is replaced whole on each refresh**, about 470
   requests. Nothing refreshes it on a schedule.
-- **No CSP.** Replies' Markdown is escaped and their links' schemes checked,
-  and that's what stands between a model and the page.
+- **No CSP.** Replies' HTML is sanitized and their links' schemes checked,
+  and that's what stands between a model and the page. Their images and
+  players fetch whatever http(s) URL the model wrote.

@@ -24,6 +24,29 @@ RSpec.describe MessageComponent, type: :component do
     expect(page.at_css(".message")["data-version"].to_i).to eq(message.reload.broadcast_version)
   end
 
+  it "shows the project's attachments in the model's reply" do
+    chat.project.uploads.attach(io: StringIO.new("png"), filename: "chart.png", content_type: "image/png", identify: false)
+    upload = chat.project.uploads.last
+    message = chat.messages.create!(role: "assistant", content: "![the chart](attachment:#{upload.id})")
+    img = render_inline(described_class.new(message:)).at_css(".markdown img")
+    expect(img["src"]).to eq("/hosts/local/projects/app/uploads/#{upload.id}")
+    expect(img["id"]).to eq("message_#{message.id}_media_0")
+  end
+
+  it "shows the files I attached in my bubble, and the rest as typed" do
+    chat.project.uploads.attach(io: StringIO.new("png"), filename: "shot.png", content_type: "image/png", identify: false)
+    shot = chat.project.uploads.last
+    content = "<b>Look</b>\n[Attached: shot.png (image/png, 3 Bytes), attachment:#{shot.id}]\n[Attached: gone.txt (text/plain, 1 Byte), attachment:999999]\nThanks"
+    message = chat.messages.create!(role: "user", content:)
+    bubble = render_inline(described_class.new(message:)).at_css(".chat-bubble")
+    img = bubble.at_css(".attached img")
+    expect(img["src"]).to eq("/hosts/local/projects/app/uploads/#{shot.id}")
+    expect(img["id"]).to eq("message_#{message.id}_attached_0_media_0")
+    expect(bubble.css("b")).to be_empty
+    expect(bubble.text).to start_with("<b>Look</b>\n")
+    expect(bubble.text).to include("[Attached: gone.txt (text/plain, 1 Byte), attachment:999999]\nThanks")
+  end
+
   it "marks a reply that only called tools, which goes when tools are hidden" do
     message = chat.messages.create!(role: "assistant", thinking: "Hmm", output_tokens: 5)
     expect(render_inline(described_class.new(message:)).at_css(".message")["data-tools-only"]).to be_nil

@@ -96,6 +96,32 @@ module Rbbot
       run(script, prelude: (Extensions.prelude if extensions), record_stdout:)
     end
 
+    # Copies the file at path on the host (relative to the directory) into
+    # to, an IO, refusing one over limit bytes. See #transfer.
+    def copy_from_host(path, to:, limit:, tool:, summary:)
+      transfer(Transfer.download_source(path, limit:), tool:, summary:) do |copy, progress|
+        copy.download(path, to:, limit:, &progress)
+      end
+    end
+
+    # Copies size bytes from from, an IO, to the file at path on the host.
+    # See #transfer.
+    def copy_to_host(path, from:, size:, tool:, summary:)
+      transfer(Transfer.upload_source(path, size:), tool:, summary:) do |copy, progress|
+        copy.upload(path, from:, size:, &progress)
+      end
+    end
+
+    # What a tool tells the model of a copy (see #transfer) that wasn't made
+    def self.failure(script)
+      case script.status
+      when "declined" then "The copy wasn't made: #{(script.note || "declined").chomp(".")}."
+      when "timed_out" then "Error: the copy timed out after #{script.duration.to_f.round}s, and was stopped."
+      when "stopped" then "Error: #{(script.note || "the copy was stopped").chomp(".")}."
+      else "Error: #{script.stderr.presence&.strip || "the copy failed"}"
+      end
+    end
+
     # Asks the approver, unless the chat has been stopped, or is on auto-run
     # right now, which approves
     def request_approval(kind, payload)
@@ -140,6 +166,37 @@ module Rbbot
     def resident_scripts? = @resident != false
 
     attr_writer :resident
+
+    # A file's bytes, copied by an Rbbot::Transfer, which the block starts,
+    # once approved (as a :transfer, with the summary, a sentence saying
+    # what's copied where, and the source). It's recorded as a Script whose
+    # source is the Ruby that ran on the host, and whose output says how
+    # much was copied, never the bytes themselves. Progress goes to
+    # on_output as it would a script's, and #stop ends it.
+    def transfer(source, tool:, summary:)
+      script = Script.new(tool:, source:, source_run: source, host_name: host.name, directory:, model:,
+        chat_id: chat&.id, tool_call_id:)
+      return refuse(script, "declined", "Stopped") if stopped?
+      decision = request_approval(:transfer, summary:, source:)
+      return refuse(script, "declined", decision.reason) unless decision.approved?
+
+      script.update!(status: "running")
+      copy = Transfer.new(host, directory, timeout:)
+      @lock.synchronize do
+        @runs << copy
+        copy.stop if stopped?
+      end
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      output = output_for(tool_call_id)
+      result = yield copy, ->(bytes) { output&.call(:stdout, "#{bytes.to_fs(:human_size)} copied\n") }
+      @lock.synchronize { @runs.delete(copy) }
+      status = {too_big: "stopped", timed_out: "timed_out", stopped: "stopped", failed: "failed"}.fetch(result.status, "ran")
+      note = "It was over the limit, so the copy was stopped" if result.status == :too_big
+      script.update!(status:, note:, exit_status: result.exit_status, stderr: result.stderr,
+        stdout: "#{summary}: #{result.bytes.to_fs(:human_size)} copied\n#{result.output}",
+        duration: Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
+      script
+    end
 
     private
 

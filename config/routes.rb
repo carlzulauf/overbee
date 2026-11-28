@@ -25,6 +25,8 @@ Rails.application.routes.draw do
   get "settings" => "settings#show"
   # What a new chat's model is given, as rbbot --system-prompt shows it
   get "settings/context" => "context_previews#show", :as => :context_preview
+  # The domains whose media the chat loads without asking
+  resources :trusted_media_hosts, path: "settings/trusted-media", only: [:create, :destroy], constraints: {id: /\d+/}
   # How overbee works, for developers
   get "architecture" => "architecture#show"
   # Galleries of daisyUI styles, for picking from
@@ -53,12 +55,15 @@ Rails.application.routes.draw do
     delete "token" => "tokens#destroy"
     get "models" => "models#index"
     get "project" => "projects#show"
+    # A file attached from the CLI, before there's a chat; then, the chat's
+    post "project/attachments" => "attachments#create", :as => :project_attachments
     get "system_prompt" => "system_prompts#show"
     resources :chats, only: [:index, :create, :show, :update], param: :slug, constraints: {slug: /[a-z0-9][a-z0-9.-]*/} do
       post :stop, on: :member
       # The chat's Ruby process's REPL, a WebSocket, for the CLI's /pry
       resource :repl, only: :show
       resources :messages, only: :create
+      resources :attachments, only: :create
       resources :queued_messages, only: :destroy, constraints: {id: /\d+/}
       resources :tool_calls, only: [], constraints: {id: /\d+/} do
         member do

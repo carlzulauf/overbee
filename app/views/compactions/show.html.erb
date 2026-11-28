@@ -3,5 +3,5 @@
   <% if @compaction.instructions.present? %>
     <p class="mb-3 text-xs opacity-60">Compacted with the instructions: <%= @compaction.instructions %></p>
   <% end %>
-  <div class="markdown text-sm"><%= Markdown.to_html(@compaction.content) %></div>
+  <div class="markdown text-sm"><%= Markdown.to_html(@compaction.content, attachments: Attachments.new(@chat.project)) %></div>
 <% end %>

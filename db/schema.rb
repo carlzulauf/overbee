@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_000200) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -299,6 +299,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_000100) do
     t.datetime "updated_at", null: false
     t.index ["message_id", "call_id"], name: "index_tool_calls_on_message_id_and_call_id", unique: true
     t.index ["message_id"], name: "index_tool_calls_on_message_id"
+  end
+
+  create_table "trusted_media_hosts", force: :cascade do |t|
+    t.string "domain", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["domain"], name: "index_trusted_media_hosts_on_domain", unique: true
   end
 
   create_table "users", force: :cascade do |t|

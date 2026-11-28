@@ -268,6 +268,8 @@ web's controllers call (`Chat#ask!`, `#decide!`, `#stop!`):
 | `POST /api/chats/:slug/messages` | `content`; while the model's generating, it's queued instead (202, `queued_message`) |
 | `DELETE /api/chats/:slug/queued_messages/:id` | Cancels a queued message, unless it's been sent |
 | `POST /api/chats/:slug/stop` | Stop |
+| `POST /api/chats/:slug/attachments` | `file`, as multipart form data: attaches it to the chat's project, and gives its id and the line for my message |
+| `POST /api/project/attachments` | The same, before there's a chat, to the project of `machine` and `directory` |
 | `POST /api/chats/:slug/tool_calls/:id/approve` | Run |
 | `POST /api/chats/:slug/tool_calls/:id/reject` | Reject, with `reason` |
 
@@ -326,9 +328,11 @@ writes out its top lines, which the next update leaves alone.
 
 **Rendering.** kramdown's GFM tree, to ANSI: headings bold, emphasis, inline
 code coloured, lists and quotes indented, rules, tables aligned, links as
-OSC 8 hyperlinks with the URL dimmed after them, and images as their URL,
-never fetched, as on the web. Code blocks are highlighted by Rouge, with
-`Rouge::Formatters::TerminalTruecolor` when `COLORTERM` says so, and
+OSC 8 hyperlinks with the URL dimmed after them. What the web shows as
+images, players and HTML is written as the model wrote it: an image as its
+`![alt](url)`, dimmed and linked, inline HTML with its tags dimmed, and an
+HTML block as its source lines, highlighted. Code blocks are highlighted
+by Rouge, with `Rouge::Formatters::TerminalTruecolor` when `COLORTERM` says so, and
 `Terminal256` otherwise, in Rouge's GitHub theme, light or dark by the
 terminal's background (asked with OSC 11, which tmux answers, falling back
 to dark, and overridden by `RBBOT_THEME`). Lines are wrapped to the width
@@ -377,10 +381,17 @@ from the terminal too, when its event comes.
   through lines, then through my earlier messages in the chat.
 - Widths by `unicode-display_width`, so wide characters line up.
 - `/name` goes to the server as it does from the web, which activates the
-  skill. The CLI has no slash commands of its own, so none can clash with a
-  skill's name. `/compact`, with any instructions after it, compacts the
+  skill. `/compact`, with any instructions after it, compacts the
   chat the same way (see rbbot.md), which the transcript shows as a rule,
   without the summary.
+- The CLI's own commands are two, as the input's last line, so a skill
+  named `attach` or `open` is only for the web: `/attach path` uploads a
+  file from where the CLI runs to the project's attachments and puts the
+  `[Attached: name (type, size), attachment:ID]` line in its place, for
+  the model to read, and `/open ID` opens attachment ID's page in the
+  browser (`xdg-open`, or `open` on macOS). An `attachment:ID` link or image
+  in a reply is written as it is, its OSC 8 link going to that page, so
+  Ctrl+click opens it too.
 
 **Keys**, whatever's typed:
 

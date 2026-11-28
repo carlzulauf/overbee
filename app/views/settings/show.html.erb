@@ -3,7 +3,7 @@
 <% content_for :footer, true %>
 
 <% sections = { "terminal-emulator" => "Terminal emulator", "projects-open-in" => "Projects open in",
-                "context" => "Context", "cli-sign-ins" => "CLI sign-ins", "shortcuts" => "Keyboard shortcuts" } %>
+                "context" => "Context", "trusted-media" => "Trusted media", "cli-sign-ins" => "CLI sign-ins", "shortcuts" => "Keyboard shortcuts" } %>
 
 <h1 class="text-lg font-semibold">Settings</h1>
 
@@ -67,6 +67,35 @@
           <h3 class="font-medium">Tools</h3>
           <%= render "settings/context_items", kind: "tool", items: @context.tools, empty: "None." %>
         </div>
+      </div>
+    </section>
+
+    <%# The domains whose media rbbot's chats load by themselves (TrustedMediaHost) %>
+    <section id="trusted-media" class="card card-sm scroll-mt-16 bg-base-100 shadow-sm" data-section-nav-target="section">
+      <div class="card-body">
+        <h2 class="card-title text-base">Trusted media</h2>
+        <p class="text-sm opacity-70">
+          Images, video and embeds in rbbot's replies load by themselves from these domains and their subdomains,
+          from hosts without a dot (on the tailnet or the local network), and from <code>.local</code> hosts.
+          Anything else waits for a click, since a URL the page fetches could carry what a model read to whoever runs the server.
+        </p>
+        <%= form_with url: trusted_media_hosts_path, class: "join w-full max-w-md" do |form| %>
+          <%= form.text_field :domain, required: true, placeholder: "example.com", autocomplete: "off", spellcheck: false,
+                aria: { label: "Domain to trust" }, class: "input input-sm join-item flex-1" %>
+          <%= form.submit "Trust", class: "btn btn-sm btn-primary join-item" %>
+        <% end %>
+        <ul class="list">
+          <% @trusted_media_hosts.each do |host| %>
+            <%= tag.li id: dom_id(host), class: "list-row items-center px-0 py-1" do %>
+              <div class="list-col-grow font-mono text-sm"><%= host.domain %></div>
+              <%= button_to "Remove", trusted_media_host_path(host), method: :delete, class: "btn btn-ghost btn-xs",
+                    aria: { label: "Stop trusting #{host.domain}" } %>
+            <% end %>
+          <% end %>
+        </ul>
+        <% if @trusted_media_hosts.none? %>
+          <p class="text-sm opacity-60">None, but for the tailnet's and the local network's.</p>
+        <% end %>
       </div>
     </section>
 

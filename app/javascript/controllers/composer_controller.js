@@ -4,10 +4,101 @@ import { Controller } from "@hotwired/stimulus"
 // Enter sends, Shift+Enter being a new line. On a touch screen Enter is a
 // new line, and the Send button sends. While the model's replying, what's
 // sent is queued, and goes once it's done.
+//
+// Files dropped or pasted on it are uploaded to the project's attachments
+// (uploads, the project page's own URL), and each gets a line in the
+// message saying it's attached, with its id, which the model reads and the
+// bubble shows the file for (MessageComponent).
 export default class extends Controller {
   static targets = ["input"]
+  static values = { uploads: String }
 
   connect() {
+    this.grow()
+    this.depth = 0
+  }
+
+  enter(event) {
+    if (!this.dropping(event)) return
+    event.preventDefault()
+    this.depth++
+    this.element.classList.add("composer-dropping")
+  }
+
+  over(event) {
+    if (!this.dropping(event)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = "copy"
+  }
+
+  leave() {
+    this.depth = Math.max(0, this.depth - 1)
+    if (this.depth === 0) this.element.classList.remove("composer-dropping")
+  }
+
+  drop(event) {
+    if (!this.dropping(event)) return
+    event.preventDefault()
+    this.depth = 0
+    this.element.classList.remove("composer-dropping")
+    this.attach([...event.dataTransfer.files])
+  }
+
+  // A screenshot pasted, say; text pastes as it always does
+  paste(event) {
+    const files = [...(event.clipboardData?.files || [])]
+    if (files.length === 0 || !this.uploadsValue) return
+    event.preventDefault()
+    this.attach(files)
+  }
+
+  dropping(event) {
+    return this.uploadsValue && event.dataTransfer?.types?.includes("Files")
+  }
+
+  async attach(files) {
+    if (files.length === 0 || this.attaching) return
+    this.attaching = true
+    this.element.classList.add("composer-attaching")
+    const placeholder = this.inputTarget.placeholder
+    this.inputTarget.placeholder = `Attaching ${files.length === 1 ? files[0].name : `${files.length} files`}…`
+    const data = new FormData()
+    for (const file of files) data.append("files[]", file)
+    try {
+      const response = await fetch(this.uploadsValue, {
+        method: "POST",
+        body: data,
+        headers: {
+          Accept: "application/json",
+          "X-CSRF-Token": document.querySelector("meta[name=csrf-token]")?.content,
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      })
+      if (!response.ok) throw new Error(`Attaching failed (${response.status})`)
+      const { attachments } = await response.json()
+      this.insert(attachments.map((attachment) => attachment.line).join("\n"))
+      this.inputTarget.placeholder = placeholder
+    } catch (error) {
+      this.inputTarget.placeholder = error.message
+      setTimeout(() => { this.inputTarget.placeholder = placeholder }, 4000)
+    } finally {
+      this.attaching = false
+      this.element.classList.remove("composer-attaching")
+    }
+  }
+
+  // Lines of their own where the cursor is, with the cursor after them
+  insert(text) {
+    const input = this.inputTarget
+    const start = input.selectionStart ?? input.value.length
+    const end = input.selectionEnd ?? start
+    const before = input.value.slice(0, start)
+    const lead = before && !before.endsWith("\n") ? "\n" : ""
+    const inserted = `${lead}${text}\n`
+    input.value = `${before}${inserted}${input.value.slice(end)}`
+    const caret = start + inserted.length
+    input.setSelectionRange(caret, caret)
+    input.focus()
     this.grow()
   }
 

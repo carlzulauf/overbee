@@ -9,9 +9,33 @@ class MessageComponent < ViewComponent::Base
 
   attr_reader :message
 
+  # The line the composer (or the CLI's /attach) puts in my message for a
+  # file I attached (see Attachments.attached_line)
+  ATTACHED = /\[Attached: [^\n]*?, attachment:(\d+)\]\n?/
+
   def content_html
-    Markdown.to_html(message.content)
+    Markdown.to_html(message.content, id: dom_id(message), attachments:)
   end
+
+  # Mine, as typed, but for the files I attached, which show as the model's
+  # do (Markdown::Attached), in place of their lines, or stay as written
+  # when they're gone
+  def user_html
+    content = message.content.to_s
+    parts = []
+    at = 0
+    index = 0
+    while (match = ATTACHED.match(content, at))
+      parts << ERB::Util.html_escape(content[at...match.begin(0)])
+      parts << attached_html(match, index)
+      at = match.end(0)
+      index += 1
+    end
+    parts << ERB::Util.html_escape(content[at..])
+    safe_join(parts)
+  end
+
+  def attachments = @attachments ||= Attachments.new(message.chat.project)
 
   # Nothing yet but the start of a reply
   def empty?
@@ -56,6 +80,12 @@ class MessageComponent < ViewComponent::Base
   def summary_path
     chat = message.chat
     helpers.host_project_chat_compaction_path(chat.project.host, chat.project, chat, message)
+  end
+
+  def attached_html(match, index)
+    upload = attachments.find(match[1]) or return ERB::Util.html_escape(match[0])
+    html = Markdown.to_html(Attachments.markdown(upload), id: "#{dom_id(message)}_attached_#{index}", attachments:)
+    tag.div(html, class: "attached", title: match[0].strip)
   end
 
   # Not on one with nothing of the model's in it, such as the skill I

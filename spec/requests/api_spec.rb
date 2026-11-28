@@ -191,6 +191,27 @@ RSpec.describe "the rbbot CLI's API", type: :request do
         expect(json.dig("chat", "status")).to eq("interrupted")
       end
 
+      it "attaches a file to the chat's project, typed by its bytes, with the line for my message" do
+        png = "\x89PNG\r\n\x1A\n\x00\x00\x00\rIHDR".b + [10, 10].pack("NN") + "\x08\x02\x00\x00\x00".b
+        file = Rack::Test::UploadedFile.new(StringIO.new(png), "application/octet-stream", original_filename: "shot.png")
+        post "/api/chats/#{chat.slug}/attachments", params: {file:}, headers: bearer
+        expect(response).to have_http_status(:created)
+        upload = project.uploads.sole
+        expect(json["attachment"]).to eq("id" => upload.id, "filename" => "shot.png", "content_type" => "image/png", "byte_size" => 29,
+          "line" => "[Attached: shot.png (image/png, 29 Bytes), attachment:#{upload.id}]")
+        expect(upload.download).to eq(png)
+
+        post "/api/chats/#{chat.slug}/attachments", params: {file: "not a file"}, headers: bearer
+        expect(response).to have_http_status(:bad_request)
+      end
+
+      it "attaches a file before there's a chat, to the directory's project, saving it" do
+        file = Rack::Test::UploadedFile.new(StringIO.new("hi\n"), "text/plain", original_filename: "notes.txt")
+        post "/api/project/attachments", params: {file:, hostname: Socket.gethostname, directory: "/src/elsewhere"}, headers: bearer
+        expect(response).to have_http_status(:created)
+        expect(hosts(:local).projects.find_by!(directory: "/src/elsewhere").uploads.sole.filename.to_s).to eq("notes.txt")
+      end
+
       it "runs or rejects a tool call waiting on me, once" do
         chat.update!(status: "waiting")
         call = chat.messages.create!(role: "assistant").tool_calls.create!(call_id: "c1", name: "execute_ruby", arguments: {code: "puts 1"}, status: "waiting", question: "Run this script?")

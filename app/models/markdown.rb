@@ -1,29 +1,55 @@
 # The model's Markdown as HTML, for the chat: CommonMark with GitHub's
-# extensions, raw HTML escaped rather than passed through, and code blocks
-# highlighted by Rouge (styled in application.css, for light and dark).
+# extensions, and code blocks highlighted by Rouge (styled in
+# application.css, for light and dark).
 #
-# Images become links to them. The page would otherwise fetch whatever URL
-# the model wrote, and a model led astray by a file it read could put what
-# it read in one.
+# The model's own HTML is kept, but sanitized: only the TAGS and ATTRIBUTES
+# here, so no scripts, forms, iframes, ids or classes, styles cleaned by
+# Loofah, and links' schemes checked. Images show, and some become players
+# (see Markdown::Media). They're fetched from the URL the model wrote, so a
+# model led astray by something it read could put what it read in one. So
+# only those from trusted hosts load by themselves (TrustedMediaHost), and
+# the rest wait for a click. The project's own files, referred to as
+# attachment:ID (see Attachments), are overbee's, so they always load.
 module Markdown
   OPTIONS = {
     parse: {smart: false},
-    render: {unsafe: false, escape: true, hardbreaks: false},
-    extension: {strikethrough: true, table: true, autolink: true, tasklist: true, header_ids: nil, footnotes: false}
+    render: {unsafe: true, escape: false, hardbreaks: false},
+    extension: {strikethrough: true, tagfilter: false, table: true, autolink: true, tasklist: true, header_ids: nil, footnotes: false}
   }
+
+  TAGS = %w[
+    p br hr div span center h1 h2 h3 h4 h5 h6 a strong b em i u s strike del ins mark small big sub sup
+    kbd samp var code tt pre blockquote q cite abbr dfn time ul ol li dl dt dd
+    table thead tbody tfoot tr th td caption colgroup col
+    img video audio source figure figcaption details summary input
+  ].to_set
+  ATTRIBUTES = %w[
+    href src alt title width height align valign colspan rowspan span start reversed datetime lang style
+    type checked disabled open controls loop muted playsinline poster data-attachment
+  ].to_set
+  # Gone with what's in them, rather than leaving their text behind as the
+  # sanitizer would
+  DROPPED = %w[script style noscript template textarea select head title]
+
+  SANITIZER = Rails::HTML5::SafeListSanitizer.new
 
   module_function
 
-  def to_html(text)
+  # id, a prefix for the ids of the media in it, which keep them in place
+  # as the message is morphed, rather than reloading (application.js),
+  # trust, whose media loads by itself, the trusted hosts' by default, and
+  # attachments, the chat's project's (Attachments), which attachment:ID
+  # references show. Without them, those are left as text.
+  def to_html(text, id: nil, trust: nil, attachments: nil)
     return "".html_safe if text.blank?
+    trust ||= TrustedMediaHost.trust
     html = Commonmarker.to_html(text, options: OPTIONS, plugins: {syntax_highlighter: nil})
-    fragment = Nokogiri::HTML5.fragment(html)
+    fragment = sanitize(html)
     fragment.css("pre").each do |pre|
       pre.replace(Nokogiri::HTML5.fragment(highlight(pre.text, pre["lang"])))
     end
-    fragment.css("img").each do |image|
-      image.replace(image_link(fragment, image))
-    end
+    checkboxes(fragment)
+    Media.show(fragment, id, trust, attachments)
     fragment.css("a[href]").each do |link|
       link["target"] = "_blank"
       link["rel"] = "noopener noreferrer"
@@ -31,12 +57,18 @@ module Markdown
     fragment.to_html.html_safe
   end
 
-  def image_link(fragment, image)
-    text = image["alt"].presence || image["src"].presence || "image"
-    return Nokogiri::XML::Text.new(text, fragment.document) if image["src"].blank?
-    Nokogiri::XML::Node.new("a", fragment.document).tap do |link|
-      link["href"] = image["src"]
-      link.content = text
+  def sanitize(html)
+    fragment = Nokogiri::HTML5.fragment(html)
+    Media.unwrap(fragment)
+    fragment.css(DROPPED.join(", ")).each(&:remove)
+    Nokogiri::HTML5.fragment(SANITIZER.sanitize(fragment.to_html, tags: TAGS, attributes: ATTRIBUTES))
+  end
+
+  # A task list's, which is the only input there is
+  def checkboxes(fragment)
+    fragment.css("input").each do |input|
+      next input.remove unless input["type"] == "checkbox"
+      input["disabled"] = ""
     end
   end
 

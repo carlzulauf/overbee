@@ -33,7 +33,7 @@
     <% end %>
   <% elsif message.user? %>
     <div class="chat chat-end">
-      <div class="chat-bubble max-w-[85%] whitespace-pre-wrap break-words"><%= message.content %></div>
+      <div class="chat-bubble max-w-[85%] whitespace-pre-wrap break-words"><%= user_html %></div>
     </div>
   <% else %>
     <div class="flex flex-col gap-2">

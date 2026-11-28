@@ -20,6 +20,11 @@ module RbbotCli
 
     attr_accessor :show_tools
 
+    # The chat's project's uploads URL, for attachment:ID links (see Markdown)
+    def attachments=(url)
+      @markdown.attachments = url
+    end
+
     def initialize(terminal, highlighter, show_tools: false)
       @t = terminal
       @highlighter = highlighter

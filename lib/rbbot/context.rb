@@ -132,7 +132,12 @@ module Rbbot
     # Whether the model's scripts run in the chat's resident Ruby process
     # (see Rbbot::Resident), so what one defines is there for the next,
     # rather than each in a ruby of its own. Only a chat has one.
-    def resident? = chat.present? && @resident != false
+    def resident? = chat.present? && resident_scripts?
+
+    # Whether the model's told its scripts run in a resident process, which
+    # a context with no chat yet, as a new chat's system prompt is shown in,
+    # is too
+    def resident_scripts? = @resident != false
 
     attr_writer :resident
 

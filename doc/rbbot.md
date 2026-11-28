@@ -773,6 +773,39 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
 - `search_scripts` also takes a script's `id`, to read one whole.
 - `Host#command` (the argv, local or over SSH) is public, for the runner.
 
+### Persistent Ruby processes
+
+A chat's `execute_ruby` scripts run in one long-running Ruby process of
+its own, so what a script defines is there for the next; everything else
+(the probe, `read_file`, `edit_file`, `activate_skill`, installs) still
+runs as a one-off through the runner. The plan and what was built are in
+[persistent-ruby.md](persistent-ruby.md).
+
+- **`lib/rbbot/resident/server.rb`**, run on the host by the project's
+  ruby in its dev shell (`Runner::LAUNCH`), with the project's bundle set
+  up first when it has a `Gemfile.lock`, then the prelude. It listens on
+  a Unix socket in a private directory
+  (`$XDG_RUNTIME_DIR/overbee/ruby/<instance>/chat-29.sock`, one directory
+  for each overbee database), evaluates each script in `TOPLEVEL_BINDING`
+  on a thread of its own, and answers with output frames and a result:
+  the exit status, the last value pretty-inspected, and what the script
+  defined. It defines `Execute` for scripts and the REPL.
+- **`lib/rbbot/resident/client.rb`**, run with the host's ruby or
+  rbbot-ruby for each request, starts the process when there's none (under
+  a lock) and passes frames on. Closing its stdin stops a run, as with the
+  runner.
+- **`Rbbot::Resident`** builds the client's command and reads its frames
+  (`Resident::Run`, like `Runner::Run`); `Context` uses it for the model's
+  scripts in a chat.
+- **`RubyProcess`** records each process's life, for the sidebar's and
+  dashboard's lists, the note a script gets when it started a fresh
+  process, and the line the system prompt gets when the chat's process is
+  gone. All are stopped when overbee boots, and checked every minute.
+- **The REPL**: `RubyProcessesController#show` is the terminal page with a
+  `ReplConnection`, whose PTY runs the client's attach, which hands the
+  PTY to the process for Pry. The CLI's `/pry` uses the same socket at
+  `/api/chats/:slug/repl`.
+
 ### The chat
 
 - **Persisted by hand, not `acts_as_chat`.** RubyLLM's Rails models want

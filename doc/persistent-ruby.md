@@ -16,19 +16,19 @@ that costs about 300 ms: roughly 120 ms of `nix develop`, 100–120 ms of
 prelude (mostly ActiveSupport) and 50–60 ms of Ruby start-up. Nothing
 survives between scripts, so every script reloads whatever data it needs.
 
-Status: planned.
+Status: built, on the persistent-ruby branch (see "As built").
 
 ## Progress
 
 - [x] 0. This plan
-- [ ] 1. Informational linting
-- [ ] 2. The resident process, one script at a time
-- [ ] 3. Process records, lifecycle, sidebar and dashboard
-- [ ] 4. Parallel scripts
-- [ ] 5. The `Execute` API and `Execute.init_rails`
-- [ ] 6. The browser REPL and project REPLs
-- [ ] 7. CLI `/pry`
-- [ ] 8. Docs, instructions and the system prompt
+- [x] 1. Informational linting
+- [x] 2. The resident process, one script at a time
+- [x] 3. Process records, lifecycle, sidebar and dashboard
+- [x] 4. Parallel scripts
+- [x] 5. The `Execute` API and `Execute.init_rails`
+- [x] 6. The browser REPL and project REPLs
+- [x] 7. CLI `/pry`
+- [x] 8. Docs, instructions and the system prompt
 
 ## Decisions
 
@@ -364,3 +364,73 @@ persistent process that's useful without a REPL.
 - **Development restarts** (`bin/dev`) kill processes too, as deploys do.
   That's consistent, and it means a chat's state goes whenever overbee
   reloads.
+
+## As built
+
+All eight steps were built together, so the resident process was parallel
+from the start rather than one script at a time. Where it differs from
+the design above:
+
+- **The client attaches too.** There's no separate `attach.rb`:
+  `client.rb` has an `attach` mode, as well as `run`, `ensure` (start the
+  process if it isn't running, for a REPL), `status` (every process of
+  this overbee on the host) and `shutdown`. Its header is its argument,
+  as JSON, and the payload (the script, the prelude and the server's
+  source, which it needs only to start a process) comes on stdin.
+- **overbee always goes through the client**, on this machine too,
+  rather than connecting to the socket itself. It's one path, and costs
+  about 50 ms.
+- **One directory for each overbee.** Sockets go in
+  `$XDG_RUNTIME_DIR/overbee/ruby/<instance>/`, where the instance is a
+  hash of the environment and database path, so development, production
+  and a worktree's dev server on one machine don't share a chat's
+  process (chat ids clash between them).
+- **The terminal is sent once the process asks.** A descriptor passed
+  with `send_io` rides on a byte, which the request's `gets` would
+  read, so the server answers `attach` with `send_terminal`, and only
+  then does the client send it.
+- **The bundle comes first, before any gem's required.** `json`, `time`
+  and the like are gems a bundle may lock at other versions, so the
+  server sets up the bundle at its very top (`ExecuteBundle`), from a
+  `gems.txt` the client writes, before it requires anything. The
+  prelude a resident process gets leaves out `gem` activations
+  (`Extensions.prelude(resident: true)`), as the server activates them,
+  or adds their load paths after the bundle's.
+- **`$stdout = x` in a script is the script's own**, rather than
+  refused: a `trace_var` moves it into the fiber's storage and puts the
+  proxy back, so capturing output with a StringIO works and doesn't
+  touch other scripts. `exec` is refused too, as it would replace the
+  process.
+- **Run ids are overbee's script ids**, so `Execute.run(1234)` is the
+  script the chat shows as 1234.
+- **Output after a script ends** comes before the next script's output,
+  as stdout, between `[output from run 1234's threads, after it ended]`
+  and `[end of run 1234's output]`.
+- **Pry is an extension gem** (`lib/rbbot/ext/pry.rb`, with nothing but
+  its `rbbot-gem` line), so the probe installs it on hosts, rbbot-ruby
+  has it, and overbee's own bundle has it for development and test.
+  Ctrl-C reaches Pry as `interrupt`, and a resize as `winch`, which the
+  process sends itself so Reline sees it.
+- **The REPL page is the terminal page**, without tmux's windows or
+  Copy text, with an End process button. Its socket starts the process
+  if it isn't running. The project's REPL button is beside New chat in
+  the sidebar; a chat's is in its ⋮ menu and on its row in the list.
+- **Parallel tool calls in overbee:** the MCP server answers each
+  request on a thread of its own; RubyLLM chats run tool calls with
+  `concurrency: :threads`; `Context` keeps each thread's tool call and
+  approver, and a set of runs that Stop stops.
+- **The system prompt** gets a line in its Environment section only
+  when the chat's process is gone, in words that don't change, so the
+  prompt stays the same reply to reply for the cache.
+
+Not done, or known to be rough:
+
+- Swipe-right for Tab on phones. The key bar's Tab key works.
+- Threads a library starts lazily during a script, as Active Record's
+  pool reaper is on the first query after `init_rails`, are that
+  script's: they're listed by `Execute.threads`, and stopping that
+  script would kill them.
+- On an SSH host, `$XDG_RUNTIME_DIR` is removed when the user's last
+  session ends, unless lingering is on, which takes the sockets with it.
+  The processes then can't be reached, and end after 8 idle hours.
+- The architecture page still shows the one-off runner's path.

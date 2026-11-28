@@ -55,7 +55,18 @@ module Rbbot
 
     def rbbot_instructions = INSTRUCTIONS.read
 
-    def environment = Probe.prompt(@context.environment)
+    def environment = [Probe.prompt(@context.environment), ruby_process].compact.join("\n")
+
+    # A line when the chat's Ruby process is gone, as after overbee
+    # restarts, so the model loads what it needs again rather than finding
+    # out from a NameError. Only then, and in words that don't change, so
+    # the prompt stays the same reply to reply, as a cache wants.
+    def ruby_process
+      return unless @context.resident?
+      last = RubyProcess.where(chat: @context.chat).newest_first.first
+      return if last.nil? || last.running?
+      "- Ruby process: this chat's is gone, and with it everything its scripts defined. The next script starts a fresh one, so load again what you need."
+    end
 
     def skills
       skills = @context.skills.skills

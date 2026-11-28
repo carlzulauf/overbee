@@ -131,6 +131,8 @@
   iframe.media { display: block; width: 100%; border: 0; border-radius: var(--radius-box); }
   iframe.media-video { max-width: 48rem; aspect-ratio: 16 / 9; }
   iframe.media-tweet { max-width: 550px; height: 24rem; }
+  /* A script's sandboxed frame (Markdown::Embed), as tall as it says it is (application.js) */
+  iframe.media-embed { height: 8rem; max-height: 60rem; background: white; color-scheme: light; border: 1px solid var(--color-base-300); }
   /* Media from a host that isn't trusted, waiting for a click (blocked_media_controller.js) */
   .media-blocked button {
     display: inline-flex; align-items: center; gap: 0.4em; max-width: 100%;

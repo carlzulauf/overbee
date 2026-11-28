@@ -969,8 +969,16 @@ runs as a one-off through the runner. The plan and what was built are in
   highlighted by Rouge, coloured in `application.css` with GitHub's light
   and dark palettes through `light-dark()`, which follows the daisyUI
   theme's `color-scheme`. The model's HTML is kept, sanitized to an
-  allowlist of tags and attributes: no scripts, forms, iframes, ids or
-  classes, and styles cleaned by Loofah. Images show (`Markdown::Media`),
+  allowlist of tags and attributes: no forms, iframes, ids or classes, and
+  styles cleaned by Loofah. Scripts run, but never in the page
+  (`Markdown::Embed`): a ```` ```html embed ```` block, or the model's own
+  `<script>`, is an `<iframe sandbox="allow-scripts" srcdoc>` without
+  `allow-same-origin`, so its origin is opaque and it can't reach my
+  cookies or overbee's pages. One loading only from trusted hosts runs by
+  itself, under a CSP in its page that lets it fetch only from them; one
+  loading from anywhere else (or a relative URL) waits for a click, as
+  media does, and then runs unlimited. It posts its height to the page,
+  which sizes its frame. Images show (`Markdown::Media`),
   and an image of a video or audio file, a YouTube or Vimeo video, or a
   tweet is its player, in a sandboxed iframe for the last three; the
   model's own embed code for them works too. The page would fetch URLs the

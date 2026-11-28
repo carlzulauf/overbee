@@ -3,8 +3,10 @@
 # application.css, for light and dark).
 #
 # The model's own HTML is kept, but sanitized: only the TAGS and ATTRIBUTES
-# here, so no scripts, forms, iframes, ids or classes, styles cleaned by
-# Loofah, and links' schemes checked. Images show, and some become players
+# here, so no forms, iframes, ids or classes, styles cleaned by Loofah,
+# and links' schemes checked. Scripts, and ```html embed blocks, run in a
+# sandboxed frame of their own, never the page (see Markdown::Embed).
+# Images show, and some become players
 # (see Markdown::Media). They're fetched from the URL the model wrote, so a
 # model led astray by something it read could put what it read in one. So
 # only those from trusted hosts load by themselves (TrustedMediaHost), and
@@ -13,7 +15,9 @@
 module Markdown
   OPTIONS = {
     parse: {smart: false},
-    render: {unsafe: true, escape: false, hardbreaks: false},
+    # full_info_string keeps what follows a fence's language, as data-meta,
+    # which marks ```html embed (Markdown::Embed)
+    render: {unsafe: true, escape: false, hardbreaks: false, full_info_string: true},
     extension: {strikethrough: true, tagfilter: false, table: true, autolink: true, tasklist: true, header_ids: nil, footnotes: false}
   }
 
@@ -25,7 +29,7 @@ module Markdown
   ].to_set
   ATTRIBUTES = %w[
     href src alt title width height align valign colspan rowspan span start reversed datetime lang style
-    type checked disabled open controls loop muted playsinline poster data-attachment
+    type checked disabled open controls loop muted playsinline poster data-attachment data-embed
   ].to_set
   # Gone with what's in them, rather than leaving their text behind as the
   # sanitizer would
@@ -44,12 +48,13 @@ module Markdown
     return "".html_safe if text.blank?
     trust ||= TrustedMediaHost.trust
     html = Commonmarker.to_html(text, options: OPTIONS, plugins: {syntax_highlighter: nil})
-    fragment = sanitize(html)
+    fragment, embeds = sanitize(html)
     fragment.css("pre").each do |pre|
       pre.replace(Nokogiri::HTML5.fragment(highlight(pre.text, pre["lang"])))
     end
     checkboxes(fragment)
     Media.show(fragment, id, trust, attachments)
+    Embed.show(fragment, embeds, id, trust)
     fragment.css("a[href]").each do |link|
       link["target"] = "_blank"
       link["rel"] = "noopener noreferrer"
@@ -57,11 +62,13 @@ module Markdown
     fragment.to_html.html_safe
   end
 
+  # The sanitized fragment, and the embeds taken out of it (Markdown::Embed)
   def sanitize(html)
     fragment = Nokogiri::HTML5.fragment(html)
+    embeds = Embed.extract(fragment)
     Media.unwrap(fragment)
     fragment.css(DROPPED.join(", ")).each(&:remove)
-    Nokogiri::HTML5.fragment(SANITIZER.sanitize(fragment.to_html, tags: TAGS, attributes: ATTRIBUTES))
+    [Nokogiri::HTML5.fragment(SANITIZER.sanitize(fragment.to_html, tags: TAGS, attributes: ATTRIBUTES)), embeds]
   end
 
   # A task list's, which is the only input there is

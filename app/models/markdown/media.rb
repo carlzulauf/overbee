@@ -105,15 +105,15 @@ module Markdown
       Shown.new(element, element, element.name, urls)
     end
 
-    # In place of what's shown, a button to load it, from url's host, with it
-    # in a template till then
-    def ask(shown, url, id)
+    # In place of what's shown, a button to load it, from url's host (or
+    # saying label), with it in a template till then
+    def ask(shown, url, id, label: nil)
       document = shown.outer.document
       holder = document.create_element("span", "class" => "media-blocked",
         "data-controller" => "blocked-media", "data-blocked-media-url-value" => url)
       holder["id"] = id if id
       button = document.create_element("button", "type" => "button", "title" => url, "data-action" => "blocked-media#load")
-      button.content = "Load #{shown.kind} from #{web_uri(url).host}"
+      button.content = label || "Load #{shown.kind} from #{web_uri(url).host}"
       template = document.create_element("template")
       shown.outer.replace(holder)
       holder << button

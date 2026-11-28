@@ -26,7 +26,10 @@ function stale(stream) {
 // an id, which keeps it matched. Media I clicked to load stays loaded,
 // rather than going back to the button the server sends.
 function morphingMedia(stream) {
-  const current = stream.action === "replace" && document.getElementById(stream.target)
+  // Only a replace is morphed; any other action (an append adding a reply)
+  // renders as it came
+  if (stream.action !== "replace") return stream
+  const current = document.getElementById(stream.target)
   if (current?.classList.contains("message") && current.querySelector(".markdown :is(img, video, audio, iframe, .media-blocked)")) {
     stream.setAttribute("method", "morph")
   }
@@ -52,8 +55,19 @@ window.addEventListener("message", (event) => {
   if (frame) frame.style.height = `${Math.ceil(height)}px`
 })
 
+// An embed (Markdown::Embed) says how tall its page is, from its sandbox,
+// whose origin is opaque ("null")
+window.addEventListener("message", (event) => {
+  if (event.origin !== "null") return
+  const height = Number(event.data?.overbeeEmbedHeight)
+  if (!Number.isFinite(height) || height <= 0) return
+  const frame = [...document.querySelectorAll("iframe.media-embed")].find((iframe) => iframe.contentWindow === event.source)
+  if (frame) frame.style.height = `${Math.min(Math.ceil(height) + 2, 960)}px`
+})
+
+// A tweet's or an embed's height, set above, is kept through a morph
 document.addEventListener("turbo:before-morph-attribute", (event) => {
-  if (event.target.matches?.("iframe.media-tweet") && event.detail.attributeName === "style") event.preventDefault()
+  if (event.target.matches?.("iframe.media-tweet, iframe.media-embed") && event.detail.attributeName === "style") event.preventDefault()
   // Tool calls and thinking I opened stay open through a morph (one waiting
   // on my approval still opens)
   const { attributeName, mutationType } = event.detail

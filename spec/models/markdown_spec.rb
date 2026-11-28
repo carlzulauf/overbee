@@ -34,7 +34,9 @@ RSpec.describe Markdown do
     expect(fragment.at_css("span")["style"]).to eq("color:red;")
     expect(fragment.at_css("div").to_h).to eq("align" => "center")
     expect(fragment.at_css("details[open] summary").text).to eq("More")
-    expect(fragment.css("script, form, input, button, iframe, img, [onclick], [onerror]")).to be_empty
+    expect(fragment.css("script, form, input, button, iframe:not(.media-embed), img, [onclick], [onerror]")).to be_empty
+    # The script runs in a sandboxed frame of its own (Markdown::Embed)
+    expect(fragment.at_css("iframe.media-embed")["srcdoc"]).to include("<script>alert(1)</script>")
     expect(fragment.text).not_to include("alert")
     expect(fragment.at_css("a")["href"]).to be_blank
   end

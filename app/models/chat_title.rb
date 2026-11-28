@@ -21,7 +21,7 @@ class ChatTitle
 
     The list is of one project's chats, %{project}'s, so don't name the project, or say it's about a project: every chat there is.
 
-    Start the title with one emoji that suits what the conversation is about, then a space, then 3 to 8 words, in sentence case, with no quotes and no full stop at the end. Reply with the title alone, on one line, with nothing before or after it.
+    Start the title with one emoji that suits what the conversation is about, then exactly one space character, then 3 to 8 words in sentence case, with no quotes and no full stop at the end, as in "🐛 Fix the flaky login test". Never put the first word right against the emoji. Reply with the title alone, on one line, with nothing before or after it.
   TEXT
 
   # The context assumed of a model that hasn't said, in tokens
@@ -40,13 +40,23 @@ class ChatTitle
   end
 
   # A title as a model wrote it, on one line, without its thinking, a
-  # "Title:" before it, quotes or Markdown around it, or a full stop after
+  # "Title:" before it, quotes or Markdown around it, or a full stop after,
+  # and with a space after its emoji, which models sometimes leave out
   def self.clean(text)
     text = text.to_s.gsub(%r{<think>.*?</think>}m, "").strip
     line = text.lines.map(&:strip).find(&:present?).to_s
     line = line.sub(/\A(\#+|\*\*)\s*/, "").sub(/\A\**title\**\s*:\s*/i, "")
     line = line.gsub(/\A["'`*_]+|["'`*_]+\z/, "").delete_suffix(".").squish
-    line.truncate(Chat::TITLE_LENGTH).presence
+    space_after_emoji(line).truncate(Chat::TITLE_LENGTH).presence
+  end
+
+  # The line with a space between a leading emoji (the whole of it, skin
+  # tones and joined ones included) and what follows
+  def self.space_after_emoji(line)
+    emoji = line.grapheme_clusters.first
+    return line unless emoji&.match?(/\p{Extended_Pictographic}|\p{Regional_Indicator}/)
+    rest = line.delete_prefix(emoji)
+    rest.match?(/\A\S/) ? "#{emoji} #{rest}" : line
   end
 
   def initialize(chat, model)

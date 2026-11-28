@@ -22,7 +22,7 @@ module Compaction
 
     Be complete about specifics, such as names, paths, values and error messages, and brief about everything else. Leave out what no longer matters.
 
-    Last, after the summary, give the whole conversation a title, for my list of chats, on a line of its own, as <title>…</title>. Start it with one emoji that suits what the conversation is about, then a space, then 3 to 8 words, in sentence case, naming the feature, file, bug, tool or topic it's for, with no quotes and no full stop at the end. Chats are listed by project, so don't name the project you're working in.
+    Last, after the summary, give the whole conversation a title, for my list of chats, on a line of its own, as <title>…</title>. Start it with one emoji that suits what the conversation is about, then exactly one space character, then 3 to 8 words, in sentence case, naming the feature, file, bug, tool or topic it's for, with no quotes and no full stop at the end, as in "🐛 Fix the flaky login test". Never put the first word right against the emoji. Chats are listed by project, so don't name the project you're working in.
   TEXT
 
   # The title after the summary, as the prompt asks for it

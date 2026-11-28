@@ -72,4 +72,13 @@ RSpec.describe ChatTitle do
     expect(ChatTitle.clean("  \n")).to be_nil
     expect(ChatTitle.clean("🚀 #{"word " * 40}").length).to eq(Chat::TITLE_LENGTH)
   end
+
+  it "puts a space after a title's emoji when the model left it out" do
+    expect(ChatTitle.clean("🐛Fix login")).to eq("🐛 Fix login")
+    expect(ChatTitle.clean("👩🏽‍💻Pair on the parser")).to eq("👩🏽‍💻 Pair on the parser")
+    expect(ChatTitle.clean("🇫🇷Translate the app")).to eq("🇫🇷 Translate the app")
+    expect(ChatTitle.clean("❤️Thank-you page")).to eq("❤️ Thank-you page")
+    expect(ChatTitle.clean("🐛 Fix login")).to eq("🐛 Fix login")
+    expect(ChatTitle.clean("Fix login")).to eq("Fix login")
+  end
 end

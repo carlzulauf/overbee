@@ -64,7 +64,7 @@ RSpec.describe "Ruby processes", type: :request do
     expect(response).to have_http_status(:upgrade_required)
   end
 
-  it "lists the running processes in the project's sidebar and on the dashboard" do
+  it "lists the running processes in the project's sidebar and on its dashboard, not the home page" do
     RubyProcess.create!(host: hosts(:local), project:, chat:, name: "chat-#{chat.id}", started_at: 5.minutes.ago, pid: 1,
       memory: 50.megabytes, scripts_count: 3)
     RubyProcess.create!(host: hosts(:local), project:, name: "project-#{project.id}", started_at: 1.hour.ago, pid: 2, status: "gone")
@@ -75,7 +75,10 @@ RSpec.describe "Ruby processes", type: :request do
     expect(rows.first.at_css("a[href='#{base}/ruby/chat-#{chat.id}']")).to be_present
     expect(rows.first.at_css("form[action='#{base}/ruby/chat-#{chat.id}']")).to be_present
 
+    get base
+    expect(page.css("#ruby_processes_card_project_#{project.id} li").map { it.text.squish }).to eq(["Counting 5 minutes · 50 MB · 3 scripts"])
+
     get "/"
-    expect(page.css("#ruby_processes li").map { it.text.squish }).to include("app · Counting 5 minutes · 50 MB · 3 scripts")
+    expect(page.text).not_to include("Ruby processes")
   end
 end

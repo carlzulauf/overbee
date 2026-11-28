@@ -293,14 +293,14 @@ pid, socket, started_at, last_activity_at, script count, status (`running`,
   by a liveness check every minute or so, which also reads memory.
 - On boot, overbee stops every process it has a record of and marks them
   `gone` (see Decisions).
-- Changes are broadcast to the project's chats stream and the dashboard.
+- Changes are broadcast to the project's chats stream and its dashboard.
 
 **Sidebar:** above the active chats, a list of the project's running
 processes: the chat's title (or "Project"), its age and memory, a console
 button that attaches a REPL, and a kill button.
 
-**Project dashboard:** a card with the same rows, for every project's
-processes, each with REPL and kill buttons.
+**Project dashboard:** a card on the project's dashboard (`project_homes#show`)
+with the same rows, the project's processes, each with REPL and kill buttons.
 
 ### Linting
 

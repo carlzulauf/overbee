@@ -3,7 +3,6 @@
   <span class="status <%= process.repl? ? "status-info" : "status-success" %> shrink-0" title="<%= process.repl? ? "A REPL is attached" : "Running" %>"></span>
   <span class="flex min-w-0 flex-1 flex-col" title="<%= process.name %>, pid <%= process.pid %>">
     <span class="truncate">
-      <% if local_assigns[:project_name] %><span class="opacity-60"><%= process.project&.name %> ·</span><% end %>
       <%= process.title %>
     </span>
     <span class="truncate opacity-60" title="Started <%= process.started_at.to_fs(:short) %>">

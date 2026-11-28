@@ -11,6 +11,14 @@
         <%= image_tag "rbbot.svg", alt: "", class: "size-12 opacity-80" %>
         <p class="text-lg font-semibold">What should rbbot do in <%= project.name %>?</p>
         <p class="max-w-md text-sm opacity-60">It works by writing Ruby, run in <%= project.directory %> on <%= project.host.name %>, and asks before each script unless Auto is on. Type /name to load a skill.</p>
+        <%# A chat exported from this or another overbee, as a new chat here %>
+        <%= form_with url: host_project_chat_imports_path(project.host, project), multipart: true, class: "mt-2",
+              data: { controller: "auto-submit", turbo: false } do %>
+          <label class="btn btn-sm btn-outline" title="Import a chat exported to a file from a chat's menu">
+            Import chat
+            <%= file_field_tag :file, accept: ".json,application/json", class: "hidden", data: { action: "change->auto-submit#submit" } %>
+          </label>
+        <% end %>
       </div>
     </div>
     <div class="mx-auto flex w-full max-w-4xl flex-col gap-2 px-3 pb-3 sm:px-4">

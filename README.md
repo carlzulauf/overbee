@@ -139,6 +139,21 @@ the Tools toggle hides them, all but those waiting on me. Typing `/name` loads
 a skill. The sidebar searches the project's chats and their scripts, and lists
 the active chats and the archive. Every script is kept.
 
+A chat's ⋮ menu exports it to a file, which a project's new chat page
+imports (**Import chat**) into that project, on this overbee or another.
+**Send to machine…** scans the enabled machines for overbees: each one
+running, by its port (3335 development, 3336 production, 3337 native), and,
+on a machine with none running, the overbee checkout there, in the
+environment whose database was last written. Send copies the chat to the
+same project there, its directory carried over under home. To a running
+overbee, it posts the chat to `/api/chat_imports`, through an `ssh -L`
+tunnel to an SSH machine, signed in by the transfer token kept in
+`~/.local/state/overbee/transfer-token` there, which it reads over SSH. To
+one that isn't running, it adds the chat with `bin/rails runner` in the
+checkout. The copy has a model of the same slug there, or else the default,
+and starts a new Claude session with the chat's history. The original stays
+as it is.
+
 A new chat starts on the default model, starred on the Models page, where
 each model also has a slug, which the CLI picks it by.
 

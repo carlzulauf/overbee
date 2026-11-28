@@ -1,0 +1,17 @@
+<%# The overbees a chat can be sent to, in the Send popover's frame %>
+<% project = @chat.project %>
+<turbo-frame id="chat-sends">
+  <%= turbo_stream_from @chat, :sends %>
+  <% if @destinations.any? %>
+    <ul class="divide-y divide-base-200">
+      <% @destinations.each do |destination| %>
+        <%= render "chat_sends/destination", chat: @chat, destination:, key: ChatSendsController.row_key(destination.host.name, destination.port) %>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="px-3 py-2 text-sm opacity-70">No other overbee was found: none is running on the machines, and none has an overbee checkout in ~/<%= ChatDestination.checkout_candidates.first %>.</p>
+  <% end %>
+  <div class="px-3 pt-1 pb-2">
+    <%= link_to "Scan again", host_project_chat_sends_path(project.host, project, @chat), class: "link text-xs opacity-70" %>
+  </div>
+</turbo-frame>

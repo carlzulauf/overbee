@@ -49,6 +49,10 @@
       </div>
     </li>
   <% end %>
+  <li><%= link_to "Export to file", export_host_project_chat_path(project.host, project, chat), data: { turbo: false }, title: "Download the chat, to import on another overbee's new chat page" %></li>
+  <li>
+    <button type="button" popovertarget="chat-send" data-action="hide-popover#hide" title="Send a copy of this chat to the overbee on another machine">Send to machine…</button>
+  </li>
   <li>
     <% if chat.archived? %>
       <button type="submit" form="chat-archive">Unarchive</button>
@@ -57,6 +61,16 @@
     <% end %>
   </li>
 </ul>
+<%# The overbees the chat can be sent to, scanned for once it's first opened (a lazy frame loads as it's shown) %>
+<div popover id="chat-send" style="position-anchor: --chat-menu"
+     class="dropdown dropdown-end mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 shadow-md">
+  <div class="px-3 pt-2 pb-1 text-sm font-semibold">Send to machine</div>
+  <turbo-frame id="chat-sends" src="<%= host_project_chat_sends_path(project.host, project, chat) %>" loading="lazy">
+    <p class="flex items-center gap-2 px-3 py-2 text-sm opacity-70">
+      <span class="loading loading-spinner loading-xs"></span> Looking for overbees…
+    </p>
+  </turbo-frame>
+</div>
 <%# Outside the menu, whose items daisyUI styles only as its li's direct children %>
 <%= form_with url: (chat.archived? ? unarchive_host_project_chat_path(project.host, project, chat) : archive_host_project_chat_path(project.host, project, chat)),
       id: "chat-archive", class: "hidden" do %><% end %>

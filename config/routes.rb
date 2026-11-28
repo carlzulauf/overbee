@@ -58,6 +58,8 @@ Rails.application.routes.draw do
     # A file attached from the CLI, before there's a chat; then, the chat's
     post "project/attachments" => "attachments#create", :as => :project_attachments
     get "system_prompt" => "system_prompts#show"
+    # A chat sent from another overbee (see ChatTransfer)
+    post "chat_imports" => "chat_imports#create"
     resources :chats, only: [:index, :create, :show, :update], param: :slug, constraints: {slug: /[a-z0-9][a-z0-9.-]*/} do
       post :stop, on: :member
       # The chat's Ruby process's REPL, a WebSocket, for the CLI's /pry
@@ -115,6 +117,8 @@ Rails.application.routes.draw do
         constraints: {name: /(chat|project)-\d+/} do
         get :socket, on: :member
       end
+      # An exported chat's file, imported from the new chat page
+      resources :chat_imports, path: "chats/import", only: :create
       resources :chats, only: [:index, :create, :show, :update], constraints: {id: /\d+/} do
         member do
           post :stop
@@ -122,8 +126,12 @@ Rails.application.routes.draw do
           post :unarchive
           patch :slug
           get :slug_check
+          # The chat as a file, to import into another overbee (see ChatTransfer)
+          get :export
         end
         resources :messages, only: :create
+        # Sending it to another machine's overbee (see ChatDestination)
+        resources :sends, only: [:index, :create], controller: "chat_sends"
         resources :compactions, only: [:create, :show], constraints: {id: /\d+/}
         resources :queued_messages, only: :destroy, constraints: {id: /\d+/}
         resources :tool_calls, only: [], constraints: {id: /\d+/} do

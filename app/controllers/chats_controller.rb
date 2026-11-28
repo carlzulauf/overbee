@@ -83,6 +83,14 @@ class ChatsController < ApplicationController
     redirect_to_chat(alert: "Slug #{@chat.errors[:slug].to_sentence}")
   end
 
+  # The chat as an exported file (see ChatTransfer), which another
+  # overbee's new chat page imports
+  def export
+    send_data JSON.pretty_generate(ChatTransfer.export(@chat)), type: :json, filename: ChatTransfer.filename(@chat)
+  rescue ChatTransfer::Error => e
+    redirect_to_chat(alert: e.message)
+  end
+
   # Whether another chat has a slug, for the ⋮ menu's box to say so as it's typed
   def slug_check
     slug = Slug.clean(params[:slug])

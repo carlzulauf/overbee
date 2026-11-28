@@ -1,0 +1,43 @@
+<%# One overbee a chat can be sent to, with its Send, or how sending went:
+    state is nil, :sending, :sent (with what the other overbee said, sent)
+    or :failed (with message). Replaced by ChatSendsController and ChatSendJob,
+    which know only the row's key, and the destination once it's found again. %>
+<% destination = local_assigns[:destination]
+   state = local_assigns[:state]&.to_sym
+   project = chat.project %>
+<li id="chat-send-<%= key %>" class="flex items-center gap-3 px-3 py-2">
+  <div class="min-w-0 flex-1">
+    <% if destination %>
+      <div class="truncate text-sm font-semibold"><%= destination.host.name %></div>
+      <div class="truncate text-xs opacity-60">
+        <%= destination.environment %>
+        <% if destination.running? %>· running on <%= destination.port %>
+        <% else %>· not running, added with rails runner<% end %>
+      </div>
+    <% else %>
+      <div class="truncate text-sm font-semibold"><%= local_assigns[:label].presence || key %></div>
+    <% end %>
+    <% case state %>
+    <% when :sending %>
+      <div class="text-xs opacity-70">Sending…</div>
+    <% when :sent %>
+      <% sent = local_assigns[:sent] || {} %>
+      <div class="text-xs text-success">
+        Sent as <span class="font-mono"><%= sent["slug"] || "chat #{sent["id"]}" %></span>
+        <% url = sent["url"].to_s %>
+        <% if url.start_with?("http") && !URI(url).host.to_s.in?(%w[localhost 127.0.0.1]) %>
+          · <%= link_to "Open", url, class: "link", target: "_blank", rel: "noopener" %>
+        <% end %>
+      </div>
+    <% when :failed %>
+      <div class="text-xs text-error break-words"><%= local_assigns[:message] %></div>
+    <% end %>
+  </div>
+  <% if state == :sending %>
+    <span class="loading loading-spinner loading-sm" aria-label="Sending"></span>
+  <% elsif destination && state != :sent %>
+    <%= button_to (state == :failed ? "Retry" : "Send"), host_project_chat_sends_path(project.host, project, chat),
+          params: { machine: destination.host.name, port: destination.port, label: "#{destination.host.name} (#{destination.environment})" },
+          class: "btn btn-neutral btn-xs" %>
+  <% end %>
+</li>

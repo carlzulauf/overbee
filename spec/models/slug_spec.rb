@@ -1,11 +1,14 @@
 require "rails_helper"
 
 RSpec.describe Slug do
-  it "makes a chat's from its title's first words, up to four of them or 24 characters" do
-    expect(Slug.from_title("Lint the pipeline's errors")).to eq("lint-the-pipelines")
-    expect(Slug.from_title("How many Ruby files are in app?")).to eq("how-many-ruby-files")
+  it "makes a chat's from its title's first words, up to six of them or 40 characters" do
+    expect(Slug.from_title("Lint the pipeline's errors")).to eq("lint-the-pipelines-errors")
+    expect(Slug.from_title("Lint the pipelines' errors in CI and fix them")).to eq("lint-the-pipelines-errors-in-ci")
+    expect(Slug.from_title("How many Ruby files are in app?")).to eq("how-many-ruby-files-are-in")
+    expect(Slug.from_title("Refactor authentication middleware configuration loading")).to eq("refactor-authentication-middleware")
     expect(Slug.from_title("Café   au lait")).to eq("cafe-au-lait")
-    expect(Slug.from_title("Supercalifragilisticexpialidocious words")).to eq("supercalifragilisticexpi")
+    expect(Slug.from_title("Supercalifragilisticexpialidocious and antidisestablishment")).to eq("supercalifragilisticexpialidocious-and")
+    expect(Slug.from_title("a" * 50)).to eq("a" * 40)
     expect(Slug.from_title("🎉 🎉")).to be_nil
   end
 

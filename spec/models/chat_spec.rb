@@ -470,9 +470,9 @@ RSpec.describe Chat do
       chat = new_chat
       expect(chat.slug).to be_nil
       chat.ask!("Lint the pipeline's errors")
-      expect(chat.reload.slug).to eq("lint-the-pipelines")
+      expect(chat.reload.slug).to eq("lint-the-pipelines-errors")
       chat.update!(title: "Something else")
-      expect(chat.reload.slug).to eq("lint-the-pipelines")
+      expect(chat.reload.slug).to eq("lint-the-pipelines-errors")
     end
 
     it "takes the title written with a compaction's summary, without it" do

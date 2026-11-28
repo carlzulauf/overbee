@@ -143,8 +143,8 @@ Status: built on branch `rbbot-cli`, ready to merge; dotbox's half waits on that
   never changed once given.
 - Made from the title when the chat gets one, from its first message: the
   title's first words, lowercased, ASCII letters and digits only, joined by
-  `-`, up to 4 words or 24 characters (`Lint the pipeline's errors` is
-  `lint-the-pipelines-errors` cut to `lint-the-pipelines`). Taken already,
+  `-`, up to 6 words or 40 characters (`Lint the pipelines' errors in CI and
+  fix them` is `lint-the-pipelines-errors-in-ci` cut to six words). Taken already,
   it gets `-2`, `-3` and so on. A title with no such words (all emoji, say)
   is `chat-<id>`.
 - A chat is created with its first message, on the web and in the CLI, so

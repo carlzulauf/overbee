@@ -3,15 +3,15 @@
 # doc/rbbot-cli.md).
 #
 # A chat's comes from its title's first words, up to WORDS of them or
-# LENGTH characters: "Lint the pipeline's errors" is lint-the-pipelines. A
+# LENGTH characters: "Lint the pipeline's errors" is lint-the-pipelines-errors. A
 # model's comes from its id, after its last "/", with its pinned providers
 # and zdr after it: deepseek/deepseek-v4.1-flash pinned to DeepInfra is
 # deepseek-v4.1-flash-deepinfra.
 module Slug
   FORMAT = /\A[a-z0-9][a-z0-9.-]*\z/
   MAX_LENGTH = 64
-  WORDS = 4
-  LENGTH = 24
+  WORDS = 6
+  LENGTH = 40
 
   # A chat's, or nil for a title with no letters or digits in it
   def self.from_title(title)

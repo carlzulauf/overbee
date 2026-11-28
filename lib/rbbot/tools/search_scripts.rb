@@ -18,6 +18,7 @@ module Rbbot
         limit: {type: "integer", description: "How many scripts to return, at most #{LIMIT}"},
         id: {type: "integer", description: "A script's id, to read it whole"}
       }
+      concurrent!
 
       def call(arguments, _context)
         return show(arguments["id"]) if arguments["id"]

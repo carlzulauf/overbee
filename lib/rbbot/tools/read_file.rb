@@ -118,6 +118,7 @@ module Rbbot
         offset: {type: "integer", description: "The number of the first line to read"},
         limit: {type: "integer", description: "How many lines to read, at most #{LIMIT}"}
       }, required: %w[path]
+      concurrent!
 
       def description(context = nil)
         images = if context&.images?

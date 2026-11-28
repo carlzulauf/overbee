@@ -29,6 +29,14 @@ module Rbbot
         schema ||= properties.presence
         schema ? @parameters = {type: "object", **schema}.deep_stringify_keys : (@parameters || {"type" => "object", "properties" => {}})
       end
+
+      # Calls of the tool can run at the same time as each other. Claude Code
+      # runs a turn's calls of an MCP tool at once only when it's told the
+      # tool is read-only, so that's what it's told (readOnlyHint), though
+      # execute_ruby's scripts change things: overbee asks for approval
+      # itself, and a chat's scripts run in parallel in its Ruby process.
+      def concurrent! = @concurrent = true
+      def concurrent? = !!@concurrent
     end
 
     def name = self.class.tool_name
@@ -48,7 +56,8 @@ module Rbbot
     # The tool as MCP's tools/list gives it, for Claude Code (see
     # Rbbot::McpServer)
     def to_mcp(context = nil)
-      {name:, description: description(context), inputSchema: parameters(context)}
+      tool = {name:, description: description(context), inputSchema: parameters(context)}
+      self.class.concurrent? ? tool.merge(annotations: {readOnlyHint: true}) : tool
     end
 
     # The required arguments missing from a call, which a weaker model will

@@ -19,6 +19,7 @@ module Rbbot
         down to its start and end.
       TEXT
       parameters properties: {code: {type: "string", description: "The Ruby script"}}, required: %w[code]
+      concurrent!
 
       # What the model needs to know of a chat's Ruby process (see
       # Rbbot::Resident), where its scripts run

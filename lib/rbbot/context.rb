@@ -7,14 +7,20 @@ module Rbbot
   # The chat builds one per reply, say, with its own approver (see
   # Rbbot::Approval), and auto, which says, at each call, whether the chat's
   # on auto-run, so turning it on or off counts from the next call. #stop,
-  # from another thread, stops the script that's running and refuses any
+  # from another thread, stops the scripts that are running and refuses any
   # more.
+  #
+  # Tool calls can run at once, each on a thread of its own, as Claude
+  # Code's do over MCP, and RubyLLM's with concurrency. So the call a thread
+  # is running (#tool_call_id) is that thread's, and so is an approver set
+  # for it (#with_approver), and every script running is stopped.
   #
   # images says the model can be shown images, as a Claude chat's can,
   # through MCP, so read_file gives an image file as an Rbbot::Image.
   class Context
     attr_reader :host, :directory, :chat, :model, :timeout, :auto
-    attr_accessor :approver, :tool_call_id, :on_output
+    attr_accessor :on_output
+    attr_writer :approver
     attr_writer :images
 
     def images? = !!@images
@@ -30,6 +36,33 @@ module Rbbot
       @on_output = on_output
       @lock = Mutex.new
       @activated_skills = Set.new
+      @runs = Set.new
+      @tool_call_ids = Concurrent::Map.new
+      @approvers = Concurrent::Map.new
+    end
+
+    # The tool call this thread is running
+    def tool_call_id = @tool_call_ids[Thread.current]
+
+    def tool_call_id=(id)
+      id ? @tool_call_ids[Thread.current] = id : @tool_call_ids.delete(Thread.current)
+    end
+
+    # Forgets the call, on whichever thread ran it, as RubyLLM may end it
+    # on another
+    def end_call(id)
+      @tool_call_ids.each_pair { |thread, call_id| @tool_call_ids.delete(thread) if call_id == id }
+    end
+
+    # The approver for this thread's call: the context's own, unless one's
+    # set for the call (#with_approver)
+    def approver = @approvers[Thread.current] || @approver
+
+    def with_approver(approver)
+      @approvers[Thread.current] = approver
+      yield
+    ensure
+      @approvers.delete(Thread.current)
     end
 
     # Lints (unless lint: false), asks for approval (unless approve: false),
@@ -74,7 +107,7 @@ module Rbbot
     def stop
       @lock.synchronize do
         @stopped = true
-        @run&.stop
+        @runs.each(&:stop)
       end
     end
 
@@ -111,13 +144,14 @@ module Rbbot
     def run(script, prelude: nil, record_stdout: nil)
       script.update!(status: "running")
       resident = script.tool == "execute_ruby" && resident?
-      run = resident ? start_resident(script) : Runner.new(host, directory, timeout:).start(script.source_run, prelude:, &on_output)
+      output = output_for(tool_call_id)
+      run = resident ? start_resident(script, &output) : Runner.new(host, directory, timeout:).start(script.source_run, prelude:, &output)
       @lock.synchronize do
-        @run = run
+        @runs << run
         run.stop if stopped?
       end
       result = run.wait
-      @lock.synchronize { @run = nil }
+      @lock.synchronize { @runs.delete(run) }
       script.assign_attributes(status: result.status.to_s, stdout: record_stdout ? record_stdout.call(result.stdout) : result.stdout,
         stderr: result.stderr, exit_status: result.exit_status, duration: result.duration,
         note: ("Output was cut short at #{Runner::KEEP.to_fs(:human_size)} a stream" if result.truncated))
@@ -127,9 +161,17 @@ module Rbbot
       script
     end
 
-    def start_resident(script)
+    def start_resident(script, &)
       Resident.start(host, directory, script.source_run, name: Resident.name_for(chat:), chat:, timeout:,
-        run: {id: script.id, tool_call_id:, chat: chat.id, model:}, &on_output)
+        run: {id: script.id, tool_call_id:, chat: chat.id, model:}, &)
+    end
+
+    # The output callback, told which call the output's for when it takes
+    # that too, as several can run at once
+    def output_for(call_id)
+      return unless on_output
+      return on_output if on_output.arity == 2
+      ->(stream, text) { on_output.call(stream, text, call_id) }
     end
 
     # The value, what the script defined, and the process it ran in, with a

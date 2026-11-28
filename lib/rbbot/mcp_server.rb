@@ -10,9 +10,9 @@ module Rbbot
   #   server.path   # for the bridge's argument in --mcp-config
   #   server.close
   #
-  # It takes a connection at a time, and answers its requests in order on its
-  # own thread, one at a time, so parallel calls run one after another, as
-  # Rbbot::Context runs scripts anyway. A call goes to the handler, given its
+  # It takes a connection at a time, and answers each of its requests on a
+  # thread of its own, so calls Claude Code makes at once run at once, as a
+  # chat's scripts can in its Ruby process. A call goes to the handler, given its
   # name, arguments and _meta (which has Claude Code's "claudecode/toolUseId"),
   # which returns the text the model reads, or an Rbbot::Image, which goes
   # as MCP image content, after its line of text. By default that's
@@ -42,6 +42,7 @@ module Rbbot
       @context = context
       @handler = call || ->(name, arguments, _meta) { Tools.call(name, arguments, context) }
       @directory = directory
+      @requests = []
     end
 
     def start
@@ -56,7 +57,7 @@ module Rbbot
       self
     end
 
-    # Stops the thread, and removes the socket. Closing the sockets wakes the
+    # Stops the threads, and removes the socket. Closing the sockets wakes the
     # thread wherever it waits on them. A call still running after CLOSE_WAIT
     # (the context should have been stopped first) is killed.
     def close
@@ -64,6 +65,10 @@ module Rbbot
       @listener&.close
       @connection&.close
       @thread&.join(CLOSE_WAIT) || @thread&.kill
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + CLOSE_WAIT
+      @requests.dup.each do |request|
+        request.join([deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC), 0].max) || request.kill
+      end
       FileUtils.rm_f(@path) if @path
       self
     end
@@ -90,20 +95,46 @@ module Rbbot
     rescue IOError
       # the listener's closed
     rescue => e
-      @error = e
-      Rails.logger.error "#{log_prefix} failed: #{e.class}: #{e.message}\n#{e.backtrace&.first(10)&.join("\n")}"
+      failed!(e)
     end
 
-    # Until the peer goes away
+    # What the server can't go on after, kept in #error and logged, which
+    # ends it, from whichever thread it happens on
+    def failed!(error)
+      @error ||= error
+      Rails.logger.error "#{log_prefix} failed: #{error.class}: #{error.message}\n#{error.backtrace&.first(10)&.join("\n")}"
+      @closed = true
+      @listener&.close
+      @connection&.close
+    rescue IOError
+      nil
+    end
+
+    # Until the peer goes away. Each request's answered on a thread of its
+    # own, so calls Claude Code makes at once run at once, as scripts can in
+    # a chat's Ruby process, and their answers are written a whole line at
+    # a time.
     def converse
-      while (line = @connection.gets)
-        reply = handle(line) unless line.strip.empty?
-        @connection.write(reply, "\n") if reply
+      connection = @connection
+      write_lock = Mutex.new
+      while (line = connection.gets)
+        next if line.strip.empty?
+        @requests << Thread.new(line) do |request|
+          Thread.current.name = "rbbot-mcp-request"
+          Thread.current.report_on_exception = false
+          reply = handle(request)
+          write_lock.synchronize { connection.write(reply, "\n") } if reply
+        rescue IOError, Errno::EPIPE, Errno::ECONNRESET
+          # the connection's gone
+        rescue => e
+          failed!(e)
+        end
+        @requests.select!(&:alive?)
       end
     rescue IOError, Errno::EPIPE, Errno::ECONNRESET
       # the connection's gone
     ensure
-      @connection.close unless @connection.closed?
+      connection.close unless connection.closed?
     end
 
     # The reply's job thread holds the executor, and with it the load

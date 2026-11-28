@@ -494,7 +494,7 @@ class ClaudeReply < ChatReply
     return "Error: #{name} has been called already." unless call.status == "pending"
     start_call(call)
     result = Rbbot::Tools.call(name, arguments, @context)
-    end_call
+    end_call(call)
     return result unless call.reload.open?
     # An image's recorded as its line of text
     record_result(call, result.to_s, status: @stopped ? "stopped" : "done")
@@ -502,7 +502,7 @@ class ClaudeReply < ChatReply
     steer
     result
   rescue
-    end_call
+    end_call(call) if call
     call&.update!(status: "stopped", result: "The tool call failed.") if call&.reload&.open?
     raise
   end

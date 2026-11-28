@@ -157,6 +157,20 @@ RSpec.describe Rbbot::McpServer do
     expect(request("ping")["result"]).to eq({})
   end
 
+  it "answers calls made at once at once, each answer a whole line" do
+    gate = Queue.new
+    @handler = ->(name, _arguments, _meta) {
+      gate.pop if name == "slow"
+      "ran #{name}"
+    }
+    @server = described_class.new(context, call: @handler, directory:).start
+    send_line({jsonrpc: "2.0", id: 1, method: "tools/call", params: {name: "slow", arguments: {}}}.to_json)
+    send_line({jsonrpc: "2.0", id: 2, method: "tools/call", params: {name: "quick", arguments: {}}}.to_json)
+    expect(answer).to include("id" => 2, "result" => include("content" => [{"type" => "text", "text" => "ran quick"}]))
+    gate << true
+    expect(answer).to include("id" => 1, "result" => include("content" => [{"type" => "text", "text" => "ran slow"}]))
+  end
+
   it "takes another connection once one has gone, as when Claude Code starts the bridge again" do
     request("ping")
     @client.close

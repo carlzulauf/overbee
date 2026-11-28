@@ -102,6 +102,7 @@ class ChatReply
   def initialize(chat)
     @chat = chat
     @output_lock = Mutex.new
+    @live = {}
     @steer_lock = Mutex.new
     @steering = Set.new
   end
@@ -197,7 +198,7 @@ class ChatReply
 
   def build_context(model)
     @context = Rbbot::Context.new(host: chat.project.host, directory: chat.project.directory, chat: chat, model: model.model_id, approver: approver,
-      auto: method(:auto_run?), on_output: ->(_stream, text) { output(text) })
+      auto: method(:auto_run?), on_output: ->(_stream, text, call_id = nil) { output(text, call_id) })
     @context.activated_skills.merge(chat.activated_skills)
     if chat.environment
       @context.environment = chat.environment
@@ -222,6 +223,7 @@ class ChatReply
     self.class.client(model)
       .with_instructions(instructions)
       .with_tools(*(system_prompt.ruby_llm_tools unless @compaction))
+      .with_tool_options(concurrency: :threads)
       .tap { |llm| rebuild(llm) }
       .after_message { |message| saved(message) }
       .before_tool_call { |call| running(call) }
@@ -389,19 +391,22 @@ class ChatReply
     start_call(call)
   end
 
-  # A call starting to run, shown with its script's output as it comes
+  # A call starting to run, shown with its script's output as it comes.
+  # Calls can run at once, so each has its own.
   def start_call(call)
     @context.tool_call_id = call.id
     call.update!(status: "running")
-    @output_lock.synchronize { @live = ({call: call, text: +"", at: Time.current} if call.name == "execute_ruby") }
+    @output_lock.synchronize { @live[call.id] = {call: call, text: +"", at: Time.current} } if call.name == "execute_ruby"
     call.message.broadcast_replace
   end
 
   # A running script's output, from the runner's threads, broadcast with
-  # its tool call a couple of times a second, the last of it at most
-  def output(text)
+  # its tool call a couple of times a second, the last of it at most. Output
+  # that doesn't say which call it's for is the one call's that's running.
+  def output(text, call_id = nil)
     @output_lock.synchronize do
-      live = @live or return
+      live = call_id ? @live[call_id] : (@live.values.first if @live.size == 1)
+      return unless live
       live[:text] << text
       live[:text] = live[:text].last(OUTPUT_TAIL) if live[:text].bytesize > OUTPUT_TAIL * 2
       now = Time.current
@@ -416,16 +421,16 @@ class ChatReply
   end
 
   def tool_result(llm_message)
-    end_call
     call = @records[llm_message.tool_call_id] or return
+    end_call(call)
     record_result(call, llm_message.content.to_s)
     count_bad_call(call.result)
   end
 
-  # Nothing's running now
-  def end_call
-    @context.tool_call_id = nil
-    @output_lock.synchronize { @live = nil }
+  # The call's done running
+  def end_call(call)
+    @context.end_call(call.id)
+    @output_lock.synchronize { @live.delete(call.id) }
   end
 
   # What came of a call, which the model reads. Its chat is the call's own

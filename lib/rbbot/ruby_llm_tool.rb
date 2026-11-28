@@ -58,13 +58,10 @@ module Rbbot
 
     private
 
-    def with_approver
+    # For this call's thread alone, as calls can run at once
+    def with_approver(&)
       return yield if context.approver == Approval::AUTO
-      previous = context.approver
-      context.approver = ->(kind, payload, _context) { ask_approval(kind, payload) }
-      yield
-    ensure
-      context.approver = previous if previous
+      context.with_approver(->(kind, payload, _context) { ask_approval(kind, payload) }, &)
     end
   end
 end

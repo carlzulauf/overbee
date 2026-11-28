@@ -17,6 +17,7 @@ RSpec.describe MessageComponent, type: :component do
 
     expect(page.at_css(".chat")).to be_nil
     expect(page.at_css("details.thinking").text).to include("Hmm")
+    expect(page.at_css("details.thinking")["id"]).to eq("thinking_message_#{message.id}")
     expect(page.at_css(".markdown h1").text).to eq("Done")
     expect(page.at_css("details.tool-call")).to be_present
     expect(page.at_css("p.text-xs").text).to eq("qwen3:30b · 41 tok/s · 12k / 128k")

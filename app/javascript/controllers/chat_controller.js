@@ -3,7 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 // A chat's history. It stays scrolled to the bottom as the reply streams in,
 // unless I've scrolled up, and opens at a message when the URL names one
 // (as a search result does). Broadcasts replace a message whole, so tool
-// calls I've opened or closed are put back as I left them. Messages I've
+// calls and thinking I've opened or closed are put back as I left them. Messages I've
 // queued come after it, and keep it at the bottom too. Each time the page
 // is subscribed to the chat, again after a dropped connection, anything
 // broadcast while it wasn't is fetched.
@@ -46,10 +46,11 @@ export default class extends Controller {
     if (this.hasScrollerTarget) this.scrollerTarget.scrollTop = this.scrollerTarget.scrollHeight
   }
 
-  // A tool call opened or closed, by me or by the page
+  // A tool call or thinking block opened or closed, by me or by the page
   remember(event) {
     const details = event.target
-    if (details.classList?.contains("tool-call") && details.id) this.disclosures.set(details.id, details.open)
+    const remembered = details.classList?.contains("tool-call") || details.classList?.contains("thinking")
+    if (remembered && details.id) this.disclosures.set(details.id, details.open)
   }
 
   toggleTools(event) {

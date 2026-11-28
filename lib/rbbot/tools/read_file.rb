@@ -37,7 +37,7 @@ module Rbbot
               abort "#{shown} is an image, which this chat's model can't be shown" unless args["images"]
               size = File.size(path)
               if size > args.fetch("image_limit")
-                abort "#{shown} is a #{megabytes(size)} image, over the #{megabytes(args.fetch("image_limit"))} read_file can show. " \
+                abort "#{shown} is a #{megabytes(size)} image, over the #{megabytes(args.fetch("image_limit"))} that can be shown. " \
                   "Make a smaller copy of it (scaled down, or as a JPEG), and read that."
               end
               data = File.binread(path)
@@ -53,7 +53,7 @@ module Rbbot
             end
             # A NUL early on means a binary file, which as lines would only be
             # noise to the model
-            abort "#{shown} is a binary file, not text, so read_file can't show it" if head.include?("\0")
+            abort "#{shown} is a binary file, not text, so it can't be shown" if head.include?("\0")
             print Rbbot::NumberedLines.format(File.foreach(path), first, limit)
           rescue SystemCallError => e
             abort e.message

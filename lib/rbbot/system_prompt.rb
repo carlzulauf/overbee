@@ -1,6 +1,7 @@
 module Rbbot
   # What a model's given before the conversation, for a context: the
-  # instructions (rbbot's own, from instructions.md, then the environment
+  # instructions (rbbot's own, from instructions.md.erb, rendered for the
+  # context by Rbbot::Prompt, then the environment
   # and the skill catalog) and the tools, each with its description and
   # parameters. ChatReply sends these, and ClaudeReply the same instructions
   # with the same tools over MCP, so rbbot --system-prompt, which shows
@@ -10,7 +11,7 @@ module Rbbot
   # the skills within the catalog, and the extensions within execute_ruby,
   # so what makes the prompt long can be found and trimmed.
   class SystemPrompt
-    INSTRUCTIONS = Rails.root.join("lib/rbbot/instructions.md")
+    INSTRUCTIONS = Rails.root.join("lib/rbbot/instructions.md.erb")
 
     Piece = Data.define(:name, :text, :source, :pieces) do
       def initialize(name:, text:, source: nil, pieces: [])
@@ -72,7 +73,7 @@ module Rbbot
 
     private
 
-    def rbbot_instructions = INSTRUCTIONS.read
+    def rbbot_instructions = Prompt.render(INSTRUCTIONS, @context)
 
     def environment = [Probe.prompt(@context.environment), ruby_process].compact.join("\n")
 
@@ -90,7 +91,7 @@ module Rbbot
     def skills
       skills = @context.skills.skills
       return if skills.empty?
-      "## Skills\n\nLoad one with activate_skill when a task matches it:\n\n" + skills.map { |skill| skill_line(skill) }.join("\n")
+      "## Skills\n\nLoad one with #{@context.tool(:activate_skill)} when a task matches it:\n\n" + skills.map { |skill| skill_line(skill) }.join("\n")
     end
 
     def skill_line(skill) = "- #{skill.name}: #{skill.description}"

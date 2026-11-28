@@ -44,6 +44,10 @@ module Rbbot
     def parameters(_context = nil) = self.class.parameters
     def available?(_context) = true
 
+    # Another tool's name, for a description to name it by, as the model's
+    # given it (see Context#tool)
+    def tool(name, context) = Tools.named(name, claude: context&.claude?)
+
     def call(arguments, context)
       raise NotImplementedError
     end

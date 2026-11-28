@@ -11,12 +11,14 @@ module Rbbot
       # Types that might be anything, and are read as text if they look it
       UNKNOWN = ["", "application/octet-stream"]
 
-      parameters properties: {
-        id: {type: "integer", description: "The attachment's id, as list_attachments gives it"},
-        offset: {type: "integer", description: "The number of the first line to read, for text"},
-        limit: {type: "integer", description: "How many lines to read, at most #{ReadFile::LIMIT}"},
-        save_to: {type: "string", description: "A path on the host, relative to the project's directory, to copy the file to, rather than reading it"}
-      }, required: %w[id]
+      def parameters(context = nil)
+        {"type" => "object", "properties" => {
+          "id" => {"type" => "integer", "description" => "The attachment's id, as #{tool(:list_attachments, context)} gives it"},
+          "offset" => {"type" => "integer", "description" => "The number of the first line to read, for text"},
+          "limit" => {"type" => "integer", "description" => "How many lines to read, at most #{ReadFile::LIMIT}"},
+          "save_to" => {"type" => "string", "description" => "A path on the host, relative to the project's directory, to copy the file to, rather than reading it"}
+        }, "required" => ["id"]}
+      end
 
       def description(context = nil)
         images = if context&.images?
@@ -25,8 +27,8 @@ module Rbbot
           "it can't show you images"
         end
         <<~TEXT.squish
-          Reads one of the project's attachments, by its id (see list_attachments). Text
-          comes back as its lines, each numbered, as read_file gives them: #{ReadFile::LIMIT} at most,
+          Reads one of the project's attachments, by its id (see #{tool(:list_attachments, context)}). Text
+          comes back as its lines, each numbered, as #{tool(:read_file, context)} gives them: #{ReadFile::LIMIT} at most,
           from offset, or limit lines. #{images.upcase_first}. For any other file, such as
           a zip, a PDF or a database dump, give save_to, a path on the host, to copy it
           there, and then work on it with a script. Copying it needs the user's approval.
@@ -37,7 +39,7 @@ module Rbbot
 
       def call(arguments, context)
         upload = Attachments.new(context.chat.project).find(arguments["id"])
-        return "Error: there's no attachment #{arguments["id"]} in this project. list_attachments lists them." unless upload
+        return "Error: there's no attachment #{arguments["id"]} in this project. #{tool(:list_attachments, context)} lists them." unless upload
         return save(upload, arguments["save_to"], context) if arguments["save_to"].present?
         file = Attachments.file(upload)
         head = File.open(file, "rb") { it.read(8192) }.to_s

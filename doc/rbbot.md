@@ -1086,7 +1086,9 @@ its own "As built". What changed here for it:
   chat's model).
 - **`Rbbot::SystemPrompt`** builds the instructions and the tools, which
   `ChatReply` sends, and `rbbot --system-prompt` shows piece by piece.
-  rbbot's own instructions are in `lib/rbbot/instructions.md`.
+  rbbot's own instructions are in `lib/rbbot/instructions.md.erb`, ERB
+  rendered for the chat (`Rbbot::Prompt`), which names tools as the model
+  knows them and can keep a part to some models.
 - **A chat's records are broadcast as JSON too**, on `ChatChannel`, from
   the same places as the page's Turbo Streams (`ChatPayload`).
 

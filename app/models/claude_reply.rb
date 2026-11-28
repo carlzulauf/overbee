@@ -80,8 +80,10 @@ class ClaudeReply < ChatReply
     @asked = chat.messages.where(role: "user").last unless @compaction
     @model = chat.usable_model or return fail!(unusable_model)
     build_context(@model)
-    # Claude Code gives the model the images in MCP results
+    # Claude Code gives the model the images in MCP results, and names
+    # rbbot's tools as an MCP server's, as the prompt then does too
     @context.images = true
+    @context.claude = true
     @tools = Rbbot::Tools.available(@context).map(&:name)
     return interrupt! if @stopped
     @activation = activate_typed_skill unless @compaction

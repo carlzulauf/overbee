@@ -22,6 +22,14 @@ module Rbbot
       all.select { |tool| !disabled.include?(tool.name) && tool.available?(context) }
     end
 
+    # A tool's name as the model's given it: as it is, or as Claude Code
+    # names an MCP server's tool. One that's not a tool raises, so a prompt
+    # can't name one that isn't there.
+    def self.named(name, claude: false)
+      raise ArgumentError, "there's no tool named #{name.inspect}" unless DIRECTORY.join("#{name}.rb").file?
+      claude ? "#{ClaudeReply::TOOL_PREFIX}#{name}" : name.to_s
+    end
+
     def self.find(name, context)
       available(context).find { |tool| tool.name == name.to_s }
     end

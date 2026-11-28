@@ -99,7 +99,7 @@ RSpec.describe Rbbot::Tools do
 
     it "won't read a binary file" do
       File.binwrite(File.join(directory, "data.bin"), "\x00\x01\x02 not text".b)
-      expect(call("read_file", {"path" => "data.bin"})).to eq("Error: data.bin is a binary file, not text, so read_file can't show it")
+      expect(call("read_file", {"path" => "data.bin"})).to eq("Error: data.bin is a binary file, not text, so it can't be shown")
     end
 
     describe "an image" do
@@ -157,7 +157,7 @@ RSpec.describe Rbbot::Tools do
           write("cut.png", "\x89PNG\r\n\x1A\n\x00\x00".b)
           stub_const("Rbbot::Tools::ReadFile::IMAGE_LIMIT", 100)
           expect(call("read_file", {"path" => "big.png"})).to eq(
-            "Error: big.png is a 0.0 MB image, over the 0.0 MB read_file can show. Make a smaller copy of it (scaled down, or as a JPEG), and read that."
+            "Error: big.png is a 0.0 MB image, over the 0.0 MB that can be shown. Make a smaller copy of it (scaled down, or as a JPEG), and read that."
           )
           expect(call("read_file", {"path" => "wide.png"})).to start_with("Error: wide.png is 9000×100, and an image a model's shown can be 8000 pixels a side at most.")
           expect(call("read_file", {"path" => "cut.png"})).to eq("Error: cut.png doesn't look like a whole PNG image")

@@ -10,9 +10,20 @@ RSpec.describe Rbbot::SystemPrompt do
 
   subject(:prompt) { described_class.new(context) }
 
-  it "is rbbot's instructions from instructions.md, then the environment, then the skills" do
-    expect(prompt.instructions).to start_with(Rails.root.join("lib/rbbot/instructions.md").read)
-      .and include("## Environment\n\n- Host: local, Linux (6.1)", "## Skills\n\nLoad one with activate_skill")
+  it "is rbbot's instructions from instructions.md.erb, then the environment, then the skills" do
+    expect(prompt.instructions).to start_with("You are rbbot")
+      .and include("- Use read_file to read a file and edit_file to change one", "## Environment\n\n- Host: local, Linux (6.1)", "## Skills\n\nLoad one with activate_skill")
+    expect(prompt.instructions).not_to include("<%", "mcp__")
+  end
+
+  it "names the tools as Claude Code does, for a Claude chat, in the instructions and the tools' descriptions" do
+    context.claude = true
+    expect(prompt.instructions).to include("- Do things with the mcp__rbbot__execute_ruby tool", "Use mcp__rbbot__read_file to read a file",
+      "Load one with mcp__rbbot__activate_skill")
+    expect(prompt.instructions.scan(/(?<!mcp__rbbot__)\b(?:read_file|edit_file|execute_ruby|search_scripts)\b/)).to be_empty
+    tools = prompt.tools.index_by { it[:name] }
+    expect(tools["search_scripts"][:description]).to include("run with mcp__rbbot__execute_ruby")
+    expect(tools["read_file"][:name]).to eq("read_file")
   end
 
   it "tells the model its scripts share a process that keeps what they define, unless they don't" do
@@ -38,7 +49,7 @@ RSpec.describe Rbbot::SystemPrompt do
     pieces = prompt.pieces.index_by(&:name)
     expect(pieces.keys).to start_with("instructions", "environment", "skills")
     expect(pieces.keys).to include("tool execute_ruby", "tool read_file", "tool edit_file")
-    expect(pieces["instructions"]).to have_attributes(source: "lib/rbbot/instructions.md")
+    expect(pieces["instructions"]).to have_attributes(source: "lib/rbbot/instructions.md.erb")
     expect(prompt.pieces.filter_map(&:source).reject { it.start_with?("/") }).to all(satisfy { Rails.root.join(it).exist? })
     expect(pieces["skills"].pieces.sole).to have_attributes(name: "deploy", text: "- deploy: Deploys the app", source: "/home/carl/.agents/skills/deploy")
 

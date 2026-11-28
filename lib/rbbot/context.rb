@@ -17,13 +17,22 @@ module Rbbot
   #
   # images says the model can be shown images, as a Claude chat's can,
   # through MCP, so read_file gives an image file as an Rbbot::Image.
+  #
+  # claude says the model's reached through Claude Code, which names rbbot's
+  # tools as MCP's (mcp__rbbot__read_file), so the prompt names them so too
+  # (#tool), and a prompt can say what's only for it (see Rbbot::Prompt).
   class Context
     attr_reader :host, :directory, :chat, :model, :timeout, :auto
     attr_accessor :on_output
     attr_writer :approver
     attr_writer :images
+    attr_writer :claude
 
     def images? = !!@images
+    def claude? = !!@claude
+
+    # A tool's name as the model's given it, to name it by in a prompt
+    def tool(name) = Tools.named(name, claude: claude?)
 
     def initialize(host:, directory:, chat: nil, model: nil, approver: Approval::AUTO, auto: nil, timeout: Runner::TIMEOUT, on_output: nil)
       @host = host

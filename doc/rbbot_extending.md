@@ -208,6 +208,14 @@ end
 - **`available?(context)`** leaves the tool out of a chat, as
   `activate_skill` is when there are no skills. `description(context)` and
   `parameters(context)` can be overridden when they depend on the chat.
+- **Naming another tool** in a description, a parameter's or an error,
+  use `tool(:read_file, context)`, never the bare name: a Claude chat's
+  model knows the tools as Claude Code names them (`mcp__rbbot__read_file`).
+  A description that names one is a `description(context)` method, so it
+  has the context. rbbot's instructions, `lib/rbbot/instructions.md.erb`,
+  are ERB (`Rbbot::Prompt`) for the same reason: `<%= tool(:read_file) %>`
+  names a tool, and `<%- if context.claude? -%>` or `context.images?`
+  keeps a part to the models it's for.
 - Code in a tool runs inside overbee, as trusted code from the repo, so it
   can use overbee's models and gems. It shouldn't reach a host any way but
   through the context.

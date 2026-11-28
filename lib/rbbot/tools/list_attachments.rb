@@ -6,20 +6,23 @@ module Rbbot
       PER_PAGE = 20
       LIMIT = 100
 
-      description <<~TEXT.squish
-        Lists the project's attachments: files overbee keeps for the project, which the
-        user drops on its page, and which upload_attachment adds. Newest first,
-        #{PER_PAGE} at a time. Each line has the attachment's id, name, type, size, when it was
-        added and where from, and the Markdown that shows it in your reply, to copy as it
-        is: ![name](attachment:ID) shows an image, video or audio inline, and
-        [name](attachment:ID) links to any file. read_attachment reads one.
-      TEXT
       parameters properties: {
         query: {type: "string", description: "Part of the filename to look for, ignoring case"},
         type: {type: "string", description: "The start of the content type, such as image, video or text/csv"},
         offset: {type: "integer", description: "How many to skip, for the next page"},
         limit: {type: "integer", description: "How many to list, at most #{LIMIT}"}
       }
+
+      def description(context = nil)
+        <<~TEXT.squish
+          Lists the project's attachments: files overbee keeps for the project, which the
+          user drops on its page, and which #{tool(:upload_attachment, context)} adds. Newest first,
+          #{PER_PAGE} at a time. Each line has the attachment's id, name, type, size, when it was
+          added and where from, and the Markdown that shows it in your reply, to copy as it
+          is: ![name](attachment:ID) shows an image, video or audio inline, and
+          [name](attachment:ID) links to any file. #{tool(:read_attachment, context)} reads one.
+        TEXT
+      end
 
       def available?(context) = context.chat&.project.present?
 

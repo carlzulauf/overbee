@@ -5,20 +5,23 @@ module Rbbot
     class SearchScripts < Tool
       LIMIT = 10
 
-      description <<~TEXT.squish
-        Searches every Ruby script models have run with execute_ruby, in this chat and
-        others, by words in the script or its output. Use it to find how a similar task
-        was done before, and reuse what worked. Returns the best matches, each with
-        where and when it ran, its exit status, and a snippet of where it matched.
-        Words match as prefixes, and each must appear. Give an id instead of a query to
-        read that script whole, with its output.
-      TEXT
       parameters properties: {
         query: {type: "string", description: "Words to search for"},
         limit: {type: "integer", description: "How many scripts to return, at most #{LIMIT}"},
         id: {type: "integer", description: "A script's id, to read it whole"}
       }
       concurrent!
+
+      def description(context = nil)
+        <<~TEXT.squish
+          Searches every Ruby script models have run with #{tool(:execute_ruby, context)}, in this chat and
+          others, by words in the script or its output. Use it to find how a similar task
+          was done before, and reuse what worked. Returns the best matches, each with
+          where and when it ran, its exit status, and a snippet of where it matched.
+          Words match as prefixes, and each must appear. Give an id instead of a query to
+          read that script whole, with its output.
+        TEXT
+      end
 
       def call(arguments, _context)
         return show(arguments["id"]) if arguments["id"]

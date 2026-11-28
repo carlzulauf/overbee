@@ -14,7 +14,7 @@ export default class extends Controller {
     this.disclosures = new Map()
     this.pinned = true
     if (this.hasMessagesTarget) {
-      this.observer = new MutationObserver(() => this.changed())
+      this.observer = new MutationObserver((mutations) => this.changed(mutations))
       this.observer.observe(this.messagesTarget, { childList: true, subtree: true, characterData: true, attributeFilter: ["open"] })
       if (this.hasQueuedTarget) this.observer.observe(this.queuedTarget, { childList: true })
       this.sourceObserver = new MutationObserver(() => this.subscribed())
@@ -33,13 +33,20 @@ export default class extends Controller {
     this.pinned = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80
   }
 
-  changed() {
+  // Disclosures are put back only when a broadcast has replaced elements. An
+  // open attribute changing is me toggling one, which is seen before its
+  // toggle event updates this.disclosures, so restoring then would undo it.
+  changed(mutations = []) {
+    if (mutations.some((mutation) => mutation.type === "childList")) this.restoreDisclosures()
+    for (const output of this.element.querySelectorAll(".tool-output[data-live]")) output.scrollTop = output.scrollHeight
+    if (this.pinned) this.scrollToEnd()
+  }
+
+  restoreDisclosures() {
     for (const [id, open] of this.disclosures) {
       const details = document.getElementById(id)
       if (details && details.open !== open) details.open = open
     }
-    for (const output of this.element.querySelectorAll(".tool-output[data-live]")) output.scrollTop = output.scrollHeight
-    if (this.pinned) this.scrollToEnd()
   }
 
   scrollToEnd() {

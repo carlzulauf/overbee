@@ -54,4 +54,8 @@ window.addEventListener("message", (event) => {
 
 document.addEventListener("turbo:before-morph-attribute", (event) => {
   if (event.target.matches?.("iframe.media-tweet") && event.detail.attributeName === "style") event.preventDefault()
+  // Tool calls and thinking I opened stay open through a morph (one waiting
+  // on my approval still opens)
+  const { attributeName, mutationType } = event.detail
+  if (event.target.matches?.("details.tool-call, details.thinking") && attributeName === "open" && mutationType === "remove") event.preventDefault()
 })

@@ -650,6 +650,36 @@ def start_native(command, cwd):
     return server
 
 
+def install_desktop_entry():
+    """Puts the package's desktop entry and icon in ~/.local/share, where GNOME
+    finds them. On Wayland the shell ignores a window's own icon: it shows the
+    icon of the desktop entry named for the window's app id (APP_ID), and run
+    with nix run, the package's entry is in no XDG data dir, so the window got
+    a generic one. Copies, rewritten only when they differ, so a later build's
+    Exec and icon replace an earlier one's. Nothing when run from a checkout."""
+    share = Path(__file__).resolve().parent.parent
+    user_share = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+    files = [
+        (share / "applications" / f"{APP_ID}.desktop", user_share / "applications" / f"{APP_ID}.desktop"),
+        (share / "icons/hicolor/scalable/apps" / f"{APP_ID}.svg",
+         user_share / "icons/hicolor/scalable/apps" / f"{APP_ID}.svg"),
+    ]
+    for source, target in files:
+        try:
+            if not source.is_file():
+                continue
+            content = source.read_bytes()
+            if target.is_file() and target.read_bytes() == content:
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temporary = target.with_name(f".{target.name}.tmp")
+            temporary.write_bytes(content)
+            temporary.chmod(0o644)  # the store's copy is read-only
+            temporary.replace(target)
+        except OSError as error:
+            print(f"overbee-desktop: couldn't install {target}: {error}", file=sys.stderr)
+
+
 class App(Gtk.Application):
     """One instance: launching it again presents the window of the one that's
     running, which owns the server, if it started one."""
@@ -681,6 +711,7 @@ class App(Gtk.Application):
         if icons.is_dir():
             Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(icons))
         Gtk.Window.set_default_icon_name(APP_ID)
+        install_desktop_entry()
         # Only the primary instance gets here, so only it starts a server
         if self.native and not answering(self.base):
             found = server_command()

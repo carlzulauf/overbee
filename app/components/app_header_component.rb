@@ -1,6 +1,7 @@
 # The bar across the top of every signed-in page but the terminal, with a
 # logo in the middle and a title on the left, both linking home, or to href
-# when a page gives one. Overbee's pages have the bee, and rbbot's its own logo.
+# when a page gives one. Overbee's pages have the bee, rbbot's its own logo,
+# and a project's page a honeycomb cell.
 class AppHeaderComponent < ViewComponent::Base
   MENU_ID = "account-menu"
 
@@ -22,9 +23,12 @@ class AppHeaderComponent < ViewComponent::Base
     project: [logo("project.svg", "block size-12"), "absolute top-1/2 left-1/2 z-10 -translate-1/2"]
   }
 
-  def initialize(user:, theme:, logo: :bee, title: "Overbee", href: nil)
+  # The logo links to href and is named title, unless the page gives it a
+  # place and name of its own, as rbbot's and a project's pages do
+  def initialize(user:, theme:, logo: :bee, title: "Overbee", href: nil, logo_href: nil, logo_label: nil)
     @user, @theme = user, theme
     @logo, @title, @href = logo, title, href
+    @logo_href, @logo_label = logo_href, logo_label
   end
 
   def href
@@ -33,7 +37,7 @@ class AppHeaderComponent < ViewComponent::Base
 
   def logo
     svg, classes = LOGOS.fetch(@logo)
-    link_to svg, href, aria: {label: @title}, class: classes
+    link_to svg, @logo_href || href, aria: {label: @logo_label || @title}, class: classes
   end
 
   # Heroicons' cog, cube and arrow out of a door, for the menu's buttons

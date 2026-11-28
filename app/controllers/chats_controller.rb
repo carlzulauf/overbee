@@ -26,7 +26,7 @@ class ChatsController < ApplicationController
     @project = HostProjects.for(@host).find(params[:key]) or
       return redirect_to(root_url, alert: "There's no project #{params[:key]} on #{@host.name}")
     @project.touch_access!
-    @app_header = {logo: :rbbot, title: "rbbot", href: new_host_project_chat_path(@host, @project)}
+    @app_header = rbbot_header
   end
 
   def show
@@ -35,7 +35,7 @@ class ChatsController < ApplicationController
       return redirect_to(root_url, alert: "There's no project #{params[:key]} on #{@host.name}")
     @chat = @project.persisted? && @project.chats.find_by(id: params[:id]) or return head(:not_found)
     @project.touch_access!
-    @app_header = {logo: :rbbot, title: "rbbot", href: new_host_project_chat_path(@host, @project)}
+    @app_header = rbbot_header
   end
 
   def create
@@ -105,5 +105,14 @@ class ChatsController < ApplicationController
   def slug_check
     slug = Slug.clean(params[:slug])
     render json: {slug:, taken: slug.present? && Chat.where(slug:).where.not(id: @chat.id).exists?}
+  end
+
+  private
+
+  # Overbee's name on the left goes home, but in the desktop app, which has
+  # its own way home, it reloads rbbot's page, as rbbot's logo does
+  def rbbot_header
+    new_chat = new_host_project_chat_path(@host, @project)
+    {logo: :rbbot, logo_label: "rbbot", logo_href: new_chat, href: (new_chat if desktop?)}
   end
 end

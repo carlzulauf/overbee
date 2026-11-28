@@ -36,6 +36,15 @@ RSpec.describe "a project's page", type: :request do
       expect(tools[1]["href"]).to eq("/hosts/local/projects/overbee/chats/new")
     end
 
+    it "has Overbee's name going home and the project's logo reloading the page" do
+      get "/hosts/local/projects/overbee"
+
+      navbar = Nokogiri::HTML(response.body).at_css(".navbar")
+      expect(navbar.at_css("a.btn").text).to eq("Overbee")
+      expect(navbar.at_css("a.btn")["href"]).to eq("/")
+      expect(navbar.at_css("a[aria-label=overbee]")["href"]).to eq("/hosts/local/projects/overbee")
+    end
+
     it "uploads files, lists ten at a time, newest first, and loads the next ten" do
       post "/hosts/local/projects/overbee/uploads", params: {files: (1..12).map { file("f#{it}.txt", "text/plain") }}
       expect(response).to redirect_to("/hosts/local/projects/overbee")

@@ -39,4 +39,12 @@ RSpec.describe AppHeaderComponent, type: :component do
     expect(page.at_css("a.btn")["href"]).to eq("/hosts/frix/projects/overbee/chats/new")
     expect(page.at_css("a[aria-label=rbbot]")["href"]).to eq("/hosts/frix/projects/overbee/chats/new")
   end
+
+  it "can send the logo somewhere of its own, under its own name" do
+    page = header(logo: :project, logo_label: "overbee", logo_href: "/hosts/frix/projects/overbee")
+
+    expect(page.at_css("a.btn").text).to eq("Overbee")
+    expect(page.at_css("a.btn")["href"]).to eq("/")
+    expect(page.at_css("a[aria-label=overbee]")["href"]).to eq("/hosts/frix/projects/overbee")
+  end
 end

@@ -48,13 +48,24 @@ RSpec.describe "a project", type: :request do
         expect(page.at_css("title").text).to eq("overbee · local · rbbot | overbee")
         expect(page.css("link[rel=icon]").map { |icon| icon["href"] }).to contain_exactly(match(%r{\A/assets/rbbot-\w+\.svg\z}))
         navbar = page.at_css(".navbar")
-        expect(navbar.at_css("a.btn").text).to eq("rbbot")
+        expect(navbar.at_css("a.btn").text).to eq("Overbee")
+        expect(navbar.at_css("a.btn")["href"]).to eq("/")
         expect(navbar.at_css("a[aria-label=rbbot] svg title").text).to eq("Robot frog")
-        expect(navbar.css("a").map { |link| link["href"] }.uniq.first).to eq("/hosts/local/projects/overbee/chats/new")
+        expect(navbar.at_css("a[aria-label=rbbot]")["href"]).to eq("/hosts/local/projects/overbee/chats/new")
         expect(page.at_css("section header h1").text.squish).to eq("overbee@local")
         expect(page.css("section header nav.join a").map { |link| [link["title"], link["href"]] })
           .to eq([["Project", "/hosts/local/projects/overbee"], ["rbbot", "/hosts/local/projects/overbee/chats/new"], ["Terminal", "/hosts/local/projects/overbee/terminal/new"], ["Editor", "/hosts/local/projects/overbee/editor"]])
         expect(page.at_css("#project-chat")).to be_present
+      end
+
+      it "has Overbee's name reload rbbot's page in the desktop app, which has its own way home" do
+        get "/hosts/local/projects/overbee/chats/new",
+          headers: {"User-Agent" => "Mozilla/5.0 AppleWebKit/605.1.15 (KHTML, like Gecko) OverbeeDesktop/1"}
+
+        navbar = Nokogiri::HTML(response.body).at_css(".navbar")
+        expect(navbar.at_css("a.btn").text).to eq("Overbee")
+        expect(navbar.at_css("a.btn")["href"]).to eq("/hosts/local/projects/overbee/chats/new")
+        expect(navbar.at_css("a[aria-label=rbbot]")["href"]).to eq("/hosts/local/projects/overbee/chats/new")
       end
 
       it "counts as an access, saving the project the first time" do

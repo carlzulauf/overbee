@@ -418,7 +418,12 @@ the design above:
 - **Parallel tool calls in overbee:** the MCP server answers each
   request on a thread of its own; RubyLLM chats run tool calls with
   `concurrency: :threads`; `Context` keeps each thread's tool call and
-  approver, and a set of runs that Stop stops.
+  approver, and a set of runs that Stop stops. Claude Code only runs a
+  turn's MCP calls at once for tools it's told are read-only, so
+  `execute_ruby`, `read_file` and `search_scripts` say so (`readOnlyHint`);
+  `edit_file` doesn't, so edits never race.
+- **The tool call shows what the model reads:** the `=> …` value, what
+  the script defined, and the fresh-process note, under its Output.
 - **The system prompt** gets a line in its Environment section only
   when the chat's process is gone, in words that don't change, so the
   prompt stays the same reply to reply for the cache.

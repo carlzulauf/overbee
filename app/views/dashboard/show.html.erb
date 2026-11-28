@@ -1,6 +1,7 @@
 <% enabled, disabled = @hosts.partition(&:enabled?) %>
 <%# The window's full width, for as many columns of machines as fit %>
 <% content_for :main_class, "w-full" %>
+<% content_for :footer, true %>
 
 <div class="flex items-center gap-1"
      data-controller="refresh-all" data-refresh-all-poll-outlet="[data-controller~='poll']" data-action="poll:changed@window->refresh-all#sync">

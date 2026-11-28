@@ -53,9 +53,14 @@ RSpec.describe "the architecture page", type: :request do
     expect(external.map { it["target"] }.uniq).to eq(["_blank"])
   end
 
-  it "is in the account menu" do
+  it "is in the footer of the dashboard and settings, and nowhere else" do
     sign_in
-    get "/settings"
-    expect(Nokogiri::HTML(response.body).css("a[href='/architecture']").text).to eq("Architecture")
+    ["/", "/settings"].each do |path|
+      get path
+      expect(Nokogiri::HTML(response.body).css("footer a[href='/architecture']").text).to eq("Architecture")
+    end
+
+    get "/models"
+    expect(Nokogiri::HTML(response.body).css("footer")).to be_empty
   end
 end

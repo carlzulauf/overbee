@@ -15,9 +15,11 @@
       <%= render FlashComponent.new(alert: alert, notice: notice) %>
       <%= yield %>
     </main>
-    <%# Sits at the bottom of the window, or below the page when it scrolls %>
-    <footer class="flex flex-wrap justify-center gap-4 px-4 pt-2 pb-4 text-xs text-base-content/50">
-      <%= link_to "Architecture", architecture_path, class: "hover:text-base-content hover:underline" %>
-    </footer>
+    <%# On the pages that ask for it, at the bottom of the window, or below the page when it scrolls %>
+    <% if content_for?(:footer) %>
+      <footer class="flex flex-wrap justify-center gap-4 px-4 pt-2 pb-4 text-xs text-base-content/50">
+        <%= link_to "Architecture", architecture_path, class: "hover:text-base-content hover:underline" %>
+      </footer>
+    <% end %>
   </body>
 </html>

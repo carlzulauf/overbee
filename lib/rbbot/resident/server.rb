@@ -248,7 +248,6 @@ module Execute
       @rails_lock.synchronize do
         return @rails if @rails
         environment = rails_environment or raise NotRails, "There's no config/environment.rb in #{Dir.pwd} or its git root."
-        ENV["RAILS_MAX_THREADS"] ||= (MAX_RUNS + 2).to_s
         boot_rails(environment)
         unless defined?(::Rails) && ::Rails.respond_to?(:application) && ::Rails.application
           raise NotRails, "#{environment} didn't define a Rails application."
@@ -365,6 +364,9 @@ module Execute
         Thread.current.report_on_exception = false
         Fiber[:execute_run] = nil
         Fiber[:execute_unguarded] = true
+        # Room in the pool for every script running at once, where the
+        # app's database.yml asks
+        ENV["RAILS_MAX_THREADS"] ||= (MAX_RUNS + 2).to_s
         require environment
       end
       ThreadGroup::Default.add(thread)

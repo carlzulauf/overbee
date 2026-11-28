@@ -93,6 +93,27 @@ RSpec.describe Rbbot::Resident do
     expect(run("puts 'next'\nnil").stdout).to match(/\A\[output from run \w+'s threads, after it ended\]\nlate\n\[end of run \w+'s output\]\nnext\n\z/)
   end
 
+  it "has Execute, for what scripts share" do
+    expect(run(%(Execute.once(:answer) { sleep 0.2; 42 } + Execute.once(:answer) { 0 })).value).to eq("84")
+    expect(run(%(Execute.shared[:hits] = 0\n3.times.map { Thread.new { Execute.lock(:hits) { Execute.shared[:hits] += 1 } } }.each(&:join)\nExecute.shared[:hits])).value).to eq("3")
+    expect(run(%(@big = "x" * 100\nbig = 1\nExecute.forget(:@big)\nExecute.forget(:big)\n[defined?(@big), big])).value).to eq("[nil, nil]")
+    expect(run(%(Execute.runs.first.source)).value).to eq(%("Execute.runs.first.source"))
+    # The run before last made big, and forgot @big as soon as it made it
+    expect(run(%(Execute.changes(Execute.runs[2].id))).value).to eq(%({"locals" => ["big"]}))
+    expect(run(%(Execute.memory > 0 && Execute.started_at.is_a?(Time) && Execute.idle_for >= 0)).value).to eq("true")
+  end
+
+  it "says a directory isn't a Rails app when asked to boot one" do
+    result = run("Execute.init_rails")
+    expect(result.stderr).to include("There's no config/environment.rb in", "(Execute::NotRails)")
+  end
+
+  it "ends the process once a script that asks has returned" do
+    expect(run("Execute.restart").value).to include("The process ends once this script returns")
+    sleep 0.5
+    expect(run("1").started).to be(true)
+  end
+
   it "lists the processes, and ends one" do
     run("1")
     processes = described_class.processes(host)

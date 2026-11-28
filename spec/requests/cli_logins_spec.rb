@@ -73,10 +73,10 @@ RSpec.describe "signing the rbbot CLI in", type: :request do
     other = User.create!(sub: "user-2", role: "admin")
     CliToken.issue!(other, "dwarfstar")
     get "/"
-    expect(page.at_css("#account-menu a[href='/cli/tokens']").text).to eq("CLI sign-ins")
+    expect(page.at_css("#account-menu a[href='/cli/tokens']")).to be_nil
 
-    get "/cli/tokens"
-    expect(page.css("li[id^=cli_token_] .font-medium").map(&:text)).to eq(["frix"])
+    get "/settings"
+    expect(page.css("#cli-sign-ins li[id^=cli_token_] .font-medium").map(&:text)).to eq(["frix"])
     delete "/cli/tokens/#{CliToken.find_by(machine: "frix").id}"
     expect(CliToken.pluck(:machine)).to eq(["dwarfstar"])
     delete "/cli/tokens/#{CliToken.find_by(machine: "dwarfstar").id}"

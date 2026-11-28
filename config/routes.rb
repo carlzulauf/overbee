@@ -40,7 +40,7 @@ Rails.application.routes.draw do
       post :approve, on: :member
       post :token, on: :collection
     end
-    resources :tokens, only: [:index, :destroy], controller: "cli_tokens", as: :cli_tokens
+    resources :tokens, only: [:destroy], controller: "cli_tokens", as: :cli_tokens
   end
 
   # The rbbot CLI's API (see Api::BaseController), chats by their slugs

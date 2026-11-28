@@ -1,67 +1,109 @@
 <% content_for :title, "Settings · Overbee" %>
-<% content_for :main_class, "max-w-3xl" %>
+<% content_for :main_class, "max-w-5xl" %>
+
+<% sections = { "terminal-emulator" => "Terminal emulator", "projects-open-in" => "Projects open in",
+                "cli-sign-ins" => "CLI sign-ins", "shortcuts" => "Keyboard shortcuts" } %>
 
 <h1 class="text-lg font-semibold">Settings</h1>
 
-<section class="card card-sm bg-base-100 shadow-sm">
-  <div class="card-body">
-    <h2 class="card-title text-base">Terminal emulator</h2>
-    <p class="text-sm opacity-70">Used by this device's terminals. Also in each terminal's menu.</p>
-    <%= render PickerComponent.new(url: emulator_path, label: "Terminal emulator",
-          choices: Emulator.choices, current: current_emulator.id, pill: true) %>
-  </div>
-</section>
+<%# The sections down the side, following the one on screen (section_nav_controller.js) %>
+<div class="flex flex-col gap-4 md:flex-row md:items-start" data-controller="section-nav">
+  <nav class="sticky top-0 z-5 -mx-4 bg-base-200/90 px-4 py-2 backdrop-blur md:mx-0 md:w-48 md:shrink-0 md:px-0 md:py-0 md:top-4" aria-label="Sections">
+    <ul class="menu menu-horizontal menu-sm w-full flex-nowrap overflow-x-auto md:menu-vertical">
+      <% sections.each do |id, name| %>
+        <li><a href="#<%= id %>" class="whitespace-nowrap aria-[current]:menu-active" data-section-nav-target="link"><%= name %></a></li>
+      <% end %>
+    </ul>
+  </nav>
 
-<section class="card card-sm mt-4 bg-base-100 shadow-sm">
-  <div class="card-body">
-    <h2 class="card-title text-base">Projects open in</h2>
-    <p class="text-sm opacity-70">What clicking a project on the dashboard opens.</p>
-    <%= render ToolPickerComponent.new(url: project_action_path, label: "Projects open in",
-          choices: ProjectAction.choices, current: current_project_action) %>
-  </div>
-</section>
+  <div class="flex min-w-0 flex-1 flex-col gap-4">
+    <section id="terminal-emulator" class="card card-sm scroll-mt-16 bg-base-100 shadow-sm" data-section-nav-target="section">
+      <div class="card-body">
+        <h2 class="card-title text-base">Terminal emulator</h2>
+        <p class="text-sm opacity-70">Used by this device's terminals. Also in each terminal's menu.</p>
+        <%= render PickerComponent.new(url: emulator_path, label: "Terminal emulator",
+              choices: Emulator.choices, current: current_emulator.id, pill: true) %>
+      </div>
+    </section>
 
-<%# Each action's combo in a browser and in the desktop app, recorded from a key press (keybindings_controller.js) %>
-<% shortcuts = current_user.shortcuts %>
-<section id="shortcuts" class="card card-sm mt-4 bg-base-100 shadow-sm"
-         data-controller="keybindings" data-keybindings-url-value="<%= keybindings_path %>"
-         data-keybindings-reserved-value="<%= Keybindings::RESERVED_WEB.to_a.to_json %>">
-  <div class="card-body">
-    <h2 class="card-title text-base">Keyboard shortcuts</h2>
-    <p class="text-sm opacity-70">
-      Click a shortcut, then press the keys for it: Backspace unbinds it, Escape leaves it as it was.
-      Hold <kbd class="kbd kbd-sm">?</kbd> anywhere to see them. Browsers keep some keys, like
-      <kbd class="kbd kbd-sm">Ctrl</kbd> <kbd class="kbd kbd-sm">W</kbd>, for themselves, which only the desktop app can use.
-      <%= desktop? ? "This is the desktop app." : "This is a browser." %>
-    </p>
-    <p class="text-sm text-error" data-keybindings-target="error" role="alert" hidden></p>
-    <table class="table table-sm">
-      <thead><tr><th>Action</th><th class="<%= "text-primary" unless desktop? %>">Browser</th><th class="<%= "text-primary" if desktop? %>">Desktop app</th></tr></thead>
-      <tbody>
-        <% web, desk = shortcuts.for("web"), shortcuts.for("desktop") %>
-        <% Keybindings::ACTIONS.each_value do |action| %>
-          <tr>
-            <td><%= action.label %></td>
-            <% { "web" => web, "desktop" => desk }.each do |platform, bindings| %>
-              <td>
-                <% if bindings.key?(action.id) %>
-                  <div class="flex items-center gap-1">
-                    <button type="button" class="btn btn-ghost btn-xs font-mono" title="Change"
-                            aria-label="<%= action.label %> in the <%= platform == "web" ? "browser" : "desktop app" %>"
-                            data-keybindings-target="combo" data-platform="<%= platform %>" data-action-id="<%= action.id %>"
-                            data-action="keybindings#record"><%= bindings[action.id] || "—" %></button>
-                    <button type="button" class="btn btn-ghost btn-xs opacity-60" title="Reset to <%= action.public_send(platform) %>"
-                            aria-label="Reset" data-platform="<%= platform %>" data-action-id="<%= action.id %>"
-                            data-action="keybindings#reset">↺</button>
+    <section id="projects-open-in" class="card card-sm scroll-mt-16 bg-base-100 shadow-sm" data-section-nav-target="section">
+      <div class="card-body">
+        <h2 class="card-title text-base">Projects open in</h2>
+        <p class="text-sm opacity-70">What clicking a project on the dashboard opens.</p>
+        <%= render ToolPickerComponent.new(url: project_action_path, label: "Projects open in",
+              choices: ProjectAction.choices, current: current_project_action) %>
+      </div>
+    </section>
+
+    <section id="cli-sign-ins" class="card card-sm scroll-mt-16 bg-base-100 shadow-sm" data-section-nav-target="section">
+      <div class="card-body">
+        <h2 class="card-title text-base">CLI sign-ins</h2>
+        <p class="text-sm opacity-70">Machines where the rbbot CLI is signed in as you. <code>rbbot --login</code> signs in another.</p>
+        <% if @tokens.any? %>
+          <ul class="list">
+            <% @tokens.each do |token| %>
+              <%= tag.li id: dom_id(token), class: "list-row items-center px-0" do %>
+                <div class="list-col-grow min-w-0">
+                  <div class="truncate font-medium"><%= token.machine %></div>
+                  <div class="text-xs opacity-60">
+                    Signed in <%= time_ago_in_words(token.created_at) %> ago ·
+                    <%= token.last_used_at ? "last used #{time_ago_in_words(token.last_used_at)} ago" : "not used yet" %>
                   </div>
-                <% else %>
-                  <span class="text-xs opacity-50" title="Browser tabs are the browser's own">desktop only</span>
-                <% end %>
-              </td>
+                </div>
+                <%= button_to "Revoke", cli_token_path(token), method: :delete, class: "btn btn-ghost btn-sm",
+                      form: { data: { turbo_confirm: "Sign rbbot out on #{token.machine}?" } } %>
+              <% end %>
             <% end %>
-          </tr>
+          </ul>
+        <% else %>
+          <p class="text-sm opacity-60">None yet.</p>
         <% end %>
-      </tbody>
-    </table>
+      </div>
+    </section>
+
+    <%# Each action's combo in a browser and in the desktop app, recorded from a key press (keybindings_controller.js) %>
+    <% shortcuts = current_user.shortcuts %>
+    <section id="shortcuts" class="card card-sm scroll-mt-16 bg-base-100 shadow-sm" data-section-nav-target="section"
+             data-controller="keybindings" data-keybindings-url-value="<%= keybindings_path %>"
+             data-keybindings-reserved-value="<%= Keybindings::RESERVED_WEB.to_a.to_json %>">
+      <div class="card-body">
+        <h2 class="card-title text-base">Keyboard shortcuts</h2>
+        <p class="text-sm opacity-70">
+          Click a shortcut, then press the keys for it: Backspace unbinds it, Escape leaves it as it was.
+          Hold <kbd class="kbd kbd-sm">?</kbd> anywhere to see them. Browsers keep some keys, like
+          <kbd class="kbd kbd-sm">Ctrl</kbd> <kbd class="kbd kbd-sm">W</kbd>, for themselves, which only the desktop app can use.
+          <%= desktop? ? "This is the desktop app." : "This is a browser." %>
+        </p>
+        <p class="text-sm text-error" data-keybindings-target="error" role="alert" hidden></p>
+        <table class="table table-sm">
+          <thead><tr><th>Action</th><th class="<%= "text-primary" unless desktop? %>">Browser</th><th class="<%= "text-primary" if desktop? %>">Desktop app</th></tr></thead>
+          <tbody>
+            <% web, desk = shortcuts.for("web"), shortcuts.for("desktop") %>
+            <% Keybindings::ACTIONS.each_value do |action| %>
+              <tr>
+                <td><%= action.label %></td>
+                <% { "web" => web, "desktop" => desk }.each do |platform, bindings| %>
+                  <td>
+                    <% if bindings.key?(action.id) %>
+                      <div class="flex items-center gap-1">
+                        <button type="button" class="btn btn-ghost btn-xs font-mono" title="Change"
+                                aria-label="<%= action.label %> in the <%= platform == "web" ? "browser" : "desktop app" %>"
+                                data-keybindings-target="combo" data-platform="<%= platform %>" data-action-id="<%= action.id %>"
+                                data-action="keybindings#record"><%= bindings[action.id] || "—" %></button>
+                        <button type="button" class="btn btn-ghost btn-xs opacity-60" title="Reset to <%= action.public_send(platform) %>"
+                                aria-label="Reset" data-platform="<%= platform %>" data-action-id="<%= action.id %>"
+                                data-action="keybindings#reset">↺</button>
+                      </div>
+                    <% else %>
+                      <span class="text-xs opacity-50" title="Browser tabs are the browser's own">desktop only</span>
+                    <% end %>
+                  </td>
+                <% end %>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </div>
-</section>
+</div>

@@ -82,21 +82,29 @@ module Rbbot
       end
     RUBY
 
+    # Every extension, on or off
     def self.all
       directory.glob("*.rb").sort.filter_map { |path| parse(path) }
     end
 
+    # The extensions not turned off on the settings page (see ContextToggle),
+    # which are the ones the model's scripts get
+    def self.enabled
+      disabled = ContextToggle.disabled(:extension)
+      all.reject { |extension| disabled.include?(extension.name) }
+    end
+
     # Lines for execute_ruby's description
-    def self.docs(extensions = all) = extensions.flat_map(&:docs)
+    def self.docs(extensions = enabled) = extensions.flat_map(&:docs)
 
     # [name, requirements] for each gem, as the probe and installer take them
-    def self.gems(extensions = all) = extensions.flat_map(&:gems).uniq
+    def self.gems(extensions = enabled) = extensions.flat_map(&:gems).uniq
 
     # The file ruby requires before a model's script, or nil when there are
     # no extensions. A resident process (see Rbbot::Resident) activates the
     # gems itself, as the project's bundle may have them, so its prelude
     # leaves that out.
-    def self.prelude(extensions = all, resident: false)
+    def self.prelude(extensions = enabled, resident: false)
       return if extensions.empty?
       header = "# rbbot's extensions, from overbee's lib/rbbot/ext/, loaded before the script\n\n"
       header += GEM_DIR unless resident

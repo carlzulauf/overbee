@@ -1,0 +1,82 @@
+require "rails_helper"
+require "support/sign_in_helpers"
+
+RSpec.describe "the settings page's Context section", type: :request do
+  def page
+    get "/settings"
+    Nokogiri::HTML(response.body)
+  end
+
+  def toggle(kind, name) = page.at_css("input[type=checkbox][aria-label='#{name} #{kind}']")
+
+  def switch(kind, name, enabled)
+    patch "/context_toggles", params: {kind:, name:, enabled: enabled ? "1" : "0"}, as: :turbo_stream
+  end
+
+  it "lists the skill and extension directories, and every skill, extension and tool, on" do
+    sign_in
+    body = page.at_css("#context")
+    expect(body.css("code.badge").map(&:text)).to include("lib/rbbot/skills", "~/.agents/skills", "<project>/.agents/skills", "spec/fixtures/rbbot/ext")
+    expect(toggle("extension", "greeting")["checked"]).to be_present
+    Rbbot::Tools.all.each { |tool| expect(toggle("tool", tool.name)["checked"]).to be_present }
+  end
+
+  it "lists the skills chats found on their hosts" do
+    sign_in
+    skills = {"project" => [{"dir" => "/srv/app/.agents/skills/deploy", "frontmatter" => "name: deploy\ndescription: Ships it"}]}
+    hosts(:local).projects.create!(key: "app", directory: "/srv/app").chats.create!(environment: {"skills" => skills})
+    item = page.at_css("#context-skill-deploy")
+    expect(item.text).to include("deploy", "Ships it", "/srv/app/.agents/skills/deploy")
+    expect(toggle("skill", "deploy")["checked"]).to be_present
+  end
+
+  it "turns one off and on again" do
+    sign_in
+    switch("tool", "search_scripts", false)
+    expect(response).to have_http_status(:ok)
+    expect(ContextToggle.disabled(:tool)).to eq(Set["search_scripts"])
+    expect(toggle("tool", "search_scripts")["checked"]).to be_nil
+
+    switch("tool", "search_scripts", false)
+    expect(ContextToggle.count).to eq(1)
+
+    switch("tool", "search_scripts", true)
+    expect(ContextToggle.count).to eq(0)
+    expect(toggle("tool", "search_scripts")["checked"]).to be_present
+  end
+
+  it "refuses a kind it doesn't know" do
+    sign_in
+    switch("widget", "x", false)
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(ContextToggle.count).to eq(0)
+  end
+
+  it "requires signing in" do
+    switch("tool", "search_scripts", false)
+    expect(response).to redirect_to(sign_in_url)
+  end
+
+  it "links to a preview of what a new chat in the last opened project is given, its JSON pretty printed" do
+    sign_in
+    expect(page.at_css("#context a[href='/settings/context']").text).to include("Preview Context")
+    project = hosts(:local).projects.create!(key: "app", directory: Dir.tmpdir, accessed_at: Time.current)
+    ContextToggle.set(:tool, "search_scripts", false)
+
+    get "/settings/context"
+    preview = Nokogiri::HTML(response.body)
+    expect(preview.at_css("select#project option[selected]")["value"]).to eq(project.id.to_s)
+    expect(preview.css("summary .font-mono").map(&:text)).to include("instructions", "environment", "tool execute_ruby")
+    expect(preview.css("summary .font-mono").map(&:text)).not_to include("tool search_scripts")
+    tool = preview.at_css("#piece-tool-read_file pre").text
+    expect(tool).to start_with(%({\n  "name": "read_file",))
+    raw = Rbbot::SystemPrompt.new(Rbbot::Context.new(host: hosts(:local), directory: Dir.tmpdir)).tools.find { it[:name] == "read_file" }
+    expect(preview.at_css("#piece-tool-read_file summary").text).to include("#{JSON.generate(raw).size.to_fs(:delimited)} chars")
+  end
+
+  it "previews nothing when there are no projects" do
+    sign_in
+    get "/settings/context"
+    expect(response.body).to include("There are no projects yet")
+  end
+end

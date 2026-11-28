@@ -21,10 +21,10 @@ RSpec.describe RbbotCli::SystemPrompt do
     out.out.string
   end
 
-  it "shows each piece as it's sent, under its name, source and size, then a table of them with the total against the model's context" do
+  it "shows each piece as it's sent, JSON pretty printed, under its name, source and size, then a table of them with the total against the model's context" do
     output = plain(run(json: false))
     expect(output).to include("── instructions · lib/rbbot/instructions.md · 15 chars · ~4 tokens\nYou are rbbot.\n")
-    expect(output).to include(%(── tool execute_ruby · lib/rbbot/tools/execute_ruby.rb · 4,000 chars · ~1,000 tokens\n{"name":"execute_ruby"}\n))
+    expect(output).to include(%(── tool execute_ruby · lib/rbbot/tools/execute_ruby.rb · 4,000 chars · ~1,000 tokens\n{\n  "name": "execute_ruby"\n}\n))
     expect(output.lines.last(7).first(6).map(&:rstrip)).to eq([
       "overbee @frix · qwen3.6-35b, 256k context",
       "PIECE                CHARS  ~TOKENS  SOURCE",

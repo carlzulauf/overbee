@@ -3,7 +3,7 @@
 <% content_for :footer, true %>
 
 <% sections = { "terminal-emulator" => "Terminal emulator", "projects-open-in" => "Projects open in",
-                "cli-sign-ins" => "CLI sign-ins", "shortcuts" => "Keyboard shortcuts" } %>
+                "context" => "Context", "cli-sign-ins" => "CLI sign-ins", "shortcuts" => "Keyboard shortcuts" } %>
 
 <h1 class="text-lg font-semibold">Settings</h1>
 
@@ -33,6 +33,40 @@
         <p class="text-sm opacity-70">What clicking a project on the dashboard opens.</p>
         <%= render ToolPickerComponent.new(url: project_action_path, label: "Projects open in",
               choices: ProjectAction.choices, current: current_project_action) %>
+      </div>
+    </section>
+
+    <%# What rbbot's chats are given, each on or off (ContextToggle) %>
+    <section id="context" class="card card-sm scroll-mt-16 bg-base-100 shadow-sm" data-section-nav-target="section">
+      <div class="card-body gap-4">
+        <%= link_to context_preview_path, class: "btn btn-outline btn-secondary w-full" do %>
+          <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>
+          </svg>
+          Preview Context
+        <% end %>
+        <div>
+          <h2 class="card-title text-base">Context</h2>
+          <p class="text-sm opacity-70">What rbbot's chats are given. A chat sees a change from its next reply, and anything new is on.</p>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <h3 class="font-medium">Skills</h3>
+          <%= render "settings/context_directories", directories: @context.skill_directories %>
+          <%= render "settings/context_items", kind: "skill", items: @context.skills,
+                empty: "None found, here or on the hosts chats have run on." %>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <h3 class="font-medium">Extensions</h3>
+          <%= render "settings/context_directories", directories: @context.extension_directories %>
+          <%= render "settings/context_items", kind: "extension", items: @context.extensions, empty: "None." %>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <h3 class="font-medium">Tools</h3>
+          <%= render "settings/context_items", kind: "tool", items: @context.tools, empty: "None." %>
+        </div>
       </div>
     </section>
 

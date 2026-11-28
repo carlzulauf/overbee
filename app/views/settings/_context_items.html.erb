@@ -1,0 +1,27 @@
+<%# A vertical list of a kind's skills, extensions or tools, each with a toggle that turns it on or off at once (ContextTogglesController) %>
+<% if items.any? %>
+  <ul class="list">
+    <% items.each do |item| %>
+      <li id="context-<%= kind %>-<%= item.name.parameterize %>" class="list-row items-center px-0 py-2">
+        <div class="list-col-grow min-w-0">
+          <div class="truncate font-mono text-sm font-medium"><%= item.name %></div>
+          <% if item.description %>
+            <div class="line-clamp-2 text-xs opacity-70"><%= item.description %></div>
+          <% end %>
+          <% if item.sources.any? %>
+            <div class="truncate text-xs opacity-50" title="<%= item.sources.join("\n") %>"><%= item.sources.join(" · ") %></div>
+          <% end %>
+        </div>
+        <%= form_with url: context_toggles_path, method: :patch, class: "contents",
+              data: { controller: "auto-submit", action: "change->auto-submit#submit" } do |form| %>
+          <%= hidden_field_tag :kind, kind, id: nil %>
+          <%= hidden_field_tag :name, item.name, id: nil %>
+          <%= form.check_box :enabled, { checked: item.enabled?, id: nil, class: "toggle toggle-sm toggle-primary",
+                aria: { label: "#{item.name} #{kind}" } }, "1", "0" %>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+<% else %>
+  <p class="text-sm opacity-60"><%= empty %></p>
+<% end %>

@@ -467,8 +467,10 @@ environment, the skill catalog, and each tool's name, description and
 parameters, with a line in `execute_ruby`'s for each extension. On a small
 local model that block is the floor every chat starts from, so it's worth
 trimming by hand. `--system-prompt` prints it piece by piece, with each
-piece's size and the file it comes from, and exits. Trimming is then a
-loop: edit, run it again, compare.
+piece's size and the file it comes from, and exits. A tool's JSON is
+pretty printed for reading, but its size is the compact JSON's, as it's
+sent. Trimming is then a loop: edit, run it again, compare. The settings
+page's **Preview Context** shows the same, for a project picked there.
 
 ```
 $ rbbot --system-prompt

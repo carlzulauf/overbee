@@ -52,6 +52,18 @@ settings and state are kept in `~/.openvscode-server` on each machine.
 Webviews, like the Markdown preview, need a secure context, which
 `http://nax:3336` isn't.
 
+## Context
+
+The settings page's Context section turns rbbot's skills, extensions and
+tools on and off, for every chat from its next reply. Skills are listed with
+where they load from (overbee's `lib/rbbot/skills`, `~/.agents/skills`, and
+a project's `.agents/skills`), as found here and on the hosts recent chats
+ran on, and are turned off by name. Extensions are the files in
+`lib/rbbot/ext`, and tools those in `lib/rbbot/tools`. Only what's off is
+kept (`ContextToggle`), so anything new is on. **Preview Context** shows
+what a new chat in a project would give the model, piece by piece with
+sizes, as `rbbot --system-prompt` does.
+
 ## Keyboard shortcuts
 
 Every page takes keyboard shortcuts, and holding `?` for a second (outside a

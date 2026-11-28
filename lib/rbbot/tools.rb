@@ -15,8 +15,11 @@ module Rbbot
       DIRECTORY.glob("*.rb").sort.map { |path| "Rbbot::Tools::#{path.basename(".rb").to_s.camelize}".constantize.new }
     end
 
+    # The tools a chat's offered: those not turned off on the settings page
+    # (see ContextToggle), and available in its context
     def self.available(context)
-      all.select { |tool| tool.available?(context) }
+      disabled = ContextToggle.disabled(:tool)
+      all.select { |tool| !disabled.include?(tool.name) && tool.available?(context) }
     end
 
     def self.find(name, context)

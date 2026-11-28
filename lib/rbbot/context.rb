@@ -122,7 +122,7 @@ module Rbbot
     attr_writer :environment
 
     def skills
-      @skills ||= SkillCatalog.new(environment.fetch("skills", {}))
+      @skills ||= SkillCatalog.new(environment.fetch("skills", {}), disabled: ContextToggle.disabled(:skill))
     end
 
     # Skill names activated in this context, which activate_skill doesn't

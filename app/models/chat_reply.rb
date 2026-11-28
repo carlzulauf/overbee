@@ -376,7 +376,7 @@ class ChatReply
     last = chat.messages.last
     return unless last&.user?
     name = last.content[SKILL_COMMAND, 1]
-    return unless name && @context.skills[name]
+    return unless name && @context.skills[name] && Rbbot::Tools.find("activate_skill", @context)
     result = Rbbot::Tools.call("activate_skill", {"name" => name}, @context)
     message = chat.messages.create!(role: "assistant", content: "", llm_model_name: chat.llm_model_name)
     message.tool_calls.create!(call_id: "call_#{SecureRandom.alphanumeric(12)}", name: "activate_skill",

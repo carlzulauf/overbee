@@ -71,12 +71,19 @@ module Rbbot
 
     attr_reader :diagnostics
 
-    # listings is the probe's "skills": {"user" => [...], "project" => [...]}
-    def initialize(listings = {}, built_in: BUILT_IN)
+    # The skills under a directory on this machine, listed as the probe lists
+    # a host's, for the settings page
+    def self.list(root) = allocate.send(:list_skills, root.to_s)
+
+    # listings is the probe's "skills": {"user" => [...], "project" => [...]}.
+    # The disabled names, turned off on the settings page (see
+    # ContextToggle), are left out, from every scope.
+    def initialize(listings = {}, built_in: BUILT_IN, disabled: [])
       @diagnostics = []
       @skills = {}
       scopes = {"built_in" => list_skills(built_in.to_s)}.merge(listings.to_h.slice("user", "project"))
       SCOPES.each { |scope| Array(scopes[scope]).each { |listing| add(parse(listing, scope)) } }
+      @skills.except!(*disabled)
     end
 
     def skills = @skills.values

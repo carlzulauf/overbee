@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_000100) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -123,6 +123,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_000000) do
     t.datetime "updated_at", null: false
     t.index ["token_digest"], name: "index_cli_tokens_on_token_digest", unique: true
     t.index ["user_id"], name: "index_cli_tokens_on_user_id"
+  end
+
+  create_table "context_toggles", force: :cascade do |t|
+    t.string "kind", null: false
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["kind", "name"], name: "index_context_toggles_on_kind_and_name", unique: true
   end
 
   create_table "hosts", force: :cascade do |t|

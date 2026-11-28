@@ -1,0 +1,74 @@
+<% content_for :title, "Context preview · Overbee" %>
+<% content_for :main_class, "max-w-5xl" %>
+<% tokens = ->(chars) { number_with_delimiter(Rbbot::SystemPrompt.tokens(chars)) } %>
+
+<div class="flex flex-wrap items-center justify-between gap-2">
+  <div>
+    <h1 class="text-lg font-semibold">Context preview</h1>
+    <p class="text-sm opacity-70">What a new chat in the project gives the model before the conversation, piece by piece, as <code>rbbot --system-prompt</code> shows it.</p>
+  </div>
+  <%= link_to "Back to Settings", settings_path(anchor: "context"), class: "btn btn-ghost btn-sm" %>
+</div>
+
+<% if @project.nil? %>
+  <p class="text-sm opacity-60">There are no projects yet, on an enabled machine.</p>
+<% else %>
+  <%= form_with url: context_preview_path, method: :get, class: "flex items-center gap-2",
+        data: { controller: "auto-submit", action: "change->auto-submit#submit", turbo_action: "advance" } do %>
+    <label for="project" class="text-sm opacity-70">Project</label>
+    <%= select_tag :project, options_for_select(@projects.map { |project| ["#{project.key} @#{project.host.name}", project.id] }, @project.id),
+          class: "select select-sm w-auto" %>
+  <% end %>
+
+  <section class="card card-sm bg-base-100 shadow-sm">
+    <div class="card-body">
+      <h2 class="card-title text-base">
+        <%= @project.key %> @<%= @project.host.name %> ·
+        <%= @model ? "#{@model.slug}#{", #{number_to_human(@model.effective_context_length, units: {thousand: "k", million: "M"}, format: "%n%u")} context" if @model.effective_context_length}" : "no model" %>
+      </h2>
+      <div class="overflow-x-auto">
+        <table class="table table-sm">
+          <thead><tr><th>Piece</th><th class="text-right">Chars</th><th class="text-right">~Tokens</th><th>Source</th></tr></thead>
+          <tbody>
+            <% @pieces.each do |piece| %>
+              <% [[piece, false], *piece.pieces.map { [it, true] }].each do |row, nested| %>
+                <tr class="<%= "opacity-70" if nested %>">
+                  <td class="font-mono <%= "pl-6" if nested %>"><a href="#piece-<%= piece.name.parameterize %>" class="link link-hover"><%= row.name %></a></td>
+                  <td class="text-right tabular-nums"><%= number_with_delimiter(row.text.size) %></td>
+                  <td class="text-right tabular-nums"><%= tokens.(row.text.size) %></td>
+                  <td class="font-mono text-xs opacity-70"><%= row.source %></td>
+                </tr>
+              <% end %>
+            <% end %>
+          </tbody>
+          <tfoot>
+            <tr>
+              <th>total</th>
+              <th class="text-right tabular-nums"><%= number_with_delimiter(@chars) %></th>
+              <th class="text-right tabular-nums"><%= tokens.(@chars) %></th>
+              <th>
+                <% if (length = @model&.effective_context_length) %>
+                  <%= (100.0 * Rbbot::SystemPrompt.tokens(@chars) / length).round(1) %>% of the context
+                <% end %>
+              </th>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <div class="flex flex-col gap-2">
+    <% @pieces.each do |piece| %>
+      <details id="piece-<%= piece.name.parameterize %>" class="collapse collapse-arrow scroll-mt-16 bg-base-100 shadow-sm" open>
+        <summary class="collapse-title text-sm">
+          <span class="font-mono font-medium"><%= piece.name %></span>
+          <span class="opacity-60"> · <%= [piece.source, "#{number_with_delimiter(piece.text.size)} chars", "~#{tokens.(piece.text.size)} tokens"].compact.join(" · ") %></span>
+        </summary>
+        <div class="collapse-content">
+          <pre class="overflow-x-auto whitespace-pre-wrap break-words rounded-box bg-base-200 p-3 font-mono text-xs"><%= Rbbot::SystemPrompt.readable(piece.text) %></pre>
+        </div>
+      </details>
+    <% end %>
+  </div>
+<% end %>

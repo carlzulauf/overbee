@@ -20,8 +20,27 @@ module Rbbot
       def to_h = {name:, text:, source:, chars: text.size, pieces: pieces.map(&:to_h)}
     end
 
+    # Tokens are estimated from characters, as rbbot --system-prompt does
+    CHARS_PER_TOKEN = 4
+
+    def self.tokens(chars) = (chars / CHARS_PER_TOKEN.to_f).ceil
+
+    # A piece's text for reading: a tool's JSON pretty printed, and other
+    # text as it is. Its size is still the text's as it's sent.
+    def self.readable(text)
+      return text unless text.start_with?("{", "[")
+      JSON.pretty_generate(JSON.parse(text))
+    rescue JSON::ParserError
+      text
+    end
+
     def initialize(context)
       @context = context
+    end
+
+    # The characters sent: the instructions, and each tool as JSON
+    def chars(pieces = self.pieces)
+      instructions.size + pieces.select { |piece| piece.name.start_with?("tool ") }.sum { |piece| piece.text.size }
     end
 
     # The system prompt, as it's sent
@@ -87,7 +106,7 @@ module Rbbot
     # The lines execute_ruby's description has for rbbot's extensions
     def tool_pieces(name)
       return [] unless name == "execute_ruby"
-      Extensions.all.filter_map do |extension|
+      Extensions.enabled.filter_map do |extension|
         next if extension.docs.empty?
         Piece.new(name: "extension #{extension.name}", text: extension.docs.map { |doc| "- #{doc}" }.join("\n"), source: relative(extension.path))
       end

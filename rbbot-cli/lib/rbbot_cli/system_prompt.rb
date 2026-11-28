@@ -25,11 +25,20 @@ module RbbotCli
     end
 
     def render(prompt)
-      sections = prompt["pieces"].map { |piece| "#{header(piece)}\n#{piece["text"].chomp}\n" }
+      sections = prompt["pieces"].map { |piece| "#{header(piece)}\n#{self.class.readable(piece["text"]).chomp}\n" }
       [*sections, summary(prompt)].join("\n")
     end
 
     def self.tokens(chars) = (chars / CHARS_PER_TOKEN.to_f).ceil
+
+    # A piece's text for reading: a tool's JSON pretty printed, and other
+    # text as it is. Its size is still the server's, of the text as it's sent.
+    def self.readable(text)
+      return text unless text.start_with?("{", "[")
+      JSON.pretty_generate(JSON.parse(text))
+    rescue JSON::ParserError
+      text
+    end
 
     private
 

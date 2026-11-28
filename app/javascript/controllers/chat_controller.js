@@ -4,8 +4,9 @@ import { Controller } from "@hotwired/stimulus"
 // unless I've scrolled up, and opens at a message when the URL names one
 // (as a search result does). Broadcasts replace a message whole, so tool
 // calls I've opened or closed are put back as I left them. Messages I've
-// queued come after it, and keep it at the bottom too. Once the page is
-// subscribed to the chat, anything broadcast before that is fetched.
+// queued come after it, and keep it at the bottom too. Each time the page
+// is subscribed to the chat, again after a dropped connection, anything
+// broadcast while it wasn't is fetched.
 export default class extends Controller {
   static targets = ["scroller", "messages", "queued"]
 
@@ -68,22 +69,44 @@ export default class extends Controller {
     return true
   }
 
-  // The chat as it is now, in case a broadcast came before the page could
-  // hear it, while the model was working
+  // The chat as it is now, in case a broadcast came while the page couldn't
+  // hear it: before it first subscribed, while the model was working, or
+  // while it was reconnecting, whatever the model was doing. A reconnect
+  // can come from the network, or from the server, which in development
+  // drops every connection when it reloads code (Action Cable's restart),
+  // often on the very request that sent my message.
   async subscribed() {
     const source = this.element.querySelector("turbo-cable-stream-source[connected]")
-    if (!source || this.resynced) return
-    this.resynced = true
-    if (this.element.querySelector(".chat-status")?.dataset.status !== "generating") return
+    if (!source) return
+    const reconnected = this.subscribedBefore
+    this.subscribedBefore = true
+    if (!reconnected && this.element.querySelector(".chat-status")?.dataset.status !== "generating") return
     const response = await fetch(window.location.href, { headers: { Accept: "text/html" } })
     if (!response.ok) return
     const page = new DOMParser().parseFromString(await response.text(), "text/html")
     const messages = page.getElementById(this.messagesTarget.id)
-    if (messages) this.messagesTarget.innerHTML = messages.innerHTML
+    if (messages) this.merge(this.messagesTarget, messages)
     const queued = this.hasQueuedTarget && page.getElementById(this.queuedTarget.id)
     if (queued) this.queuedTarget.innerHTML = queued.innerHTML
     const status = this.element.querySelector(".chat-status")
     const freshStatus = status && page.getElementById(status.id)
-    if (freshStatus) status.replaceWith(freshStatus)
+    if (freshStatus && !newer(status, freshStatus)) status.replaceWith(freshStatus)
   }
+
+  // The fetched messages in place of the page's, but for any a broadcast
+  // made newer while it was fetched, or added since, which are kept
+  merge(current, fetched) {
+    for (const message of [...fetched.children]) {
+      const shown = message.id && current.querySelector(`#${CSS.escape(message.id)}`)
+      if (shown && newer(shown, message)) message.replaceWith(shown)
+    }
+    const fetchedIds = new Set([...fetched.children].map((message) => message.id))
+    const added = [...current.children].filter((message) => message.id && !fetchedIds.has(message.id))
+    current.replaceChildren(...fetched.children, ...added)
+  }
+}
+
+// One element, by its data-version, newer than another (application.js)
+function newer(element, than) {
+  return element.dataset.version && than.dataset.version && Number(element.dataset.version) > Number(than.dataset.version)
 }

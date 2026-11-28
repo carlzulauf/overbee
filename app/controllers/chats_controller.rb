@@ -25,7 +25,7 @@ class ChatsController < ApplicationController
       return redirect_to(root_url, alert: "There's no project #{params[:key]} on #{@host.name}")
     @chat = @project.persisted? && @project.chats.find_by(id: params[:id]) or return head(:not_found)
     @project.touch_access!
-    @app_header = {logo: :rbbot, title: "rbbot"}
+    @app_header = {logo: :rbbot, title: "rbbot", href: host_project_rbbot_path(@host, @project)}
   end
 
   def create

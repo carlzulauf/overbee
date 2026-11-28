@@ -1,6 +1,6 @@
 # The bar across the top of every signed-in page but the terminal, with a
-# logo in the middle and a title on the left, both linking home. Overbee's
-# pages have the bee, and rbbot's its own logo.
+# logo in the middle and a title on the left, both linking home, or to href
+# when a page gives one. Overbee's pages have the bee, and rbbot's its own logo.
 class AppHeaderComponent < ViewComponent::Base
   MENU_ID = "account-menu"
 
@@ -22,14 +22,18 @@ class AppHeaderComponent < ViewComponent::Base
     project: [logo("project.svg", "block size-12"), "absolute top-1/2 left-1/2 z-10 -translate-1/2"]
   }
 
-  def initialize(user:, theme:, logo: :bee, title: "Overbee")
+  def initialize(user:, theme:, logo: :bee, title: "Overbee", href: nil)
     @user, @theme = user, theme
-    @logo, @title = logo, title
+    @logo, @title, @href = logo, title, href
+  end
+
+  def href
+    @href || root_path
   end
 
   def logo
     svg, classes = LOGOS.fetch(@logo)
-    link_to svg, root_path, aria: {label: @title}, class: classes
+    link_to svg, href, aria: {label: @title}, class: classes
   end
 
   def initials

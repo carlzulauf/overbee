@@ -1,7 +1,7 @@
 <div class="navbar relative isolate bg-base-100 shadow-sm">
   <%= logo %>
   <div class="flex-1">
-    <%= link_to @title, root_path, class: "btn btn-ghost text-xl" %>
+    <%= link_to @title, href, class: "btn btn-ghost text-xl" %>
   </div>
   <button type="button" popovertarget="<%= MENU_ID %>" style="anchor-name: --<%= MENU_ID %>"
           class="btn btn-ghost btn-circle avatar avatar-placeholder" aria-label="Account">

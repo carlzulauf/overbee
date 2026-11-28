@@ -32,4 +32,11 @@ RSpec.describe AppHeaderComponent, type: :component do
     expect(logo["href"]).to eq("/")
     expect(logo.at_css("svg title").text).to eq("Robot frog")
   end
+
+  it "links the logo and title where a page says" do
+    page = header(logo: :rbbot, title: "rbbot", href: "/hosts/frix/projects/overbee/rbbot")
+
+    expect(page.at_css("a.btn")["href"]).to eq("/hosts/frix/projects/overbee/rbbot")
+    expect(page.at_css("a[aria-label=rbbot]")["href"]).to eq("/hosts/frix/projects/overbee/rbbot")
+  end
 end

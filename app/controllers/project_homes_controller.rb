@@ -5,7 +5,8 @@ class ProjectHomesController < ApplicationController
 
   def show
     @project.touch_access!
-    @app_header = {logo: :project, title: @project.name}
+    # In the desktop app, the title reloads this page, which it has no other way to do
+    @app_header = {logo: :project, title: @project.name, href: (host_project_path(@host, @project) if desktop?)}
     @uploads = UploadsController.page(@project, 0)
   end
 

@@ -110,7 +110,7 @@
         # server (OVERBEE_SERVER) when this machine's isn't running.
         desktop = pkgs.stdenv.mkDerivation {
           pname = "overbee-desktop";
-          version = "0.1.0";
+          version = pkgs.lib.trim (builtins.readFile ./VERSION);
           src = ./desktop;
           nativeBuildInputs = [ pkgs.makeWrapper pkgs.librsvg ];
           dontBuild = true;

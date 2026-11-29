@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Releases a version of everything this repo builds, which share the one in
+# VERSION: the server and desktop packages read it from there, and this writes
+# it into the manifests that can't (the desktop app's and the editor
+# extension's package.json, and rbbot-cli's gem, lock and gemset.nix). Then it
+# commits that on main, tags it vX.Y.Z, and pushes main and the tag to origin.
+#
+#   bin/release          # the next patch version, 0.2.0 -> 0.2.1
+#   bin/release 0.3.0    # that version
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+die() { echo "release: $*" >&2; exit 1; }
+
+current="$(tr -d '[:space:]' < VERSION)"
+[[ "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || die "VERSION isn't X.Y.Z: $current"
+version="${1:-${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))}"
+version="${version#v}"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "not X.Y.Z: $version"
+[ "$version" != "$current" ] || die "already at $current"
+[ "$(printf '%s\n' "$current" "$version" | sort -V | tail -1)" = "$version" ] ||
+  die "$version is older than $current"
+tag="v$version"
+
+[ "$(git branch --show-current)" = main ] || die "not on main"
+git diff --quiet && git diff --cached --quiet || die "the tree has uncommitted changes"
+git rev-parse -q --verify "refs/tags/$tag" >/dev/null && die "$tag is already tagged"
+git fetch --quiet origin main --tags
+git merge-base --is-ancestor origin/main main || die "main is behind origin/main: pull first"
+git rev-parse -q --verify "refs/tags/$tag" >/dev/null && die "$tag is already tagged on origin"
+
+echo "$version" > VERSION
+sed -i -E "0,/\"version\": \"[^\"]*\"/s//\"version\": \"$version\"/" \
+  desktop/package.json editor/extension/package.json
+sed -i -E "s/^(  VERSION = )\"[^\"]*\"/\1\"$version\"/" rbbot-cli/lib/rbbot_cli/version.rb
+sed -i -E "s/^( +rbbot-cli) \([^)]*\)$/\1 ($version)/" rbbot-cli/Gemfile.lock
+sed -i -E "/^  rbbot-cli = \{/,/^  \};/s/^(    version = )\"[^\"]*\";/\1\"$version\";/" rbbot-cli/gemset.nix
+
+# Every one of them says the new version, or nothing's committed
+for file in desktop/package.json editor/extension/package.json rbbot-cli/lib/rbbot_cli/version.rb \
+  rbbot-cli/Gemfile.lock rbbot-cli/gemset.nix; do
+  grep -qF "$version" "$file" || { git checkout -- .; die "didn't write $version into $file"; }
+done
+
+git commit --quiet -am "Version $version"
+git tag -a "$tag" -m "Version $version"
+git push --atomic origin main "refs/tags/$tag"
+echo "Released $tag"

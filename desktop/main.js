@@ -68,6 +68,8 @@ const NAMED_KEYS = new Set([
 // /hosts/<host>/projects/<key>[/terminal/new|/editor|/chats/...], or a session's terminal
 const PROJECT_PATH = /^\/hosts\/([^/]+)\/projects\/([^/]+)(?:\/(editor)$|\/(terminal)\/new$|\/(chats|compactions)\b.*|$)/
 const SESSION_PATH = /^\/hosts\/([^/]+)\/sessions\/([^/]+)$/
+// Pages with a tab of their own, which a link to them goes back to: Settings, Models
+const PAGE_TAB = /^\/(settings|models)(?:\/|$)/
 // Pages a tab goes through as it is, wherever they lead
 const PASS_THROUGH = /^\/(editors\/|auth\/|sign_in|sign_out|cli\/|rails\/)/
 // How long a click, or a form's post, stands for the navigation it starts
@@ -390,8 +392,20 @@ class Window {
       this.openTab(uri, { after: fromTab })
       return true
     }
-    if (fromTab && here === null) return false
-    const home = [...this.tabs].reverse().find((t) => t.ident === null)
+    const page = pageTabFor(uri)
+    if (page) {
+      const same = this.tabs.find((t) => t.ident === null && pageTabFor(t.uri) === page) || null
+      if (same && same === fromTab) return false
+      if (same) {
+        if (uri !== same.uri) same.view.webContents.loadURL(uri)
+        this.showTab(same)
+      } else {
+        this.openTab(uri, { after: fromTab })
+      }
+      return true
+    }
+    if (fromTab && here === null && !pageTabFor(fromTab.uri)) return false
+    const home = [...this.tabs].reverse().find((t) => t.ident === null && !pageTabFor(t.uri))
     if (home) {
       home.view.webContents.loadURL(uri)
       this.showTab(home)
@@ -513,6 +527,7 @@ class Window {
     let tab
 
     if (action === "switch" && (tab = this.find(message.tab))) {
+      if (tab === current) this.restartTool(tab)
       this.showTab(tab)
     } else if (action === "switch_group") {
       const tabs = groupTabs(message.group)
@@ -581,6 +596,16 @@ class Window {
     this.save()
   }
 
+  // Takes a project's tool back to where it starts, as its tab is clicked
+  // again: a new chat, the project's page. Not a terminal's, which would
+  // start another session.
+  restartTool(tab) {
+    if (!tab.ident || tab.ident[2] === "terminal") return
+    const page = tab.page || this.tabs.find((t) => t.group === tab.group && t.page)?.page
+    const start = page?.tools?.[tab.ident[2]]
+    if (start && safePath(this.base + start) !== safePath(tab.uri)) tab.view.webContents.loadURL(this.base + start)
+  }
+
   // The project's next tool, opening it when it has no tab yet
   switchTool(current, step) {
     const page = current.page || this.tabs.find((t) => t.group === current.group && t.page)?.page
@@ -634,6 +659,12 @@ class Window {
     const index = Number.isInteger(state.current) && state.current < this.tabs.length ? state.current : 0
     this.showTab(this.tabs[index])
   }
+}
+
+// Which page tab (PAGE_TAB) a URI is, or null
+function pageTabFor(uri) {
+  const match = PAGE_TAB.exec(safePath(uri))
+  return match ? match[1] : null
 }
 
 function safePath(uri) {

@@ -19,7 +19,8 @@ RSpec.describe Keybindings do
     expect(bindings.for("web")).to include("fullscreen" => "Alt+Shift+F", "next_tool" => "Alt+Shift+ArrowRight")
     expect(bindings.for("web")).not_to include("close_tab", "new_tab", "project_1")
     expect(bindings.for("desktop")).to include("fullscreen" => "F11", "close_tab" => "Ctrl+W", "new_tab" => "Ctrl+T",
-      "next_tab" => "Ctrl+Tab", "prev_tab" => "Ctrl+Shift+Tab", "project_1" => "Alt+1", "project_9" => "Alt+9")
+      "next_tab" => "Ctrl+Tab", "prev_tab" => "Ctrl+Shift+Tab", "project_1" => "Alt+1", "project_9" => "Alt+9",
+      "reload" => "F5", "reload_alt" => "Ctrl+R")
   end
 
   it "has no default a browser keeps, or two actions on one combo" do

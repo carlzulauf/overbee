@@ -63,7 +63,7 @@ export function updateBindings(bindings) {
 // What each action does in a page. The desktop app's shell does the rest,
 // and in it, these too where they're its own.
 const SHELL_ACTIONS = new Set(["dashboard", "settings", "fullscreen", "next_tool", "prev_tool", "new_tab", "close_tab",
-  "next_tab", "prev_tab", "next_project", "prev_project", "reload", ...Array.from({ length: 9 }, (_, i) => `project_${i + 1}`)])
+  "next_tab", "prev_tab", "next_project", "prev_project", "reload", "reload_alt", ...Array.from({ length: 9 }, (_, i) => `project_${i + 1}`)])
 
 const actions = {
   cheat_sheet: () => cheatSheet.toggle(),

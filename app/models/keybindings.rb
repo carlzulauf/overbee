@@ -37,6 +37,7 @@ class Keybindings
     Action.new("prev_project", "Previous project", nil, "Ctrl+PageUp"),
     *(1..9).map { Action.new("project_#{it}", "Project #{it}", nil, "Alt+#{it}") },
     Action.new("reload", "Reload tab", nil, "F5"),
+    Action.new("reload_alt", "Reload tab (alternate)", nil, "Ctrl+R"),
     Action.new("zoom_in", "Zoom in", nil, "Ctrl+="),
     Action.new("zoom_out", "Zoom out", nil, "Ctrl+-"),
     Action.new("zoom_reset", "Actual size", nil, "Ctrl+0"),

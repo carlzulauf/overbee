@@ -38,6 +38,7 @@ const STRIP_HEIGHT = 40
 const FALLBACK_BINDINGS = {
   new_tab: "Ctrl+T", close_tab: "Ctrl+W", next_tab: "Ctrl+Tab", prev_tab: "Ctrl+Shift+Tab",
   next_project: "Ctrl+PageDown", prev_project: "Ctrl+PageUp", fullscreen: "F11", reload: "F5",
+  reload_alt: "Ctrl+R",
   zoom_in: "Ctrl+=", zoom_out: "Ctrl+-", zoom_reset: "Ctrl+0", quit: "Ctrl+Q",
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`project_${n}`, `Alt+${n}`])),
 }
@@ -560,7 +561,7 @@ class Window {
       this.win.setFullScreen(!this.win.isFullScreen())
     } else if (action === "zoom_in" || action === "zoom_out" || action === "zoom_reset") {
       this.setZoom(action)
-    } else if (action === "reload" && current) {
+    } else if ((action === "reload" || action === "reload_alt") && current) {
       current.view.webContents.reload()
     } else if (action === "dashboard") {
       this.navigate(`${this.base}/`)

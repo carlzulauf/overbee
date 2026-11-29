@@ -39,6 +39,45 @@ RSpec.describe Rbbot::Transfer do
     expect(Dir.children(directory)).to be_empty
   end
 
+  describe "#unpack" do
+    def tar(files)
+      io = StringIO.new(+"".b)
+      Gem::Package::TarWriter.new(io) do |writer|
+        files.each { |name, (content, mode)| writer.add_file(name, mode || 0o644) { it.write(content) } }
+      end
+      io.string
+    end
+
+    def unpack(name, files)
+      data = tar(files)
+      transfer.unpack(name, from: StringIO.new(data), size: data.bytesize)
+    end
+
+    it "unpacks a tar into a directory, keeping modes, and says where it went" do
+      result = unpack("skills/tidy", "SKILL.md" => ["# Tidy"], "scripts/run.rb" => ["puts 1", 0o755])
+      expect(result).to be_success
+      expect(result.output.strip).to eq(path("skills/tidy"))
+      expect(File.read(path("skills/tidy/SKILL.md"))).to eq("# Tidy")
+      expect(File.stat(path("skills/tidy/scripts/run.rb")).mode & 0o777).to eq(0o755)
+      expect(Dir.children(path("skills"))).to eq(["tidy"])
+    end
+
+    it "leaves a directory that's there already as it is" do
+      unpack("tidy", "SKILL.md" => ["first"])
+      result = unpack("tidy", "SKILL.md" => ["second"])
+      expect(result).to be_success
+      expect(result.output.strip).to eq(path("tidy"))
+      expect(File.read(path("tidy/SKILL.md"))).to eq("first")
+    end
+
+    it "refuses a file outside the directory, and writes nothing" do
+      result = unpack("tidy", "SKILL.md" => ["ok"], "../escaped" => ["no"])
+      expect(result).not_to be_success
+      expect(result.stderr).to eq("../escaped is outside tidy")
+      expect(Dir.children(directory)).to be_empty
+    end
+  end
+
   it "doesn't start once it's stopped" do
     transfer.stop
     expect(transfer.download("a.bin", to: StringIO.new, limit: 10).status).to eq(:stopped)

@@ -4,15 +4,17 @@ module Rbbot
   # far bigger. It runs Ruby on the host as Runner does (Runner::LAUNCH,
   # in the directory, with the same ruby), but with `ruby -e`, its stdout
   # going straight to an IO here (#download), or an IO here going to its
-  # stdin (#upload). Over SSH that's the connection's speed.
+  # stdin (#upload, and #unpack, which unpacks a tar into a directory).
+  # Over SSH that's the connection's speed.
   #
   #   transfer = Rbbot::Transfer.new(host, "/home/carl/projects/overbee")
   #   transfer.download("shot.png", to: tempfile, limit: 100.megabytes) { |bytes| ... }
   #   transfer.upload("notes/report.pdf", from: file, size: file.size)
+  #   transfer.unpack("~/.cache/overbee/skills/tidy-0123456789ab", from: tar, size: tar.size)
   #   transfer.stop   # from another thread
   #
-  # Each script is in #download_source and #upload_source, which is what a
-  # Script record of it shows.
+  # Each script is in #download_source, #upload_source and #unpack_source,
+  # which is what a Script record of it shows.
   class Transfer
     # output is what the host's Ruby wrote to stdout, for an upload: the
     # file's absolute path
@@ -54,6 +56,38 @@ module Rbbot
       end
     RUBY
 
+    # Unpacks the tar on stdin into the directory, through a temporary
+    # directory beside it, unless it's there already, as a copy of the same
+    # files would be. Its files can't reach outside it.
+    UNPACK = <<~'RUBY'
+      require "fileutils"
+      require "rubygems/package"
+      require "stringio"
+      path = File.expand_path(PATH)
+      $stdin.binmode
+      tar = $stdin.read
+      unless File.directory?(path)
+        abort "#{PATH} came through cut short, so it wasn't written" unless tar.bytesize == SIZE
+        partial = "#{path}.rbbot-#{Process.pid}"
+        begin
+          FileUtils.mkdir_p(partial)
+          Gem::Package::TarReader.new(StringIO.new(tar)).each do |entry|
+            next unless entry.file?
+            target = File.expand_path(entry.full_name, partial)
+            abort "#{entry.full_name} is outside #{PATH}" unless target.start_with?("#{partial}/")
+            FileUtils.mkdir_p(File.dirname(target))
+            File.open(target, "wb", entry.header.mode & 0o755) { |file| file.write(entry.read.to_s) }
+          end
+          File.rename(partial, path)
+        rescue Errno::EEXIST, Errno::ENOTEMPTY
+          abort $!.message unless File.directory?(path)
+        ensure
+          FileUtils.rm_rf(partial)
+        end
+      end
+      puts path
+    RUBY
+
     attr_reader :host, :directory, :timeout
 
     def initialize(host, directory, timeout: Runner::TIMEOUT)
@@ -67,6 +101,7 @@ module Rbbot
     # Ruby that reads back as the same string
     def self.download_source(path, limit:) = fill(DOWNLOAD, "PATH" => path.to_s.inspect, "LIMIT" => Integer(limit).to_s, "LIMIT_TEXT" => limit.to_fs(:human_size))
     def self.upload_source(path, size:) = fill(UPLOAD, "PATH" => path.to_s.inspect, "SIZE" => Integer(size).to_s)
+    def self.unpack_source(path, size:) = fill(UNPACK, "PATH" => path.to_s.inspect, "SIZE" => Integer(size).to_s)
 
     def self.fill(template, values)
       template.gsub(/\b(#{values.keys.join("|")})\b/) { values.fetch(it) }
@@ -83,13 +118,14 @@ module Rbbot
 
     # Copies size bytes from from into the file at path, on the host
     def upload(path, from:, size:, &progress)
-      run(self.class.upload_source(path, size:)) do |stdin, stdout|
-        output = Thread.new { stdout.read }
-        copied = copy(from, stdin, &progress)
-        stdin.close
-        @output = output.value.to_s
-        copied
-      end
+      feed(self.class.upload_source(path, size:), from:, &progress)
+    end
+
+    # Unpacks a tar of size bytes, from from, into the directory at path, on
+    # the host, unless it's there already. Its output is the directory's
+    # absolute path.
+    def unpack(path, from:, size:)
+      feed(self.class.unpack_source(path, size:), from:)
     end
 
     # Ends the copy, from any thread
@@ -101,6 +137,17 @@ module Rbbot
     end
 
     private
+
+    # Runs the source with from copied to its stdin, keeping its stdout
+    def feed(source, from:, &progress)
+      run(source) do |stdin, stdout|
+        output = Thread.new { stdout.read }
+        copied = copy(from, stdin, &progress)
+        stdin.close
+        @output = output.value.to_s
+        copied
+      end
+    end
 
     def command(source)
       host.command("sh", "-c", Runner::LAUNCH, "rbbot", directory, RbbotRuby.on(host).to_s, "-e", source)

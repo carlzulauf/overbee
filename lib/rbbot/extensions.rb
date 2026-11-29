@@ -39,12 +39,13 @@ module Rbbot
     # dev shell set, or the user's gem directory when it's the store's,
     # which isn't writable. Otherwise it's rbbot's own, one per Ruby version,
     # kept apart from the host's gems, so programs the script starts see
-    # those as they were.
+    # those as they were. The full version, not the ABI's (4.0.0): a nix
+    # ruby's native gems link its exact libruby, so 4.0.9 can't load 4.0.10's.
     GEM_DIR = <<~'RUBY'
       rbbot_gems = if ENV["IN_NIX_SHELL"]
         File.writable?(Gem.dir) ? Gem.dir : Gem.user_dir
       else
-        File.join(Dir.home, ".cache", "overbee", "rbbot", "gems", "#{RUBY_ENGINE}-#{RbConfig::CONFIG["ruby_version"]}")
+        File.join(Dir.home, ".cache", "overbee", "rbbot", "gems", "#{RUBY_ENGINE}-#{RUBY_VERSION}")
       end
       Gem.paths = {"GEM_HOME" => Gem.dir, "GEM_PATH" => [rbbot_gems, *Gem.path].uniq.join(File::PATH_SEPARATOR)}
     RUBY

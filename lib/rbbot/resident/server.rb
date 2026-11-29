@@ -62,7 +62,7 @@ module ExecuteBundle
       rbbot_gems = if ENV["IN_NIX_SHELL"]
         File.writable?(Gem.dir) ? Gem.dir : Gem.user_dir
       else
-        File.join(Dir.home, ".cache", "overbee", "rbbot", "gems", "#{RUBY_ENGINE}-#{RbConfig::CONFIG["ruby_version"]}")
+        File.join(Dir.home, ".cache", "overbee", "rbbot", "gems", "#{RUBY_ENGINE}-#{RUBY_VERSION}")
       end
       Gem.paths = {"GEM_HOME" => Gem.dir, "GEM_PATH" => [rbbot_gems, *Gem.path].uniq.join(File::PATH_SEPARATOR)}
     end

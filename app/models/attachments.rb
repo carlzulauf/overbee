@@ -41,18 +41,21 @@ class Attachments
     end
   end
 
+  # The short reference to one, attachment:ID, as a reply or a message uses it
+  def self.reference(upload) = "#{SCHEME}#{upload.id}"
+
   # The Markdown that shows one in a reply, an image or player for what
   # plays inline, and a link otherwise
   def self.markdown(upload)
     name = upload.filename.to_s.gsub(/([\\\[\]])/) { "\\#{it}" }
-    link = "[#{name}](#{SCHEME}#{upload.id})"
+    link = "[#{name}](#{reference(upload)})"
     kind(upload.content_type).in?(%i[image video audio]) ? "!#{link}" : link
   end
 
   # The line in my message that says I attached it, which the model reads,
   # and can read_attachment by its id
   def self.attached_line(upload)
-    "[Attached: #{upload.filename} (#{upload.content_type}, #{upload.byte_size.to_fs(:human_size)}), #{SCHEME}#{upload.id}]"
+    "[Attached: #{upload.filename} (#{upload.content_type}, #{upload.byte_size.to_fs(:human_size)}), #{reference(upload)}]"
   end
 
   # The project's upload of that id, with its blob, looked up once a render

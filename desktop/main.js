@@ -776,13 +776,32 @@ function parseArgs(argv) {
 // with nix run, the package's entry is in no XDG data dir, so the window got
 // a generic one. Copies, rewritten only when they differ, so a later build's
 // Exec and icon replace an earlier one's. Nothing when run from a checkout.
+//
+// Only for nix run, though: when the package is installed (a NixOS system
+// package, say), its entry is already in an XDG data dir, and a copy here
+// only masks it. Once a garbage collection takes the copy's Exec, GLib drops
+// the copy and the entry it masks, so the app is in neither GNOME's grid nor
+// its search; and GLib's search index leaves out what was masked when it was
+// built, so search misses the app until the next login even after the copy
+// goes. So then an earlier run's copies are removed instead.
 function installDesktopEntry() {
   const share = path.resolve(__dirname, "..")
   const userShare = xdg("XDG_DATA_HOME", ".local/share")
-  const files = [
-    path.join("applications", `${APP_ID}.desktop`),
-    path.join("icons/hicolor/scalable/apps", `${APP_ID}.svg`)
-  ]
+  const entry = path.join("applications", `${APP_ID}.desktop`)
+  const files = [entry, path.join("icons/hicolor/scalable/apps", `${APP_ID}.svg`)]
+  const dataDirs = (process.env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":")
+  const installed = dataDirs.some(dir => dir && path.resolve(dir) !== userShare && fs.existsSync(path.join(dir, entry)))
+  if (installed) {
+    for (const file of files) {
+      const target = path.join(userShare, file)
+      try {
+        fs.rmSync(target, { force: true })
+      } catch (error) {
+        process.stderr.write(`overbee-desktop: couldn't remove ${target}: ${error.message}\n`)
+      }
+    }
+    return
+  }
   for (const file of files) {
     const source = path.join(share, file)
     const target = path.join(userShare, file)

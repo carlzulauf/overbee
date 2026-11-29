@@ -1335,7 +1335,14 @@ module Execute
       Reline.output = terminal
       IRB.setup(nil, argv: [])
       IRB.conf[:USE_PAGER] = false
-      IRB::Irb.new(IRB::WorkSpace.new(TOPLEVEL_BINDING), IRB::RelineInputMethod.new(IRB::RegexpCompletor.new)).run(IRB.conf)
+      # IRB goes by STDIN, the process's, not the REPL's terminal: it picks
+      # no prompt as it isn't a terminal, and reads its descriptor, at its
+      # end at once
+      IRB.conf[:PROMPT_MODE] = :DEFAULT
+      input = IRB::RelineInputMethod.new(IRB::RegexpCompletor.new)
+      input.instance_variable_set(:@stdin, terminal)
+      input.instance_variable_set(:@stdout, terminal)
+      IRB::Irb.new(IRB::WorkSpace.new(TOPLEVEL_BINDING), input).run(IRB.conf)
     end
 
     # The attach program's lines: Ctrl-C and resizes from its terminal

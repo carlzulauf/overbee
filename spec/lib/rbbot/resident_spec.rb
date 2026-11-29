@@ -1,5 +1,6 @@
 require "rails_helper"
 require "tmpdir"
+require "pty"
 
 # These start a real resident process on this machine, in a directory with
 # no flake or bundle, so it's the host's ruby (or rbbot-ruby). Each example's
@@ -13,6 +14,27 @@ RSpec.describe Rbbot::Resident do
 
   def run(source, timeout: 30, &block)
     described_class.start(host, directory, source, name:, run: {id: SecureRandom.hex(4)}, timeout:, &block).wait
+  end
+
+  # Attaches a REPL from a terminal, types line once there's a prompt
+  # (Pry's or IRB's, as what's typed before it is dropped), and detaches,
+  # returning what the terminal showed
+  def repl(line)
+    prompt = /\)(?::\d+)?> / # pry(main)> or irb(main):001>
+    output = +""
+    PTY.spawn({"TERM" => "xterm-256color"}, *described_class.attach_command(host, name)) do |reader, writer, pid|
+      Timeout.timeout(30) do
+        output << reader.readpartial(4096) until output.match?(prompt)
+        writer.write("#{line}\r")
+        output << reader.readpartial(4096) until output.scan(prompt).size > 1
+        writer.write("exit\r")
+        loop { output << reader.readpartial(4096) }
+      rescue EOFError, Errno::EIO
+        nil
+      end
+      Process.wait(pid)
+    end
+    output
   end
 
   it "keeps what a script defines for the next, and returns its last value" do
@@ -141,6 +163,13 @@ RSpec.describe Rbbot::Resident do
     expect(ready).to include("type" => "ready", "started" => true, "process" => include("name" => name, "scripts" => 0))
     expect(described_class.ensure_running(host, directory, name:)).to include("started" => false)
     expect(Rbbot::Extensions).to have_received(:install_missing).with(host, directory).once
+  end
+
+  # As it is when there's no Pry, as there isn't with the specs' extensions
+  it "runs IRB on the REPL's terminal when there's no Pry" do
+    run(%(Gem.paths = {"GEM_PATH" => Gem.default_dir}\n$LOAD_PATH.reject! { it.include?("/pry-") }\n1))
+    output = repl("6 * 7").gsub(/\e\[[\d;?]*[A-Za-z]/, "")
+    expect(output).to include("so it's IRB").and include("irb(main):001> 6 * 7").and include("=> 42")
   end
 
   it "keeps another overbee's processes apart, by its database" do

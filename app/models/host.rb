@@ -279,9 +279,13 @@ class Host < ApplicationRecord
 
   def read_tproj_projects
     result = run(*tproj, "--list", "--json", timeout: 5)
-    return [] unless result.success?
+    unless result.success?
+      Rails.logger.warn "[overbee] tproj --list failed on #{name}"
+      return []
+    end
     JSON.parse(result.output).map { |attributes| TprojProject.new(attributes) }
   rescue JSON::ParserError
+    Rails.logger.warn "[overbee] tproj --list on #{name} gave invalid JSON"
     []
   end
 

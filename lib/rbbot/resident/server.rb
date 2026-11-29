@@ -1150,7 +1150,7 @@ module Execute
       case message["type"]
       when "run" then run(connection, frames, message)
       when "status", "ping" then frames.frame(status)
-      when "attach" then Repl.new(self, connection, frames).call
+      when "attach" then Repl.new(self, connection, frames, message["term"]).call
       when "shutdown"
         frames.frame(type: "ok")
         connection.close
@@ -1277,10 +1277,15 @@ module Execute
   # A Pry REPL on a terminal the attach program passed over the socket. One
   # at a time.
   class Repl
-    def initialize(server, connection, frames)
+    # A terminal that says nothing of its type is taken for this
+    DEFAULT_TERM = "xterm-256color"
+
+    # term is the attaching terminal's TERM
+    def initialize(server, connection, frames, term = nil)
       @server = server
       @connection = connection
       @frames = frames
+      @term = term
     end
 
     def call
@@ -1309,10 +1314,9 @@ module Execute
       Thread.current.report_on_exception = false
       Fiber[:execute_repl] = true
       Fiber[:execute_io] = {stdout: terminal, stderr: terminal, stdin: terminal}
+      adopt_term(terminal)
       Execute.unguarded { load_pry }
-      require "reline"
-      Reline.input = terminal
-      Reline.output = terminal
+      use_reline(terminal)
       terminal.puts "Ruby #{RUBY_VERSION}, #{@server.name}'s process (pid #{Process.pid}). Execute.help for what's here; exit to detach, exit! to end the process."
       Pry.config.history_file = File.join(@server.dir, "pry_history")
       Pry.start(TOPLEVEL_BINDING, input: Reline, output: terminal)
@@ -1329,10 +1333,38 @@ module Execute
       require "pry"
     end
 
-    def start_irb(terminal)
-      require "irb"
+    # A process started over SSH, without a terminal, has TERM=dumb, or
+    # none, so Reline would edit no lines (no history, no completion, the
+    # arrow keys' escapes printed) and Pry would show no colour. The REPL's
+    # terminal is a real one, so the process takes its TERM, as a process
+    # started here has xterm-256color already. Before Pry and Reline load,
+    # as both read it then.
+    def adopt_term(terminal)
+      return unless terminal.tty? && dumb_term?(ENV["TERM"])
+      ENV["TERM"] = dumb_term?(@term) ? DEFAULT_TERM : @term
+    end
+
+    def dumb_term?(term) = term.nil? || term.empty? || term == "dumb"
+
+    # Reline on the terminal. Its line editing is chosen once, as it loads,
+    # so if it loaded while TERM was dumb (a script required it, say) it's
+    # made the terminal's now.
+    def use_reline(terminal)
+      require "reline"
+      if Reline::IOGate.dumb? && !dumb_term?(ENV["TERM"])
+        require "reline/io/ansi"
+        Reline.send(:remove_const, :IOGate)
+        Reline.const_set(:IOGate, Reline::ANSI.new)
+        config = Reline.core.config
+        Reline::IOGate.set_default_key_bindings(config) if config.loaded?
+      end
       Reline.input = terminal
       Reline.output = terminal
+    end
+
+    def start_irb(terminal)
+      require "irb"
+      use_reline(terminal)
       IRB.setup(nil, argv: [])
       IRB.conf[:USE_PAGER] = false
       # IRB goes by STDIN, the process's, not the REPL's terminal: it picks

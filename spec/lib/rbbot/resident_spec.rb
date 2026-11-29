@@ -165,6 +165,14 @@ RSpec.describe Rbbot::Resident do
     expect(Rbbot::Extensions).to have_received(:install_missing).with(host, directory).once
   end
 
+  # As a process started over SSH, without a terminal, is: TERM=dumb, and
+  # Reline loaded with it
+  it "gives a REPL the terminal's line editing in a process with TERM=dumb" do
+    run(%(ENV["TERM"] = "dumb"\nrequire "reline"\nReline::IOGate.dumb?)).then { expect(it.value).to eq("true") }
+    output = repl(%(puts [ENV["TERM"], Reline::IOGate.class].join(" ")))
+    expect(output).to include("xterm-256color Reline::ANSI")
+  end
+
   # As it is when there's no Pry, as there isn't with the specs' extensions
   it "runs IRB on the REPL's terminal when there's no Pry" do
     run(%(Gem.paths = {"GEM_PATH" => Gem.default_dir}\n$LOAD_PATH.reject! { it.include?("/pry-") }\n1))

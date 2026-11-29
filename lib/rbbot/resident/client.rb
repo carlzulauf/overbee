@@ -237,7 +237,9 @@ module ExecuteClient
       warn "There's no Ruby process for #{header["name"]} any more."
       exit 1
     end
-    socket.write(JSON.generate("type" => "attach"), "\n")
+    # TERM is this terminal's, which the process may not have: one started
+    # over SSH without a terminal has TERM=dumb, or none
+    socket.write(JSON.generate("type" => "attach", "term" => ENV["TERM"]), "\n")
     # The terminal goes once the process asks, so none of its byte is read
     # with the request
     reply = JSON.parse(socket.gets.to_s.strip.then { |line| line.empty? ? "{}" : line })

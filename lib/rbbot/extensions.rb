@@ -50,29 +50,30 @@ module Rbbot
       Gem.paths = {"GEM_HOME" => Gem.dir, "GEM_PATH" => [rbbot_gems, *Gem.path].uniq.join(File::PATH_SEPARATOR)}
     RUBY
 
-    # Ruby that installs gems on the host, into rbbot's gem directory: the
-    # data is the "gems", as [name, requirements] pairs. It prints the gems
-    # it installed as JSON, and fails if any couldn't be. That directory is
-    # made GEM_HOME, rather than passed as install_dir, which would ignore
-    # the host's own gems and install fresh copies of its default gems too,
-    # building the native ones.
-    INSTALL = GEM_DIR + <<~RUBY
+    # Ruby that installs gems, as [name, requirements] pairs, into rbbot's
+    # gem directory, printing the gems it installed as JSON, and failing if
+    # any couldn't be. That directory is made GEM_HOME, rather than passed
+    # as install_dir, which would ignore the host's own gems and install
+    # fresh copies of its default gems too, building the native ones.
+    INSTALLER = <<~RUBY
       require "json"
       require "rubygems/dependency_installer"
 
-      Gem::DefaultUserInteraction.ui = Gem::SilentUI.new
-      Gem.paths = {"GEM_HOME" => rbbot_gems, "GEM_PATH" => Gem.path.join(File::PATH_SEPARATOR)}
-      installed = []
-      failed = {}
-      JSON.parse(DATA.read).fetch("gems").each do |name, requirements|
-        installer = Gem::DependencyInstaller.new(document: [])
-        installer.install(name, Gem::Requirement.new(*requirements))
-        installed.concat(installer.installed_gems.map(&:full_name))
-      rescue => e
-        failed[name] = e.message
+      def install_gems(gems, into:)
+        Gem::DefaultUserInteraction.ui = Gem::SilentUI.new
+        Gem.paths = {"GEM_HOME" => into, "GEM_PATH" => Gem.path.join(File::PATH_SEPARATOR)}
+        installed = []
+        failed = {}
+        gems.each do |name, requirements|
+          installer = Gem::DependencyInstaller.new(document: [])
+          installer.install(name, Gem::Requirement.new(*requirements))
+          installed.concat(installer.installed_gems.map(&:full_name))
+        rescue => e
+          failed[name] = e.message
+        end
+        puts JSON.generate(installed: installed, failed: failed)
+        exit(failed.empty?)
       end
-      puts JSON.generate(installed: installed, failed: failed)
-      exit(failed.empty?)
     RUBY
 
     # Ruby that lists which of the gems, as [name, requirements] pairs, the
@@ -81,6 +82,16 @@ module Rbbot
       def missing_gems(gems)
         gems.reject { |name, requirements| Gem::Specification.find_all_by_name(name, *requirements).any? }
       end
+    RUBY
+
+    # Ruby that installs gems on the host: the data is the "gems"
+    INSTALL = GEM_DIR + INSTALLER + <<~RUBY
+      install_gems(JSON.parse(DATA.read).fetch("gems"), into: rbbot_gems)
+    RUBY
+
+    # Ruby that installs those of the "gems" the host hasn't got
+    INSTALL_MISSING = MISSING + INSTALLER + <<~RUBY
+      install_gems(missing_gems(JSON.parse(DATA.read).fetch("gems")), into: rbbot_gems)
     RUBY
 
     # Every extension, on or off
@@ -122,6 +133,20 @@ module Rbbot
       {"installed" => result["installed"].to_a, "error" => failed.join("; ").presence || script.stderr.presence&.strip || script.status}
     rescue JSON::ParserError
       {"installed" => [], "error" => script.stderr.presence&.strip || "the installer's output wasn't JSON"}
+    end
+
+    # Installs the gems the host hasn't got, as the probe does for a chat,
+    # for a process that starts without one: a REPL's, whose Pry is one of
+    # them. Not recorded as a Script, as there's no chat to show it in. The
+    # Runner's result, or nil when there are no gems; a failure's logged,
+    # as the process starts without them, saying so in its log.
+    def self.install_missing(host, directory, gems = self.gems)
+      return if gems.empty?
+      result = Runner.new(host, directory).run(Rbbot.with_data(INSTALL_MISSING, gems:))
+      unless result.status == :ran && result.exit_status.zero?
+        Rails.logger.warn "[rbbot] couldn't install rbbot's gems on #{host.name}: #{(result.stdout.lines.last || result.stderr).to_s.strip}"
+      end
+      result
     end
 
     def self.parse(path)

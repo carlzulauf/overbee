@@ -89,4 +89,11 @@ RSpec.describe Rbbot::Extensions do
     expect(context).to have_received(:run_ruby).with(a_string_including(%(__END__\n{"gems":[["rbbot-no-such-gem",[]]]})),
       tool: "install_gems", lint: false, approve: false)
   end
+
+  it "installs only the gems the host hasn't got, for a process started without a chat" do
+    result = described_class.install_missing(hosts(:local), Dir.home, [["json", [">= 1"]]])
+    expect(result).to have_attributes(status: :ran, exit_status: 0)
+    expect(JSON.parse(result.stdout.lines.last)).to eq("installed" => [], "failed" => {})
+    expect(described_class.install_missing(hosts(:local), Dir.home, [])).to be_nil
+  end
 end

@@ -135,10 +135,12 @@ RSpec.describe Rbbot::Resident do
     expect(run("1").started).to be(true)
   end
 
-  it "starts a process for a REPL, saying how it is" do
+  it "starts a process for a REPL, saying how it is, with rbbot's gems installed first" do
+    allow(Rbbot::Extensions).to receive(:install_missing)
     ready = described_class.ensure_running(host, directory, name:)
     expect(ready).to include("type" => "ready", "started" => true, "process" => include("name" => name, "scripts" => 0))
     expect(described_class.ensure_running(host, directory, name:)).to include("started" => false)
+    expect(Rbbot::Extensions).to have_received(:install_missing).with(host, directory).once
   end
 
   it "keeps another overbee's processes apart, by its database" do

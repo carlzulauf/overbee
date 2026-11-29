@@ -81,8 +81,12 @@ module Rbbot
 
     # Starts the process if it isn't running, as a REPL attaching wants.
     # Returns the client's frame: {"type" => "ready", "started" => ...}, or
-    # {"type" => "error", "message" => ...}.
+    # {"type" => "error", "message" => ...}. A process about to start gets
+    # the gems rbbot's extensions need installed first, Pry among them, as
+    # a chat's probe would (a REPL can come before any chat on the host,
+    # or after its ruby's updated, which has a gem directory of its own).
     def self.ensure_running(host, directory, name:, chat: nil, project: nil)
+      Extensions.install_missing(host, directory) unless processes(host).to_a.any? { it["name"] == name }
       header = header("ensure", host:, directory:, name:, chat:, project:, fallback: RbbotRuby.on(host).to_s)
       request(host, header, payload(""), timeout: 330) ||
         {"type" => "error", "message" => "The client didn't answer."}

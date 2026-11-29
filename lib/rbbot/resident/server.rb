@@ -1323,10 +1323,9 @@ module Execute
       terminal.puts "The REPL failed: #{e.class}: #{e.message}"
     end
 
+    # From rbbot's gem directory, which is on the gem path (see
+    # ExecuteBundle.use_gem_dir)
     def load_pry
-      require "pry"
-    rescue LoadError
-      Gem.paths = {"GEM_HOME" => Gem.dir, "GEM_PATH" => [@server.config["gem_dir"], *Gem.path].compact.uniq.join(File::PATH_SEPARATOR)}
       require "pry"
     end
 

@@ -56,9 +56,12 @@ Webviews, like the Markdown preview, need a secure context, which
 
 The settings page's Context section turns rbbot's skills, extensions and
 tools on and off, for every chat from its next reply. Skills are listed with
-where they load from (overbee's `lib/rbbot/skills`, `~/.agents/skills`, and
-a project's `.agents/skills`), as found here and on the hosts recent chats
-ran on, and are turned off by name. Extensions are the files in
+where they load from, and are turned off by name. The server's own skills
+are in overbee's `lib/rbbot/skills`, `~/.agents/skills` and
+`~/.config/overbee/skills` (under `XDG_CONFIG_HOME`), on the machine running
+the server, whichever host a chat's on. A project's are in its
+`.agents/skills`, `.overbee/skills` and `.rbbot/skills`, on its host, as
+found by recent chats. Later directories win, by name. Extensions are the files in
 `lib/rbbot/ext`, and tools those in `lib/rbbot/tools`. Only what's off is
 kept (`ContextToggle`), so anything new is on. **Preview Context** shows
 what a new chat in a project would give the model, piece by piece with

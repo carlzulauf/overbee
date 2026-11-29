@@ -8,7 +8,7 @@ RSpec.describe Rbbot::Probe do
     expect(environment).to include("hostname" => Socket.gethostname, "directory" => Rails.root.to_s, "home" => Dir.home)
     expect(environment["ruby"]).to start_with("ruby ")
     expect(environment["git"]["branch"]).to be_present
-    expect(environment["skills"].keys).to eq(%w[user project])
+    expect(environment["skills"].keys).to eq(%w[project project_overbee project_rbbot])
     expect(Script.last).to have_attributes(tool: "probe", status: "ran")
   end
 

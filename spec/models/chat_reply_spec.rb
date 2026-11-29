@@ -163,7 +163,7 @@ RSpec.describe ChatReply do
   describe "a skill typed as /name" do
     let(:skill) { File.join(directory, "skills", "tidy") }
     let(:environment) do
-      super().merge("skills" => {"user" => [{"dir" => skill, "frontmatter" => "name: tidy\ndescription: Tidies things"}], "project" => []})
+      super().merge("skills" => {"project" => [{"dir" => skill, "frontmatter" => "name: tidy\ndescription: Tidies things"}]})
     end
 
     before do

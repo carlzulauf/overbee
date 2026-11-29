@@ -550,8 +550,11 @@ total                         13,650    3,410  1.3% of 256k
   built-in skills from disk each time, so
   `rbbot --host http://localhost:3000 --system-prompt` shows an edit at
   once. Against overbee.mrks.io, a change shows after `bin/deploy`. A skill
-  in `~/.agents/skills` or a project's `.agents/skills` shows at once
-  anywhere, since it's read from the host by each probe.
+  in the server's `~/.agents/skills` or `~/.config/overbee/skills` shows at
+  once, since they're scanned for each catalog, and one in a project's
+  `.agents/skills`, `.overbee/skills` or `.rbbot/skills` shows in the next
+  chat, since it's read from the host by its probe. The skills are the
+  server's, so with `--host` they're that server's, not this machine's.
 - **The instructions move to `lib/rbbot/instructions.md`**, out of
   `ChatReply::INSTRUCTIONS`. They're then a file to edit and diff on their
   own, read by `Rbbot::SystemPrompt` each time it's built.

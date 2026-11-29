@@ -23,7 +23,7 @@ RSpec.describe ContextToggle do
   end
 
   it "keeps a skill from the catalog, wherever it's from" do
-    listings = {"user" => [{"dir" => "/home/me/.agents/skills/deploy", "frontmatter" => "name: deploy\ndescription: Ships it"}],
+    listings = {"project_rbbot" => [{"dir" => "/srv/app/.rbbot/skills/deploy", "frontmatter" => "name: deploy\ndescription: Ships it"}],
                 "project" => [{"dir" => "/srv/app/.agents/skills/deploy", "frontmatter" => "name: deploy\ndescription: Ships this"},
                   {"dir" => "/srv/app/.agents/skills/test", "frontmatter" => "name: test\ndescription: Tests it"}]}
     context.environment = {"skills" => listings}

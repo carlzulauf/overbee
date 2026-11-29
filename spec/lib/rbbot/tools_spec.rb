@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe Rbbot::Tools do
   let(:directory) { Dir.mktmpdir("rbbot") }
   let(:context) { Rbbot::Context.new(host: hosts(:local), directory:) }
-  let(:no_skills) { Rbbot::SkillCatalog.new({}, built_in: Pathname(directory).join("none")) }
+  let(:no_skills) { Rbbot::SkillCatalog.new({}, server: {}) }
 
   before { allow(context).to receive(:skills).and_return(no_skills) }
   after { FileUtils.rm_rf(directory) }

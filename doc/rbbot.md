@@ -31,8 +31,10 @@ and the open questions.
   so on. The basics go in the system prompt, and anything else is a script
   away.
 - **Skills**: discovered automatically from `~/.agents/skills` and, for
-  skills meant only for rbbot, `lib/rbbot/skills/`, in the Agent Skills
-  format, and loaded on demand.
+  skills meant only for rbbot, `lib/rbbot/skills/` and
+  `~/.config/overbee/skills`, on the server, and from a project's
+  `.agents/skills`, `.overbee/skills` and `.rbbot/skills`, in the Agent
+  Skills format, and loaded on demand.
 - **Tool extensions**: more tools can be added as Ruby files in
   `lib/rbbot/tools/`, found automatically.
 - **Ruby extensions**: Ruby files in `lib/rbbot/ext/`, loaded before every
@@ -50,6 +52,8 @@ and the open questions.
 - Chats are their own page in overbee, opened apart from the terminal and
   editor, and start in a project's directory on its host (see Interface).
 - Every project used with rbbot is trusted, so project skills load.
+- Skills other than a project's are the server's, not the chat host's, so
+  one machine, the one running overbee, is where they're installed.
 - `.claude/skills/` isn't scanned. Skills that matter are already in
   `~/.agents/skills`, and symlinked into Claude's directory from there.
 - Skills and tools live in overbee's repo. There are no user-level tool
@@ -564,29 +568,42 @@ December 2025). Codex, Cursor, Augment and others read it.
 
 ### How rbbot uses them
 
-- **Discovery**, from three scopes, with later ones overriding earlier ones by
-  name (a shadowed skill is logged):
-  1. `lib/rbbot/skills/` in overbee (built in): skills written for rbbot and
-     no other harness, so they can assume its tools and Ruby-only style,
-  2. `~/.agents/skills/` on the chat's host,
-  3. `<project>/.agents/skills/` in the chat's directory. The guide warns
-     that an untrusted repository can inject instructions this way, but every
-     project used with rbbot is trusted, so there's no trust check.
-     Overbee's own `.agents/skills/`, if it ever has one, is for agents
-     working on overbee, and only matters here when a chat's project is
-     overbee.
+- **Discovery**, from six scopes, with later ones overriding earlier ones by
+  name (a shadowed skill is logged). The first three are the server's, on
+  the machine running overbee, whichever host a chat's on: nax's, in
+  production, or a desktop's own server's. They're scanned each time a
+  catalog's made, so a new or changed skill shows from the next reply.
+  1. `built_in`: `lib/rbbot/skills/` in overbee: skills written for rbbot
+     and no other harness, so they can assume its tools and Ruby-only style,
+  2. `user`: `~/.agents/skills/`, shared with other agents,
+  3. `user_overbee`: `~/.config/overbee/skills/` (under `XDG_CONFIG_HOME`),
+     skills for this overbee alone.
+
+  The last three are the project's, in the chat's directory on its host,
+  listed by the environment probe:
+  4. `project`: `<project>/.agents/skills/`,
+  5. `project_overbee`: `<project>/.overbee/skills/`,
+  6. `project_rbbot`: `<project>/.rbbot/skills/`.
+
+  The guide warns that an untrusted repository can inject instructions
+  through its skills, but every project used with rbbot is trusted, so
+  there's no trust check. Overbee's own `.agents/skills/` is for agents
+  working on overbee, and only matters here when a chat's project is
+  overbee.
 
   `.claude/skills/` isn't scanned.
 
-  `lib/rbbot/skills/` is read from overbee's own checkout, on nax. Skill
+  `lib/rbbot/skills/` is read from overbee's own checkout. Skill
   directories aren't Ruby constants, and a skill's `scripts/` may hold `.rb`
   files, so it's added to `config.autoload_lib`'s `ignore` list (beside
   `assets` and `tasks`) to keep Zeitwerk out of it.
 
   Each scope's directory is scanned for subdirectories with a `SKILL.md`,
   without following symlinks. The skills in `~/.agents/skills` today each hold
-  a symlink to their own directory, which would loop. The host-side scans are
-  part of the environment probe, so they cost no extra round trip.
+  a symlink to their own directory, which would loop. The project's scans
+  are part of the environment probe, so they cost no extra round trip.
+  Chats probed before the server's scopes moved off the host have a `user`
+  listing in their environment, which is ignored.
 - **Parsing is lenient**, as the guide recommends. A name that doesn't match
   its directory gets a warning, and a missing description, or YAML that won't
   parse, skips the skill. Diagnostics show in the GUI.
@@ -595,7 +612,13 @@ December 2025). Codex, Cursor, Augment and others read it.
   skills that exist. If there are no skills, there's no tool.
 - **Activation**: `activate_skill` returns the body, with frontmatter
   stripped, wrapped in `<skill_content name="...">`. That comes with the
-  skill's directory and a list (not the contents) of its other files. Typing
+  skill's directory and a list (not the contents) of its other files. A
+  server's skill used on another host has its directory copied there first,
+  as a tar through `Rbbot::Transfer#unpack`, to
+  `~/.cache/overbee/skills/<name>-<digest>`, named by a digest of its files
+  so a copy is made once and a changed skill gets a new one. That's the
+  directory the model's given, so its scripts can reach the files. A skill
+  with no other files isn't copied, and is given with no directory. Typing
   `/name` in the GUI activates one directly. Skills already loaded aren't
   loaded twice, and they're kept if older messages are ever trimmed.
 - **Skills meet Ruby-only.** Skills tell the model to run shell commands and
@@ -773,7 +796,7 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
   completions schemas, and `Tools.call(name, arguments, context)` runs a
   call, telling the model about a bad one rather than raising.
 - **`Rbbot::SkillCatalog`** and **`Rbbot::Probe`**: the probe gathers the
-  host's facts and lists its skill scopes in one script, and
+  host's facts and lists its project's skill scopes in one script, and
   `Probe.prompt(environment)` writes the system prompt's section. The
   catalog merges the scopes, keeps diagnostics, and builds what
   `activate_skill` returns. Which skills a chat has loaded is kept on the

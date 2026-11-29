@@ -1,7 +1,7 @@
 module Rbbot
   # What a chat's host is like, asked when the chat starts, for the system
   # prompt: a Ruby script run there like any other, so it's recorded too. It
-  # also lists the host's skills (see Rbbot::SkillCatalog), which saves a
+  # also lists the project's skills (see Rbbot::SkillCatalog), which saves a
   # round trip, and the gems rbbot's extensions need that the host hasn't got
   # (see Rbbot::Extensions), which are installed then.
   module Probe
@@ -41,10 +41,7 @@ module Rbbot
         directory: Dir.pwd,
         time: Time.now.iso8601,
         git: branch && {branch: branch, status: status.to_s.lines.first(30).join, changes: status.to_s.lines.size},
-        skills: {
-          user: list_skills(File.join(Dir.home, ".agents", "skills")),
-          project: list_skills(File.join(Dir.pwd, ".agents", "skills"))
-        },
+        skills: data.fetch("skills").transform_values { |dir| list_skills(File.join(Dir.pwd, dir)) },
         missing_gems: missing_gems(data.fetch("gems"))
       )
     RUBY
@@ -53,7 +50,7 @@ module Rbbot
     # the probe couldn't run, which a chat can go on without. Missing gems
     # are installed, and what came of that is its "gems".
     def self.run(context)
-      script = context.run_ruby(Rbbot.with_data(SCRIPT, gems: Extensions.gems), tool: "probe", lint: false, approve: false)
+      script = context.run_ruby(Rbbot.with_data(SCRIPT, gems: Extensions.gems, skills: SkillCatalog::PROJECT_DIRECTORIES), tool: "probe", lint: false, approve: false)
       return {"error" => script.stderr.presence&.strip || script.status, "skills" => {}} unless script.success?
       environment = JSON.parse(script.stdout)
       missing = environment["missing_gems"].to_a

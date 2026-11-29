@@ -16,7 +16,7 @@ RSpec.describe "the settings page's Context section", type: :request do
   it "lists the skill and extension directories, and every skill, extension and tool, on" do
     sign_in
     body = page.at_css("#context")
-    expect(body.css("code.badge").map(&:text)).to include("lib/rbbot/skills", "~/.agents/skills", "<project>/.agents/skills", "spec/fixtures/rbbot/ext")
+    expect(body.css("code.badge").map(&:text)).to include("lib/rbbot/skills", "<project>/.agents/skills", "<project>/.overbee/skills", "<project>/.rbbot/skills", "spec/fixtures/rbbot/ext")
     expect(toggle("extension", "greeting")["checked"]).to be_present
     Rbbot::Tools.all.each { |tool| expect(toggle("tool", tool.name)["checked"]).to be_present }
   end

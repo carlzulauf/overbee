@@ -29,6 +29,8 @@ require "view_component/test_helpers"
 
 # Scripts load a test extension, which needs no gems, rather than rbbot's own
 Rbbot::Extensions.directory = Rails.root.join("spec/fixtures/rbbot/ext")
+# and only the built-in skills of the server's, not this machine's own
+Rbbot::SkillCatalog.server_directories = {"built_in" => Rbbot::SkillCatalog::BUILT_IN}
 require_relative "support/resident_processes"
 
 # Ensures that the test database schema matches the current schema file.

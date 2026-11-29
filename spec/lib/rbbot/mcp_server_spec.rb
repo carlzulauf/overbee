@@ -8,7 +8,7 @@ RSpec.describe Rbbot::McpServer do
   let(:context) { Rbbot::Context.new(host: hosts(:local), directory: root) }
   let(:handler) { nil }
 
-  before { allow(context).to receive(:skills).and_return(Rbbot::SkillCatalog.new({}, built_in: Pathname(root).join("none"))) }
+  before { allow(context).to receive(:skills).and_return(Rbbot::SkillCatalog.new({}, server: {})) }
 
   after do
     @client&.close

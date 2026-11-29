@@ -11,7 +11,7 @@ RSpec.describe Rbbot::RubyLlmTool do
     RubyLLM.chat(model: "rbbot-test", provider: :openai, assume_model_exists: true).with_tools(*described_class.for(context))
   end
 
-  before { allow(context).to receive(:skills).and_return(Rbbot::SkillCatalog.new({}, built_in: Pathname(directory).join("none"))) }
+  before { allow(context).to receive(:skills).and_return(Rbbot::SkillCatalog.new({}, server: {})) }
   after { FileUtils.rm_rf(directory) }
 
   it "offers the tools under their own names and schemas" do

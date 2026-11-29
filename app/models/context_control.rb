@@ -2,10 +2,11 @@
 # tools rbbot's chats can be given, each with whether it's on (see
 # ContextToggle), and the directories skills and extensions load from.
 #
-# A chat's skills come from its host, so there's no one list of them. This
-# lists the built-in skills and this machine's ~/.agents/skills, along with
-# those recent chats found on their hosts, in the user's and the project's
-# directories, each skill once by name, with everywhere it was found.
+# A chat's project skills come from its project, on its host, so there's no
+# one list of them. This lists the server's skills (built in, and in
+# ~/.agents/skills and ~/.config/overbee/skills), along with the project
+# skills recent chats found, each skill once by name, with everywhere it
+# was found.
 class ContextControl
   Item = Data.define(:name, :description, :sources, :enabled) do
     def enabled? = enabled
@@ -15,7 +16,8 @@ class ContextControl
   RECENT_CHATS = 100
 
   def skill_directories
-    [relative(Rbbot::SkillCatalog::BUILT_IN), "~/.agents/skills", "<project>/.agents/skills"]
+    Rbbot::SkillCatalog.server_directories.values.map { relative(it) } +
+      Rbbot::SkillCatalog::PROJECT_DIRECTORIES.values.map { "<project>/#{it}" }
   end
 
   def extension_directories = [relative(Rbbot::Extensions.directory)]
@@ -52,11 +54,10 @@ class ContextControl
 
   private
 
-  # This machine's skills, then each recent chat's host's
+  # The server's skills, then each recent chat's project's
   def catalogs
-    local = Rbbot::SkillCatalog.new({"user" => Rbbot::SkillCatalog.list(File.join(Dir.home, ".agents", "skills"))})
     recent = Chat.where.not(environment: nil).order(updated_at: :desc).limit(RECENT_CHATS).pluck(:environment)
-    [local, *recent.filter_map { |environment| Rbbot::SkillCatalog.new(environment["skills"], built_in: Pathname("/nonexistent")) if environment.is_a?(Hash) }]
+    [Rbbot::SkillCatalog.new, *recent.filter_map { |environment| Rbbot::SkillCatalog.new(environment["skills"], server: {}) if environment.is_a?(Hash) }]
   end
 
   def relative(path)

@@ -1,7 +1,9 @@
-// Overbee's desktop app: one Electron window of Chromium tabs onto an overbee.
+// Overbee's desktop app: Electron windows of Chromium tabs onto an overbee.
 //
 // Each tab is a web view of its own (a WebContentsView), so switching keeps
-// its terminal, editor or chat as it was. A strip along the top, overbee's own
+// its terminal, editor or chat as it was, and a project's tabs move to a new
+// window as they are (the project's right-click menu in the strip). Ctrl+Shift+N
+// opens another window, on the home tab. A strip along the top, overbee's own
 // /desktop/tabs page, shows the tabs grouped by project, each with the pill of
 // its tools (Project, rbbot, Terminal, Editor). Pages say which project and
 // tool they are (app/javascript/desktop.js, through preload.js), and send the
@@ -36,7 +38,7 @@ const STRIP_HEIGHT = 40
 
 // Until the first page sends my bindings (Keybindings' desktop defaults)
 const FALLBACK_BINDINGS = {
-  new_tab: "Ctrl+T", close_tab: "Ctrl+W", next_tab: "Ctrl+Tab", prev_tab: "Ctrl+Shift+Tab",
+  new_tab: "Ctrl+T", new_window: "Ctrl+Shift+N", close_tab: "Ctrl+W", next_tab: "Ctrl+Tab", prev_tab: "Ctrl+Shift+Tab",
   next_project: "Ctrl+PageDown", prev_project: "Ctrl+PageUp", fullscreen: "F11", reload: "F5",
   reload_alt: "Ctrl+R",
   zoom_in: "Ctrl+=", zoom_out: "Ctrl+-", zoom_reset: "Ctrl+0", quit: "Ctrl+Q",
@@ -102,6 +104,7 @@ function plain(combo) {
 const safeDecode = (s) => { try { return decodeURIComponent(s) } catch { return s } }
 
 let tabCounter = 0
+let shownCounter = 0 // when each tab was last shown, in any window
 
 class Tab {
   constructor(view) {
@@ -109,6 +112,7 @@ class Tab {
     this.view = view
     this.page = null // what the page said it is: host, key, name, tool, tools
     this.guess = null // [host, key, tool] from its URL, until it says
+    this.shownAt = 0
   }
 
   get uri() {
@@ -132,22 +136,53 @@ class Tab {
 
 const sameIdent = (a, b) => !!a && !!b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2]
 
+// The app's windows, in the order they're kept in STATE, and what they share:
+// the bindings the pages sent, and the tabs' zoom, as a browser's is the
+// site's; the strip stays as it is
+const windows = []
+const shared = { bindings: { ...FALLBACK_BINDINGS }, zoom: 1.0 }
+let lastFocused = null
+let quitting = false // windows closing as the app quits stay in STATE
+
+const windowFor = (contents) => windows.find((w) => w.owns(contents)) || null
+
+// The strip's session: one of its own, which only its zoom is, as Chromium
+// zooms an origin, every view onto it, and the strip is overbee's too. Its
+// requests go through the tabs' session, with their cookies. Once, for every
+// window's strip: a protocol is only handled once.
+let stripSessionMade = null
+function stripSession() {
+  if (stripSessionMade) return stripSessionMade
+  const ses = session.fromPartition("overbee-strip")
+  ses.protocol.handle("http", (request) => session.defaultSession.fetch(request, { bypassCustomProtocolHandlers: true }))
+  ses.protocol.handle("https", (request) => session.defaultSession.fetch(request, { bypassCustomProtocolHandlers: true }))
+  ses.setUserAgent(session.defaultSession.getUserAgent())
+  stripSessionMade = ses
+  return ses
+}
+
 class Window {
-  constructor(base, icon) {
+  // state: the tabs it's to open, as STATE keeps them ({ tabs, current }), or
+  // adopt: the tabs of another window it's to take, as they are. Neither, and
+  // it opens the home tab.
+  constructor(base, icon, { state = null, adopt = null } = {}) {
     this.base = base.replace(/\/+$/, "")
     this.origin = new URL(this.base).origin
+    this.icon = icon
+    this.state = state
     this.tabs = []
     this.history = [] // tab ids, most recently shown last
-    this.bindings = { ...FALLBACK_BINDINGS }
     this.recording = false
     this.stripReady = false
     this.restored = false
-    this.zoom = 1.0 // every tab's, as a browser's is the site's; the strip stays as it is
+    this.closed = false
     this.visible = null
+    windows.push(this)
+    lastFocused = this
 
-    // No title bar: the strip is the window's, with its own Quit, and moves
-    // the window when it's dragged (its app-region, below). Frameless, the
-    // window still draws its shadow and resize edges on Wayland.
+    // No title bar: the strip is the window's, with its own close button, and
+    // moves the window when it's dragged (its app-region, below). Frameless,
+    // the window still draws its shadow and resize edges on Wayland.
     this.win = new BaseWindow({
       title: "Overbee", width: 1400, height: 900, frame: false, show: false,
       backgroundColor: "#e5e7eb", icon,
@@ -155,17 +190,10 @@ class Window {
     this.win.on("resize", () => this.layout())
     this.win.on("enter-full-screen", () => this.layout())
     this.win.on("leave-full-screen", () => this.layout())
-    this.win.on("closed", () => app.quit())
+    this.win.on("focus", () => { lastFocused = this })
+    this.win.on("closed", () => this.onClosed())
 
-    // The strip is in a session of its own, which only its zoom is: Chromium
-    // zooms an origin, every view onto it, and the strip is overbee's too. Its
-    // requests go through the tabs' session, with their cookies.
-    const stripSession = session.fromPartition("overbee-strip")
-    stripSession.protocol.handle("http", (request) => session.defaultSession.fetch(request, { bypassCustomProtocolHandlers: true }))
-    stripSession.protocol.handle("https", (request) => session.defaultSession.fetch(request, { bypassCustomProtocolHandlers: true }))
-    stripSession.setUserAgent(session.defaultSession.getUserAgent())
-
-    this.strip = this.makeView(stripSession)
+    this.strip = this.makeView(stripSession())
     this.strip.webContents.on("did-start-navigation", (details) => {
       if (details.isMainFrame && !details.isSameDocument) this.stripReady = false
     })
@@ -191,7 +219,39 @@ class Window {
 
     this.layout()
     this.strip.webContents.loadURL(`${this.base}/desktop/tabs`)
+    // tabs from another window have loaded already: they're here at once
+    if (adopt?.length) {
+      this.restored = true
+      for (const tab of adopt) this.attach(tab)
+      this.history = [...adopt].sort((a, b) => a.shownAt - b.shownAt).map((t) => t.id)
+      this.showTab(this.find(this.history.at(-1)))
+    }
     this.win.show()
+  }
+
+  // Whether a page's contents are this window's: its strip, or a tab's
+  owns(contents) {
+    return contents === this.strip.webContents || !!this.tabFor(contents)
+  }
+
+  // As it's closed: kept out of STATE, unless the app is quitting, and its
+  // tabs closed with it. The last window's quits the app.
+  onClosed() {
+    this.closed = true
+    windows.splice(windows.indexOf(this), 1)
+    if (lastFocused === this) lastFocused = windows.at(-1) || null
+    if (quitting) return
+    for (const view of [this.strip, ...this.tabs.map((t) => t.view)]) {
+      try { view.webContents.close() } catch { /* gone already */ }
+    }
+    if (windows.length) saveState()
+    else app.quit()
+  }
+
+  focus() {
+    if (this.win.isMinimized()) this.win.restore()
+    this.win.show()
+    this.win.focus()
   }
 
   // Web views
@@ -209,9 +269,10 @@ class Window {
     })
     view.clickedAt = 0 // its last click, and form it posted, for the navigation that follows
     view.posted = null
-    view.webContents.on("before-input-event", (event, input) => this.onKey(event, input))
-    view.webContents.on("context-menu", (_e, params) => this.contextMenu(view, params))
-    view.webContents.on("did-finish-load", () => this.matchBackground(view))
+    view.owner = this // the window it's in, which a tab's moves to another's
+    view.webContents.on("before-input-event", (event, input) => view.owner.onKey(event, input))
+    view.webContents.on("context-menu", (_e, params) => view.owner.contextMenu(view, params))
+    view.webContents.on("did-finish-load", () => view.owner.matchBackground(view))
     return view
   }
 
@@ -259,6 +320,15 @@ class Window {
     Menu.buildFromTemplate(items).popup()
   }
 
+  // A project's name in the strip, right-clicked
+  groupMenu(gid) {
+    Menu.buildFromTemplate([
+      { label: "Move to New Window", click: () => this.moveGroupToNewWindow(gid) },
+      { type: "separator" },
+      { label: "Close", click: () => this.run("close_group", { group: gid }) },
+    ]).popup()
+  }
+
   layout() {
     const { width, height } = this.win.getContentBounds()
     this.strip.setBounds({ x: 0, y: 0, width, height: STRIP_HEIGHT })
@@ -270,26 +340,42 @@ class Window {
   openTab(uri, { after = null, show = true } = {}) {
     const tab = new Tab(this.makeView())
     tab.guess = this.identFor(uri)
+    // the window it's in, as it moves
+    const owner = () => tab.view.owner
     const contents = tab.view.webContents
-    contents.on("will-navigate", (event) => this.onNavigate(tab, event))
-    contents.setWindowOpenHandler((details) => this.onOpenWindow(tab, details))
-    contents.on("page-title-updated", () => this.changed())
-    contents.on("did-navigate", () => contents.setZoomFactor(this.zoom))
-    contents.on("did-finish-load", () => this.onLoad(tab))
-    contents.on("did-fail-load", (_e, code, _d, _u, isMainFrame) => isMainFrame && code !== -3 && this.onLoad(tab))
-    contents.on("close", () => this.closeTab(tab))
-    tab.view.setVisible(false)
+    contents.on("will-navigate", (event) => owner().onNavigate(tab, event))
+    contents.setWindowOpenHandler((details) => owner().onOpenWindow(tab, details))
+    contents.on("page-title-updated", () => owner().changed())
+    contents.on("did-navigate", () => contents.setZoomFactor(shared.zoom))
+    contents.on("did-finish-load", () => owner().onLoad(tab))
+    contents.on("did-fail-load", (_e, code, _d, _u, isMainFrame) => isMainFrame && code !== -3 && owner().onLoad(tab))
+    contents.on("close", () => owner().closeTab(tab))
     // beside the rest of its project's tabs, or after the one it came from
     const group = tab.group
     let index = null
     if (group !== "home") this.tabs.forEach((t, i) => { if (t.group === group) index = i })
     if (index === null && after && this.tabs.includes(after)) index = this.tabs.indexOf(after)
-    this.tabs.splice(index === null ? this.tabs.length : index + 1, 0, tab)
-    this.win.contentView.addChildView(tab.view)
+    this.attach(tab, index === null ? this.tabs.length : index + 1)
     contents.loadURL(uri)
     if (show) this.showTab(tab)
     else this.changed()
     return tab
+  }
+
+  // Puts a tab in this window, hidden, at index in the strip
+  attach(tab, index = this.tabs.length) {
+    tab.view.owner = this
+    tab.view.setVisible(false)
+    this.tabs.splice(index, 0, tab)
+    this.win.contentView.addChildView(tab.view)
+  }
+
+  // Takes a tab out of this window, as it is, for another
+  detach(tab) {
+    this.tabs = this.tabs.filter((t) => t !== tab)
+    this.history = this.history.filter((id) => id !== tab.id)
+    if (this.visible === tab) this.visible = null
+    this.win.contentView.removeChildView(tab.view)
   }
 
   showTab(tab) {
@@ -301,22 +387,36 @@ class Window {
       if (previous && previous !== tab) previous.view.setVisible(false)
     }
     this.history = [...this.history.filter((id) => id !== tab.id), tab.id]
+    tab.shownAt = ++shownCounter
     tab.view.webContents.focus()
     this.changed()
   }
 
-  closeTab(tab) {
-    if (!this.tabs.includes(tab)) return
-    this.tabs = this.tabs.filter((t) => t !== tab)
-    this.history = this.history.filter((id) => id !== tab.id)
-    if (this.visible === tab) this.visible = null
-    this.win.contentView.removeChildView(tab.view)
-    tab.view.webContents.close()
+  // The tab to show once the one shown has gone: the last shown, or the home
+  // tab when there are none
+  showLast() {
     if (!this.tabs.length) {
       this.openTab(`${this.base}/`)
       return
     }
     this.showTab((this.history.length && this.find(this.history.at(-1))) || this.tabs.at(-1))
+  }
+
+  closeTab(tab) {
+    if (this.closed || !this.tabs.includes(tab)) return
+    this.detach(tab)
+    tab.view.webContents.close()
+    this.showLast()
+  }
+
+  // A project's tabs, as they are, to a window of their own
+  moveGroupToNewWindow(gid) {
+    const tabs = this.groups().get(gid)
+    if (!tabs || gid === "home") return
+    for (const tab of tabs) this.detach(tab)
+    this.showLast()
+    new Window(this.base, this.icon, { adopt: tabs })
+    saveState()
   }
 
   get current() {
@@ -439,7 +539,7 @@ class Window {
         this.stripReady = true
         this.changed()
       } else if (kind === "bindings") {
-        this.bindings = pageBindings(message.bindings)
+        shared.bindings = pageBindings(message.bindings)
       } else if (kind === "action") {
         this.run(message.action, message)
       }
@@ -451,7 +551,7 @@ class Window {
       this.regroup(tab)
       this.changed()
     } else if (kind === "bindings") {
-      this.bindings = pageBindings(message.bindings)
+      shared.bindings = pageBindings(message.bindings)
     } else if (kind === "recording") {
       this.recording = !!message.on
     } else if (kind === "action") {
@@ -492,7 +592,7 @@ class Window {
   changed() {
     const current = this.current
     if (current) this.win.setTitle(current.title || "Overbee")
-    this.save()
+    saveState()
     if (!this.stripReady) return
     let number = 0
     const out = []
@@ -510,7 +610,9 @@ class Window {
         tabs: tabs.map((t) => ({ id: t.id, title: t.title, tool: t.ident ? t.ident[2] : null, active: t === current })),
       })
     }
-    const script = `window.overbeeTabStrip && window.overbeeTabStrip.update(${JSON.stringify({ groups: out })})`
+    // windows: what this app does that an older one doesn't, for the strip
+    const state = { groups: out, windows: true }
+    const script = `window.overbeeTabStrip && window.overbeeTabStrip.update(${JSON.stringify(state)})`
     this.strip.webContents.executeJavaScript(script).catch(() => {})
   }
 
@@ -550,6 +652,14 @@ class Window {
     } else if (action === "new_tab") {
       // always at the strip's right end, never between projects' tabs
       this.openTab(`${this.base}/`)
+    } else if (action === "new_window") {
+      new Window(this.base, this.icon)
+    } else if (action === "close_window") {
+      this.win.close()
+    } else if (action === "group_menu" && groupTabs(message.group) && message.group !== "home") {
+      this.groupMenu(message.group)
+    } else if (action === "move_group_to_window") {
+      this.moveGroupToNewWindow(message.group)
     } else if (action === "close_tab" && current) {
       this.closeTab(current)
     } else if ((action === "next_tab" || action === "prev_tab") && ordered.includes(current)) {
@@ -576,7 +686,7 @@ class Window {
     } else if (action === "fullscreen") {
       this.win.setFullScreen(!this.win.isFullScreen())
     } else if (action === "zoom_in" || action === "zoom_out" || action === "zoom_reset") {
-      this.setZoom(action)
+      setZoom(action)
     } else if ((action === "reload" || action === "reload_alt") && current) {
       current.view.webContents.reload()
     } else if (action === "dashboard") {
@@ -587,14 +697,6 @@ class Window {
       current.view.webContents.executeJavaScript(
         `window.overbeeShortcuts && window.overbeeShortcuts.run(${JSON.stringify(action)})`).catch(() => {})
     }
-  }
-
-  setZoom(action) {
-    if (action === "zoom_reset") this.zoom = 1.0
-    else if (action === "zoom_in") this.zoom = ZOOMS.find((z) => z > this.zoom + 0.001) ?? ZOOMS.at(-1)
-    else this.zoom = [...ZOOMS].reverse().find((z) => z < this.zoom - 0.001) ?? ZOOMS[0]
-    for (const tab of this.tabs) tab.view.webContents.setZoomFactor(this.zoom)
-    this.save()
   }
 
   // Takes a project's tool back to where it starts, as its tab is clicked
@@ -625,33 +727,23 @@ class Window {
     if (input.type !== "keyDown" || this.recording) return
     const combo = comboFor(input)
     if (!combo || plain(combo)) return
-    const action = Object.keys(this.bindings).find((a) => [combo, ALIASES[combo]].includes(this.bindings[a]))
+    const action = Object.keys(shared.bindings).find((a) => [combo, ALIASES[combo]].includes(shared.bindings[a]))
     if (!action) return
     event.preventDefault()
     this.run(action)
   }
 
-  // The tabs, kept for next time
-
-  save() {
-    if (!this.restored) return // nothing's been read back yet to overwrite
-    try {
-      fs.mkdirSync(STATE_DIR, { recursive: true })
-      const current = this.current
-      const tabs = this.tabs.map((t) => t.uri).filter((uri) => uri.startsWith(this.origin))
-      fs.writeFileSync(STATE, JSON.stringify({
-        base: this.base, tabs, zoom: this.zoom, current: current ? this.tabs.indexOf(current) : 0,
-      }))
-    } catch {
-      // kept next time, if it can be
-    }
+  // What STATE keeps of it: its tabs onto this overbee, and which of them shows
+  saved() {
+    const tabs = this.tabs.filter((t) => t.uri.startsWith(this.origin))
+    return { tabs: tabs.map((t) => t.uri), current: Math.max(0, tabs.indexOf(this.current)) }
   }
 
+  // Opens the tabs it was given, as STATE kept them, or else the home tab
   restore() {
-    let state = {}
-    try { state = JSON.parse(fs.readFileSync(STATE, "utf8")) || {} } catch { state = {} }
-    if (typeof state.zoom === "number" && state.zoom >= ZOOMS[0] && state.zoom <= ZOOMS.at(-1)) this.zoom = state.zoom
-    const uris = state.base === this.base && Array.isArray(state.tabs) ? state.tabs.filter((u) => typeof u === "string") : []
+    const state = this.state || {}
+    this.state = null
+    const uris = Array.isArray(state.tabs) ? state.tabs.filter((u) => typeof u === "string") : []
     if (!uris.length) {
       this.openTab(`${this.base}/`)
       return
@@ -660,6 +752,42 @@ class Window {
     const index = Number.isInteger(state.current) && state.current < this.tabs.length ? state.current : 0
     this.showTab(this.tabs[index])
   }
+}
+
+// Every window's tabs, and the zoom, kept for next time
+function saveState() {
+  // nothing's been read back yet to overwrite, while a window hasn't opened its tabs
+  if (!windows.length || windows.some((w) => !w.restored)) return
+  try {
+    fs.mkdirSync(STATE_DIR, { recursive: true })
+    fs.writeFileSync(STATE, JSON.stringify({ base: windows[0].base, zoom: shared.zoom, windows: windows.map((w) => w.saved()) }))
+  } catch {
+    // kept next time, if it can be
+  }
+}
+
+// What STATE kept: the zoom, and each window's tabs, when they're onto base,
+// as their state ({ tabs, current }), or [null], one window of the home tab.
+// One from before there were windows is the one window's.
+function readState(base) {
+  let state
+  try { state = JSON.parse(fs.readFileSync(STATE, "utf8")) || {} } catch { state = {} }
+  if (typeof state.zoom === "number" && state.zoom >= ZOOMS[0] && state.zoom <= ZOOMS.at(-1)) shared.zoom = state.zoom
+  if (state.base !== base) return [null]
+  const saved = Array.isArray(state.windows) ? state.windows : [{ tabs: state.tabs, current: state.current }]
+  const kept = saved.filter((w) => w && Array.isArray(w.tabs) && w.tabs.length)
+  return kept.length ? kept : [null]
+}
+
+// Every window's tabs zoomed in or out, as a browser zooms a site
+function setZoom(action) {
+  if (action === "zoom_reset") shared.zoom = 1.0
+  else if (action === "zoom_in") shared.zoom = ZOOMS.find((z) => z > shared.zoom + 0.001) ?? ZOOMS.at(-1)
+  else shared.zoom = [...ZOOMS].reverse().find((z) => z < shared.zoom - 0.001) ?? ZOOMS[0]
+  for (const window of windows) {
+    for (const tab of window.tabs) tab.view.webContents.setZoomFactor(shared.zoom)
+  }
+  saveState()
 }
 
 // Which page tab (PAGE_TAB) a URI is, or null
@@ -920,7 +1048,7 @@ function touchIconTheme(userShare) {
 function main() {
   // Electron's argv has Chromium's switches and the app's directory too
   const url = parseArgs(process.argv.slice(1))
-  const base = url || `http://localhost:${NATIVE_PORT}`
+  const base = (url || `http://localhost:${NATIVE_PORT}`).replace(/\/+$/, "")
   const native = !url
 
   app.setName("Overbee")
@@ -938,12 +1066,16 @@ function main() {
   }
   installDesktopEntry()
 
-  let window = null
   let server = null
   let failure = null
 
+  // the window last used, or the one waiting for the server
   app.on("second-instance", () => {
-    const shown = window?.win || BrowserWindow.getAllWindows()[0]
+    if (lastFocused) {
+      lastFocused.focus()
+      return
+    }
+    const shown = BrowserWindow.getAllWindows()[0]
     if (shown) {
       if (shown.isMinimized()) shown.restore()
       shown.show()
@@ -951,14 +1083,16 @@ function main() {
     }
   })
 
-  // Only overbee's own pages talk to the shell, not a sign-in's on another site
+  // Only overbee's own pages talk to the shell, not a sign-in's on another
+  // site, each to the window it's in
   const origin = new URL(base).origin
   ipcMain.on("overbee", (event, raw) => {
-    if (window && typeof raw === "string" && event.senderFrame?.origin === origin) window.onMessage(event.sender, raw)
+    if (typeof raw !== "string" || event.senderFrame?.origin !== origin) return
+    windowFor(event.sender)?.onMessage(event.sender, raw)
   })
   // a click, or a form posted, in a page: what the navigation that follows came from
   ipcMain.on("overbee-gesture", (event, kind, url) => {
-    const view = window?.viewFor(event.sender)
+    const view = windowFor(event.sender)?.viewFor(event.sender)
     if (!view) return
     if (kind === "click") view.clickedAt = Date.now()
     else if (kind === "post" && typeof url === "string") view.posted = { url, at: Date.now() }
@@ -967,6 +1101,8 @@ function main() {
   // SIGTERM or Ctrl+C quits as the X does, stopping the server this started
   for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => app.quit())
   app.on("window-all-closed", () => app.quit())
+  // every window stays in STATE as it closes, to open again next time
+  app.on("before-quit", () => { quitting = true })
   // The windows are gone by now; the app waits for the server, then quits
   // again, which goes through. A quit while it waits waits for the same stop.
   let stopping = null
@@ -1001,8 +1137,13 @@ function main() {
       else failure = "No overbee answers here, and there's none to start. Set OVERBEE_ROOT to a checkout, or OVERBEE_URL."
     }
 
+    // the windows open last time, or one of the home tab
+    const openWindows = () => {
+      for (const state of readState(base)) new Window(base, icon, { state })
+    }
+
     if (!server && !failure) {
-      window = new Window(base, icon)
+      openWindows()
       return
     }
     const waiting = waitingWindow(failure || "Starting overbee on this machine…")
@@ -1010,7 +1151,7 @@ function main() {
     const started = Date.now()
     const check = async () => {
       if (await answering(base)) {
-        window = new Window(base, icon)
+        openWindows()
         waiting.destroy()
         return
       }

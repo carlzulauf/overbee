@@ -5,7 +5,7 @@
   <div class="min-h-0 flex-1 overflow-y-auto" data-chat-target="scroller" data-action="scroll->chat#scrolled">
     <div id="<%= dom_id(chat, :messages) %>" class="mx-auto flex w-full max-w-4xl flex-col gap-5 p-4" data-chat-target="messages"
          data-action="toggle->chat#remember:capture">
-      <%= render partial: "messages/message", collection: chat.messages.includes(tool_calls: :scripts), as: :message %>
+      <%= render MessageComponent.with_collection(chat.messages.includes(tool_calls: :scripts)) %>
     </div>
     <div id="<%= dom_id(chat, :queued) %>" class="mx-auto hidden w-full max-w-4xl flex-col gap-2 px-4 pb-4 has-[.queued-message]:flex" data-chat-target="queued"><%= render partial: "queued_messages/queued_message", collection: chat.queued_messages, as: :queued_message %></div>
   </div>

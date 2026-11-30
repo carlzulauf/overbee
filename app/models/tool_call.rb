@@ -35,7 +35,7 @@ class ToolCall < ApplicationRecord
   # Itself while its script runs, with the output so far, which isn't saved
   # until the script ends
   def broadcast_live_output(output)
-    broadcast_replace_to message.chat, target: self, partial: "tool_calls/tool_call", locals: {tool_call: self, live_output: output}
+    broadcast_replace_to message.chat, target: self, renderable: ToolCallComponent.new(tool_call: self, live_output: output)
     ChatChannel.broadcast_to(message.chat, ChatPayload.output_event(self, output))
   end
 end

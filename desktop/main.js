@@ -16,7 +16,7 @@
 //     overbee-desktop [--url URL]
 
 const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, clipboard, ipcMain, nativeImage, session, shell } = require("electron")
-const { spawn, spawnSync } = require("node:child_process")
+const { spawn } = require("node:child_process")
 const fs = require("node:fs")
 const http = require("node:http")
 const https = require("node:https")
@@ -736,35 +736,72 @@ function startNative([command, args, cwd]) {
   fs.closeSync(log)
   server.on("error", () => {})
   // A watchdog with the read end of a pipe only this process holds the
-  // other end of, which stops the server's whole group when the app dies
-  // however it dies, as the pipe closes.
-  const watchdog = spawnClean("sh", ["-c", `read _; kill -TERM -${server.pid} 2>/dev/null; sleep 10; kill -KILL -${server.pid} 2>/dev/null`],
-    { env, detached: true, stdio: ["pipe", "ignore", "ignore"] })
+  // other end of, which stops the server's whole group when the app quits
+  // or dies, however it dies, as the pipe closes. It gives the server 10
+  // seconds, then kills it, and says in the log which it was.
+  const watchdogLog = fs.openSync(SERVER_LOG, "a")
+  const watchdog = spawnClean("sh", ["-c", watchdogScript(server.pid)],
+    { env, detached: true, stdio: ["pipe", watchdogLog, watchdogLog] })
+  fs.closeSync(watchdogLog)
   watchdog.on("error", () => {})
   watchdog.unref()
   server.watchdog = watchdog
   return server
 }
 
+// The watchdog's script, for the server's process group: once its stdin
+// closes, SIGTERM, up to 10 seconds to go, then SIGKILL
+function watchdogScript(pid) {
+  return `read _
+kill -TERM -${pid} 2>/dev/null || exit 0
+i=0
+while kill -0 -${pid} 2>/dev/null; do
+  if [ $i -ge 100 ]; then
+    kill -KILL -${pid} 2>/dev/null
+    echo "overbee-desktop: the server didn't stop within 10s of the app quitting, so it was killed"
+    exit 0
+  fi
+  sleep 0.1
+  i=$((i + 1))
+done
+echo "overbee-desktop: the server stopped $((i / 10)).$((i % 10))s after the app quit"`
+}
+
 function running(server) {
   return server && server.exitCode === null && server.signalCode === null
 }
 
-// The native server this started goes with it; one it found running stays
+// The native server this started goes with it; one it found running stays.
+// Resolves once it has exited, or after 10 seconds, when it's killed. It
+// waits on the event loop, which is what collects the server's exit status:
+// a loop polling `kill -0` here blocked it, so the server stayed a zombie,
+// which kill -0 still finds, until it was killed after 10 seconds, and GNOME
+// offered to force quit the app meanwhile.
 function stopServer(server) {
-  if (!running(server)) return
-  try {
-    process.kill(-server.pid, "SIGTERM")
-  } catch {
-    return
-  }
-  // Up to 10 seconds for it to go, as the window has, before it's killed
-  const deadline = Date.now() + 10_000
-  while (Date.now() < deadline) {
-    if (spawnSync("kill", ["-0", `-${server.pid}`]).status !== 0) return
-    spawnSync("sleep", ["0.1"])
-  }
-  try { process.kill(-server.pid, "SIGKILL") } catch { /* gone */ }
+  if (!running(server)) return Promise.resolve()
+  const started = Date.now()
+  return new Promise((resolve) => {
+    const killer = setTimeout(() => {
+      try { process.kill(-server.pid, "SIGKILL") } catch { /* gone */ }
+      logServer("the server didn't stop within 10s of the app quitting, so it was killed")
+      resolve()
+    }, 10_000)
+    server.once("exit", () => {
+      clearTimeout(killer)
+      logServer(`the server stopped ${((Date.now() - started) / 1000).toFixed(1)}s after the app quit`)
+      resolve()
+    })
+    try {
+      process.kill(-server.pid, "SIGTERM")
+    } catch {
+      clearTimeout(killer)
+      resolve()
+    }
+  })
+}
+
+function logServer(message) {
+  try { fs.appendFileSync(SERVER_LOG, `overbee-desktop: ${message}\n`) } catch { /* no log, then */ }
 }
 
 // A window that waits for the server, then gives way to the real one
@@ -906,7 +943,18 @@ function main() {
   // SIGTERM or Ctrl+C quits as the X does, stopping the server this started
   for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => app.quit())
   app.on("window-all-closed", () => app.quit())
-  app.on("will-quit", () => stopServer(server))
+  // The windows are gone by now; the app waits for the server, then quits
+  // again, which goes through. A quit while it waits waits for the same stop.
+  let stopping = null
+  let serverStopped = false
+  app.on("will-quit", (event) => {
+    if (serverStopped || !running(server)) return
+    event.preventDefault()
+    stopping ||= stopServer(server).then(() => {
+      serverStopped = true
+      app.quit()
+    })
+  })
 
   app.whenReady().then(async () => {
     // No menu: its accelerators (Ctrl+W, Ctrl+R...) would be the window's

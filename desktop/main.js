@@ -853,18 +853,28 @@ function parseArgs(argv) {
 // its search; and GLib's search index leaves out what was masked when it was
 // built, so search misses the app until the next login even after the copy
 // goes. So then an earlier run's copies are removed instead.
+//
+// Either way, when the icon comes or goes, the icon theme's directory is
+// touched: GNOME Shell indexes a theme's icons once, and only looks again
+// when the theme directory's mtime changes, which adding or removing a file
+// a few levels down doesn't do. Otherwise it goes on looking for a removed
+// icon where it was, and draws nothing at any size it hadn't already drawn,
+// such as Alt+Tab's.
 function installDesktopEntry() {
   const share = path.resolve(__dirname, "..")
   const userShare = xdg("XDG_DATA_HOME", ".local/share")
   const entry = path.join("applications", `${APP_ID}.desktop`)
-  const files = [entry, path.join("icons/hicolor/scalable/apps", `${APP_ID}.svg`)]
+  const icon = path.join("icons/hicolor/scalable/apps", `${APP_ID}.svg`)
+  const files = [entry, icon]
   const dataDirs = (process.env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":")
   const installed = dataDirs.some(dir => dir && path.resolve(dir) !== userShare && fs.existsSync(path.join(dir, entry)))
   if (installed) {
     for (const file of files) {
       const target = path.join(userShare, file)
       try {
+        if (!fs.existsSync(target)) continue
         fs.rmSync(target, { force: true })
+        if (file === icon) touchIconTheme(userShare)
       } catch (error) {
         process.stderr.write(`overbee-desktop: couldn't remove ${target}: ${error.message}\n`)
       }
@@ -884,9 +894,22 @@ function installDesktopEntry() {
       fs.writeFileSync(temporary, content, { mode: 0o644 })
       fs.chmodSync(temporary, 0o644)
       fs.renameSync(temporary, target)
+      if (file === icon) touchIconTheme(userShare)
     } catch (error) {
       process.stderr.write(`overbee-desktop: couldn't install ${target}: ${error.message}\n`)
     }
+  }
+}
+
+// Bumps the mtime of the user's hicolor theme, so GNOME Shell (and GTK) look
+// at its icons again
+function touchIconTheme(userShare) {
+  const theme = path.join(userShare, "icons", "hicolor")
+  try {
+    const now = new Date()
+    fs.utimesSync(theme, now, now)
+  } catch (error) {
+    process.stderr.write(`overbee-desktop: couldn't touch ${theme}: ${error.message}\n`)
   }
 }
 

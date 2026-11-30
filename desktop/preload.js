@@ -15,6 +15,21 @@ contextBridge.exposeInMainWorld("webkit", { messageHandlers: { overbee: { postMe
 window.addEventListener("click", (event) => {
   if (event.isTrusted) ipcRenderer.send("overbee-gesture", "click")
 }, true)
+// Whether the page's terminal has focus, so keys the shell would take, like
+// Ctrl+Q, go to it instead. The top frame's, as it changes.
+if (window === window.top) {
+  let terminal = false
+  const update = () => {
+    const now = !!document.activeElement?.closest?.(".terminal-screen")
+    if (now === terminal) return
+    terminal = now
+    ipcRenderer.send("overbee-focus", now)
+  }
+  window.addEventListener("focusin", update, true)
+  // focus is on the body between one element's blur and the next's focus
+  window.addEventListener("focusout", () => setTimeout(update), true)
+  document.addEventListener("turbo:load", update)
+}
 window.addEventListener("submit", (event) => {
   if (event.defaultPrevented || !(event.target instanceof HTMLFormElement)) return
   const form = event.target

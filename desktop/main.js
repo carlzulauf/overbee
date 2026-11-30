@@ -270,7 +270,9 @@ class Window {
     view.clickedAt = 0 // its last click, and form it posted, for the navigation that follows
     view.posted = null
     view.owner = this // the window it's in, which a tab's moves to another's
-    view.webContents.on("before-input-event", (event, input) => view.owner.onKey(event, input))
+    view.terminalFocused = false // its page's terminal has focus (preload.js)
+    view.webContents.on("did-navigate", () => { view.terminalFocused = false })
+    view.webContents.on("before-input-event", (event, input) => view.owner.onKey(event, input, view))
     view.webContents.on("context-menu", (_e, params) => view.owner.contextMenu(view, params))
     view.webContents.on("did-finish-load", () => view.owner.matchBackground(view))
     return view
@@ -723,12 +725,14 @@ class Window {
 
   // Keys: the desktop shortcuts are the window's, before any page sees them
 
-  onKey(event, input) {
+  onKey(event, input, view) {
     if (input.type !== "keyDown" || this.recording) return
     const combo = comboFor(input)
     if (!combo || plain(combo)) return
     const action = Object.keys(shared.bindings).find((a) => [combo, ALIASES[combo]].includes(shared.bindings[a]))
     if (!action) return
+    // a focused terminal's, as its programs take it (XON, an editor's quit)
+    if (action === "quit" && view?.terminalFocused) return
     event.preventDefault()
     this.run(action)
   }
@@ -1096,6 +1100,12 @@ function main() {
     if (!view) return
     if (kind === "click") view.clickedAt = Date.now()
     else if (kind === "post" && typeof url === "string") view.posted = { url, at: Date.now() }
+  })
+  // whether a page's terminal has focus, which keeps Ctrl+Q (quit) its own
+  ipcMain.on("overbee-focus", (event, terminal) => {
+    if (event.senderFrame !== event.sender.mainFrame) return
+    const view = windowFor(event.sender)?.viewFor(event.sender)
+    if (view) view.terminalFocused = terminal === true
   })
 
   // SIGTERM or Ctrl+C quits as the X does, stopping the server this started

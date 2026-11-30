@@ -19,8 +19,9 @@ module Rbbot
   module Resident
     SERVER = Pathname(__dir__).join("resident", "server.rb")
     CLIENT = Pathname(__dir__).join("resident", "client.rb")
-    # A process with no script and no REPL for this long ends itself
-    IDLE_TIMEOUT = 8.hours
+    # A process with no script and no REPL for this long ends itself, unless
+    # a script called Execute.preserve!
+    IDLE_TIMEOUT = 1.hour
     # How many of a process's scripts run at once
     MAX_RUNS = 8
     # How long the client of a status or shutdown request has

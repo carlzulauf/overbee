@@ -15,7 +15,7 @@ module Rbbot
         checked with standard (Ruby's linter), and what that finds comes back as
         warnings with the output, so write in that style next time. Each kind of
         warning is mentioned once in a chat, so you're not told about the same thing
-        twice. Scripts run with a timeout of about 11 minutes, and long output is cut
+        twice. Scripts run with a timeout of about 3 minutes, and long output is cut
         down to its start and end.
       TEXT
       parameters properties: {code: {type: "string", description: "The Ruby script"}}, required: %w[code]

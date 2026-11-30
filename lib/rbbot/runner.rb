@@ -26,7 +26,7 @@ module Rbbot
       def success? = status == :ran && exit_status == 0
     end
 
-    TIMEOUT = 666
+    TIMEOUT = 180
     # What a NUL in a script's output becomes, ␀. Rails quotes values into the
     # SQL when prepared statements are off, as query log tags turn them off
     # in development, and SQLite reads the SQL only as far as a NUL, so one

@@ -141,6 +141,15 @@ RSpec.describe Rbbot::Resident do
     expect(run("1").started).to be(true)
   end
 
+  it "ends an idle process, unless a script preserved it" do
+    stub_const("Rbbot::Resident::IDLE_TIMEOUT", 1.second)
+    expect(run("Execute.preserved?").value).to eq("false")
+    expect(described_class.start(host, directory, "Execute.preserve!", name: "chat-9002", run: {id: "keep"}).wait.value)
+      .to include("won't end itself")
+    sleep 7 # the process checks every 5 seconds
+    expect(described_class.processes(host).pluck("name")).to eq(["chat-9002"])
+  end
+
   it "lists the processes, and ends one" do
     run("1")
     processes = described_class.processes(host)

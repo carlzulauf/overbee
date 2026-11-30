@@ -271,6 +271,15 @@ module Execute
     # The process's resident memory, in bytes
     def memory = Execute.resident_memory
 
+    # Keeps the process from ending itself once it's been idle for a while.
+    # It still ends when it's stopped or restarted, or overbee restarts.
+    def preserve!
+      server.preserve!
+      "The process won't end itself when it's idle now."
+    end
+
+    def preserved? = server.preserved?
+
     # Ends the process, once the run that asks has returned. The next script
     # or REPL starts a fresh one.
     def restart
@@ -312,6 +321,7 @@ module Execute
         Execute.init_rails        boot the project's Rails app here
         Execute.idle_for, Execute.started_at, Execute.memory
         Execute.restart           end this process; the next script starts a fresh one
+        Execute.preserve!         keep this process from ending itself when it's idle
       TEXT
     end
 
@@ -510,7 +520,7 @@ module Execute
       @tool_call_id = message["tool_call_id"]
       @chat = message["chat"]
       @model = message["model"]
-      @timeout = (message["timeout"] || 666).to_f
+      @timeout = (message["timeout"] || 180).to_f
       @status = "queued"
       @queued_at = Time.now
       @group = ThreadGroup.new
@@ -1065,6 +1075,12 @@ module Execute
 
     def repl_attached? = !!@repl&.alive?
 
+    # Whether Execute.preserve! was called, which keeps the process from
+    # ending itself once it's idle
+    def preserved? = !!@preserved
+
+    def preserve! = @preserved = true
+
     def restart_after(run)
       if run
         @restart_after = run
@@ -1224,13 +1240,13 @@ module Execute
     # ending the process once it's been idle too long
     def housekeep
       Thread.current.name = "execute-housekeeping"
-      idle_limit = (@config["idle_timeout"] || 8 * 3600).to_f
+      idle_limit = (@config["idle_timeout"] || 3600).to_f
       loop do
         sleep 5
         runs.each { |run| run.close_pipes if run.pipes_open? && run.settled? }
         busy = runs.any?(&:running?) || repl_attached?
         touch if busy
-        if !busy && idle_for > idle_limit
+        if !busy && !preserved? && idle_for > idle_limit
           @log.puts "[execute] idle for #{idle_for.round}s, so ending"
           shutdown
         end

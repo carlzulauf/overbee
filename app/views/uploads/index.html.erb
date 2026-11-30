@@ -1,4 +1,4 @@
 <%= turbo_frame_tag "uploads_#{@offset}", class: "contents" do %>
   <% uploads, more = @uploads %>
-  <%= render "uploads/page", project: @project, uploads:, more:, offset: @offset %>
+  <%= render UploadsPageComponent.new(project: @project, uploads:, more:, offset: @offset) %>
 <% end %>

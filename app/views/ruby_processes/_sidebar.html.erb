@@ -1,8 +1,0 @@
-<%# The project's running Ruby processes, above its chats, replaced as they change (see RubyProcessesBroadcast) %>
-<% processes = project.persisted? ? RubyProcess.running.where(project:).includes(:chat, :host, :project).newest_first.to_a : [] %>
-<div id="<%= dom_id(project, :ruby_processes) %>" class="<%= "hidden" if processes.empty? %>">
-  <h2 class="px-2 text-xs font-semibold opacity-60">Ruby processes</h2>
-  <ul class="w-full p-0 py-1">
-    <%= render partial: "ruby_processes/row", collection: processes, as: :process %>
-  </ul>
-</div>

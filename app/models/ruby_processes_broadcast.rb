@@ -5,11 +5,9 @@ module RubyProcessesBroadcast
   def self.changed(process)
     project = process.project or return
     Turbo::StreamsChannel.broadcast_replace_to [project, :chats],
-      target: ActionView::RecordIdentifier.dom_id(project, :ruby_processes),
-      partial: "ruby_processes/sidebar", locals: {project:}
+      target: RubyProcessesSidebarComponent.target(project), renderable: RubyProcessesSidebarComponent.new(project:)
     Turbo::StreamsChannel.broadcast_replace_to [project, :ruby_processes],
-      target: ActionView::RecordIdentifier.dom_id(project, :ruby_processes_card),
-      partial: "ruby_processes/dashboard", locals: {project:}
+      target: RubyProcessesCardComponent.target(project), renderable: RubyProcessesCardComponent.new(project:)
   rescue => e
     Rails.logger.warn "[overbee] couldn't broadcast Ruby processes: #{e.class}: #{e.message}"
   end

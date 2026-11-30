@@ -1,29 +1,27 @@
-<%# The project's chats: search over them, the active ones (most recently active first), and the archive.
-    Search and the archive take the list's place, in its frame. %>
 <aside id="chats" class="flex h-full w-72 max-w-[85vw] flex-col gap-3 bg-base-100 p-3 shadow-md lg:rounded-box"
-       data-sidebar-target="panel" data-sidebar-current-value="<%= local_assigns[:current]&.id %>">
-  <% if project.persisted? %><%= turbo_stream_from project, :chats %><% end %>
+       data-sidebar-target="panel" data-sidebar-current-value="<%= @current&.id %>">
+  <% if @project.persisted? %><%= turbo_stream_from @project, :chats %><% end %>
   <div class="flex gap-2">
-    <%= form_with url: host_project_chats_path(project.host, project), method: :get, class: "min-w-0 flex-1", role: "search",
+    <%= form_with url: host_project_chats_path(@project.host, @project), method: :get, class: "min-w-0 flex-1", role: "search",
           data: { turbo_frame: "chat_list", controller: "search", action: "input->search#submit" } do |form| %>
       <label class="input input-sm w-full">
         <svg aria-hidden="true" class="size-4 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
         <%= form.search_field :q, placeholder: "Search chats", aria: { label: "Search chats" }, data: { shortcut_search: true }, autocomplete: "off", class: "grow" %>
       </label>
     <% end %>
-    <% if project.persisted? %>
-      <%= button_to host_project_ruby_processes_path(project.host, project), class: "btn btn-sm btn-square btn-ghost",
+    <% if @project.persisted? %>
+      <%= button_to host_project_ruby_processes_path(@project.host, @project), class: "btn btn-sm btn-square btn-ghost",
             title: "Ruby REPL for the project", aria: { label: "Ruby REPL for the project" }, form: { data: { turbo: false } } do %>
         <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6.75 7.5 3 2.25-3 2.25m4.5 0h3M5.25 20.25h13.5a2.25 2.25 0 0 0 2.25-2.25V6a2.25 2.25 0 0 0-2.25-2.25H5.25A2.25 2.25 0 0 0 3 6v12a2.25 2.25 0 0 0 2.25 2.25Z"/></svg>
       <% end %>
     <% end %>
-    <%= link_to new_host_project_chat_path(project.host, project), class: "btn btn-sm btn-square btn-primary", title: "New chat", aria: { label: "New chat" } do %>
+    <%= link_to new_host_project_chat_path(@project.host, @project), class: "btn btn-sm btn-square btn-primary", title: "New chat", aria: { label: "New chat" } do %>
       <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5v15m7.5-7.5h-15"/></svg>
     <% end %>
   </div>
 
   <%= turbo_frame_tag "chat_list", class: "flex min-h-0 flex-1 flex-col gap-2" do %>
-    <%= render "chats/list", project: project, view: :active, current: local_assigns[:current] %>
+    <%= render ChatListComponent.new(project: @project, current: @current) %>
   <% end %>
 
   <button type="button" class="btn btn-ghost btn-sm hidden self-start lg:inline-flex" data-action="sidebar#hide" title="Hide chats">

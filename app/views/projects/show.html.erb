@@ -71,7 +71,7 @@
         </div>
       </section>
 
-      <%= render "ruby_processes/dashboard", project: @project %>
+      <%= render RubyProcessesCardComponent.new(project: @project) %>
     </div>
 
     <section class="card bg-base-100 shadow-md lg:col-span-2">
@@ -101,7 +101,7 @@
           <p class="text-sm opacity-60">Nothing's been uploaded yet.</p>
         <% else %>
           <div id="uploads" class="flex flex-col divide-y divide-base-300">
-            <%= render "uploads/page", project: @project, uploads:, more:, offset: 0 %>
+            <%= render UploadsPageComponent.new(project: @project, uploads:, more:, offset: 0) %>
           </div>
         <% end %>
       </div>

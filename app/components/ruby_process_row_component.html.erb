@@ -1,0 +1,17 @@
+<li class="flex flex-row items-center gap-1 px-2 py-0.5 text-xs" id="<%= dom_id(@process) %>">
+  <span class="status <%= repl? ? "status-info" : "status-success" %> shrink-0" title="<%= repl? ? "A REPL is attached" : "Running" %>"></span>
+  <span class="flex min-w-0 flex-1 flex-col" title="<%= @process.name %>, pid <%= @process.pid %>">
+    <span class="truncate"><%= @process.title %></span>
+    <span class="truncate opacity-60" title="Started <%= @process.started_at.to_fs(:short) %>"><%= details %></span>
+  </span>
+  <% if @process.project %>
+    <%= link_to path, data: { turbo_frame: "_top" },
+          class: "btn btn-ghost btn-xs btn-square", title: "Ruby REPL", aria: { label: "Ruby REPL for #{@process.title}" } do %>
+      <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6.75 7.5 3 2.25-3 2.25m4.5 0h3M5.25 20.25h13.5a2.25 2.25 0 0 0 2.25-2.25V6a2.25 2.25 0 0 0-2.25-2.25H5.25A2.25 2.25 0 0 0 3 6v12a2.25 2.25 0 0 0 2.25 2.25Z"/></svg>
+    <% end %>
+    <%= button_to path, method: :delete,
+          class: "btn btn-ghost btn-xs btn-square", title: "End the process", aria: { label: "End #{@process.title}'s Ruby process" } do %>
+      <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6l12 12"/></svg>
+    <% end %>
+  <% end %>
+</li>

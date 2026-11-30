@@ -53,19 +53,19 @@
         <div class="flex flex-col gap-2">
           <h3 class="font-medium">Skills</h3>
           <%= render "settings/context_directories", directories: @context.skill_directories %>
-          <%= render "settings/context_items", kind: "skill", items: @context.skills,
-                empty: "None found, here or on the hosts chats have run on." %>
+          <%= render ContextItemsComponent.new(kind: "skill", items: @context.skills,
+                empty: "None found, here or on the hosts chats have run on.") %>
         </div>
 
         <div class="flex flex-col gap-2">
           <h3 class="font-medium">Extensions</h3>
           <%= render "settings/context_directories", directories: @context.extension_directories %>
-          <%= render "settings/context_items", kind: "extension", items: @context.extensions, empty: "None." %>
+          <%= render ContextItemsComponent.new(kind: "extension", items: @context.extensions) %>
         </div>
 
         <div class="flex flex-col gap-2">
           <h3 class="font-medium">Tools</h3>
-          <%= render "settings/context_items", kind: "tool", items: @context.tools, empty: "None." %>
+          <%= render ContextItemsComponent.new(kind: "tool", items: @context.tools) %>
         </div>
       </div>
     </section>

@@ -1,0 +1,23 @@
+# A chat in the sidebar, marked while the model works on it or waits on me,
+# and the current one active. Prepended, replaced and removed as the chat
+# changes (Chat#broadcast_item), which knows nothing of which is current:
+# the sidebar's controller marks that (data-sidebar-current-value).
+class ChatItemComponent < ApplicationComponent
+  with_collection_parameter :chat
+
+  def self.target(chat) = dom_id(chat, :item)
+
+  def initialize(chat:, current: nil)
+    @chat, @current = chat, current
+  end
+
+  def path = host_project_chat_path(@chat.project.host, @chat.project, @chat)
+
+  def marker
+    case @chat.status
+    when "generating" then tag.span(class: "loading loading-dots loading-xs shrink-0 text-info", aria: {label: "Working"})
+    when "waiting" then tag.span("?", class: "badge badge-xs badge-warning shrink-0", title: "Waiting for your approval")
+    when "failed" then tag.span(class: "status status-error shrink-0", title: "Failed")
+    end
+  end
+end

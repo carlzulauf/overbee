@@ -25,7 +25,7 @@ class QueuedMessage < ApplicationRecord
   private
 
   def broadcast_queued
-    broadcast_append_to chat, target: ActionView::RecordIdentifier.dom_id(chat, :queued), partial: "queued_messages/queued_message", locals: {queued_message: self}
+    broadcast_append_to chat, target: ActionView::RecordIdentifier.dom_id(chat, :queued), renderable: QueuedMessageComponent.new(queued_message: self)
     broadcast_queue_json
   end
 

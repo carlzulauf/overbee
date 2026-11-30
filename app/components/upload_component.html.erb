@@ -1,0 +1,26 @@
+<div class="flex items-center gap-3 py-2">
+  <% if thumbnail? %>
+    <%= image_tag path, alt: "", loading: "lazy", class: "size-10 shrink-0 rounded object-cover" %>
+  <% else %>
+    <span class="grid size-10 shrink-0 place-items-center rounded bg-base-200 text-[0.625rem] font-semibold uppercase opacity-70"><%= extension %></span>
+  <% end %>
+  <div class="min-w-0 flex-1">
+    <%= link_to @upload.filename.to_s, path, target: "_blank", rel: "noopener",
+          class: "link link-hover block truncate font-medium", data: { turbo: false },
+          title: reference, aria: { description: reference } %>
+    <p class="truncate text-xs opacity-60">
+      <span title="<%= reference %>">#<%= @upload.id %></span> ·
+      <%= number_to_human_size(@upload.byte_size) %> ·
+      <time datetime="<%= @upload.created_at.iso8601 %>" title="<%= l(@upload.created_at, format: :long) %>"><%= time_ago_in_words(@upload.created_at) %> ago</time><%= origin_link %>
+    </p>
+  </div>
+  <div class="join shrink-0">
+    <%= link_to "View", path, target: "_blank", rel: "noopener",
+          class: "btn btn-xs btn-ghost join-item", data: { turbo: false },
+          title: reference, aria: { description: reference } %>
+    <%= link_to "Download", download_path, class: "btn btn-xs btn-ghost join-item", data: { turbo: false } %>
+    <%= button_to "Delete", path, method: :delete,
+          class: "btn btn-xs btn-ghost join-item text-error",
+          form: { class: "contents", data: { turbo_confirm: "Delete #{@upload.filename}?", turbo_frame: "_top" } } %>
+  </div>
+</div>

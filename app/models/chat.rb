@@ -423,18 +423,18 @@ class Chat < ApplicationRecord
   # job wrote meanwhile, and would put the old one back.
   def broadcast_item
     stream = [project, :chats]
-    item = ActionView::RecordIdentifier.dom_id(self, :item)
+    item = ChatItemComponent.target(self)
     if saved_change_to_archived_at? && archived?
       broadcast_remove_to stream, target: item
     elsif saved_change_to_archived_at? || saved_change_to_last_message_at?
-      broadcast_prepend_to stream, target: ActionView::RecordIdentifier.dom_id(project, :active_chats), partial: "chats/item", locals: {chat: fresh}
+      broadcast_prepend_to stream, target: ActionView::RecordIdentifier.dom_id(project, :active_chats), renderable: ChatItemComponent.new(chat: fresh)
     elsif saved_change_to_status? || saved_change_to_title?
       replace_item
     end
   end
 
   def replace_item
-    broadcast_replace_to [project, :chats], target: ActionView::RecordIdentifier.dom_id(self, :item), partial: "chats/item", locals: {chat: fresh}
+    broadcast_replace_to [project, :chats], target: ChatItemComponent.target(self), renderable: ChatItemComponent.new(chat: fresh)
   end
 
   # The chat as it's saved now, or this copy if it's gone

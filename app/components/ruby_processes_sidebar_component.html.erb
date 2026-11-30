@@ -1,0 +1,6 @@
+<div id="<%= self.class.target(@project) %>" class="<%= "hidden" if processes.empty? %>">
+  <h2 class="px-2 text-xs font-semibold opacity-60">Ruby processes</h2>
+  <ul class="w-full p-0 py-1">
+    <%= render RubyProcessRowComponent.with_collection(processes) %>
+  </ul>
+</div>

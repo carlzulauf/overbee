@@ -1,0 +1,10 @@
+<div id="<%= dom_id(@queued_message) %>" class="queued-message chat chat-end">
+  <div class="chat-header mb-1 flex items-center gap-1 text-xs opacity-60">
+    Queued
+    <%= button_to cancel_path, method: :delete,
+          class: "btn btn-ghost btn-xs btn-circle", form_class: "inline", aria: { label: "Cancel" }, title: "Cancel" do %>
+      <svg aria-hidden="true" class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    <% end %>
+  </div>
+  <div class="chat-bubble max-w-[85%] whitespace-pre-wrap break-words opacity-60"><%= @queued_message.content %></div>
+</div>

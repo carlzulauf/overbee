@@ -213,3 +213,8 @@ pre.highlight {
     }
   }
 }
+/* Expanding areas in the machines open and close at once, unanimated. Animating a height re-balances
+   the columns every frame, and for a frame or two the machines jump between columns. */
+.machine-columns .collapse::details-content {
+  transition: none;
+}

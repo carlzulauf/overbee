@@ -37,15 +37,40 @@ Installable as a standalone server. Easiest method is to have direnv with nix-di
 
 You can now access overbee via `http://localhost:3335`
 
-TODO: Insert screenshot
+![The dashboard, with a column of projects for each machine](doc/screenshots/dashboard.png)
 
 ### Desktop
 
-TODO: Insert screenshot
+![Overbee Desktop, with a tab strip of projects and their tools](doc/screenshots/desktop.png)
 
 Currently only tested on gnome in NixOS.
 
-TODO: Add NixOS system install instructions
+To try it without installing anything:
+
+```
+nix run github:carlzulauf/overbee#desktop
+```
+
+To install it on NixOS, add overbee to your flake's inputs and its overlay to nixpkgs:
+
+```nix
+{
+  inputs.overbee.url = "github:carlzulauf/overbee";
+
+  outputs = { nixpkgs, overbee, ... }: {
+    nixosConfigurations.my-machine = nixpkgs.lib.nixosSystem {
+      modules = [
+        ({ pkgs, ... }: {
+          nixpkgs.overlays = [ overbee.overlays.default ];
+          environment.systemPackages = [ pkgs.overbee-desktop ];
+        })
+      ];
+    };
+  };
+}
+```
+
+That puts `overbee-desktop` on your PATH, and Overbee in your app launcher. It runs its own local server on `127.0.0.1:3337`, with its data in `~/.local/share/overbee`. Set `OVERBEE_URL` or pass `--url` to point it at another overbee instead.
 
 If you want to tinker with overbee desktop, clone the repo and run this from it:
 
@@ -57,23 +82,30 @@ nix run .#desktop
 
 A CLI wrapper for the overbee API it's connected to. Includes chat, with support to see and resume web chats.
 
-TODO: Insert screenshot
+![A web chat resumed in the terminal with rbbot --resume](doc/screenshots/rbbot-cli.png)
 
 Even I haven't used this one much, so I don't suggest you do yet either. But, if you want to:
 
-TODO: Add NixOS system install instructions
+```
+nix run github:carlzulauf/overbee#rbbot -- --host http://localhost:3337
+```
 
-To run rbbot from a local clone of this repo:
+Or add `pkgs.rbbot` to `environment.systemPackages`, with the overlay from the desktop instructions above.
+
+It talks to my overbee unless told otherwise, so point it at yours with `--host` or `RBBOT_HOST`: `http://localhost:3337` for the desktop app's server, or `http://localhost:3335` for `bin/dev`. Neither needs a sign-in. See [doc/rbbot-cli.md](doc/rbbot-cli.md) for the rest.
+
+To run rbbot from a local clone of this repo, install its gems once, then run it:
 
 ```
-bin/rbbot
+(cd rbbot-cli && bundle install)
+bin/rbbot --host http://localhost:3335
 ```
 
 ## rbbot - Your Ruby-loving robot
 
 Pronounced "ribbit", like the frog sound.
 
-TODO: Insert screenshots
+![An rbbot chat on a project's page, with a tool call folded away](doc/screenshots/rbbot.png)
 
 A simple agent harness that only exposes a few tools to the agent. No shoveling python scripts into bash commands here. The primary tool available is execute_ruby, which forces agents to write well-formatted ruby your human eyes might be able to read.
 
@@ -83,7 +115,17 @@ Maybe we're past reading and writing code, but ruby is beautiful and the way I t
 
 There is so much already and I'm adding more all the time, for now. I'll let some more screenshots do the talking:
 
-TODO: Insert more screenshots
+A project's tmux session in the browser, with an on-screen key bar for phones:
+
+![A web terminal attached to a project's tmux session](doc/screenshots/terminal.png)
+
+A project's VS Code, served from whichever machine it's on:
+
+![A project open in the browser editor](doc/screenshots/editor.png)
+
+Models from Claude subscriptions, OpenRouter, or anything OpenAI-compatible:
+
+![The Models page, with servers and the chat models](doc/screenshots/models.png)
 
 ## Production
 

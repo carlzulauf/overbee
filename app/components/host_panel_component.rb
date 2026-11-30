@@ -1,8 +1,6 @@
 # A host on the dashboard: a popover menu of its controls, which loading the
 # frame never touches, around the frame that loads its sessions
-class HostPanelComponent < ViewComponent::Base
-  include Turbo::FramesHelper
-
+class HostPanelComponent < ApplicationComponent
   def initialize(host:)
     @host = host
   end

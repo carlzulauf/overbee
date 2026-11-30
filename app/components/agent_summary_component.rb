@@ -1,5 +1,5 @@
 # Which of a session's windows have Claude or pi in them, and what they're doing
-class AgentSummaryComponent < ViewComponent::Base
+class AgentSummaryComponent < ApplicationComponent
   STATES = {
     "busy" => ["●", "badge-info"],
     "waiting" => ["?", "badge-error"],

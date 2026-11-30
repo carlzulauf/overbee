@@ -1,7 +1,7 @@
 # One of a project's tools to choose, as ToolSwitcherComponent's pill of
 # icons, each named on hover, the chosen one active. Each submits its tool
 # as `id` to a singular resource's update, as PickerComponent's buttons do.
-class ToolPickerComponent < ViewComponent::Base
+class ToolPickerComponent < ApplicationComponent
   include ToolIcons
 
   # choices: [[name, tool], ...]

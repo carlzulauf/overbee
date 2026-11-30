@@ -7,7 +7,7 @@
 #
 # A call waiting on my approval is open, with Run and Reject, and is the one
 # kind shown when tool calls are hidden (see application.css).
-class ToolCallComponent < ViewComponent::Base
+class ToolCallComponent < ApplicationComponent
   # More output than this is cut to its start and end in the page
   OUTPUT_LIMIT = 200.kilobytes
 

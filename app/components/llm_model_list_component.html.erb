@@ -18,14 +18,14 @@
     <% end %>
   </div>
   <% if @server.openrouter? %>
-    <%= helpers.turbo_stream_from @server %>
+    <%= turbo_stream_from @server %>
     <%= render "model_servers/catalog_status", server: @server %>
     <%= render ConfiguredModelsComponent.new(server: @server) %>
     <%= render ModelCatalogComponent.new(server: @server) %>
   <% else %>
   <% if @server.claude? %>
     <%# Its replies broadcast the usage limits they report %>
-    <%= helpers.turbo_stream_from @server %>
+    <%= turbo_stream_from @server %>
     <%= render ClaudeAccountComponent.new(server: @server) %>
   <% else %>
   <div class="px-4">

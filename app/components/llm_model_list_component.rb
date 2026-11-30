@@ -2,7 +2,7 @@
 # edit and delete it, and its models, narrowed by a filter box. For
 # OpenRouter, the models configured, and its catalog to configure more from.
 # For Claude, the account it's signed in to, over its few models.
-class LlmModelListComponent < ViewComponent::Base
+class LlmModelListComponent < ApplicationComponent
   def initialize(server:, editing: false)
     @server, @editing = server, editing
   end

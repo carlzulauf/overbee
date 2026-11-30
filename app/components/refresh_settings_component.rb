@@ -1,6 +1,6 @@
 # An auto-refresh toggle with a linked slider and number field, wired to the
 # RefreshSettings Stimulus controller named by `controller`
-class RefreshSettingsComponent < ViewComponent::Base
+class RefreshSettingsComponent < ApplicationComponent
   DEFAULT_SECONDS = 20
   MIN_SECONDS = 5
   MAX_SECONDS = 300

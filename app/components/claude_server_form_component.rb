@@ -2,7 +2,7 @@
 # one: a name and the config directory claude keeps its login in, rather than
 # a URL and key. A form sent back because claude isn't signed in there opens
 # itself again, with the command that signs it in.
-class ClaudeServerFormComponent < ViewComponent::Base
+class ClaudeServerFormComponent < ApplicationComponent
   def initialize(server:, open: false)
     @server, @open = server, open
   end

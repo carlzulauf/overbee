@@ -1,5 +1,5 @@
 # Stands in for a host's sessions while its frame loads
-class HostSkeletonComponent < ViewComponent::Base
+class HostSkeletonComponent < ApplicationComponent
   def initialize(host:)
     @host = host
   end

@@ -1,7 +1,7 @@
 # An OpenRouter server's configured models, above its catalog: each with its
 # pinned providers, context length and output price, and a button to remove
 # it. Replaced whole when models are added or removed.
-class ConfiguredModelsComponent < ViewComponent::Base
+class ConfiguredModelsComponent < ApplicationComponent
   def initialize(server:)
     @server = server
   end

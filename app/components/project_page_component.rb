@@ -1,7 +1,7 @@
 # A project's page, rbbot's home: a header with the project's name and its
 # tools (see ToolSwitcherComponent), and the chat below. The sidebar, with the
 # project's chats, goes to the left of it, in a drawer that can be hidden.
-class ProjectPageComponent < ViewComponent::Base
+class ProjectPageComponent < ApplicationComponent
   # The project's chats, beside the chat
   renders_one :sidebar
   # The chosen chat's history, or a new chat

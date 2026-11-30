@@ -4,7 +4,7 @@
 # is one of the models enabled for chats; with none, a new chat starts on
 # the last chat's. The summarizer can be any model still there; with none,
 # titles are cut from my first message.
-class ModelRolesComponent < ViewComponent::Base
+class ModelRolesComponent < ApplicationComponent
   def call
     tag.section(id: "model-roles", class: "rounded-box bg-base-100 p-2 shadow-sm", aria: {label: "Chat models"}) do
       safe_join([

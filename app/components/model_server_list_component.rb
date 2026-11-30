@@ -2,7 +2,7 @@
 # marked, and the buttons that add one: Ollama or another OpenAI-compatible
 # server, OpenRouter, whose form asks only for its key, or a Claude
 # subscription, whose asks for claude's config directory
-class ModelServerListComponent < ViewComponent::Base
+class ModelServerListComponent < ApplicationComponent
   def initialize(servers:, current:, new_server: ModelServer.new)
     @servers, @current, @new_server = servers, current, new_server
   end

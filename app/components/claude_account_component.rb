@@ -2,7 +2,7 @@
 # email, organization and when its login expires, or how to sign it in when
 # it isn't. Then the rate limit windows its replies last reported, once
 # there are any: each window's use, and when it resets.
-class ClaudeAccountComponent < ViewComponent::Base
+class ClaudeAccountComponent < ApplicationComponent
   def initialize(server:)
     @server = server
     @status = server.auth_status

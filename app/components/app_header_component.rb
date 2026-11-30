@@ -2,7 +2,7 @@
 # logo in the middle and a title on the left, both linking home, or to href
 # when a page gives one. Overbee's pages have the bee, rbbot's its own logo,
 # and a project's page a honeycomb cell.
-class AppHeaderComponent < ViewComponent::Base
+class AppHeaderComponent < ApplicationComponent
   MENU_ID = "account-menu"
 
   def self.logo(file, classes)

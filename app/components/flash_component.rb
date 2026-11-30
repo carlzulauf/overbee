@@ -1,7 +1,7 @@
 # The flash, as a toast that closes by itself after a few seconds, or when
 # dismissed. Layouts stack them in #toasts, and turbo streams append to it.
 # It's temporary, so a page Turbo caches doesn't show it again.
-class FlashComponent < ViewComponent::Base
+class FlashComponent < ApplicationComponent
   def initialize(alert:, notice:)
     @alert, @notice = alert, notice
   end

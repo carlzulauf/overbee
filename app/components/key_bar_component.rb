@@ -1,5 +1,5 @@
 # The on-screen keys a phone keyboard lacks, under the terminal
-class KeyBarComponent < ViewComponent::Base
+class KeyBarComponent < ApplicationComponent
   Key = Data.define(:label, :aria, :data)
 
   KEYS = [

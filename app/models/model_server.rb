@@ -133,7 +133,7 @@ class ModelServer < ApplicationRecord
   def note_usage_limits(info)
     update_columns(usage_limits: ClaudeCli.usage_limits(info), usage_limits_at: Time.current)
     broadcast_replace_to self, target: ActionView::RecordIdentifier.dom_id(self, :account),
-      html: ApplicationController.render(ClaudeAccountComponent.new(server: self), layout: false)
+      renderable: ClaudeAccountComponent.new(server: self)
   end
 
   # HTTP, for every kind but Claude's, which is reached through ClaudeCli

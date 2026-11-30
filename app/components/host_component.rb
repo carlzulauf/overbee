@@ -1,8 +1,6 @@
 # One host's turbo frame on the dashboard: the projects it lists, and the rest
 # of its inactive ones folded away below
-class HostComponent < ViewComponent::Base
-  include Turbo::FramesHelper
-
+class HostComponent < ApplicationComponent
   def initialize(status:, project_action: ProjectAction::DEFAULT)
     @status = status
     @host = status.host

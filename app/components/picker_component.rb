@@ -3,7 +3,7 @@
 # the others soft, as ToolSwitcherComponent's pill of icons is. With full_width,
 # the row fills its container, its buttons sharing the width. With outline,
 # the buttons are outlined. A color, such as "btn-primary", colors them all.
-class PickerComponent < ViewComponent::Base
+class PickerComponent < ApplicationComponent
   # choices: [[label, value], ...]
   def initialize(url:, label:, choices:, current:, pill: false, full_width: false, outline: false, color: nil)
     @url, @label, @choices, @current = url, label, choices, current

@@ -3,7 +3,7 @@
 # tool active. A project that can't have a terminal, or no editor package,
 # leaves that one out. The machines' list adds Kill, for an active project,
 # which submits the form kill_form names.
-class ToolSwitcherComponent < ViewComponent::Base
+class ToolSwitcherComponent < ApplicationComponent
   include ToolIcons
 
   def initialize(host:, project:, current: nil, kill_form: nil)

@@ -1,6 +1,6 @@
 # Disabled machines, collapsed after the enabled ones, each with buttons to
 # enable or delete it. Overbee doesn't ask them for anything.
-class DisabledHostsComponent < ViewComponent::Base
+class DisabledHostsComponent < ApplicationComponent
   def initialize(hosts:)
     @hosts = hosts
   end

@@ -4,7 +4,7 @@
 # active one shows its session's windows and agents, and an inactive one when
 # it was last accessed. Either is marked while one of its rbbot chats is
 # generating, or waiting on my approval.
-class ProjectRowComponent < ViewComponent::Base
+class ProjectRowComponent < ApplicationComponent
   CHAT_STATES = {
     "generating" => ["● rbbot", "badge-info", "rbbot is working"],
     "waiting" => ["? rbbot", "badge-error", "rbbot is waiting for your approval"]

@@ -1,6 +1,6 @@
 # A server in the Models page's list, linking to its models, with how many are
 # enabled out of how many it has, or for OpenRouter how many are configured
-class ModelServerItemComponent < ViewComponent::Base
+class ModelServerItemComponent < ApplicationComponent
   def initialize(server:, current: false)
     @server, @current = server, current
   end

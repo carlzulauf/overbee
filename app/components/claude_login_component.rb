@@ -1,7 +1,7 @@
 # How to sign a Claude server's config directory in: the command to run in a
 # terminal on the machine overbee runs on, ready to copy. Signing in is
 # Anthropic's own flow, in claude, so overbee has no button for it.
-class ClaudeLoginComponent < ViewComponent::Base
+class ClaudeLoginComponent < ApplicationComponent
   def initialize(server:)
     @server = server
   end

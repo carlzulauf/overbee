@@ -2,7 +2,7 @@
 # are full width and unboxed, its Markdown rendered here rather than in the
 # browser, so a reply that's still streaming is never half parsed, with the
 # tools it called below, where it called them.
-class MessageComponent < ViewComponent::Base
+class MessageComponent < ApplicationComponent
   def initialize(message:)
     @message = message
   end

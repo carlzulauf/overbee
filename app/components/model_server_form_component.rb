@@ -5,7 +5,7 @@
 # (OpenRouterFormComponent), though a URL of its is still detected, and an
 # OpenRouter server's kind can't be changed. A Claude server has a form of
 # its own too (ClaudeServerFormComponent), having no URL.
-class ModelServerFormComponent < ViewComponent::Base
+class ModelServerFormComponent < ApplicationComponent
   KIND_CHOICES = [["Detect", ""], *ModelServer::KINDS.except("openrouter", "claude").invert]
 
   def initialize(server:, open: false)

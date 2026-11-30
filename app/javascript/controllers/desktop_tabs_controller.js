@@ -8,8 +8,12 @@ const TOOLS = [["home", "Project"], ["rbbot", "rbbot"], ["terminal", "Terminal"]
 // open or close one. A project's name, or a home tab, drags its group along
 // the strip, and the shell keeps the order it's dropped in.
 //
+// A project's name, right-clicked, has the shell's menu for it (Move to New
+// Window), and the × closes the strip's window, when the shell has windows;
+// an older one has one window, which the × quits.
+//
 // state: { groups: [{ id, number, title, subtitle, home, active, tools: { tool => url },
-//          tabs: [{ id, title, tool, active }] }] }
+//          tabs: [{ id, title, tool, active }] }], windows: bool }
 export default class extends Controller {
   static targets = ["groups", "icon"]
 
@@ -27,7 +31,7 @@ export default class extends Controller {
   }
 
   quit() {
-    sendToShell({ type: "action", action: "quit" })
+    sendToShell({ type: "action", action: this.windows ? "close_window" : "quit" })
   }
 
   // The strip's own empty space, not its buttons, is the title bar's. The
@@ -60,6 +64,12 @@ export default class extends Controller {
   }
 
   render(state) {
+    this.windows = state.windows === true
+    const close = this.element.querySelector('[data-action~="desktop-tabs#quit"]')
+    if (close) {
+      close.title = this.windows ? "Close window" : "Quit"
+      close.setAttribute("aria-label", close.title)
+    }
     this.groupsTarget.replaceChildren(...state.groups.map((group) => this.group(group)))
     this.groupsTarget.querySelector("[data-active]")?.scrollIntoView({ inline: "nearest", block: "nearest" })
   }
@@ -79,6 +89,11 @@ export default class extends Controller {
     name.textContent = group.title
     name.addEventListener("click", () => sendToShell({ type: "action", action: "switch_group", group: group.id }))
     name.addEventListener("mousedown", (event) => this.reorder(event, box))
+    name.addEventListener("contextmenu", (event) => {
+      if (!this.windows) return
+      event.preventDefault()
+      sendToShell({ type: "action", action: "group_menu", group: group.id })
+    })
     box.append(name)
 
     const pill = element("div", "join shrink-0 [--radius-field:9999px]")

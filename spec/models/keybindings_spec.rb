@@ -17,8 +17,9 @@ RSpec.describe Keybindings do
   it "has different defaults in a browser and in the desktop app" do
     bindings = Keybindings.new({})
     expect(bindings.for("web")).to include("fullscreen" => "Alt+Shift+F", "next_tool" => "Alt+Shift+ArrowRight")
-    expect(bindings.for("web")).not_to include("close_tab", "new_tab", "project_1")
+    expect(bindings.for("web")).not_to include("close_tab", "new_tab", "new_window", "project_1")
     expect(bindings.for("desktop")).to include("fullscreen" => "F11", "close_tab" => "Ctrl+W", "new_tab" => "Ctrl+T",
+      "new_window" => "Ctrl+Shift+N",
       "next_tab" => "Ctrl+Tab", "prev_tab" => "Ctrl+Shift+Tab", "project_1" => "Alt+1", "project_9" => "Alt+9",
       "reload" => "F5", "reload_alt" => "Ctrl+R")
   end

@@ -30,6 +30,7 @@ class Keybindings
     Action.new("next_tool", "Next tool in project", "Alt+Shift+ArrowRight", "Ctrl+Shift+PageDown"),
     Action.new("prev_tool", "Previous tool in project", "Alt+Shift+ArrowLeft", "Ctrl+Shift+PageUp"),
     Action.new("new_tab", "New tab", nil, "Ctrl+T"),
+    Action.new("new_window", "New window", nil, "Ctrl+Shift+N"),
     Action.new("close_tab", "Close tab", nil, "Ctrl+W"),
     Action.new("next_tab", "Next tab", nil, "Ctrl+Tab"),
     Action.new("prev_tab", "Previous tab", nil, "Ctrl+Shift+Tab"),

@@ -48,12 +48,12 @@
     else page.documentElement.requestFullscreen().catch(() => {})
   }
 
-  // rbbot's logo in one color (app/assets/images/rbbot-icon.svg), as there's
-  // no codicon for it
-  const RBBOT = `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M6.5 1.5a1.5 1.5 0 1 1 3 0a1.5 1.5 0 1 1 -3 0ZM7 2h2v6H7ZM2.5 3H4.5a1.5 1.5 0 0 1 1.5 1.5V6.5a1.5 1.5 0 0 1 -1.5 1.5H2.5a1.5 1.5 0 0 1 -1.5 -1.5V4.5a1.5 1.5 0 0 1 1.5 -1.5ZM11.5 3H13.5a1.5 1.5 0 0 1 1.5 1.5V6.5a1.5 1.5 0 0 1 -1.5 1.5H11.5a1.5 1.5 0 0 1 -1.5 -1.5V4.5a1.5 1.5 0 0 1 1.5 -1.5ZM2.5 7H13.5a2.5 2.5 0 0 1 2.5 2.5V12.5a2.5 2.5 0 0 1 -2.5 2.5H2.5a2.5 2.5 0 0 1 -2.5 -2.5V9.5a2.5 2.5 0 0 1 2.5 -2.5ZM2 5.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0ZM11 5.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0ZM4.5 10a0.5 0.5 0 0 0 -0.5 0.5V11.5a0.5 0.5 0 0 0 0.5 0.5H11.5a0.5 0.5 0 0 0 0.5 -0.5V10.5a0.5 0.5 0 0 0 -0.5 -0.5Z"/></svg>`
-
-  // The project's logo in one color (app/assets/images/project-icon.svg)
-  const HOME = `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M8 .5 14.5 4.25v7.5L8 15.5 1.5 11.75v-7.5ZM4.5 5.75a.5.5 0 0 1 .5-.5H7l.75.75H11a.5.5 0 0 1 .5.5V10.5a.5.5 0 0 1-.5.5H5a.5.5 0 0 1-.5-.5Z"/></svg>`
+  // rbbot's logo and a project's, in one color, as there are no codicons for
+  // them: drawn by overbee (Icons), in its page's templates, or, opened on
+  // its own, codicons in their place
+  const logo = (name, codicon) => page.getElementById(`overbee-icon-${name}`)?.innerHTML.trim() || codicon
+  const RBBOT = logo("rbbot", "hubot")
+  const HOME = logo("project", "home")
 
   // A codicon's name, or an icon's markup
   const button = (icon, title, action) => {

@@ -1,5 +1,5 @@
 <button type="button" popovertarget="chat-menu" style="anchor-name: --chat-menu" aria-label="Chat actions" title="Chat actions"
-        class="btn btn-ghost btn-sm btn-square text-lg">⋮</button>
+        class="btn btn-ghost btn-sm btn-square"><%= icon(:ellipsis_vertical) %></button>
 <ul popover id="chat-menu" style="position-anchor: --chat-menu" data-controller="hide-popover"
     class="dropdown dropdown-end menu mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 shadow-md">
   <li><%= link_to "New chat", new_chat_path %></li>

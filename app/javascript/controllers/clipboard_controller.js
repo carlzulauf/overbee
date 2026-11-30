@@ -1,12 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Copies its source's text, or an input's value, saying so on the button for
-// a moment: in words, or with a check mark for an icon button. An input
-// source selects all of itself when clicked, for copying by hand.
-const CHECK = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>'
-
+// a moment: in words, or, for an icon button, with the icon in its copied
+// template (a check mark, drawn by overbee). An input source selects all of
+// itself when clicked, for copying by hand.
 export default class extends Controller {
-  static targets = ["source", "button"]
+  static targets = ["source", "button", "copied"]
 
   async copy() {
     const source = this.sourceTarget
@@ -14,7 +13,7 @@ export default class extends Controller {
     const button = this.buttonTarget
     clearTimeout(this.timer)
     this.original ??= button.innerHTML
-    if (button.querySelector("svg")) button.innerHTML = CHECK
+    if (this.hasCopiedTarget) button.replaceChildren(this.copiedTarget.content.cloneNode(true))
     else button.textContent = "Copied"
     this.timer = setTimeout(() => {
       button.innerHTML = this.original

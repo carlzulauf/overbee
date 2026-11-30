@@ -91,14 +91,14 @@
   <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
     <%= render layout: "previews/example", locals: { title: "Leading icon" } do %>
       <label class="input">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+        <%= icon(:magnifying_glass, class: "size-4 opacity-50") %>
         <input type="search" class="grow" placeholder="Search">
       </label>
     <% end %>
 
     <%= render layout: "previews/example", locals: { title: "Icon and shortcut", note: "A kbd on the trailing side hints at the key that focuses it." } do %>
       <label class="input">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+        <%= icon(:magnifying_glass, class: "size-4 opacity-50") %>
         <input type="search" class="grow" placeholder="Search chats">
         <kbd class="kbd kbd-sm">/</kbd>
       </label>
@@ -125,11 +125,11 @@
     <%= render layout: "previews/example", locals: { title: "Credentials", note: "Icons for what each field is." } do %>
       <div class="flex flex-col gap-2">
         <label class="input">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" /></svg>
+          <%= icon(:envelope, class: "size-4 opacity-50") %>
           <input type="email" class="grow" placeholder="Email">
         </label>
         <label class="input">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z" /></svg>
+          <%= icon(:key, class: "size-4 opacity-50") %>
           <input type="password" class="grow" placeholder="API key">
         </label>
       </div>
@@ -137,18 +137,18 @@
 
     <%= render layout: "previews/example", locals: { title: "Sizes with icons", note: "Size the label; the inner input follows." } do %>
       <label class="input input-sm w-44">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-3.5 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+        <%= icon(:magnifying_glass, class: "size-3.5 opacity-50") %>
         <input type="search" class="grow" placeholder="Small">
       </label>
       <label class="input input-lg w-52">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-5 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+        <%= icon(:magnifying_glass, class: "size-5 opacity-50") %>
         <input type="search" class="grow" placeholder="Large">
       </label>
     <% end %>
 
     <%= render layout: "previews/example", locals: { title: "Pill input", note: "rounded-full, as with buttons." } do %>
       <label class="input rounded-full">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+        <%= icon(:magnifying_glass, class: "size-4 opacity-50") %>
         <input type="search" class="grow" placeholder="Search projects">
       </label>
     <% end %>
@@ -200,7 +200,7 @@
     <%= render layout: "previews/example", locals: { title: "Validator with a pattern", note: "pattern and minlength, as a slug would have." } do %>
       <div>
         <label class="input validator">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" /></svg>
+          <%= icon(:link, class: "size-4 opacity-50") %>
           <input type="text" required pattern="[a-z0-9][a-z0-9.\-]*" minlength="3" maxlength="64" placeholder="slug" class="font-mono">
         </label>
         <p class="validator-hint">3 to 64 of a–z, 0–9, . and -, starting with a letter or digit</p>
@@ -376,8 +376,8 @@
     <%= render layout: "previews/example", locals: { title: "Toggle with icons", note: "Two svgs inside a label.toggle: the first shows when off, the second when on." } do %>
       <label class="toggle text-base-content">
         <input type="checkbox" aria-label="Dark mode">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <%= icon(:sun, class: nil) %>
+        <%= icon(:moon, class: nil) %>
       </label>
     <% end %>
 
@@ -474,7 +474,7 @@
       <div class="join">
         <input type="text" class="input input-sm join-item font-mono text-xs" value="quick-changes-thread" aria-label="Slug">
         <button type="button" class="btn btn-sm join-item" title="Save Slug" aria-label="Save Slug">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>
+          <%= icon(:check) %>
         </button>
       </div>
     <% end %>
@@ -489,7 +489,7 @@
     <%= render layout: "previews/example", locals: { title: "Subscribe", note: "An icon inside the input, and a primary button." } do %>
       <div class="join">
         <label class="input join-item">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" /></svg>
+          <%= icon(:envelope, class: "size-4 opacity-50") %>
           <input type="email" placeholder="you@example.com" required>
         </label>
         <button type="button" class="btn btn-primary join-item">Join</button>
@@ -498,14 +498,14 @@
 
     <%= render layout: "previews/example", locals: { title: "Number stepper", note: "Buttons either side of a centered number." } do %>
       <div class="join">
-        <button type="button" class="btn btn-square join-item" aria-label="Fewer">−</button>
+        <button type="button" class="btn btn-square join-item" aria-label="Fewer"><%= icon(:minus, class: "size-5") %></button>
         <input type="number" class="input join-item w-20 text-center" value="3" min="1" max="9" aria-label="Count">
-        <button type="button" class="btn btn-square join-item" aria-label="More">+</button>
+        <button type="button" class="btn btn-square join-item" aria-label="More"><%= icon(:plus, class: "size-5") %></button>
       </div>
       <div class="join">
-        <button type="button" class="btn btn-sm btn-circle btn-soft join-item" aria-label="Fewer">−</button>
+        <button type="button" class="btn btn-sm btn-circle btn-soft join-item" aria-label="Fewer"><%= icon(:minus) %></button>
         <input type="number" class="input input-sm join-item w-16 text-center" value="10" aria-label="Count">
-        <button type="button" class="btn btn-sm btn-circle btn-soft join-item" aria-label="More">+</button>
+        <button type="button" class="btn btn-sm btn-circle btn-soft join-item" aria-label="More"><%= icon(:plus) %></button>
       </div>
     <% end %>
 
@@ -534,9 +534,9 @@
         <button type="button" class="btn btn-ghost btn-xs">Show</button>
       </label>
       <label class="input rounded-full">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 opacity-50"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+        <%= icon(:magnifying_glass, class: "size-4 opacity-50") %>
         <input type="search" class="grow" value="tailwind" aria-label="Search">
-        <button type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="Clear">✕</button>
+        <button type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="Clear"><%= icon(:x_mark) %></button>
       </label>
     <% end %>
 
@@ -564,7 +564,7 @@
         <div class="relative">
           <textarea class="textarea textarea-primary w-full resize-none pr-14" rows="2" placeholder="Message rbbot…"></textarea>
           <button type="button" class="btn btn-primary btn-sm btn-square absolute right-2 bottom-2" aria-label="Send">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5 12 3m0 0 7.5 7.5M12 3v18" /></svg>
+            <%= icon(:arrow_up) %>
           </button>
         </div>
         <div class="flex flex-wrap items-center gap-2">

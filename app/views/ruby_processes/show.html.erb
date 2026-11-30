@@ -10,7 +10,7 @@
      style="--terminal-font: <%= current_font.stack %>">
   <header class="flex items-center gap-2 border-b border-base-300 px-1 py-1 select-none"
           data-terminal-target="header" data-action="dblclick->terminal#headerDoubleClick">
-    <%= link_to "‹", @back, class: "btn btn-ghost btn-sm btn-square text-lg", aria: { label: "Back" }, data: { turbo: false } %>
+    <%= link_to icon(:chevron_left), @back, class: "btn btn-ghost btn-sm btn-square", aria: { label: "Back" }, data: { turbo: false } %>
     <span class="status status-warning" data-terminal-target="status" data-state="connecting"></span>
     <span class="min-w-0 flex-1 truncate text-sm font-semibold" title="<%= @name %>">
       <%= @title %><% if Host.enabled.many? %><span class="font-normal opacity-60">@<%= @host.name %></span><% end %>

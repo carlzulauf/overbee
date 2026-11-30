@@ -5,7 +5,7 @@
 <% elsif !chat.archived? %>
   <div class="approval flex flex-wrap items-center gap-2">
     <%= button_to approve_host_project_chat_tool_call_path(chat.project.host, chat.project, chat, tool_call), class: "btn btn-sm btn-primary" do %>
-      <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14Z"/></svg>
+      <%= icon(:play) %>
       Run
     <% end %>
     <%= form_with url: reject_host_project_chat_tool_call_path(chat.project.host, chat.project, chat, tool_call), class: "flex min-w-48 flex-1 gap-2" do |form| %>

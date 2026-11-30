@@ -16,7 +16,7 @@ class FlashComponent < ApplicationComponent
       data: {controller: "toast", turbo_temporary: true}) do
       safe_join([
         tag.span(@alert || @notice, class: "flex-1"),
-        tag.button("✕", type: "button", class: "btn btn-ghost btn-xs btn-circle", aria: {label: "Dismiss"},
+        tag.button(icon(:x_mark), type: "button", class: "btn btn-ghost btn-xs btn-circle", aria: {label: "Dismiss"},
           data: {action: "toast#close"})
       ])
     end

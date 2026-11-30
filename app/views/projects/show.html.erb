@@ -82,9 +82,7 @@
                       action: "dragenter->dropzone#enter dragover->dropzone#over dragleave->dropzone#leave drop->dropzone#drop" } do |form| %>
           <label class="flex min-h-56 cursor-pointer flex-col items-center justify-center gap-3 rounded-box border-2 border-dashed border-base-300 p-8 text-center transition-colors hover:border-primary/60"
                  data-dropzone-target="area">
-            <svg aria-hidden="true" class="size-12 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/>
-            </svg>
+            <%= icon(:arrow_up_tray, class: "size-12 opacity-50") %>
             <span class="text-lg font-semibold">Drop files here</span>
             <span class="text-sm opacity-60">or click to choose them, to keep with <%= @project.name %></span>
             <%= form.file_field :files, multiple: true, class: "hidden", data: { dropzone_target: "input", action: "change->dropzone#choose" } %>

@@ -12,9 +12,7 @@
     <%= button_to model_server_path(@server), method: :delete, aria: { label: "Delete #{@server.name_in_database}" }, title: "Delete",
           class: "btn btn-ghost btn-sm btn-circle",
           form: { data: { turbo_confirm: "Delete #{@server.name_in_database} and its models? Chats keep their history." } } do %>
-      <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>
-      </svg>
+      <%= icon(:trash) %>
     <% end %>
   </div>
   <% if @server.openrouter? %>
@@ -30,7 +28,7 @@
   <% else %>
   <div class="px-4">
     <label class="input input-sm w-full">
-      <svg aria-hidden="true" class="size-4 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <%= icon(:magnifying_glass, class: "size-4 opacity-50") %>
       <input type="search" placeholder="Filter" aria-label="Filter models" autocapitalize="off" autocorrect="off" spellcheck="false"
              data-model-list-target="filter" data-action="input->model-list#filter">
     </label>

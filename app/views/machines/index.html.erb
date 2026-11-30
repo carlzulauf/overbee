@@ -11,7 +11,7 @@
   <%= render NewHostFormComponent.new %>
   <% if enabled.any? %>
     <button type="button" popovertarget="refresh-all-controls" style="anchor-name: --refresh-all-controls"
-            aria-label="Refresh controls for all machines" title="Refresh controls" class="btn btn-ghost btn-sm btn-circle text-lg">⋮</button>
+            aria-label="Refresh controls for all machines" title="Refresh controls" class="btn btn-ghost btn-sm btn-circle"><%= icon(:ellipsis_vertical) %></button>
     <div popover id="refresh-all-controls" style="position-anchor: --refresh-all-controls"
          class="dropdown dropdown-end card card-sm mt-1 w-72 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md">
       <div class="card-body">

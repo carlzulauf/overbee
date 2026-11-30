@@ -28,12 +28,12 @@ class ToolSwitcherComponent < ApplicationComponent
   def link(tool, name, path)
     current = tool == @current
     link_to tool_icon(tool), path, title: name, aria: {label: name, current: ("page" if current)},
-      class: [BUTTON, current ? "btn-primary" : "btn-soft"], data: {turbo: false}
+      class: [PickerComponent::PILL_BUTTON, current ? "btn-primary" : "btn-soft"], data: {turbo: false}
   end
 
   def kill
     return unless @kill_form && @project.active?
     tag.button(tool_icon(:kill), type: "submit", form: @kill_form, title: "Kill", aria: {label: "Kill"},
-      class: "#{BUTTON} btn-soft btn-error")
+      class: "#{PickerComponent::PILL_BUTTON} btn-soft btn-error")
   end
 end

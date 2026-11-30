@@ -11,7 +11,7 @@
         <% if summary? %>
           <button type="button" popovertarget="<%= summary_id %>" class="btn btn-ghost btn-xs btn-square shrink-0"
                   aria-label="Show the compacted context" title="Show the compacted context">
-            <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.04 12.32a1 1 0 0 1 0-.64C3.42 7.51 7.36 4.5 12 4.5s8.57 3 9.96 7.18a1 1 0 0 1 0 .64C20.58 16.49 16.64 19.5 12 19.5s-8.57-3-9.96-7.18Z"/><circle cx="12" cy="12" r="3"/></svg>
+            <%= icon(:eye) %>
           </button>
         <% end %>
       </div>
@@ -21,7 +21,7 @@
       <div popover id="<%= summary_id %>" class="compaction-summary m-auto max-h-[80vh] w-[min(48rem,calc(100vw-2rem))] flex-col rounded-box border border-base-300 bg-base-100 p-0 shadow-xl open:flex">
         <div class="flex items-center gap-2 border-b border-base-300 px-4 py-2">
           <span class="flex-1 text-sm font-semibold">Compacted context</span>
-          <button type="button" popovertarget="<%= summary_id %>" popovertargetaction="hide" class="btn btn-ghost btn-sm btn-square" aria-label="Close" title="Close">✕</button>
+          <button type="button" popovertarget="<%= summary_id %>" popovertargetaction="hide" class="btn btn-ghost btn-sm btn-square" aria-label="Close" title="Close"><%= icon(:x_mark) %></button>
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           <%# Loaded once it's shown, when the popover opens %>

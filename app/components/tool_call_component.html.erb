@@ -1,7 +1,7 @@
 <details id="<%= dom_id(tool_call) %>" class="tool-call rounded-lg border border-base-300 bg-base-200/60 <%= "border-warning" if open? %>"
          data-status="<%= tool_call.status %>" data-version="<%= tool_call.broadcast_version %>" <%= "open" if open? %>>
   <summary class="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm">
-    <%= icon %>
+    <%= call_icon %>
     <span class="shrink-0 font-mono text-xs font-semibold"><%= tool_call.name %></span>
     <span class="min-w-0 flex-1 truncate font-mono text-xs opacity-70" title="<%= summary %>"><%= summary %></span>
     <% if tool_call.running? %><span class="loading loading-spinner loading-xs opacity-60" aria-label="Running"></span><% end %>

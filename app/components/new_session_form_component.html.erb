@@ -1,9 +1,6 @@
 <button type="button" popovertarget="<%= ID %>" style="anchor-name: --<%= ID %>"
         aria-label="New session" title="New session" class="btn btn-ghost btn-sm btn-circle">
-  <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="3" y="4" width="18" height="16" rx="2"/>
-    <path d="M7 9l3 3-3 3M16 10v4M14 12h4"/>
-  </svg>
+  <%= icon(:terminal_add) %>
 </button>
 <div popover id="<%= ID %>" class="dropdown dropdown-end card card-sm mt-1 w-80 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md" style="position-anchor: --<%= ID %>">
   <div class="card-body">

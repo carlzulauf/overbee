@@ -17,7 +17,7 @@ RSpec.describe PickerComponent, type: :component do
     page = render_inline(described_class.new(url: "/emulator", label: "Terminal emulator",
       choices: [["A", "a"], ["B", "b"]], current: "a", pill: true))
 
-    expect(page.at_css("[role=group]")["class"]).to eq(ToolIcons::PILL)
+    expect(page.at_css("[role=group]")["class"]).to eq(PickerComponent::PILL)
     expect(page.at_css("button[value=a]")["class"]).to include("btn-primary")
     expect(page.at_css("button[value=b]")["class"]).to include("btn-soft")
   end

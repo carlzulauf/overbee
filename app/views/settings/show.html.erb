@@ -40,9 +40,7 @@
     <section id="context" class="card card-sm scroll-mt-16 bg-base-100 shadow-sm" data-section-nav-target="section">
       <div class="card-body gap-4">
         <%= link_to context_preview_path, class: "btn btn-outline btn-secondary w-full" do %>
-          <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>
-          </svg>
+          <%= icon(:eye, class: "size-4 shrink-0") %>
           Preview Context
         <% end %>
         <div>

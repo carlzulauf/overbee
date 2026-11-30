@@ -8,9 +8,7 @@
     <header class="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-base-300 p-3 sm:gap-x-3">
       <% if sidebar? %>
         <button type="button" class="btn btn-ghost btn-sm btn-square" data-action="sidebar#toggle" aria-label="Show or hide chats" title="Chats">
-          <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3.75 5.25h16.5v13.5H3.75zM9 5.25v13.5"/>
-          </svg>
+          <%= icon(:sidebar) %>
         </button>
       <% end %>
       <span class="status <%= @project.active? ? "status-success" : "status-neutral" %>"

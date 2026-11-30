@@ -4,21 +4,19 @@
      data-controller="desktop-tabs" data-action="mousedown->desktop-tabs#drag dblclick->desktop-tabs#maximize">
   <div class="flex min-w-0 items-center gap-2" data-desktop-tabs-target="groups"></div>
   <button type="button" class="btn btn-ghost btn-xs btn-square shrink-0" title="New tab" aria-label="New tab"
-          data-action="desktop-tabs#newTab">+</button>
+          data-action="desktop-tabs#newTab"><%= icon(:plus) %></button>
   <span class="flex-1"></span>
   <button type="button" class="btn btn-ghost btn-xs btn-square shrink-0" title="Full screen" aria-label="Full screen"
           data-action="desktop-tabs#fullscreen">
-    <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/>
-    </svg>
+    <%= icon(:arrows_pointing_out) %>
   </button>
   <button type="button" class="btn btn-ghost btn-xs btn-square shrink-0" title="Quit" aria-label="Quit"
           data-action="desktop-tabs#quit">
-    <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M6 18 18 6M6 6l12 12"/>
-    </svg>
+    <%= icon(:x_mark) %>
   </button>
+  <%# The icons the tabs are drawn with: each tool's, and Close's %>
   <% %w(home rbbot terminal editor).each do |tool| %>
-    <template data-desktop-tabs-target="icon" data-tool="<%= tool %>"><%= tool_icon(tool) %></template>
+    <template data-desktop-tabs-target="icon" data-icon="<%= tool %>"><%= tool_icon(tool) %></template>
   <% end %>
+  <template data-desktop-tabs-target="icon" data-icon="close"><%= icon(:x_mark) %></template>
 </div>

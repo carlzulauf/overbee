@@ -2,7 +2,7 @@
 <div class="flex items-center gap-1">
   <%= link_to host_project_chats_path(project.host, project), class: "btn btn-ghost btn-xs btn-square", aria: { label: "Back to active chats" }, title: "Back",
         data: { action: "search#clear" } do %>
-    <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
+    <%= icon(:arrow_left) %>
   <% end %>
   <h2 class="text-xs font-semibold opacity-60"><%= title %></h2>
 </div>

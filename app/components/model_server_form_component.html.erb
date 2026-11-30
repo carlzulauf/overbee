@@ -1,12 +1,10 @@
 <% if editing? %>
   <button type="button" popovertarget="<%= id %>" style="anchor-name: --<%= id %>"
           aria-label="Edit <%= @server.name_in_database %>" title="Edit" class="btn btn-ghost btn-sm btn-circle">
-    <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M16.86 4.49a2.1 2.1 0 1 1 2.97 2.97L8.5 18.79l-4 1 1-4 11.36-11.3Z"/>
-    </svg>
+    <%= icon(:pencil) %>
   </button>
 <% else %>
-  <button type="button" popovertarget="<%= id %>" style="anchor-name: --<%= id %>" class="btn btn-sm btn-secondary btn-outline w-full"><%= ServerLogos.svg(:ollama) %> Add Ollama/OpenAI</button>
+  <button type="button" popovertarget="<%= id %>" style="anchor-name: --<%= id %>" class="btn btn-sm btn-secondary btn-outline w-full"><%= icon(:ollama) %> Add Ollama/OpenAI</button>
 <% end %>
 <%= tag.div popover: "", id: id, style: "position-anchor: --#{id}",
       class: "dropdown #{editing? ? "dropdown-end" : "dropdown-start"} card card-sm mt-1 w-80 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md",

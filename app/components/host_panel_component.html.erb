@@ -5,7 +5,7 @@
       <span class="group-has-[[busy]]:loading group-has-[[busy]]:loading-spinner">↻</span>
     </button>
     <button type="button" popovertarget="<%= menu_id %>" style="anchor-name: --<%= menu_id %>"
-            aria-label="Controls for <%= @host.name %>" title="Controls" class="btn btn-ghost btn-sm btn-circle text-lg">⋮</button>
+            aria-label="Controls for <%= @host.name %>" title="Controls" class="btn btn-ghost btn-sm btn-circle"><%= icon(:ellipsis_vertical) %></button>
     <div popover id="<%= menu_id %>" style="position-anchor: --<%= menu_id %>"
          class="dropdown dropdown-end card card-sm mt-1 w-72 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md">
       <div class="card-body">

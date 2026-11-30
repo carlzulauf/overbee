@@ -10,7 +10,7 @@
       <p class="text-xs opacity-60">None chosen allows any. Those chosen are pinned to each model they offer.</p>
       <div class="flex flex-wrap gap-2">
         <label class="input input-sm min-w-32 flex-1">
-          <svg aria-hidden="true" class="size-4 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <%= icon(:magnifying_glass, class: "size-4 opacity-50") %>
           <input type="search" placeholder="Name" aria-label="Filter providers by name" autocapitalize="off" autocorrect="off" spellcheck="false"
                  data-openrouter-catalog-target="providerName" data-action="input->openrouter-catalog#update">
         </label>
@@ -41,7 +41,7 @@
       </label>
       <div class="flex flex-wrap gap-2">
         <label class="input input-sm min-w-32 flex-1">
-          <svg aria-hidden="true" class="size-4 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <%= icon(:magnifying_glass, class: "size-4 opacity-50") %>
           <input type="search" placeholder="Name" aria-label="Filter models by name" autocapitalize="off" autocorrect="off" spellcheck="false"
                  data-openrouter-catalog-target="modelName" data-action="input->openrouter-catalog#update">
         </label>

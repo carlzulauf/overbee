@@ -164,13 +164,14 @@ export default class extends Controller {
     button.type = "button"
     button.title = label
     button.setAttribute("aria-label", label)
-    button.textContent = "×"
+    button.append(this.icon("close"))
     button.addEventListener("click", () => sendToShell(message))
     return button
   }
 
-  icon(tool) {
-    return this.iconTargets.find((template) => template.dataset.tool === tool).content.cloneNode(true)
+  // An icon from the page's templates, drawn by overbee (Icons)
+  icon(name) {
+    return this.iconTargets.find((template) => template.dataset.icon === name).content.cloneNode(true)
   }
 }
 

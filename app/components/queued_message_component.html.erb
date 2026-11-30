@@ -3,7 +3,7 @@
     Queued
     <%= button_to cancel_path, method: :delete,
           class: "btn btn-ghost btn-xs btn-circle", form_class: "inline", aria: { label: "Cancel" }, title: "Cancel" do %>
-      <svg aria-hidden="true" class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      <%= icon(:x_mark) %>
     <% end %>
   </div>
   <div class="chat-bubble max-w-[85%] whitespace-pre-wrap break-words opacity-60"><%= @queued_message.content %></div>

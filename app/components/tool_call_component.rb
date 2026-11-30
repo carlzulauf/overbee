@@ -11,6 +11,18 @@ class ToolCallComponent < ApplicationComponent
   # More output than this is cut to its start and end in the page
   OUTPUT_LIMIT = 200.kilobytes
 
+  # The icon beside each tool's name, and a wrench beside any other's
+  TOOL_ICONS = {
+    "execute_ruby" => :command_line,
+    "read_file" => :document_text,
+    "edit_file" => :pencil,
+    "search_scripts" => :magnifying_glass,
+    "list_attachments" => :paper_clip,
+    "read_attachment" => :paper_clip,
+    "upload_attachment" => :paper_clip,
+    "activate_skill" => :book_open
+  }.freeze
+
   def initialize(tool_call:, live_output: nil)
     @tool_call = tool_call
     @live_output = live_output
@@ -113,17 +125,5 @@ class ToolCallComponent < ApplicationComponent
     Markdown.highlight(source, language)
   end
 
-  def icon
-    paths = case tool_call.name
-    when "execute_ruby" then "m6.75 7.5 3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0 0 21 18V6a2.25 2.25 0 0 0-2.25-2.25H5.25A2.25 2.25 0 0 0 3 6v12a2.25 2.25 0 0 0 2.25 2.25Z"
-    when "read_file" then "M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"
-    when "edit_file" then "m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125"
-    when "search_scripts" then "m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"
-    when "list_attachments", "read_attachment", "upload_attachment" then "m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13"
-    when "activate_skill" then "M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25"
-    else "M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 1 1-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 0 0 4.486-6.336l-3.276 3.277a3.004 3.004 0 0 1-2.25-2.25l3.276-3.276a4.5 4.5 0 0 0-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085"
-    end
-    tag.svg(tag.path(d: paths), class: "size-4 shrink-0 opacity-70", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
-      "stroke-width": "1.75", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true")
-  end
+  def call_icon = icon(TOOL_ICONS.fetch(tool_call.name, :wrench_screwdriver), class: "size-4 shrink-0 opacity-70")
 end

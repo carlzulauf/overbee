@@ -1,5 +1,8 @@
 <%# The editor fills the page. Its way back is in VS Code itself, beside its
     icon and in its commands, which ask this page to go (editor_workbench.js). %>
+<%# The logos editor_workbench.js draws its pill of tools with, at VS Code's icons' size %>
+<template id="overbee-icon-project"><%= icon(:project, class: nil, width: 16, height: 16) %></template>
+<template id="overbee-icon-rbbot"><%= icon(:rbbot, class: nil, width: 16, height: 16) %></template>
 <div class="fixed inset-0 flex flex-col pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
      data-controller="editor"
      data-action="message@window->editor#go"
@@ -25,7 +28,7 @@
         <button type="button" class="btn" data-action="editor#retry">Try again</button>
       </div>
       <div class="flex items-center gap-2">
-        <%= link_to "‹ Projects", root_path, class: "btn btn-ghost btn-sm", data: { turbo: false } %>
+        <%= link_to root_path, class: "btn btn-ghost btn-sm", data: { turbo: false } do %><%= icon(:chevron_left) %>Projects<% end %>
         <%= render ToolSwitcherComponent.new(host: @host, project: @project, current: :editor) %>
       </div>
     </div>

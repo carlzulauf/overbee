@@ -548,7 +548,8 @@ class Window {
       const url = message.url
       this.navigate(url.startsWith("http") ? url : this.base + url)
     } else if (action === "new_tab") {
-      this.openTab(`${this.base}/`, { after: current })
+      // always at the strip's right end, never between projects' tabs
+      this.openTab(`${this.base}/`)
     } else if (action === "close_tab" && current) {
       this.closeTab(current)
     } else if ((action === "next_tab" || action === "prev_tab") && ordered.includes(current)) {

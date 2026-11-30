@@ -81,9 +81,11 @@ const actions = {
   prev_tool: () => switchTool(-1),
 }
 
+// false when the page has nothing to do for it (the desktop shell's quit), so
+// the key goes on to the page, as to a terminal
 export function run(id) {
   if (desktop && SHELL_ACTIONS.has(id)) return sendToShell({ type: "action", action: id })
-  return actions[id]?.()
+  return actions[id] ? actions[id]() : false
 }
 
 function visit(path) {

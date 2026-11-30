@@ -13,13 +13,25 @@ RSpec.describe "the previews index", type: :request do
     expect(response).to have_http_status(:ok)
 
     page = Nokogiri::HTML(response.body)
-    expect(page.css("main .list-row a").map { it["href"] }).to eq(%w[/previews/buttons /previews/inputs /previews/notifications])
+    expect(page.css("main .list-row a").map { it["href"] }).to eq(%w[/previews/buttons /previews/icons /previews/inputs /previews/notifications])
     expect(page.css("footer a").map(&:text)).to eq(%w[Architecture Previews])
   end
 
   it "redirects the old singular addresses" do
     get "/preview/inputs"
     expect(response).to redirect_to("/previews/inputs")
+  end
+end
+
+RSpec.describe "the icon gallery", type: :request do
+  it "shows every icon, by the name that draws it" do
+    sign_in
+    get "/previews/icons"
+    expect(response).to have_http_status(:ok)
+
+    page = Nokogiri::HTML5(response.body)
+    expect(page.css("main li[id^=icon-]").map { it.at_css("code").text }).to match_array(Icons.names.map(&:to_s))
+    expect(page.at_css("#icon-check svg")["class"]).to eq("size-6 shrink-0")
   end
 end
 

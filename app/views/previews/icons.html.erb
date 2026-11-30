@@ -1,0 +1,34 @@
+<% content_for :title, "Icons · Overbee" %>
+<% content_for :main_class, "w-full max-w-6xl" %>
+
+<div>
+  <h1 class="text-lg font-semibold">Icons</h1>
+  <p class="text-sm opacity-70">
+    Overbee's icons (Icons), each drawn by <code>icon(:name)</code> in a view or a component: size-4 unless it's given a class,
+    in its text's color, and hidden from screen readers, as its button or link names it. In a small button (btn-sm, btn-xs),
+    leave it size-4; in a larger one, give it size-5.
+  </p>
+</div>
+
+<% [
+  ["Heroicons", "Heroicons' outline set (heroicons.com), drawn #{Icons::STROKE_WIDTH} wide.", Icons::HEROICONS],
+  ["Overbee's own", "In Heroicons' style.", Icons::OWN],
+  ["Filled", "Solid, for a button that's filled in.", Icons::FILLED],
+  ["Marks", "rbbot's and a project's, drawn to 16 pixels, as the tools' pills show them.", Icons::MARKS],
+  ["Model servers", "Simple Icons' (simpleicons.org), for the Models page's Add buttons.", Icons::BRANDS]
+].each do |title, about, set| %>
+  <section class="flex flex-col gap-3">
+    <div>
+      <h2 class="font-medium"><%= title %></h2>
+      <p class="text-sm opacity-70"><%= about %></p>
+    </div>
+    <ul class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2">
+      <% set.each_key do |name| %>
+        <li id="icon-<%= name %>" class="flex items-center gap-3 rounded-box bg-base-100 p-3 shadow-sm">
+          <%= icon(name, class: "size-6 shrink-0") %>
+          <code class="min-w-0 truncate text-xs" title="icon(:<%= name %>)"><%= name %></code>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>

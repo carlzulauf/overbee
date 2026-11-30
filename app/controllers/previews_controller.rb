@@ -1,10 +1,13 @@
 # Galleries of daisyUI's styles, each shown alongside its markup, for picking from,
-# and the flash's toasts, to try out
+# overbee's icons, and the flash's toasts, to try out
 class PreviewsController < ApplicationController
   def index
   end
 
   def buttons
+  end
+
+  def icons
   end
 
   def inputs

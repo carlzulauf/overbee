@@ -34,6 +34,7 @@ Rails.application.routes.draw do
   resources :previews, only: :index do
     collection do
       get :buttons
+      get :icons
       get :inputs
       get :notifications
       post :notifications, action: :notify

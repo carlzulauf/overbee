@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" <%= tag.attributes(data: { theme: daisy_theme }) %> class="h-full overflow-hidden overscroll-none">
   <head>
-    <title><%= @project&.name || @session %> · <%= @host.name %> · Terminal | overbee</title>
+    <title><%= @project&.short_name || @session %> · <%= @host.name %> · Terminal | overbee</title>
     <%= render "layouts/head", icon: "tab-terminal.svg" %>
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
     <%# Each page holds one emulator, so it always gets a full load %>

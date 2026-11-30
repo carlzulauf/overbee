@@ -23,6 +23,10 @@ class Project < ApplicationRecord
 
   def name = key
 
+  # What page titles and the desktop app's tabs call it: tproj's abbreviation,
+  # such as ovb for overbee, when it has one
+  def short_name = tproj&.launch_name || name
+
   # Its directory, for people, with ~ for its host's home directory
   def display_directory = host.display_path(directory)
 

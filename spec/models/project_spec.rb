@@ -37,6 +37,17 @@ RSpec.describe Project do
     expect(project).to have_attributes(active?: true, session_name: "app-2")
   end
 
+  it "is short named by its tproj abbreviation, when it has one" do
+    project = Project.new(host:, key: "overbee", directory: "/src/overbee")
+    expect(project.short_name).to eq("overbee")
+
+    project.tproj = TprojProject.new("key" => "overbee", "abbr" => "ovb")
+    expect(project.short_name).to eq("ovb")
+
+    project.tproj = TprojProject.new("key" => "overbee", "abbr" => "")
+    expect(project.short_name).to eq("overbee")
+  end
+
   it "goes with its host" do
     host.projects.create!(key: "app", directory: "/src/app")
     expect { host.destroy }.to change(Project, :count).by(-1)

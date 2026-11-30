@@ -7,7 +7,7 @@
     <%= render "chats/sidebar", project: @project, current: @chat %>
   <% end %>
   <% page.with_menu do %>
-    <%= render "chats/menu", chat: @chat %>
+    <%= render ChatMenuComponent.new(chat: @chat) %>
   <% end %>
   <% page.with_chat do %>
     <%= render "chats/chat", chat: @chat %>

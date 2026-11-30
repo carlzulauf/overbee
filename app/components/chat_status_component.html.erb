@@ -1,0 +1,17 @@
+<div id="<%= self.class.target(@chat) %>" class="chat-status flex max-w-full flex-1 flex-wrap items-center gap-x-2 gap-y-1" data-status="<%= @chat.status %>" data-version="<%= @chat.broadcast_version %>">
+  <% if @chat.status == "generating" %>
+    <span class="flex items-center gap-1 whitespace-nowrap opacity-70"><span class="loading loading-dots loading-xs"></span> Working</span>
+  <% elsif @chat.status == "waiting" %>
+    <span class="badge badge-sm badge-warning whitespace-nowrap">Waiting for your approval</span>
+  <% elsif @chat.status == "interrupted" %>
+    <span class="opacity-60">Interrupted</span>
+  <% elsif @chat.status == "failed" %>
+    <span class="min-w-0 truncate text-error" title="<%= @chat.error %>">Failed<%= ": #{@chat.error}" if @chat.error.present? %></span>
+  <% end %>
+  <% if stats? %>
+    <span class="chat-stats tooltip tooltip-left ml-auto shrink-0 tabular-nums" data-tip="<%= average_tip %>"><% if rate %><span class="opacity-70"><%= rate %></span><% end %><%= separator if rate && context %><% if context %><span class="<%= emphasis(last_reply.context_warning?) %>" title="Context: the last request and its reply, of the model's length"><%= context %></span><% end %></span>
+  <% end %>
+  <% if limits.any? %>
+    <span class="chat-limits <%= "ml-auto" unless stats? %> shrink-0 whitespace-nowrap tabular-nums"><% limits.each_with_index do |window, index| %><%= separator if index.positive? %><span class="<%= emphasis(window.warning?) %>" title="<%= limit_title(window) %>"><%= window.label %> <%= window.percent %>%</span><% end %></span>
+  <% end %>
+</div>

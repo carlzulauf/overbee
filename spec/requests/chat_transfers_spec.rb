@@ -82,9 +82,7 @@ RSpec.describe "sending, exporting and importing chats", type: :request do
 
     allow(ChatDestination).to receive(:find).with(hosts(:remote), 3336) { destination }
     allow(destination).to receive(:send!).with(chat) { {"id" => 3, "slug" => "count", "url" => "https://overbee.mrks.io/x"} }
-    allow(Turbo::StreamsChannel).to receive(:broadcast_replace_to)
-    perform_enqueued_jobs
-    expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to).with([chat, :sends], target: "chat-send-remote-3336",
-      partial: "chat_sends/destination", locals: hash_including(state: :sent, sent: hash_including("slug" => "count")))
+    expect { perform_enqueued_jobs }.to have_broadcasted_to("#{chat.to_gid_param}:sends")
+      .with(a_string_including(%(action="replace" target="chat-send-remote-3336"), "Sent as", "count", "https://overbee.mrks.io/x"))
   end
 end

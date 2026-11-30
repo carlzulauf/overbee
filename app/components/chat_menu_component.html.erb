@@ -1,45 +1,35 @@
-<%# The chat's ⋮ menu, in the project page's header %>
-<% project = chat.project %>
 <button type="button" popovertarget="chat-menu" style="anchor-name: --chat-menu" aria-label="Chat actions" title="Chat actions"
         class="btn btn-ghost btn-sm btn-square text-lg">⋮</button>
 <ul popover id="chat-menu" style="position-anchor: --chat-menu" data-controller="hide-popover"
     class="dropdown dropdown-end menu mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 shadow-md">
-  <li><%= link_to "New chat", new_host_project_chat_path(project.host, project) %></li>
-  <li><%= link_to "Ruby REPL", host_project_ruby_process_path(project.host, project, Rbbot::Resident.name_for(chat:)), data: { turbo: false }, title: "Pry, in the chat's Ruby process, where its scripts run" %></li>
-  <% unless chat.archived? %>
+  <li><%= link_to "New chat", new_chat_path %></li>
+  <li><%= link_to "Ruby REPL", ruby_process_path, data: { turbo: false }, title: "Pry, in the chat's Ruby process, where its scripts run" %></li>
+  <% unless @chat.archived? %>
     <li>
       <button type="submit" form="chat-compact" data-action="hide-popover#hide"
               title="Give the model a summary of the chat so far in place of it. /compact, with instructions after it, does too.">Compact</button>
     </li>
   <% end %>
-  <%= render "chats/names", chat: chat %>
-  <li><%= link_to "Export to file", export_host_project_chat_path(project.host, project, chat), data: { turbo: false }, title: "Download the chat, to import on another overbee's new chat page" %></li>
+  <%= render ChatNamesComponent.new(chat: @chat) %>
+  <li><%= link_to "Export to file", chat_path(:export), data: { turbo: false }, title: "Download the chat, to import on another overbee's new chat page" %></li>
   <li>
     <button type="button" popovertarget="chat-send" data-action="hide-popover#hide" title="Send a copy of this chat to the overbee on another machine">Send to machine…</button>
   </li>
-  <li>
-    <% if chat.archived? %>
-      <button type="submit" form="chat-archive">Unarchive</button>
-    <% else %>
-      <button type="submit" form="chat-archive">Archive</button>
-    <% end %>
-  </li>
+  <li><button type="submit" form="chat-archive"><%= archive_label %></button></li>
 </ul>
 <%# The overbees the chat can be sent to, scanned for once it's first opened (a lazy frame loads as it's shown) %>
 <div popover id="chat-send" style="position-anchor: --chat-menu"
      class="dropdown dropdown-end mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 shadow-md">
   <div class="px-3 pt-2 pb-1 text-sm font-semibold">Send to machine</div>
-  <turbo-frame id="chat-sends" src="<%= host_project_chat_sends_path(project.host, project, chat) %>" loading="lazy">
+  <turbo-frame id="chat-sends" src="<%= sends_path %>" loading="lazy">
     <p class="flex items-center gap-2 px-3 py-2 text-sm opacity-70">
       <span class="loading loading-spinner loading-xs"></span> Looking for overbees…
     </p>
   </turbo-frame>
 </div>
-<%# Outside the menu, whose items daisyUI styles only as its li's direct children %>
-<%= form_with url: (chat.archived? ? unarchive_host_project_chat_path(project.host, project, chat) : archive_host_project_chat_path(project.host, project, chat)),
-      id: "chat-archive", class: "hidden" do %><% end %>
-<%= form_with url: retitle_host_project_chat_path(project.host, project, chat), id: "chat-retitle", class: "hidden" do %><% end %>
-<% unless chat.archived? %>
-  <%= form_with url: host_project_chat_compactions_path(project.host, project, chat), id: "chat-compact", class: "hidden",
+<%= form_with url: archive_path, id: "chat-archive", class: "hidden" do %><% end %>
+<%= form_with url: chat_path(:retitle), id: "chat-retitle", class: "hidden" do %><% end %>
+<% unless @chat.archived? %>
+  <%= form_with url: compactions_path, id: "chat-compact", class: "hidden",
         data: { turbo_confirm: "Compact this chat? The model will be given a summary of it in place of the conversation so far, which stays here." } do %><% end %>
 <% end %>

@@ -1,18 +1,10 @@
-<%# The chat's title and slug in its ⋮ menu, each saved by hand, or written again by Regenerate, as far as they aren't custom
-    (see Chat#retitle!). Replaced whole as a job writes them (Chat#broadcast_names). %>
-<% project = chat.project %>
-<% both_custom = chat.title_custom? && chat.slug_custom? %>
-<% regenerate_title = both_custom ? "Both are custom: clear one, and save, to have it written again" : "Write the title and slug again, as far as they aren't custom" %>
-<% custom_badge = capture do %>
-  <span class="badge badge-xs badge-ghost font-normal normal-case" title="Set by hand, so it's only written again once it's cleared">custom</span>
-<% end %>
 <%# The menu styles its items' children as buttons, so this one's padding, hover and press are undone %>
-<li id="<%= dom_id(chat, :names) %>">
+<li id="<%= self.class.target(@chat) %>">
   <div class="flex cursor-default flex-col items-stretch gap-1 px-3 py-1 hover:bg-transparent focus:bg-transparent active:!bg-transparent active:!text-current">
-    <div class="menu-title flex items-center gap-1 p-0">Title <%= custom_badge if chat.title_custom? %></div>
+    <div class="menu-title flex items-center gap-1 p-0">Title <%= custom_badge(@chat.title_custom?) %></div>
     <div class="flex gap-1">
-      <%= form_with url: title_host_project_chat_path(project.host, project, chat), method: :patch, class: "join flex min-w-0 flex-1" do %>
-        <input type="text" name="title" value="<%= chat.title %>" maxlength="<%= Chat::TITLE_LENGTH %>"
+      <%= form_with url: chat_path(:title), method: :patch, class: "join flex min-w-0 flex-1" do %>
+        <input type="text" name="title" value="<%= @chat.title %>" maxlength="<%= Chat::TITLE_LENGTH %>"
                autocomplete="off" aria-label="Title" placeholder="Blank writes it again"
                class="input input-sm join-item w-full min-w-0 flex-1 text-xs">
         <button type="submit" class="btn btn-sm btn-neutral join-item" title="Save Title" aria-label="Save Title">
@@ -20,14 +12,14 @@
                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.75 6 6 9-13.5"/></svg>
         </button>
       <% end %>
-      <%= render "chats/regenerate_button", disabled: both_custom, title: regenerate_title %>
+      <%= regenerate_button %>
     </div>
 
-    <div class="menu-title mt-1 flex items-center gap-1 p-0">Slug <%= custom_badge if chat.slug_custom? %></div>
+    <div class="menu-title mt-1 flex items-center gap-1 p-0">Slug <%= custom_badge(@chat.slug_custom?) %></div>
     <div class="flex gap-1">
-      <%= form_with url: slug_host_project_chat_path(project.host, project, chat), method: :patch, class: "join flex min-w-0 flex-1",
-            data: { controller: "slug", slug_check_url_value: slug_check_host_project_chat_path(project.host, project, chat), slug_current_value: chat.slug.to_s } do %>
-        <input type="text" name="slug" value="<%= chat.slug %>" maxlength="<%= Slug::MAX_LENGTH %>"
+      <%= form_with url: chat_path(:slug), method: :patch, class: "join flex min-w-0 flex-1",
+            data: { controller: "slug", slug_check_url_value: chat_path(:slug_check), slug_current_value: @chat.slug.to_s } do %>
+        <input type="text" name="slug" value="<%= @chat.slug %>" maxlength="<%= Slug::MAX_LENGTH %>"
                autocomplete="off" spellcheck="false" aria-label="Slug" placeholder="Blank makes it from the title"
                data-slug-target="input" data-action="input->slug#check"
                class="input input-sm join-item w-full min-w-0 flex-1 font-mono text-xs">
@@ -42,14 +34,14 @@
           </svg>
         </button>
       <% end %>
-      <%= render "chats/regenerate_button", disabled: both_custom, title: regenerate_title %>
+      <%= regenerate_button %>
     </div>
 
-    <% if chat.slug %>
+    <% if @chat.slug %>
       <div class="menu-title mt-1 p-0">Resume in a terminal</div>
       <%# Read-only, styled as disabled: a disabled input can't be selected to copy by hand %>
       <div data-controller="clipboard" class="join flex w-full">
-        <input type="text" readonly value="rbbot --resume <%= chat.slug %>" aria-label="Command to resume this chat" spellcheck="false"
+        <input type="text" readonly value="rbbot --resume <%= @chat.slug %>" aria-label="Command to resume this chat" spellcheck="false"
                data-clipboard-target="source" data-action="click->clipboard#select focus->clipboard#select"
                class="input input-sm join-item w-full min-w-0 flex-1 cursor-text select-text truncate border-base-200 bg-base-200 font-mono text-xs text-base-content/60">
         <button type="button" class="btn btn-sm btn-neutral join-item" title="Copy" aria-label="Copy"

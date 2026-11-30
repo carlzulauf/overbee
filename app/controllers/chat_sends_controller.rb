@@ -27,8 +27,8 @@ class ChatSendsController < ApplicationController
   def render_row(key, **locals)
     respond_to do |format|
       format.turbo_stream do
-        render turbo_stream: turbo_stream.replace("chat-send-#{key}", partial: "chat_sends/destination",
-          locals: {chat: @chat, key:, destination: nil, label: params[:label].to_s.truncate(80), **locals})
+        render turbo_stream: turbo_stream.replace(ChatSendDestinationComponent.target(key),
+          ChatSendDestinationComponent.new(chat: @chat, key:, label: params[:label].to_s.truncate(80), **locals))
       end
       format.html { redirect_to_chat }
     end

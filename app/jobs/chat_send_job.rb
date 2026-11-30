@@ -22,8 +22,8 @@ class ChatSendJob < ApplicationJob
     show(chat, key, destination:, state: :failed, message:)
   end
 
-  def show(chat, key, **locals)
-    Turbo::StreamsChannel.broadcast_replace_to [chat, :sends], target: "chat-send-#{key}",
-      partial: "chat_sends/destination", locals: {chat:, key:, **locals}
+  def show(chat, key, **row)
+    Turbo::StreamsChannel.broadcast_replace_to [chat, :sends], target: ChatSendDestinationComponent.target(key),
+      renderable: ChatSendDestinationComponent.new(chat:, key:, **row)
   end
 end

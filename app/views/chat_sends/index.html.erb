@@ -5,7 +5,7 @@
   <% if @destinations.any? %>
     <ul class="divide-y divide-base-200">
       <% @destinations.each do |destination| %>
-        <%= render "chat_sends/destination", chat: @chat, destination:, key: ChatSendsController.row_key(destination.host.name, destination.port) %>
+        <%= render ChatSendDestinationComponent.new(chat: @chat, destination:, key: ChatSendsController.row_key(destination.host.name, destination.port)) %>
       <% end %>
     </ul>
   <% else %>

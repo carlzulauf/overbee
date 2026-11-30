@@ -751,7 +751,7 @@ RSpec.describe ClaudeReply do
 
   describe "usage limits" do
     def status_line
-      Nokogiri::HTML.fragment(ApplicationController.render(partial: "chats/status", locals: {chat: chat.reload}))
+      Nokogiri::HTML.fragment(ApplicationController.render(ChatStatusComponent.new(chat: chat.reload), layout: false))
     end
 
     it "keeps each turn's windows on the server, which the chat's status line shows, warning colored past 80%" do

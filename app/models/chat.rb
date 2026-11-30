@@ -374,7 +374,7 @@ class Chat < ApplicationRecord
 
   # Its status, approvals and token figures, on its page
   def broadcast_status
-    broadcast_replace_to self, target: ActionView::RecordIdentifier.dom_id(self, :status), partial: "chats/status", locals: {chat: self}
+    broadcast_replace_to self, target: ChatStatusComponent.target(self), renderable: ChatStatusComponent.new(chat: self)
     broadcast_status_json
   end
 
@@ -476,6 +476,6 @@ class Chat < ApplicationRecord
 
   # Its title and slug in its ⋮ menu, as a job writes them
   def broadcast_names
-    broadcast_replace_to self, target: ActionView::RecordIdentifier.dom_id(self, :names), partial: "chats/names", locals: {chat: self}
+    broadcast_replace_to self, target: ChatNamesComponent.target(self), renderable: ChatNamesComponent.new(chat: self)
   end
 end

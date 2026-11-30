@@ -1,0 +1,23 @@
+<li id="<%= self.class.target(@key) %>" class="flex items-center gap-3 px-3 py-2">
+  <div class="min-w-0 flex-1">
+    <div class="truncate text-sm font-semibold"><%= name %></div>
+    <% if @destination %>
+      <div class="truncate text-xs opacity-60"><%= where %></div>
+    <% end %>
+    <% if @state == :sending %>
+      <div class="text-xs opacity-70">Sending…</div>
+    <% elsif @state == :sent %>
+      <div class="text-xs text-success">
+        Sent as <span class="font-mono"><%= sent_as %></span>
+        <% if sent_url %>· <%= link_to "Open", sent_url, class: "link", target: "_blank", rel: "noopener" %><% end %>
+      </div>
+    <% elsif @state == :failed %>
+      <div class="text-xs text-error break-words"><%= @message %></div>
+    <% end %>
+  </div>
+  <% if @state == :sending %>
+    <span class="loading loading-spinner loading-sm" aria-label="Sending"></span>
+  <% elsif sendable? %>
+    <%= send_button %>
+  <% end %>
+</li>

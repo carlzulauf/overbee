@@ -1,7 +1,7 @@
 {
   "name": "overbee-desktop",
   "productName": "Overbee",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Overbee's desktop app: tabs onto this machine's own overbee, which it runs",
   "main": "main.js",
   "private": true

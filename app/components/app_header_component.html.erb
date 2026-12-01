@@ -4,23 +4,27 @@
   <div class="flex-1">
     <%= link_to @title, href, class: "btn btn-ghost text-xl" %>
   </div>
-  <button type="button" popovertarget="<%= MENU_ID %>" style="anchor-name: --<%= MENU_ID %>"
-          class="btn btn-ghost btn-circle avatar avatar-placeholder" aria-label="Account">
-    <div class="w-10 rounded-full bg-neutral text-neutral-content">
-      <span><%= initials %></span>
-    </div>
-  </button>
-  <div popover id="<%= MENU_ID %>" style="position-anchor: --<%= MENU_ID %>"
-       class="dropdown dropdown-end card card-sm mt-3 w-72 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md">
-    <div class="card-body">
-      <h2 class="card-title"><%= @user.display_name %></h2>
-      <p>Theme</p>
-      <%= render PickerComponent.new(url: theme_path, label: "Theme", choices: ApplicationController::THEME_CHOICES, current: @theme || "auto", full_width: true, outline: true, color: "btn-primary") %>
-      <div class="mt-2 flex flex-col gap-2">
-        <%= link_to menu_item(:settings, "Settings"), settings_path, class: "btn btn-outline btn-info w-full" %>
-        <%= link_to menu_item(:models, "Models"), models_path, class: "btn btn-outline btn-secondary w-full" %>
-        <%= button_to menu_item(:sign_out, "Sign out"), sign_out_path, method: :delete, class: "btn btn-outline btn-error w-full", form: {class: "w-full"} %>
+  <% if @user %>
+    <button type="button" popovertarget="<%= MENU_ID %>" style="anchor-name: --<%= MENU_ID %>"
+            class="btn btn-ghost btn-circle avatar avatar-placeholder" aria-label="Account">
+      <div class="w-10 rounded-full bg-neutral text-neutral-content">
+        <span><%= initials %></span>
+      </div>
+    </button>
+    <div popover id="<%= MENU_ID %>" style="position-anchor: --<%= MENU_ID %>"
+         class="dropdown dropdown-end card card-sm mt-3 w-72 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md">
+      <div class="card-body">
+        <h2 class="card-title"><%= @user.display_name %></h2>
+        <p>Theme</p>
+        <%= render PickerComponent.new(url: theme_path, label: "Theme", choices: ApplicationController::THEME_CHOICES, current: @theme || "auto", full_width: true, outline: true, color: "btn-primary") %>
+        <div class="mt-2 flex flex-col gap-2">
+          <%= link_to menu_item(:settings, "Settings"), settings_path, class: "btn btn-outline btn-info w-full" %>
+          <%= link_to menu_item(:models, "Models"), models_path, class: "btn btn-outline btn-secondary w-full" %>
+          <%= button_to menu_item(:sign_out, "Sign out"), sign_out_path, method: :delete, class: "btn btn-outline btn-error w-full", form: {class: "w-full"} %>
+        </div>
       </div>
     </div>
-  </div>
+  <% else %>
+    <%= link_to "Sign in", sign_in_path, class: "btn btn-ghost" %>
+  <% end %>
 </div>

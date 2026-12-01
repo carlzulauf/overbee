@@ -1,6 +1,10 @@
 # How overbee works, for developers: a tour of its features, with
 # diagrams, the details behind them, and what they're built on
 class ArchitectureController < ApplicationController
+  # Public, linked from the sign-in page. Signed-in visitors still get their header.
+  skip_before_action :require_sign_in!, :recheck_if_due!
+  before_action { sign_in_locally! if Overbee.open? && !signed_in? }
+
   # Each chapter: its anchor, its name in the contents, and its partial
   CHAPTERS = [
     ["overview", "The big picture"],

@@ -2,9 +2,15 @@ require "rails_helper"
 require "support/sign_in_helpers"
 
 RSpec.describe "the architecture page", type: :request do
-  it "needs signing in" do
+  it "is public, and linked from the sign-in page" do
     get "/architecture"
-    expect(response).to redirect_to("/sign_in")
+    expect(response).to have_http_status(:ok)
+    expect(Nokogiri::HTML(response.body).css(".navbar a[href='/sign_in']").text).to eq("Sign in")
+
+    get "/sign_in"
+    page = Nokogiri::HTML(response.body)
+    expect(page.css("footer a[href='/architecture']").text).to eq("Architecture")
+    expect(page.css("a.btn[href='https://github.com/carlzulauf/overbee']").text).to eq("Run Your Own")
   end
 
   it "has every chapter, each in the contents" do

@@ -306,6 +306,15 @@ class Window {
   contextMenu(view, params) {
     const contents = view.webContents
     const items = []
+    // an image, as a video's own ⋮ menu has Download: saved to ~/Downloads (saveDownloads)
+    if (params.mediaType === "image" && /^(https?|data|blob):/.test(params.srcURL)) {
+      items.push(
+        { label: "Save Image", click: () => contents.downloadURL(params.srcURL) },
+        { label: "Copy Image", click: () => contents.copyImageAt(params.x, params.y) },
+        { label: "Copy Image Address", click: () => clipboard.writeText(params.srcURL) },
+        { type: "separator" },
+      )
+    }
     if (params.linkURL) items.push({ label: "Copy Link", click: () => clipboard.writeText(params.linkURL) })
     if (params.isEditable) {
       items.push(
@@ -806,6 +815,27 @@ function safePath(uri) {
   try { return new URL(uri).pathname } catch { return "" }
 }
 
+// Downloads, an image saved from its right-click menu or a video's from its
+// ⋮ menu, go straight to ~/Downloads without asking where, as a browser's
+// do, each under a name of its own: "cat.png", then "cat (1).png"
+function saveDownloads(ses) {
+  ses.on("will-download", (_event, item) => {
+    const dir = app.getPath("downloads")
+    try { fs.mkdirSync(dir, { recursive: true }) } catch { /* setSavePath's error, then */ }
+    item.setSavePath(freePath(dir, item.getFilename() || "download"))
+  })
+}
+
+// A path in dir for name that no file has yet
+function freePath(dir, name) {
+  name = path.basename(name).replace(/^\.+/, "") || "download"
+  const ext = path.extname(name)
+  const stem = name.slice(0, name.length - ext.length)
+  let candidate = path.join(dir, name)
+  for (let n = 1; fs.existsSync(candidate); n++) candidate = path.join(dir, `${stem} (${n})${ext}`)
+  return candidate
+}
+
 // The server
 
 // Whether an overbee answers at base
@@ -1142,6 +1172,7 @@ function main() {
       ses.setPermissionRequestHandler((_contents, _permission, callback, details) => callback(trusted(details.requestingUrl)))
       ses.setPermissionCheckHandler((_contents, _permission, requestingOrigin) => trusted(requestingOrigin))
     }
+    saveDownloads(session.defaultSession)
 
     // Only the primary instance gets here, so only it starts a server
     if (native && !(await answering(base))) {

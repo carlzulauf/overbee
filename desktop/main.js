@@ -616,6 +616,7 @@ class Window {
         id: gid, home, number: home ? null : number,
         title: page?.name || (ident ? ident[1].replace(/^session:/, "") : "Overbee"),
         subtitle: ident ? ident[0] : "",
+        local: page ? page.local !== false : true,
         active: tabs.includes(current),
         tools: page?.tools || {},
         tabs: tabs.map((t) => ({ id: t.id, title: t.title, tool: t.ident ? t.ident[2] : null, active: t === current })),

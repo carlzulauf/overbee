@@ -12,7 +12,7 @@ const TOOLS = [["home", "Project"], ["rbbot", "rbbot"], ["terminal", "Terminal"]
 // Window), and the × closes the strip's window, when the shell has windows;
 // an older one has one window, which the × quits.
 //
-// state: { groups: [{ id, number, title, subtitle, home, active, tools: { tool => url },
+// state: { groups: [{ id, number, title, subtitle, local, home, active, tools: { tool => url },
 //          tabs: [{ id, title, tool, active }] }], windows: bool }
 export default class extends Controller {
   static targets = ["groups", "icon"]
@@ -86,7 +86,8 @@ export default class extends Controller {
     const name = element("button", "btn btn-ghost btn-xs max-w-48 truncate font-semibold normal-case")
     name.type = "button"
     name.title = group.number ? `${group.number}. ${group.title}@${group.subtitle}` : `${group.title}@${group.subtitle}`
-    name.textContent = group.title
+    // A project on another machine says which, as projectName@host
+    name.textContent = group.local === false && group.subtitle ? `${group.title}@${group.subtitle}` : group.title
     name.addEventListener("click", () => sendToShell({ type: "action", action: "switch_group", group: group.id }))
     name.addEventListener("mousedown", (event) => this.reorder(event, box))
     name.addEventListener("contextmenu", (event) => {

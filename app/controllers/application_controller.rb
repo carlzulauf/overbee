@@ -119,7 +119,7 @@ class ApplicationController < ActionController::Base
     tools = {"home" => host_project_path(@host, @project), "rbbot" => new_host_project_chat_path(@host, @project)}
     tools["terminal"] = new_host_project_terminal_path(@host, @project) if @project.terminal?
     tools["editor"] = host_project_editor_path(@host, @project) if Editor.available?
-    {host: @host.name, key: @project.key, name: @project.short_name, tool:, tools:}
+    {host: @host.name, local: @host.local?, key: @project.key, name: @project.short_name, tool:, tools:}
   end
 
   # Whether rbbot's chats show their tool calls (see ChatToolsController)

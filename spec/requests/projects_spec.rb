@@ -46,7 +46,7 @@ RSpec.describe "a project", type: :request do
 
         page = Nokogiri::HTML(response.body)
         expect(page.at_css("title").text).to eq("ob · local · rbbot | overbee")
-        expect(JSON.parse(page.at_css("script#overbee-page").text)).to include("key" => "overbee", "name" => "ob", "tool" => "rbbot")
+        expect(JSON.parse(page.at_css("script#overbee-page").text)).to include("key" => "overbee", "name" => "ob", "local" => true, "tool" => "rbbot")
         expect(page.css("link[rel=icon]").map { |icon| icon["href"] }).to contain_exactly(match(%r{\A/assets/rbbot-\w+\.svg\z}))
         navbar = page.at_css(".navbar")
         expect(navbar.at_css("a.btn").text).to eq("Overbee")

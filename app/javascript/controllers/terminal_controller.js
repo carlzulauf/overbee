@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { Connection } from "terminal/connection"
 import { attachScrolling } from "terminal/scrolling"
+import { Osc52Watcher, writeClipboard } from "terminal/clipboard"
 
 const KEYS = {
   esc: "\x1b", tab: "\t", enter: "\r", prefix: "`",
@@ -67,6 +68,9 @@ export default class extends Controller {
     this.term.onResize(grid => this.gridChanged(grid))
     this.grid = this.term.fit()
 
+    // tmux's copies, claude's selections among them, onto this machine's clipboard
+    this.clipboard = new Osc52Watcher(text => writeClipboard(text))
+
     attachScrolling(this.screenTarget, {
       lineHeight: () => this.screenTarget.clientHeight / this.grid.rows,
       onScroll: lines => this.connection.sendControl({ type: "scroll", lines }),
@@ -76,7 +80,10 @@ export default class extends Controller {
     this.connection = new Connection({
       url: this.socketUrlValue,
       size: () => this.grid,
-      onOutput: bytes => this.term.write(bytes),
+      onOutput: bytes => {
+        this.clipboard.scan(bytes)
+        this.term.write(bytes)
+      },
       onControl: message => this.control(message),
       onState: state => this.showState(state),
       onUnauthorized: () => location.reload(),

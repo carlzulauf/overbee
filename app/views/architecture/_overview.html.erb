@@ -7,7 +7,7 @@
     <strong>everything that runs on another machine is an argv sent through <code>ssh</code></strong>,
     <strong>everything that has to be installed there goes with <code>nix copy</code></strong>,
     and <strong>the state lives in tmux, not in overbee</strong>, so a restart, a deploy or a dropped phone
-    connection loses nothing.
+    connection loses nothing. (A chat's resident Ruby process is the one thing a deploy ends, on purpose, so none outlives a change to how they work.)
   </p>
 
   <figure class="arch-figure">
@@ -29,11 +29,11 @@
         <%= arch_node x: 315, y: 290, w: 370, title: "Rbbot::Context", sub: "lint → approve → run → record", kind: "server", href: "#rbbot" %>
         <%= arch_node x: 315, y: 360, w: 370, title: "Turbo Streams · Action Cable", sub: "HTML for pages · JSON for the CLI", kind: "server", href: "#streaming" %>
         <%= arch_node x: 315, y: 430, w: 370, title: "Host · Tmux", sub: "argv → ssh -o ControlMaster=auto", kind: "server", href: "#ssh" %>
-        <%= arch_node x: 315, y: 500, w: 370, title: "SQLite", sub: "chats · scripts (FTS5) · hosts", kind: "store", href: "#rbbot" %>
+        <%= arch_node x: 315, y: 500, w: 370, title: "SQLite · Active Storage", sub: "chats · scripts (FTS5) · hosts · attachments", kind: "store", href: "#media" %>
 
         <%= arch_node x: 800, y: 60, w: 220, title: "tmux servers", sub: "nax · frix · any SSH host", kind: "remote", href: "#tmux" %>
         <%= arch_node x: 800, y: 150, w: 220, title: "openvscode-server", sub: "one per host, on a socket", kind: "remote", href: "#editor" %>
-        <%= arch_node x: 800, y: 240, w: 220, title: "ruby on the host", sub: "project flake · rbbot-ruby", kind: "remote", href: "#rbbot" %>
+        <%= arch_node x: 800, y: 240, w: 220, title: "a Ruby per chat", sub: "resident · project's flake", kind: "remote", href: "#resident" %>
         <%= arch_node x: 800, y: 330, w: 220, title: "Ollama · OpenRouter", sub: "OpenAI-compatible HTTP", kind: "model", href: "#models" %>
         <%= arch_node x: 800, y: 420, w: 220, title: "claude -p", sub: "Claude Code, tools over MCP", kind: "model", href: "#models" %>
         <%= arch_node x: 800, y: 510, w: 220, title: "underbee", sub: "OpenID Connect", href: "#trust" %>
@@ -56,7 +56,7 @@
         <%= arch_edge cable, label: "ws + Bearer", at: [262, 360] %>
         <%= arch_edge attach, label: "PTY: tmux attach", at: [742, 122] %>
         <%= arch_edge tunnel, label: "ssh -L", at: [742, 170] %>
-        <%= arch_edge script, label: "ruby -", at: [706, 334] %>
+        <%= arch_edge script, label: "client → socket", at: [706, 334] %>
         <%= arch_edge http, label: "HTTPS", at: [774, 346] %>
         <%= arch_edge stream, label: "stdio", at: [768, 420] %>
         <%= arch_edge ssh, kind: "ssh", flow: true %>
@@ -81,7 +81,7 @@
   <div class="arch-grid" aria-label="Figures">
     <div class="arch-card arch-stat"><span class="arch-stat-figure"><span data-architecture-target="count" data-value="3">3</span></span><span class="arch-stat-label">threads per terminal: output, input and control, so no direction waits on another</span></div>
     <div class="arch-card arch-stat"><span class="arch-stat-figure"><span data-architecture-target="count" data-value="60">60</span><small>s</small></span><span class="arch-stat-label">an SSH ControlMaster lingers, so the dashboard's dozens of tmux queries share one connection</span></div>
-    <div class="arch-card arch-stat"><span class="arch-stat-figure"><span data-architecture-target="count" data-value="180">180</span><small>s</small></span><span class="arch-stat-label">before an <code>execute_ruby</code> script is stopped, with 4 MB of each stream kept</span></div>
+    <div class="arch-card arch-stat"><span class="arch-stat-figure"><span data-architecture-target="count" data-value="180">180</span><small>s</small></span><span class="arch-stat-label">before an <code>execute_ruby</code> script is stopped, with 4 MB of each stream kept, and up to 8 running at once in a chat's Ruby process</span></div>
     <div class="arch-card arch-stat"><span class="arch-stat-figure"><span data-architecture-target="count" data-value="24">24</span><small>h</small></span><span class="arch-stat-label">a VS Code window can drop off and come back to the same session</span></div>
     <div class="arch-card arch-stat"><span class="arch-stat-figure"><span data-architecture-target="count" data-value="86400000">86,400,000</span><small>ms</small></span><span class="arch-stat-label">Claude Code is told to wait on one tool call, as it may wait on a human's approval</span></div>
     <div class="arch-card arch-stat"><span class="arch-stat-figure"><span data-architecture-target="count" data-value="1">1</span></span><span class="arch-stat-label">thing a new SSH host needs installed: nix. Overbee copies the rest there</span></div>

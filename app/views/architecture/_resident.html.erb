@@ -1,0 +1,90 @@
+<section id="resident" class="arch-chapter" data-architecture-target="chapter">
+  <p class="arch-kicker">Chapter 6 · <%= arch_file "lib/rbbot/resident/" %> · <%= arch_file "app/models/ruby_process.rb" %> · <%= arch_file "doc/persistent-ruby.md" %></p>
+  <h2>Resident Ruby &amp; REPLs</h2>
+  <p class="arch-lede">
+    Each chat gets one long-running Ruby process on its project's machine. It starts with the chat's first script and runs every
+    script after it, <strong>each in a thread of its own, all in <code>TOPLEVEL_BINDING</code></strong>, so locals, instance variables,
+    globals, methods, classes and loaded gems carry over: load the data once, then ask it questions. A person can attach a
+    <strong>Pry REPL</strong> to the same process, from the browser or the CLI, and see exactly what the model's scripts left behind.
+  </p>
+
+  <figure class="arch-figure" data-controller="architecture-stepper">
+    <div class="arch-figure-scroll">
+      <svg viewBox="0 0 1000 300" role="img" aria-labelledby="resident-title">
+        <title id="resident-title">Scripts and a REPL reaching a chat's resident Ruby process through its socket</title>
+        <%= arch_node x: 15, y: 30, w: 175, title: "Rbbot::Context", sub: ["a set of runs,", "one per tool call"], kind: "server", steps: [1, 3, 6] %>
+        <%= arch_node x: 15, y: 200, w: 175, title: "REPL page · /pry", sub: ["a terminal, or", "the CLI in raw mode"], kind: "client", steps: 5 %>
+        <%= arch_node x: 230, y: 30, w: 170, title: "client.rb run", sub: ["here or over ssh,", "the host's own ruby"], kind: "remote", steps: [1, 3] %>
+        <%= arch_node x: 230, y: 200, w: 170, title: "client.rb attach", sub: ["on a PTY,", "forwards ^C · resize"], kind: "remote", steps: 5 %>
+        <%= arch_node x: 440, y: 115, w: 180, title: "chat-29.sock", sub: ["…/overbee/ruby/", "<instance>/, 0700"], kind: "store", steps: [1, 3, 5] %>
+        <%= arch_node x: 660, y: 10, w: 325, h: 280, title: "server.rb · the chat's process", kind: "frame", steps: [2, 6] %>
+        <%= arch_node x: 680, y: 50, w: 135, title: "run 1234", sub: "a thread", kind: "server", steps: [3, 4] %>
+        <%= arch_node x: 830, y: 50, w: 135, title: "run 1235", sub: "a thread", kind: "server", steps: [3, 4] %>
+        <%= arch_node x: 680, y: 130, w: 285, title: "TOPLEVEL_BINDING", sub: "locals · @ivars · $globals · methods", kind: "store", steps: [2, 3, 5] %>
+        <%= arch_node x: 680, y: 210, w: 285, title: "Pry, on the PTY", sub: "a thread too, beside the scripts", kind: "client", steps: 5 %>
+
+        <% run = "M190 63 L 228 63" %>
+        <% run_socket = "M400 63 C 420 63, 420 140, 438 140" %>
+        <% repl = "M190 233 L 228 233" %>
+        <% attach = "M400 233 C 420 233, 420 165, 438 165" %>
+        <% to_runs = "M620 140 C 640 140, 650 83, 678 83" %>
+        <% to_pry = "M620 165 C 640 165, 650 243, 678 243" %>
+        <%= arch_edge run %>
+        <%= arch_edge run_socket, label: "run", at: [440, 90] %>
+        <%= arch_edge repl %>
+        <%= arch_edge attach, label: "send_io", at: [440, 215] %>
+        <%= arch_edge to_runs %>
+        <%= arch_edge to_pry %>
+        <%= arch_edge "M747 102 L 747 128" %>
+        <%= arch_edge "M897 102 L 897 128" %>
+
+        <%= arch_packet "#{run} L 400 63 C 420 63, 420 140, 440 140", dur: 1.4, steps: 1, kind: "ssh" %>
+        <%= arch_packet "M530 115 C 560 60, 620 30, 680 30", dur: 1.2, steps: 2, kind: "warn" %>
+        <%= arch_packet "#{to_runs} L 747 83 L 747 130", dur: 1.2, steps: 3 %>
+        <%= arch_packet "M897 102 L 897 130", dur: 0.8, steps: 4, kind: "error" %>
+        <%= arch_packet "#{repl} L 400 233 C 420 233, 420 165, 440 165", dur: 1.4, steps: 5, kind: "model" %>
+        <%= arch_packet "M190 63 C 400 0, 700 0, 820 10", dur: 1.6, steps: 6, kind: "warn" %>
+      </svg>
+    </div>
+    <%= render layout: "architecture/stepper_bar", locals: { count: 6 } do %>
+      <p data-architecture-stepper-target="caption"><strong>The first script.</strong> The client finds no socket, so it takes an <code>flock</code> on <code>start.lock</code>, so two clients can't both start one, writes the server's source, the prelude and its config, and starts <code>server.rb</code> through <code>Runner::LAUNCH</code>: the project's dev shell and ruby, in a process group of its own. It waits up to 300 s for the socket, as a first <code>nix develop</code> can take a while.</p>
+      <p data-architecture-stepper-target="caption"><strong>It boots, bundle first.</strong> Before it requires anything, even <code>json</code>, the process sets up the project's bundle when it has a <code>Gemfile.lock</code>, then adds the extensions' gems after it, then loads the prelude. Sockets go in a <code>0700</code> directory per overbee instance (a hash of its environment and database), so development, production and a worktree's server don't share chat 29's process.</p>
+      <p data-architecture-stepper-target="caption"><strong>Scripts run at once.</strong> Each <code>run</code> gets a thread and a <code>ThreadGroup</code>, up to 8 at a time, with the rest queued. <code>$stdout</code>, <code>$stderr</code>, <code>system</code>, <code>spawn</code> and <code>Open3</code> look up the run in fiber storage, which threads a script starts inherit, so each run's output, and its children's, reaches only its own tool call. The last expression's value comes back as <code>=&gt; …</code>, with what the script defined.</p>
+      <p data-architecture-stepper-target="caption"><strong>Some things are refused.</strong> <code>fork</code> (a forked child would get one of many threads, and their locks), <code>exec</code>, <code>Dir.chdir</code> and <code>Signal.trap</code> raise, each with a hint at what to use instead. <code>exit</code> ends just the script, and <code>exit!</code> ends the process. <code>$stdout = StringIO.new</code> is the script's own: a <code>trace_var</code> moves it into the fiber's storage and puts the proxy back.</p>
+      <p data-architecture-stepper-target="caption"><strong>A REPL attaches.</strong> The REPL page reuses the terminal's WebSocket and PTY (<code>ReplConnection</code>), and <code>/pry</code> in the CLI opens the same endpoint with its token. Either runs <code>client.rb attach</code> on a PTY. The process answers <code>send_terminal</code>, the client passes the PTY's descriptor with <code>UNIXSocket#send_io</code>, and Pry starts on <code>TOPLEVEL_BINDING</code> in a thread of its own (IRB, if there's no Pry). Ctrl-C and resizes come as <code>interrupt</code> and <code>winch</code> lines. One REPL at a time.</p>
+      <p data-architecture-stepper-target="caption"><strong>Its life, and its end.</strong> A <code>RubyProcess</code> record follows each process. Every minute overbee asks each host about its processes, reads their memory, and marks the gone ones. A process idle for an hour (no script, no REPL) ends itself unless a script called <code>Execute.preserve!</code>, and booting overbee stops every process it knows of, as a deploy may change how they work. The next script starts a fresh one, and the model is told what was lost.</p>
+    <% end %>
+  </figure>
+
+  <div class="arch-grid">
+    <div class="arch-card"><h4>A chat's, or a project's</h4>A chat's process runs its model's scripts and is named <code>chat-&lt;id&gt;</code>. A project's, <code>project-&lt;id&gt;</code>, runs none, and starts from the REPL button beside New chat: the place for heavy interactive work like <code>Execute.init_rails</code>.</div>
+    <div class="arch-card"><h4>Seen and stopped</h4>The chats sidebar and the project's page list its running processes with their age and memory, a console button that attaches a REPL, and a kill button. Memory isn't policed: stopping a big one is up to you.</div>
+    <div class="arch-card"><h4>Rails, booted once</h4><code>Execute.init_rails</code> loads the project's <code>config/environment.rb</code>, sizes the connection pool for the parallel runs, and wraps every run after it in the app's reloader, so connections go back to the pool and code reloads.</div>
+    <div class="arch-card"><h4>The prompt stays cacheable</h4>The system prompt gets a line about the chat's process only when it's gone, in words that don't change, so the prompt is the same from one reply to the next and the provider's cache holds.</div>
+  </div>
+
+  <div class="arch-grid">
+    <div class="arch-surprise"><strong>A terminal rides on a byte.</strong> A descriptor passed with <code>send_io</code> travels with a byte of data, which the server's <code>gets</code> on the request line would swallow. So the server answers <code>attach</code> with <code>send_terminal</code>, and only then does the client send it.</div>
+    <div class="arch-surprise"><strong><code>SystemExit</code> would end everyone.</strong> <code>rescue =&gt;</code> doesn't catch it, and an uncaught one in a thread exits the whole process. Each run rescues it by name, so <code>exit</code> and <code>abort</code> become that script's exit status.</div>
+    <div class="arch-surprise"><strong>Output after the end.</strong> A thread a script left running may print after its result went back. That output is kept and goes out before the next script's, between <code>[output from run 1234's threads, after it ended]</code> and its closing line.</div>
+  </div>
+
+  <details class="arch-drill">
+    <summary>Under the hood: what scripts can call on</summary>
+    <div>
+      <%= arch_code do %>
+        Execute.once(:users) { load_users }   # worked out once, however many scripts ask at once
+        Execute.lock(:counter) { @count += 1 } # a mutex by name, as += isn't atomic
+        Execute.shared[:rows] = rows           # a thread-safe Hash (a Concurrent::Map)
+        Execute.forget(:rows)                  # lets a big local, @ivar or $global go
+        Execute.init_rails                     # boots the project's Rails app, once
+        Execute.preserve!                      # keeps the process past its idle hour
+        Execute.runs                           # recent runs; Execute.run(1234).changes, Execute.threads
+        Execute.watch                          # from the REPL: each run's source and output as it runs
+      <% end %>
+      <p>The constant is <code>Execute</code>, not <code>Rbbot</code>, which would clash with overbee's own <code>lib/rbbot</code> once
+      <code>init_rails</code> boots overbee in its own process. Run ids are overbee's script ids, so <code>Execute.run(1234)</code> is the script
+      the chat shows as 1234.</p>
+    </div>
+  </details>
+</section>

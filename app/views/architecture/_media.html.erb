@@ -1,0 +1,66 @@
+<section id="media" class="arch-chapter" data-architecture-target="chapter">
+  <p class="arch-kicker">Chapter 7 · <%= arch_file "app/models/attachments.rb" %> · <%= arch_file "app/models/markdown/" %> · <%= arch_file "lib/rbbot/transfer.rb" %> · <%= arch_file "doc/chat-attachments.md" %></p>
+  <h2>Attachments, media &amp; embeds</h2>
+  <p class="arch-lede">
+    Each project has its own files, kept by overbee on its landing page, not on the project's machine. You add them by dropping or pasting,
+    and the CLI by <code>/attach</code>. Models list them, read them, copy them onto the host, and add their own from it. A reply shows them,
+    and images, video, tweets and small interactive pages from anywhere, <strong>without ever letting the model's output act as you</strong>.
+  </p>
+
+  <figure class="arch-figure">
+    <div class="arch-figure-scroll">
+      <svg viewBox="0 0 1000 280" role="img" aria-labelledby="media-title">
+        <title id="media-title">How files get into a project's attachments, and out to the host and the chat</title>
+        <%= arch_node x: 15, y: 20, w: 200, title: "You", sub: ["drop or paste on the page,", "or /attach in the CLI"], kind: "client" %>
+        <%= arch_node x: 15, y: 190, w: 200, title: "The project's host", sub: ["a file the model made,", "or one it needs"], kind: "remote" %>
+        <%= arch_node x: 330, y: 105, w: 250, title: "Project#uploads", sub: ["Active Storage, in overbee,", "attachment:ID, 100 MB each"], kind: "store" %>
+        <%= arch_node x: 700, y: 20, w: 285, title: "The model", sub: ["list_attachments ·", "read_attachment: text or an image"], kind: "model" %>
+        <%= arch_node x: 700, y: 190, w: 285, title: "The chat", sub: ["![chart](attachment:42),", "only the chat's own project's"], kind: "client" %>
+        <% from_you = "M215 53 C 270 53, 270 130, 328 130" %>
+        <% from_host = "M215 215 L 400 215 L 400 175" %>
+        <% to_host = "M480 173 L 480 245 L 217 245" %>
+        <% to_model = "M580 125 C 640 125, 640 53, 698 53" %>
+        <% to_chat = "M580 150 C 640 150, 640 223, 698 223" %>
+        <%= arch_edge from_you, label: "uploads", at: [290, 80], anchor: "start" %>
+        <%= arch_edge from_host, label: "upload_attachment", at: [300, 207] %>
+        <%= arch_edge to_host, kind: "ssh", label: "read_attachment save_to", at: [350, 264] %>
+        <%= arch_edge to_model, label: "read in overbee", at: [640, 110], anchor: "start" %>
+        <%= arch_edge to_chat, label: "shown inline", at: [650, 160], anchor: "start" %>
+        <%= arch_packet from_you, dur: 1.4 %>
+        <%= arch_packet from_host, dur: 1.6, delay: 0.4, kind: "ssh" %>
+        <%= arch_packet to_host, dur: 1.6, delay: 0.8, kind: "ssh" %>
+        <%= arch_packet to_model, dur: 1.2, delay: 0.2, kind: "model" %>
+        <%= arch_packet to_chat, dur: 1.2, delay: 0.6 %>
+      </svg>
+    </div>
+    <figcaption>Reading happens in overbee, from the stored file: text numbered as <code>read_file</code> numbers it, an image for a model that can see one.
+    Only a copy onto the host, or off it, touches the machine, through <code>Rbbot::Transfer</code>, and each asks for approval first.</figcaption>
+  </figure>
+
+  <div class="arch-grid">
+    <div class="arch-card"><h4>Streamed, not kept</h4>The runner keeps 4 MB of a script's output, and a file can be far bigger. <code>Rbbot::Transfer</code> runs <code>ruby -e</code> through <code>Runner::LAUNCH</code> with its stdout going straight into a file here, or a file here going into its stdin, at the SSH connection's speed, with progress every 10 MB.</div>
+    <div class="arch-card"><h4>Whole, or not at all</h4>A copy onto the host goes to a temporary file beside the target and is renamed only once its size is right. It's approved as a <code>:transfer</code>, a sentence saying what goes where, with the Ruby that does it, and recorded as a <code>Script</code>, but never with the bytes.</div>
+    <div class="arch-card"><h4>Text, by its type or its bytes</h4><code>text/*</code>, JSON, YAML, XML, TOML and the common source types are text. So is a file of no particular type with no NUL in its first 8 KB. A NUL means binary, whatever the type says.</div>
+    <div class="arch-card"><h4>A model can't guess ids</h4><code>attachment:ID</code> is resolved against the chat's own project only, so a model that writes another project's id shows nothing.</div>
+  </div>
+
+  <h3>What a reply can show</h3>
+  <div class="arch-table-wrap">
+    <table class="arch-table">
+      <thead><tr><th>In the Markdown</th><th>Shown as</th><th>Held by</th></tr></thead>
+      <tbody>
+        <tr><th><code>![alt](https://…/x.png)</code></th><td>An image, linked to itself</td><td>Loads by itself only from a trusted host; anything else waits for a click</td></tr>
+        <tr><th>A video or audio file's URL, a YouTube or Vimeo link</th><td>A player, YouTube's from <code>youtube-nocookie.com</code></td><td>The same trust, with the player given only the video's id</td></tr>
+        <tr><th>A tweet's link</th><td>Twitter's own embed, in the page's theme</td><td>The same trust</td></tr>
+        <tr><th><code>attachment:ID</code></th><td>An image, video or audio inline; anything else a link to download</td><td>The chat's project only; HTML is never inline</td></tr>
+        <tr><th><code>```html embed</code>, or the model's <code>&lt;script&gt;</code></th><td>An iframe whose page is that HTML</td><td><code>sandbox="allow-scripts"</code>, without <code>allow-same-origin</code>, and a CSP</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="arch-grid">
+    <div class="arch-surprise"><strong>Why media waits for a click.</strong> A model that read something hostile could put what it read in an image URL, and the page would send it the moment it rendered. So media loads by itself only from hosts without a dot (the tailnet, the local network), <code>.local</code> ones, and the domains listed on the settings page (<code>TrustedMediaHost</code>). An IP address is never trusted, as <code>http://3232235777</code> is a browser's 192.168.1.1, and nor is a percent-escaped name.</div>
+    <div class="arch-surprise"><strong>A script in an opaque origin.</strong> An embed runs in <code>&lt;iframe sandbox srcdoc&gt;</code> with no <code>allow-same-origin</code>, so it can't read overbee's cookies or page, or act as you. One that loads only from trusted hosts runs by itself, under a CSP that lets it fetch from those alone. One that names any other host waits for a click.</div>
+    <div class="arch-surprise"><strong>An SVG is a page.</strong> In an <code>&lt;img&gt;</code> an SVG never runs its script. Opened by itself it could, so an upload is served with <code>Content-Security-Policy: … sandbox allow-scripts</code>, and its script runs in an origin of its own, away from overbee.</div>
+  </div>
+</section>

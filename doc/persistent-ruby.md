@@ -437,5 +437,4 @@ Not done, or known to be rough:
   script would kill them.
 - On an SSH host, `$XDG_RUNTIME_DIR` is removed when the user's last
   session ends, unless lingering is on, which takes the sockets with it.
-  The processes then can't be reached, and end after 8 idle hours.
-- The architecture page still shows the one-off runner's path.
+  The processes then can't be reached, and end after an idle hour.

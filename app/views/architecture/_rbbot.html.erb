@@ -4,8 +4,9 @@
   <p class="arch-lede">
     rbbot is a chat in a project's directory whose model works almost entirely by <strong>writing Ruby</strong>.
     Its main tool, <code>execute_ruby</code>, takes a script, checks and lints it, waits for a person's approval,
-    and runs it on the project's machine with the project's own ruby. Forcing every action into readable, linted Ruby makes
-    what the model does easy to read before it runs and easy to search afterwards.
+    and runs it on the project's machine with the project's own ruby, in the chat's own Ruby process, which keeps what
+    each script defines for the next (<a class="arch-link" href="#resident">the next chapter</a>). Forcing every action into
+    readable, linted Ruby makes what the model does easy to read before it runs and easy to search afterwards.
   </p>
 
   <figure class="arch-figure" data-controller="architecture-stepper">
@@ -16,11 +17,11 @@
         <%= arch_node x: 175, y: 30, w: 125, title: "Prism", sub: ["syntax, with", "line & column"], kind: "server", steps: 2 %>
         <%= arch_node x: 330, y: 30, w: 135, title: "standard", sub: ["warnings only,", "in process"], kind: "server", steps: 3 %>
         <%= arch_node x: 495, y: 30, w: 135, title: "Approval", sub: ["Run · Reject", "or Auto"], kind: "client", steps: 4 %>
-        <%= arch_node x: 660, y: 30, w: 150, title: "Rbbot::Runner", sub: ["sh -c LAUNCH", "here or over ssh"], kind: "server", steps: 5 %>
-        <%= arch_node x: 830, y: 190, w: 160, title: "The host", sub: ["ruby -e WRAPPER", "script in its pgroup"], kind: "remote", steps: [5, 6] %>
+        <%= arch_node x: 660, y: 30, w: 150, title: "Rbbot::Resident", sub: ["client.rb, run", "here or over ssh"], kind: "server", steps: 5 %>
+        <%= arch_node x: 830, y: 190, w: 160, title: "The chat's process", sub: ["a thread per script,", "TOPLEVEL_BINDING"], kind: "remote", steps: [5, 6] %>
         <%= arch_node x: 640, y: 190, w: 165, title: "Live output", sub: ["stdout · stderr,", "streamed to the chat"], kind: "client", steps: 7 %>
-        <%= arch_node x: 440, y: 190, w: 165, title: "Script", sub: ["SQLite + FTS5,", "as written & as run"], kind: "store", steps: 8 %>
-        <%= arch_node x: 175, y: 190, w: 230, title: "The result", sub: ["exit status · warnings", "output, cut down"], kind: "model", steps: 9 %>
+        <%= arch_node x: 440, y: 190, w: 165, title: "Script", sub: ["SQLite + FTS5,", "source · output"], kind: "store", steps: 8 %>
+        <%= arch_node x: 175, y: 190, w: 230, title: "The result", sub: ["status · warnings · => value", "what it defined · output"], kind: "model", steps: 9 %>
 
         <%= arch_edge "M145 63 L 173 63" %>
         <%= arch_edge "M300 63 L 328 63" %>
@@ -31,7 +32,7 @@
         <%= arch_edge "M640 223 L 607 223" %>
         <%= arch_edge "M440 223 L 407 223" %>
         <%= arch_edge "M175 223 C 80 223, 80 140, 80 98" %>
-        <%= arch_edge "M397 28 C 397 4, 80 4, 80 26", steps: [2, 3], kind: "ssh", label: "rejected: what's left, by line and cop", at: [240, -2] %>
+        <%= arch_edge "M237 28 C 237 4, 80 4, 80 26", steps: 2, kind: "ssh", label: "a syntax error, by line and column", at: [240, -2] %>
 
         <%= arch_packet "M80 98 L 80 63 L 175 63", dur: 0.8, steps: 1, kind: "model" %>
         <%= arch_packet "M300 63 L 330 63", dur: 0.5, steps: 2 %>
@@ -47,37 +48,44 @@
     <%= render layout: "architecture/stepper_bar", locals: { count: 9 } do %>
       <p data-architecture-stepper-target="caption"><strong>The model writes a script.</strong> <code>execute_ruby</code> is how it does anything: read files, run commands, change things. Its instructions ask for simple, top-to-bottom scripts, and commands as argv arrays (<code>system("git", "status")</code>), never shell strings or backticks.</p>
       <p data-architecture-stepper-target="caption"><strong>Prism parses it.</strong> Ruby's own parser checks the syntax first, in microseconds. A syntax error goes straight back to the model with its line and column, and the host is never touched.</p>
-      <p data-architecture-stepper-target="caption"><strong>standard lints it.</strong> RuboCop runs in overbee's process, with its config built once: about half a second for the first script, milliseconds after. Only a syntax error rejects the script. Nothing is autocorrected, and offenses, with the Metrics cops standard turns off, come back as warnings, each cop once a chat.</p>
-      <p data-architecture-stepper-target="caption"><strong>A person approves it.</strong> Unless the chat is on Auto, the corrected script waits for Run, or Reject with a reason the model is told. On the web page or in the CLI, whichever gets there first.</p>
-      <p data-architecture-stepper-target="caption"><strong>The runner sends it.</strong> <code>sh -c LAUNCH rbbot &lt;dir&gt; &lt;rbbot-ruby&gt; -e WRAPPER</code> goes through <code>Host#command</code>, so it's local or over ssh like everything else. <code>LAUNCH</code> picks the project's ruby (the flowchart below).</p>
-      <p data-architecture-stepper-target="caption"><strong>The wrapper runs it.</strong> A few lines of Ruby read the sizes, the script and the prelude from stdin, spawn <code>ruby -r sync.rb -r prelude.rb -</code> in a process group of its own, and then wait on stdin. Closing stdin is the Stop button.</p>
-      <p data-architecture-stepper-target="caption"><strong>Output streams.</strong> stdout and stderr are unbuffered, so they reach the chat as they're written: broadcast every half second, the last 64 KB of each, to the page and the CLI. Up to 4 MB of each stream is kept.</p>
-      <p data-architecture-stepper-target="caption"><strong>Everything is recorded.</strong> A <code>Script</code> keeps the source as written and as run, the lint result, output, exit status, duration, model, host and directory, with an FTS5 index over source and output, ranked by bm25.</p>
-      <p data-architecture-stepper-target="caption"><strong>The model reads the result.</strong> Exit status and time, any lint warnings (so it drifts toward standard's style), and the output, cut to its start and end when it's long.</p>
+      <p data-architecture-stepper-target="caption"><strong>standard lints it.</strong> RuboCop runs in overbee's process, with its config built once: about half a second for the first script, milliseconds after. Linting is informational: nothing is autocorrected, the script runs exactly as written, and offenses, with the Metrics cops standard turns off, come back as warnings, each cop once a chat. Cops that persistent state would trip (<code>Lint/UselessAssignment</code>, <code>Style/GlobalVars</code>, <code>Lint/Void</code>) are off.</p>
+      <p data-architecture-stepper-target="caption"><strong>A person approves it.</strong> Unless the chat is on Auto, the script waits for Run, or Reject with a reason the model is told. On the web page or in the CLI, whichever gets there first. Several calls can wait at once, each with its own buttons.</p>
+      <p data-architecture-stepper-target="caption"><strong>The client sends it.</strong> <code>sh -c LAUNCH rbbot &lt;rbbot-ruby&gt; -e client.rb &lt;header&gt;</code> goes through <code>Host#command</code>, so it's local or over ssh like everything else. The client runs on the host's plain ruby (or rbbot-ruby), not in the dev shell, so a script costs about 50 ms of overhead rather than a <code>nix develop</code>.</p>
+      <p data-architecture-stepper-target="caption"><strong>The chat's process runs it.</strong> The client connects to the chat's socket, starting the process first if there's none (in the project's dev shell, with the flowchart below picking its ruby), and sends <code>run</code>. The process <code>eval</code>s the script in <code>TOPLEVEL_BINDING</code> on a thread of its own, up to 8 at once, so what it defines is there for the next.</p>
+      <p data-architecture-stepper-target="caption"><strong>Output streams.</strong> <code>$stdout</code>, <code>$stderr</code> and child processes write to the run's own pipes, so parallel scripts don't mix. Frames come back as they're written, and the chat gets them every half second, the last 64 KB of each, on the page and in the CLI. Up to 4 MB of each stream is kept.</p>
+      <p data-architecture-stepper-target="caption"><strong>Everything is recorded.</strong> A <code>Script</code> keeps the source, the lint result, output, exit status, duration, the returned value, what it defined, model, host, directory and its <code>RubyProcess</code>, with an FTS5 index over source and output, ranked by bm25.</p>
+      <p data-architecture-stepper-target="caption"><strong>The model reads the result.</strong> Exit status and time, any lint warnings (so it drifts toward standard's style), the output cut to its start and end when it's long, the last expression's value as <code>=&gt; …</code>, the locals, methods and classes it defined, and a note when its process was fresh.</p>
     <% end %>
   </figure>
 
-  <h3>What's on the script's stdin</h3>
-  <p class="arch-prose">The host needs nothing but a ruby. The wrapper arrives as <code>-e</code>, and everything else comes down stdin, sizes first,
-  so the wrapper knows where the script and the prelude end while stdin stays open.</p>
-  <div class="arch-bytes" aria-label="The bytes on stdin">
-    <span class="arch-bytes-header">"142 2381\n"</span>
-    <span class="arch-bytes-script">142 bytes: the script, as corrected</span>
-    <span class="arch-bytes-prelude">2381 bytes: the prelude (rbbot's extensions)</span>
+  <h3>What the client is given</h3>
+  <p class="arch-prose">The host needs nothing but a ruby. The client's source arrives as <code>-e</code>, its header as its one argument (JSON: the
+  mode, the process's name, the directory, the sizes), and everything else comes down stdin, so the client knows where each part ends while stdin
+  stays open. The prelude and the server's source are only used when there's no process yet to run the script in.</p>
+  <div class="arch-bytes" aria-label="What the client gets">
+    <span class="arch-bytes-header">argv: {"mode":"run","name":"chat-29","sizes":{…}}</span>
+    <span class="arch-bytes-script">the script, as written</span>
+    <span class="arch-bytes-prelude">the prelude (rbbot's extensions)</span>
+    <span>server.rb, to start a process</span>
     <span class="arch-bytes-open">…held open until Stop</span>
   </div>
 
   <div class="arch-surprise">
-    <strong>Stop works by closing a pipe.</strong>
-    Killing the local <code>ssh</code> wouldn't stop a script on the far side: sshd would just lose its client. So overbee keeps the script's stdin
-    open for the whole run, and the wrapper on the host has a thread blocked reading it. Closing stdin travels over the SSH connection as EOF; the
-    wrapper wakes and kills the script's whole process group, background children included. Anything still running locally 3 seconds later is
-    killed here.
+    <strong>Stop still works by closing a pipe.</strong>
+    Killing the local <code>ssh</code> wouldn't stop a script on the far side: sshd would just lose its client. So overbee keeps the client's stdin
+    open for the whole run, and closing it travels over the SSH connection as EOF. The client turns that into a <code>stop</code> on the socket, and the
+    process raises <code>Interrupt</code> in each of the script's threads and sends <code>TERM</code> to the children it started, then <code>KILL</code>.
+    Threads that still won't stop, stuck in C code say, end the whole process, and the next script starts a fresh one. Anything still running locally
+    3 seconds after Stop is killed here.
   </div>
 
   <details class="arch-drill">
-    <summary>Under the hood: the wrapper</summary>
+    <summary>Under the hood: the one-off wrapper, for everything else</summary>
     <div>
+      <p><code>read_file</code>, <code>edit_file</code>, the probe, attachment copies and installing gems don't use the chat's process: each runs once
+      through <code>Rbbot::Runner</code>, the path every script took before there were resident processes. Its wrapper arrives as <code>-e</code>, reads
+      the sizes, the source and the prelude from stdin, runs them in a <code>ruby -</code> in a process group of its own, and kills that group when stdin
+      ends:</p>
       <%= arch_code do %>
         require "tmpdir"
         size, prelude_size = $stdin.gets.split.map { |number| Integer(number) }
@@ -99,12 +107,15 @@
         kill.call
         exit(status.exitstatus || 128 + status.termsig)
       <% end %>
-      <p>Requiring the sync file and the prelude with <code>-r</code>, rather than pasting them in front of the script, leaves the script's own line numbers
-      alone, so an error's backtrace points at the line the model wrote.</p>
+      <p>Requiring the sync file and the prelude with <code>-r</code>, rather than pasting them in front of the source, leaves its own line numbers
+      alone, so an error's backtrace points at the right line. The resident process does the same by writing each script to
+      <code>scripts/&lt;id&gt;.rb</code> and <code>eval</code>ing it with that path and line 1.</p>
     </div>
   </details>
 
-  <h3>Which ruby runs it</h3>
+  <h3>Which ruby a chat's process runs</h3>
+  <p class="arch-prose">The client starts the chat's process, and every one-off, through <code>Rbbot::Runner::LAUNCH</code>, which picks the project's own ruby.
+  A process with a <code>Gemfile.lock</code> sets up the project's bundle before it requires anything at all, so Rails gets the versions the app locks.</p>
   <figure class="arch-figure">
     <div class="arch-figure-scroll">
       <svg viewBox="0 0 1000 250" role="img" aria-labelledby="rbbot-ruby-title">
@@ -128,12 +139,13 @@
   </figure>
 
   <div class="arch-grid">
-    <div class="arch-card"><h4><code>execute_ruby</code></h4>The main tool. Everything above.</div>
+    <div class="arch-card"><h4><code>execute_ruby</code></h4>The main tool. Everything above. Marked read-only for Claude Code (<code>readOnlyHint</code>), which is what lets it run a turn's calls at once.</div>
     <div class="arch-card"><h4><code>read_file</code></h4>Overbee's own Ruby, run on the host, for a file's lines, without a lint or an approval. An image comes back as an <code>Rbbot::Image</code> for a model that can see one.</div>
-    <div class="arch-card"><h4><code>edit_file</code></h4>Reads the file on the host, makes the edit in overbee, asks for approval <em>with the diff</em>, and writes only if the file's SHA-256 hasn't changed since.</div>
+    <div class="arch-card"><h4><code>edit_file</code></h4>Reads the file on the host, makes the edit in overbee, asks for approval <em>with the diff</em>, and writes only if the file's SHA-256 hasn't changed since. Not read-only, so edits never race each other.</div>
+    <div class="arch-card"><h4>Attachments</h4><code>list_attachments</code>, <code>read_attachment</code> and <code>upload_attachment</code> work with the project's files: reading one in overbee, copying one onto the host, or adding one from it for the chat to show (<a class="arch-link" href="#media">attachments &amp; media</a>).</div>
     <div class="arch-card"><h4><code>search_scripts</code></h4>Searches every script any model ever ran (FTS5, each word as a quoted prefix, bm25-ranked), or reads one whole by id, so a model can reuse what worked. The chat sidebar's search (<code>ChatSearch</code>) uses the same kind of index over messages and scripts together, archived chats included, and opens a chat at the hit.</div>
     <div class="arch-card"><h4><code>activate_skill</code></h4><%= arch_link "Agent Skills", "https://agentskills.io/specification" %> from the server's <%= arch_file "lib/rbbot/skills/" %>, <code>~/.agents/skills</code> and <code>~/.config/overbee/skills</code>, and the project's <code>.agents/skills</code>, <code>.overbee/skills</code> and <code>.rbbot/skills</code>, by progressive disclosure: names and descriptions up front, a body when it's activated, or typed as <code>/name</code>.</div>
-    <div class="arch-card"><h4>Your own</h4>Every class in <%= arch_file "lib/rbbot/tools/" %> is a tool, found by listing the directory. The <code>extend-rbbot</code> skill and <%= arch_file "doc/rbbot_extending.md" %> say how.</div>
+    <div class="arch-card"><h4>Your own</h4>Every class in <%= arch_file "lib/rbbot/tools/" %> is a tool, found by listing the directory. The <code>extend-rbbot</code> skill and <%= arch_file "doc/rbbot_extending.md" %> say how. Settings' Context section turns any skill, extension or tool off (<code>ContextToggle</code>, which keeps only what's off), with a preview of the system prompt and tools a new chat is given.</div>
   </div>
 
   <div class="arch-grid">
@@ -153,7 +165,9 @@
         autoload :Faraday, "faraday"
       <% end %>
       <p>Gems a host lacks are installed by the probe, into <code>~/.cache/overbee/rbbot/gems/ruby-&lt;version&gt;</code>, apart from the host's own gems,
-      or into the project's gems in its dev shell. An extension whose gem won't load is skipped with a warning on stderr, so it never stops a script.</p>
+      or into the project's gems in its dev shell. An extension whose gem won't load is skipped with a warning on stderr, so it never stops a script. Pry is an extension too, with nothing
+      but its <code>rbbot-gem</code> line, so every host and rbbot-ruby has it for the REPL. A resident process adds the extensions' gems to the load
+      path after the project's bundle, and one the bundle locks at another version stays as the bundle has it.</p>
     </div>
   </details>
 </section>

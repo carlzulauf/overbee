@@ -1,5 +1,5 @@
 <section id="nix" class="arch-chapter" data-architecture-target="chapter">
-  <p class="arch-kicker">Chapter 10 · <%= arch_file "flake.nix" %> · <%= arch_file "nix/" %> · <%= arch_file "bin/deploy" %></p>
+  <p class="arch-kicker">Chapter 12 · <%= arch_file "flake.nix" %> · <%= arch_file "nix/" %> · <%= arch_file "bin/deploy" %></p>
   <h2>Shipping it with Nix</h2>
   <p class="arch-lede">
     One <%= arch_link "flake", "https://nix.dev/concepts/flakes" %> builds everything overbee runs or hands out. The trick that makes the
@@ -15,10 +15,10 @@
         <%= arch_node x: 15, y: 130, w: 170, title: "flake.nix", sub: ["nixpkgs-unstable,", "ruby 4.0"], kind: "store" %>
         <% outputs = [
           ["packages.overbee", "app · gems · CSS · bootsnap cache", "the desktop app's own server", "#desktop"],
-          ["packages.overbee-desktop", "Electron · Chromium", "nix run .#desktop", "#desktop"],
+          ["packages.overbee-desktop", "Electron · Chromium; also .desktop, .default", "nix run .#desktop", "#desktop"],
           ["packages.rbbot", "the CLI, gems by bundix", "every machine, via dotbox", "#streaming"],
-          ["rbbot-ruby", "ruby + extension gems + tproj", "nix copy → each SSH host", "#rbbot"],
-          ["editor", "openvscode-server + extensions", "nix copy → each SSH host", "#editor"],
+          ["packages.rbbot-ruby", "ruby + extension gems (Pry too) + tproj", "nix copy → each SSH host", "#rbbot"],
+          ["editor (inside overbee)", "openvscode-server + extensions", "nix copy → each SSH host", "#editor"],
           ["packages.runtime", "overbee-env: ruby, pins", "production on nax", "#nix"],
         ] %>
         <% outputs.each_with_index do |(name, what, where, href), index| %>
@@ -32,7 +32,7 @@
         <% end %>
       </svg>
     </div>
-    <figcaption><code>overlays.default</code> offers overbee, overbee-desktop, rbbot-ruby and rbbot to other flakes, as this flake builds them. The server package leaves out the specs, the docs and the other packages' sources, and boots once during the build to fill bootsnap's cache, read-only.</figcaption>
+    <figcaption><code>overlays.default</code> offers overbee, overbee-desktop, rbbot-ruby and rbbot to other flakes, as this flake builds them. The server package leaves out the specs, the docs and the other packages' sources, and boots once during the build to fill bootsnap's cache, read-only. Everything the repository builds is at the one version in <code>VERSION</code>, which <code>bin/release</code> bumps (or sets) in it and the CLI's gem, then tags and pushes with main.</figcaption>
   </figure>
 
   <div class="arch-grid">
@@ -52,7 +52,9 @@
         <li>Poll <code>/up</code> for 30 seconds, or print the journal.</li>
       </ol>
       <p>Terminals reconnect by themselves and tmux sessions aren't touched, so a deploy mid-session costs a redraw. The unit's
-      <code>KillMode=mixed</code> takes along any <code>claude</code> a reply left behind; tmux servers live in their own scopes and stay.</p>
+      <code>KillMode=mixed</code> takes along any <code>claude</code> a reply left behind; tmux servers live in their own scopes and stay. Resident Ruby processes
+      don't: the local ones are in the service's cgroup, and on boot overbee stops every one it has a record of, on every host, so a chat's
+      state goes with a deploy, and its model is told.</p>
     </div>
   </details>
 </section>

@@ -1,5 +1,5 @@
 <section id="trust" class="arch-chapter" data-architecture-target="chapter">
-  <p class="arch-kicker">Chapter 9 · <%= arch_file "config/initializers/sign_in.rb" %> · <%= arch_file "app/models/underbee_client.rb" %></p>
+  <p class="arch-kicker">Chapter 11 · <%= arch_file "config/initializers/sign_in.rb" %> · <%= arch_file "app/models/underbee_client.rb" %></p>
   <h2>Sign-in &amp; trust boundaries</h2>
   <p class="arch-lede">
     Overbee is a single-user tool that can type into any of your terminals and run code on any of your machines, so where it draws its lines
@@ -17,6 +17,9 @@
         <tr><th>The editor</th><td>VS Code runs without a connection token behind overbee's sign-in, and never sees overbee's cookies: <code>overbee_*</code> are stripped from every proxied request.</td></tr>
         <tr><th>What children inherit</th><td>Terminals, scripts, ssh and <code>claude</code> start with a short allowlist of environment variables, so no secret of the app's reaches them.</td></tr>
         <tr><th>Claude Code</th><td>Only rbbot's tools, checked against the session's init and every <code>tool_use</code>; no API key; a config directory you signed in with Anthropic's own flow. Its MCP socket is in a <code>0700</code> directory, which is refused if it's a link or someone else's.</td></tr>
+        <tr><th>Another overbee</th><td>A chat sent from another machine is taken in only with that machine's transfer token, 32 random bytes in a file only you can read, which the sender reads over SSH as you and sends as a bearer token, checked in constant time.</td></tr>
+        <tr><th>Resident processes</th><td>Their sockets are in a <code>0700</code> directory under <code>$XDG_RUNTIME_DIR</code>, one per overbee instance, refused if it's a link or someone else's, so only you can run a script in, or attach a REPL to, a chat's process.</td></tr>
+        <tr><th>What the model shows</th><td>Media loads by itself only from trusted hosts, so a reply can't leak what the model read in a URL the page fetches. The model's scripts and <code>html embed</code> blocks run in <code>sandbox="allow-scripts"</code> iframes without <code>allow-same-origin</code>, by themselves under a CSP when they load only from trusted hosts and on a click otherwise. Every upload is served with a sandboxing CSP, so an SVG opened by itself runs its script in an origin of its own, and HTML is only ever a download (<a class="arch-link" href="#media">attachments &amp; media</a>).</td></tr>
         <tr><th>What the model may do</th><td>Scripts run as you, unsandboxed, on real machines, which is why each one waits for Run by default, shown linted and readable. <code>edit_file</code> shows its diff. Sandboxing with <code>bwrap</code> is written up in <%= arch_file "doc/rbbot.md" %> for later.</td></tr>
       </tbody>
     </table>

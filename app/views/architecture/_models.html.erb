@@ -1,5 +1,5 @@
 <section id="models" class="arch-chapter" data-architecture-target="chapter">
-  <p class="arch-kicker">Chapter 6 · <%= arch_file "app/models/chat_reply.rb" %> · <%= arch_file "app/models/claude_reply.rb" %> · <%= arch_file "lib/rbbot/mcp_server.rb" %></p>
+  <p class="arch-kicker">Chapter 8 · <%= arch_file "app/models/chat_reply.rb" %> · <%= arch_file "app/models/claude_reply.rb" %> · <%= arch_file "app/models/claude_cli.rb" %> · <%= arch_file "lib/rbbot/mcp_server.rb" %></p>
   <h2>Ollama vs Claude Code: two engines, one chat</h2>
   <p class="arch-lede">
     rbbot talks to two very different kinds of model server. Anything with an <strong>OpenAI-compatible API</strong>
@@ -83,7 +83,7 @@
         <tr><th>Tools offered as</th><td>Chat completions <code>tools</code> (JSON Schema), from <code>Rbbot::Tools.functions</code></td><td>MCP <code>tools/list</code>, the same schemas, named <code>mcp__rbbot__…</code> by Claude Code</td></tr>
         <tr><th>Approval</th><td>The job ends; a new one replays the round with the answers</td><td>The call blocks in <code>tools/call</code>; the MCP entry's timeout is a day</td></tr>
         <tr><th>Conversation state</th><td>Rebuilt from overbee's records every reply</td><td>Claude Code's session, <code>--resume</code>d; what it hasn't seen goes before the new message</td></tr>
-        <tr><th>Parallel tool calls</th><td>Asked about together, per round</td><td>One at a time, in order, on the MCP thread</td></tr>
+        <tr><th>Parallel tool calls</th><td>Asked about together, per round, then run at once (<code>concurrency: :threads</code>)</td><td>Each MCP request answered on a thread of its own; Claude Code runs a turn's calls at once only for tools marked <code>readOnlyHint</code>, so <code>edit_file</code>s never race</td></tr>
         <tr><th>A message sent mid-reply</th><td>Given to the model after the round that's running</td><td>Written to <code>claude</code>'s still-open stdin as each call ends (<code>--replay-user-messages</code> says when it's taken)</td></tr>
         <tr><th>Outgrowing the context</th><td>Compaction, on request: the model summarizes, and the summary starts the conversation afresh</td><td>The same <code>/compact</code>: the session is resumed to ask for the summary, then left, and the next reply starts a new session seeded with it</td></tr>
         <tr><th>Paid with</th><td>Tokens, at the provider's prices, or your own GPUs</td><td>The subscription; the API-equivalent cost is kept per reply, not shown</td></tr>
@@ -184,6 +184,8 @@
         <li><strong>OpenAI-compatible:</strong> a base URL (an <%= arch_link "Ollama", "https://docs.ollama.com/api/openai-compatibility" %> like <code>http://frix:11434/v1</code>) and an optional key, encrypted with Active Record encryption and never shown again. It's only added once it lists its models, all disabled until switched on.</li>
         <li><strong>OpenRouter:</strong> just a key. Its catalog of models and providers is fetched in the background, filterable by headquarters, data retention, context length and price, and a model can be configured several times with different providers pinned, or as a zero-data-retention (ZDR) variant that only routes to endpoints that keep nothing (<%= arch_link "provider routing", "https://openrouter.ai/docs/features/provider-routing" %>).</li>
         <li><strong>Claude:</strong> a config directory, the <code>CLAUDE_CONFIG_DIR</code> that <code>claude</code> keeps its login and sessions in, checked with <code>claude auth status --json</code>. Its models are a constant, as the CLI can't list them, and a plan's smaller context window is learned from its replies.</li>
+        <li><strong>Roles:</strong> the Models page picks a <em>default</em> model, which a new chat starts on, and a <em>summarizer</em>, which writes each chat's
+        title, an emoji first, from the whole conversation after its first message, at <code>/compact</code>, or when asked (<code>ChatTitle</code>, <code>ChatTitleJob</code>).</li>
         <li><strong>Ollama gotcha:</strong> its default context is small and it silently drops the start of a conversation that outgrows it, so the server needs <code>OLLAMA_CONTEXT_LENGTH</code> raised for tool-heavy chats.</li>
       </ul>
     </div>

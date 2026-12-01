@@ -13,6 +13,8 @@ class ArchitectureController < ApplicationController
     ["terminal", "The terminal"],
     ["editor", "VS Code, stuffed inside"],
     ["rbbot", "rbbot & execute_ruby"],
+    ["resident", "Resident Ruby & REPLs"],
+    ["media", "Attachments & media"],
     ["models", "Ollama vs Claude Code"],
     ["streaming", "Streaming & the CLI"],
     ["desktop", "The desktop app"],

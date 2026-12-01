@@ -1,5 +1,5 @@
 <section id="streaming" class="arch-chapter" data-architecture-target="chapter">
-  <p class="arch-kicker">Chapter 7 · <%= arch_file "app/channels/chat_channel.rb" %> · <%= arch_file "app/controllers/api/" %> · <%= arch_file "rbbot-cli/" %></p>
+  <p class="arch-kicker">Chapter 9 · <%= arch_file "app/channels/chat_channel.rb" %> · <%= arch_file "app/controllers/api/" %> · <%= arch_file "rbbot-cli/" %></p>
   <h2>Streaming, and the same chat in a terminal</h2>
   <p class="arch-lede">
     A reply runs in a job thread inside Puma, not in any browser or terminal, so closing the tab leaves it going. As it streams, every
@@ -30,7 +30,7 @@
         <%= arch_packet "#{json} L 530 180 L 612 180", dur: 1.8, delay: 0.9, kind: "model" %>
       </svg>
     </div>
-    <figcaption>A running script's output is broadcast every half second, the last 64 KB of each stream. Messages sent while the model is working wait in a queue below the chat, and go to the model at the next chance (see the engines' table).</figcaption>
+    <figcaption>The HTML is rendered by the same ViewComponents the page is drawn with (messages, tool calls, the status line, the queue), so a broadcast and a reload agree. A page fetches the chat again whenever its socket reconnects, in case it missed one. A running script's output is broadcast every half second, the last 64 KB of each stream. Messages sent while the model is working wait in a queue below the chat, and go to the model at the next chance (see the engines' table).</figcaption>
   </figure>
 
   <h3>Signing the CLI in: a device flow</h3>
@@ -64,5 +64,16 @@
     <div class="arch-card"><h4>A client, not a second rbbot</h4>The CLI holds no models, tools or database: replies run in overbee. It's a gem of its own, <%= arch_file "rbbot-cli/" %>, with its own lock, built by the flake with <%= arch_link "bundix", "https://github.com/nix-community/bundix" %> and put on every machine by dotbox.</div>
     <div class="arch-card"><h4>It knows where it is</h4>Started in a directory, it finds the host by its hostname (<code>Host.for_cli</code>) and the project the directory is in, the nearest above it, or a new one named after it.</div>
     <div class="arch-card"><h4>Versions are checked</h4>The CLI sends <code>X-Rbbot-Version</code>, and one older than the server's minimum is told to update rather than half working.</div>
+    <div class="arch-card"><h4>A few commands of its own</h4><code>/pry</code> opens a REPL in the chat's Ruby process over a WebSocket, with the terminal in raw mode (<a class="arch-link" href="#resident">resident Ruby</a>), and <code>/attach</code> uploads a file to the project, even before there's a chat. Other slash commands, like <code>/compact</code>, go to overbee as messages.</div>
+  </div>
+
+  <h3>Sending a chat to another overbee</h3>
+  <p class="arch-prose">A copy of a chat can be sent to the overbee on another machine, from its ⋮ menu (Send to machine…), or go out as a file and come back in from a project's new chat page.
+  <code>ChatTransfer</code> writes its messages, tool calls and scripts as JSON, and the other side takes them in as a new chat in the same project:
+  the one whose directory has the same path under the home directory, as <code>~/projects/overbee</code> is the same project on frix and nax.</p>
+  <div class="arch-grid">
+    <div class="arch-card"><h4>Finding the other overbee</h4><code>ChatDestination</code> looks for a running overbee on the host by the port it listens on. It's sent over HTTP to <code>127.0.0.1</code>, through an <code>ssh -L</code> tunnel for an SSH host, as the native and development servers listen on nothing else. With no server running there, it goes into that checkout's database with <code>bin/rails runner</code>.</div>
+    <div class="arch-card"><h4>Proving it's you</h4>Each machine has a transfer token, 32 random bytes at <code>~/.local/state/overbee/transfer-token</code>, readable by you alone. The sender reads it over SSH, which only you can do, and sends it as the bearer token; <code>Api::ChatImportsController</code> compares it in constant time.</div>
+    <div class="arch-card"><h4>What doesn't travel</h4>A Claude session stays on the machine that had it, so the next Claude reply there starts a new one, given the history in a <code>&lt;previous_conversation&gt;</code> block. The model is the one with the same slug or id there, or that overbee's default.</div>
   </div>
 </section>

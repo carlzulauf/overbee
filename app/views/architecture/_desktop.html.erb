@@ -1,11 +1,11 @@
 <section id="desktop" class="arch-chapter" data-architecture-target="chapter">
-  <p class="arch-kicker">Chapter 8 · <%= arch_file "desktop/main.js" %> · <%= arch_file "app/javascript/desktop.js" %></p>
+  <p class="arch-kicker">Chapter 10 · <%= arch_file "desktop/main.js" %> · <%= arch_file "app/javascript/desktop.js" %></p>
   <h2>The desktop app</h2>
   <p class="arch-lede">
-    <code>nix run .#desktop</code> opens overbee in an Electron window of Chromium tabs, in about 900 lines of JavaScript with
+    <code>nix run .#desktop</code> opens overbee in Electron windows of Chromium tabs, in about 1,300 lines of JavaScript with
     <%= arch_link "Electron", "https://www.electronjs.org" %>. It can point at any overbee, but by default it runs its own:
-    the whole Rails app, packaged by nix, started as a child on <code>127.0.0.1:3337</code>, and stopped when the window closes.
-    The tab strip along the top is itself an overbee page.
+    the whole Rails app, packaged by nix, started as a child on <code>127.0.0.1:3337</code>, and stopped when the app quits.
+    The tab strip along the top of each window is itself an overbee page.
   </p>
 
   <figure class="arch-figure">
@@ -18,7 +18,7 @@
         <%= arch_node x: 55, y: 160, w: 150, title: "rbbot", sub: "a chat", kind: "client" %>
         <%= arch_node x: 220, y: 160, w: 150, title: "Terminal", sub: "its own tab, kept", kind: "client" %>
         <%= arch_node x: 385, y: 160, w: 150, title: "Editor", sub: "its own tab, kept", kind: "client" %>
-        <%= arch_node x: 660, y: 40, w: 325, title: "Key handler, before any page", sub: ["Ctrl+T · Ctrl+W · Ctrl+Tab · Alt+1–9", "F11 · Ctrl+= / Ctrl+- zoom every tab"], kind: "server" %>
+        <%= arch_node x: 660, y: 40, w: 325, title: "Key handler, before any page", sub: ["Ctrl+T · Ctrl+Shift+N · Ctrl+W · Alt+1–9", "F11 · Ctrl+= / Ctrl+- zoom every tab"], kind: "server" %>
         <%= arch_node x: 660, y: 140, w: 325, title: "overbee-server, native env", sub: ["127.0.0.1:3337, no sign-in,", "LoopbackOnly middleware"], kind: "server" %>
         <%= arch_node x: 660, y: 235, w: 325, title: "tmux sessions it started", sub: "in their own systemd scopes: they outlive it", kind: "remote" %>
         <% announce = "M370 160 C 420 100, 560 90, 658 70" %>
@@ -37,6 +37,9 @@
     <div class="arch-card"><h4>Finds a server, or starts one</h4>If nothing answers on <code>127.0.0.1:3337</code>, it starts the server it was packaged with, or a checkout's <code>bin/native</code> when <code>OVERBEE_ROOT</code> names one, and stops it on quit or if it dies. A server it found running is left alone.</div>
     <div class="arch-card"><h4>No sign-in, so loopback only</h4>The <code>native</code> environment runs as fast as production with development's open access. <%= arch_file "lib/middleware/loopback_only.rb" %> refuses anything not from a loopback address, or that came through a proxy, and the server won't start bound anywhere else.</div>
     <div class="arch-card"><h4>Keys a browser keeps</h4>A browser keeps Ctrl+W, Ctrl+Tab and F11 for itself. The window takes the desktop's shortcuts before any page sees them, and leaves the system's own shortcuts to the system, full screen too. Every binding is rebindable on the settings page, separately for browser and desktop.</div>
+    <div class="arch-card"><h4>Windows, and projects that move</h4>Ctrl+Shift+N opens another window, on the home tab, and a project's right-click menu in the strip moves its tabs to a new window as they are. Each window's tabs are saved and come back on the next start. Settings and Models get tabs of their own, and a tab for a project on another machine is titled <code>name@host</code>, with tproj's abbreviation for the name.</div>
+    <div class="arch-card"><h4>The focused page gets first say</h4>A key the desktop binds that the focused page needs goes to the page instead: Ctrl+Q to a terminal, as it's a TUI's key, and Ctrl+W to the editor, closing its tab rather than overbee's.</div>
+    <div class="arch-card"><h4>Downloads without a dialog</h4>An image saved from the right-click menu, or a video from its ⋮ menu, goes straight to <code>~/Downloads</code>, as a browser's downloads do.</div>
     <div class="arch-card"><h4>One instance</h4>Electron's single-instance lock: launching it again brings up the window it has. Its tabs, zoom and sign-in are kept in <code>~/.local/share</code> and <code>~/.local/state/overbee-desktop</code>.</div>
   </div>
 </section>

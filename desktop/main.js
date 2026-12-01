@@ -270,8 +270,8 @@ class Window {
     view.clickedAt = 0 // its last click, and form it posted, for the navigation that follows
     view.posted = null
     view.owner = this // the window it's in, which a tab's moves to another's
-    view.terminalFocused = false // its page's terminal has focus (preload.js)
-    view.webContents.on("did-navigate", () => { view.terminalFocused = false })
+    view.focused = null // what has its page's focus: "terminal", "editor" or null (preload.js)
+    view.webContents.on("did-navigate", () => { view.focused = null })
     view.webContents.on("before-input-event", (event, input) => view.owner.onKey(event, input, view))
     view.webContents.on("context-menu", (_e, params) => view.owner.contextMenu(view, params))
     view.webContents.on("did-finish-load", () => view.owner.matchBackground(view))
@@ -732,7 +732,9 @@ class Window {
     const action = Object.keys(shared.bindings).find((a) => [combo, ALIASES[combo]].includes(shared.bindings[a]))
     if (!action) return
     // a focused terminal's, as its programs take it (XON, an editor's quit)
-    if (action === "quit" && view?.terminalFocused) return
+    if (action === "quit" && view?.focused === "terminal") return
+    // a focused editor's, which closes its own tab
+    if (action === "close_tab" && view?.focused === "editor") return
     event.preventDefault()
     this.run(action)
   }
@@ -1101,11 +1103,12 @@ function main() {
     if (kind === "click") view.clickedAt = Date.now()
     else if (kind === "post" && typeof url === "string") view.posted = { url, at: Date.now() }
   })
-  // whether a page's terminal has focus, which keeps Ctrl+Q (quit) its own
-  ipcMain.on("overbee-focus", (event, terminal) => {
+  // what has a page's focus: a terminal keeps Ctrl+Q (quit) its own, the
+  // editor Ctrl+W (close tab)
+  ipcMain.on("overbee-focus", (event, focused) => {
     if (event.senderFrame !== event.sender.mainFrame) return
     const view = windowFor(event.sender)?.viewFor(event.sender)
-    if (view) view.terminalFocused = terminal === true
+    if (view) view.focused = ["terminal", "editor"].includes(focused) ? focused : null
   })
 
   // SIGTERM or Ctrl+C quits as the X does, stopping the server this started

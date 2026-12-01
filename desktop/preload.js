@@ -15,19 +15,24 @@ contextBridge.exposeInMainWorld("webkit", { messageHandlers: { overbee: { postMe
 window.addEventListener("click", (event) => {
   if (event.isTrusted) ipcRenderer.send("overbee-gesture", "click")
 }, true)
-// Whether the page's terminal has focus, so keys the shell would take, like
-// Ctrl+Q, go to it instead. The top frame's, as it changes.
+// What has the page's focus, a terminal or the editor's frame, so keys the
+// shell would take, like Ctrl+Q or Ctrl+W, go to it instead. The top
+// frame's, as it changes.
 if (window === window.top) {
-  let terminal = false
+  let focused = null
   const update = () => {
-    const now = !!document.activeElement?.closest?.(".terminal-screen")
-    if (now === terminal) return
-    terminal = now
+    const active = document.activeElement
+    const now = active?.closest?.(".terminal-screen") ? "terminal"
+      : active?.matches?.("iframe[data-editor-target=frame]") ? "editor" : null
+    if (now === focused) return
+    focused = now
     ipcRenderer.send("overbee-focus", now)
   }
   window.addEventListener("focusin", update, true)
   // focus is on the body between one element's blur and the next's focus
   window.addEventListener("focusout", () => setTimeout(update), true)
+  // and focus going into a frame, the editor's, blurs this one's window
+  window.addEventListener("blur", () => setTimeout(update))
   document.addEventListener("turbo:load", update)
 }
 window.addEventListener("submit", (event) => {

@@ -3,7 +3,7 @@
 rbbot with Claude's models, Opus and Sonnet, on my own subscriptions: the
 personal Pro plan, and the work Team plan. The model gets rbbot's tools and
 nothing else, and works the way rbbot's other models do. Connectors, such
-as Atlassian's for Jira, come as rbbot tools (see `mcp_connectors.md`), so
+as N2's and monday's, come as rbbot tools (see `mcp.md`), so
 Claude gets them the same way.
 
 Status: built, on branch `claude-too`. Step 5, setting it up on nax, is
@@ -205,7 +205,7 @@ streams they recorded, scrubbed, are the specs' fixtures, in
   `claude` starts as a stdio MCP server, which just passes lines to a Unix
   socket the reply listens on. The tool code, `Rbbot::Context` and
   approvals are what RubyLLM's chats use, and so are connectors' tools,
-  once `mcp_connectors.md` is built.
+  once `mcp.md` is built.
 - **Claude Code runs the loop.** It calls the model, calls tools, keeps the
   conversation in its session file, and compacts it when it gets long.
   Overbee records what the stream shows, for the page, search, and a later
@@ -333,7 +333,7 @@ claude -p
     start, so `activate_skill`'s enum of skills is the skills then, as it
     is for RubyLLM's chats. A connector's tools are in it when the chat has
     them, named to fit Claude's 64-character limit with the `mcp__rbbot__`
-    prefix (see `mcp_connectors.md`).
+    prefix (see `mcp.md`).
   - `tools/call`: finds the `ToolCall` by `_meta["claudecode/toolUseId"]`
     (see Recording), marks it running, sets `context.tool_call_id`, and
     runs `Rbbot::Tools.call(name, arguments, context)`. The text comes back
@@ -817,8 +817,8 @@ On frix, with the real `claude`, the personal login, Sonnet, and Opus once:
 ## Claude's connectors, for later
 
 The connectors set up in claude.ai (Atlassian's, on the work account) could
-be passed through to Claude instead, if `mcp_connectors.md` can't reach
-Atlassian. It was tried on the personal account, whose Claude Docs and
+be passed through to Claude instead. Atlassian is now reached with `acli`
+(see `mcp.md`), so this matters less. It was tried on the personal account, whose Claude Docs and
 Trello connectors work as Atlassian's would:
 
 - **They need `--strict-mcp-config` off,** since it keeps them out. Off, they

@@ -463,17 +463,27 @@ class Window {
     const uri = event.url
     if (!/^https?:/.test(uri)) return
     const clicked = Date.now() - tab.view.clickedAt < GESTURE_MS
+    const posted = tab.view.posted && Date.now() - tab.view.posted.at < GESTURE_MS && tab.view.posted.url === uri
     if (!uri.startsWith(this.origin)) {
-      // other sites open in the browser, but signing in goes through here
-      if (clicked) {
+      // Other sites open in the browser, but signing in goes through here: a
+      // form a page posts (underbee's password or GitHub button, GitHub's own
+      // login), which a browser would only GET, and a tab that's on another
+      // site, signing in there, following its links on that site
+      if (clicked && !posted && !this.signingIn(tab, uri)) {
         event.preventDefault()
         shell.openExternal(uri)
       }
       return
     }
-    const posted = tab.view.posted && Date.now() - tab.view.posted.at < GESTURE_MS && tab.view.posted.url === uri
     if (PASS_THROUGH.test(new URL(uri).pathname) || posted) return
     if (this.navigate(uri, { fromTab: tab, scripted: !clicked })) event.preventDefault()
+  }
+
+  // Whether tab is on another site, which only a sign-in's redirect takes it
+  // to, and uri is on that site too
+  signingIn(tab, uri) {
+    if (tab.uri.startsWith(this.origin)) return false
+    try { return new URL(tab.uri).origin === new URL(uri).origin } catch { return false }
   }
 
   // window.open, or a link to a new window

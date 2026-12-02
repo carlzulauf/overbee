@@ -8,7 +8,8 @@
     <%= javascript_importmap_tags %>
   </head>
 
-  <body class="flex min-h-screen flex-col bg-base-200">
+  <%# dvh, not vh, which on a phone is the height without its URL bar, so the page would scroll by the bar %>
+  <body class="flex min-h-dvh flex-col bg-base-200">
     <%# A page can have rbbot's header, the width of the window, or a width of its own %>
     <%= render AppHeaderComponent.new(user: current_user, theme: current_theme, **(@app_header || {})) %>
     <%# Toasts, over the page: just below the nav bar, or at the top of the window once it's scrolled away.

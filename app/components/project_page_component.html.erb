@@ -37,7 +37,8 @@
   </section>
 
   <% if sidebar? %>
-    <div class="drawer-side z-20 lg:z-auto lg:h-full lg:pr-4">
+    <%# Over the navbar too, while it's over the page %>
+    <div class="drawer-side z-40 lg:z-auto lg:h-full lg:pr-4">
       <label for="chats-drawer" aria-label="Close chats" class="drawer-overlay"></label>
       <%= sidebar %>
     </div>

@@ -299,6 +299,16 @@ RSpec.describe ClaudeReply do
       expect(chat).to have_attributes(status: "failed", error: include("mcp__claude_ai_Trello__trelloSearch, which isn't one of rbbot's tools"))
       expect(chat.tool_calls).to be_empty
     end
+
+    it "goes on when the model calls an rbbot tool without the prefix, which Claude Code refuses, and runs nothing" do
+      ask("What's Ruby's version?", :tool_call, rename_tool_use: "execute_ruby")
+
+      expect(chat).to have_attributes(status: "idle", error: nil)
+      expect(chat.tool_calls).to be_empty
+      given = JSON.parse(File.readlines(File.join(config_dir, "tool_results.jsonl")).sole)
+      expect(given).to include("is_error" => true, "content" => "<tool_use_error>Error: No such tool available: execute_ruby</tool_use_error>")
+      expect(replies.last.content).to eq("Ruby version is 4.0.9.")
+    end
   end
 
   describe "failing" do

@@ -9,7 +9,7 @@
 # <tool_call> with the tool's name as Claude Code offers it to the model
 # (mcp__rbbot__execute_ruby), its arguments as JSON, and its result. A bare
 # name, such as the records keep, is one the model copies, and Claude Code
-# has no tool by it, so the reply's stopped.
+# has no tool by it (see ClaudeReply#tool_use).
 # Thinking is left out, as RubyLLM leaves it out of a rebuilt conversation.
 # A compaction is its summary, in <compacted_context>, as RubyLLM gives it.
 # A long result, or long arguments, keeps only its start and end, saying how

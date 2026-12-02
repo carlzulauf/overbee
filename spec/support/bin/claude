@@ -24,7 +24,8 @@
 #
 #   "rounds": 3                 the first API message and its tools' results, three times over
 #   "tool_input": {...}         every tool call's arguments
-#   "rename_tool_use": "name"   every tool call's tool, which then isn't called
+#   "rename_tool_use": "name"   every tool call's tool, which then isn't called, unless it's
+#                               mcp__rbbot__'s: "No such tool available" is its result
 #   "refuse": "text"            every call refused by Claude Code itself, with that error
 #   "extra_tool": "Bash"        a tool in init that isn't rbbot's
 #   "api_key_source": "..."     init's apiKeySource, which is "none" for the subscription
@@ -376,11 +377,13 @@ class Turn
   end
 
   # Where the recording has a tool's result, the tool's called for it, but
-  # Claude Code doesn't call a tool that isn't the MCP server's
+  # Claude Code doesn't call a tool that isn't the MCP server's: with
+  # --tools "", there's no other, and it says so, as the real one does
   def results(event)
     block = event.dig("message", "content", 0)
     use = @tool_uses[block["tool_use_id"]] if block.is_a?(Hash) && block["type"] == "tool_result"
-    return event unless use && use["name"].start_with?(PREFIX)
+    return event unless use
+    return tool_result(use["id"], "<tool_use_error>Error: No such tool available: #{use["name"]}</tool_use_error>", error: true) unless use["name"].start_with?(PREFIX)
     return tool_result(use["id"], SCRIPT["refuse"], error: true) if SCRIPT["refuse"]
     @calling = use["id"]
     answer = @mcp.call(use["name"].delete_prefix(PREFIX), use["input"], use["id"], timeout: SCRIPT["abandon"])

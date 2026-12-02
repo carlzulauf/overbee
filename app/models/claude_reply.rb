@@ -424,10 +424,17 @@ class ClaudeReply < ChatReply
 
   # A call the model makes, saved pending for the MCP server to run. One of
   # a tool that isn't rbbot's means claude has added a tool since init, which
-  # stops claude.
+  # stops claude. One by an rbbot tool's bare name, without Claude Code's
+  # prefix, as models sometimes write it, isn't: Claude Code has no tool by
+  # that name (init said so), so it runs nothing, and answers "No such tool
+  # available", which the model reads and calls it again by its full name.
+  # It isn't recorded, since nothing ran.
   def tool_use(block)
     return if @compaction
     name = block["name"].to_s.delete_prefix(TOOL_PREFIX)
+    if block["name"] == name && @tools.include?(name)
+      return Rails.logger.warn("[rbbot] chat #{chat.id}'s model called #{name} without #{TOOL_PREFIX}, which Claude Code refuses")
+    end
     unless block["name"] == "#{TOOL_PREFIX}#{name}" && @tools.include?(name)
       return halt("The model called #{block["name"]}, which isn't one of rbbot's tools, so claude was stopped.")
     end

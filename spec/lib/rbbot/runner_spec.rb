@@ -92,15 +92,27 @@ RSpec.describe Rbbot::Runner do
       File.chmod(0o755, path)
     end
 
-    def launch(project, host_ruby: true, shell_ruby: false, fallback: true, git_root: nil, tracked: true)
+    def launch(project, host_ruby: true, shell_ruby: false, fallback: true, git_root: nil, tracked: true, direnv: nil)
       FileUtils.mkdir_p(project)
+      FileUtils.rm_f("#{@dir}/tools/direnv")
+      # direnv's own status line, 0 being allowed, and exec with the
+      # .envrc's bin first
+      if direnv
+        stand_in("#{@dir}/tools/direnv", <<~SH)
+          case "$1" in
+            status) echo "Found RC allowed #{(direnv == :allowed) ? 0 : 1}";;
+            exec) shift 2; PATH="#{@dir}/envrc:$PATH" exec "$@";;
+          esac
+        SH
+      end
       stand_in("#{@dir}/tools/nix", %(while [ "$1" != --command ]; do shift; done; shift; PATH="#{@dir}/shell:$PATH" exec "$@"))
       stand_in("#{@dir}/tools/git", if git_root
         %{case "$*" in *ls-files*) exit #{tracked ? 0 : 1};; esac; echo #{git_root}}
       else
         "exit 128"
       end)
-      FileUtils.rm_rf(%W[#{@dir}/host #{@dir}/shell #{@dir}/fallback])
+      FileUtils.rm_rf(%W[#{@dir}/host #{@dir}/shell #{@dir}/envrc #{@dir}/fallback])
+      stand_in("#{@dir}/envrc/ruby", "echo envrc") if direnv
       stand_in("#{@dir}/host/ruby", "echo host") if host_ruby
       stand_in("#{@dir}/shell/ruby", "echo devshell") if shell_ruby
       stand_in("#{@dir}/fallback/bin/ruby", "echo fallback") if fallback
@@ -136,6 +148,20 @@ RSpec.describe Rbbot::Runner do
       FileUtils.mkdir_p("#{@dir}/repo")
       FileUtils.touch("#{@dir}/repo/flake.nix")
       expect(launch("#{@dir}/repo", shell_ruby: true, git_root: "#{@dir}/repo", tracked: false)).to eq(["host", 0])
+    end
+
+    it "is the .envrc's when direnv has allowed one, before a flake" do
+      FileUtils.mkdir_p("#{@dir}/repo")
+      FileUtils.touch("#{@dir}/repo/flake.nix")
+      expect(launch("#{@dir}/repo", shell_ruby: true, git_root: "#{@dir}/repo", direnv: :allowed)).to eq(["envrc", 0])
+      expect(launch("#{@dir}/plain", direnv: :allowed)).to eq(["envrc", 0])
+    end
+
+    it "leaves out an .envrc direnv hasn't allowed" do
+      FileUtils.mkdir_p("#{@dir}/repo")
+      FileUtils.touch("#{@dir}/repo/flake.nix")
+      expect(launch("#{@dir}/repo", shell_ruby: true, git_root: "#{@dir}/repo", direnv: :blocked)).to eq(["devshell", 0])
+      expect(launch("#{@dir}/plain", direnv: :blocked)).to eq(["host", 0])
     end
   end
 end

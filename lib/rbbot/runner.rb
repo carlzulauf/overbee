@@ -80,11 +80,16 @@ module Rbbot
     # Run as sh -c on the host, with the directory and rbbot-ruby's path
     # (empty when there's none) as $1 and $2, and ruby's arguments after.
     # A dev shell's PATH comes before the host's, so a ruby there that isn't
-    # the one the host's PATH had is the dev shell's own. A flake.nix git
-    # doesn't track yet is no flake, as nix won't read it. nix develop gets
-    # --no-write-lock-file, so a flake with no lock is left without one, and
-    # no warning about a dirty tree, which would be the script's stderr. On
-    # one line, as any login shell passes it on.
+    # the one the host's PATH had is the dev shell's own. An .envrc direnv
+    # has allowed comes first: it's the project's environment as my shell
+    # has it, which may be a flake kept outside the repo (`use flake
+    # "path:..."`), or a .env, and it runs through `direnv exec`, quietly,
+    # with no warning about a dirty tree either, unless NIX_CONFIG is set.
+    # Without one, a flake.nix git doesn't track yet is no flake, as nix
+    # won't read it. nix develop gets --no-write-lock-file, so a flake with
+    # no lock is left without one, and no warning about a dirty tree, which
+    # would be the script's stderr. On one line, as any login shell passes
+    # it on.
     LAUNCH = <<~SH.squish
       dir="$1"; fallback="$2"; shift 2;
       cd "$dir" || exit 1;
@@ -99,6 +104,13 @@ module Rbbot
         if [ -n "$fallback" ]; then exec "$fallback/bin/ruby" "$@"; fi;
         if [ -n "$r" ]; then exec "$r" "$@"; fi;
         echo "rbbot: there is no ruby here" >&2; exit 127';
+      if command -v direnv >/dev/null; then
+        case "$(direnv status 2>/dev/null)" in *"Found RC allowed 0"*|*"Found RC allowed true"*)
+          DIRENV_LOG_FORMAT=""; export DIRENV_LOG_FORMAT;
+          if [ -z "$NIX_CONFIG" ]; then NIX_CONFIG="warn-dirty = false"; export NIX_CONFIG; fi;
+          exec direnv exec "$PWD" sh -c "$pick" sh "$@";;
+        esac;
+      fi;
       if [ -n "$flake" ] && command -v nix >/dev/null; then
         exec nix --quiet --option warn-dirty false develop --no-write-lock-file "$flake" --command sh -c "$pick" sh "$@";
       fi;

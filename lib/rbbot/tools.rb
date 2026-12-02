@@ -41,7 +41,7 @@ module Rbbot
     # Runs a call the model made. arguments is a Hash, or the JSON string the
     # API returned.
     def self.call(name, arguments, context)
-      tool = find(name, context) or return "Error: there's no tool named #{name.inspect}. The tools are: #{available(context).map(&:name).join(", ")}."
+      tool = find(name, context) or return "Error: there's no tool named #{name.inspect}. The tools are: #{available(context).map { context.tool(it.name) }.join(", ")}."
       if arguments.is_a?(String) || arguments.nil?
         arguments, error = parse(arguments)
         return error if error
@@ -49,7 +49,7 @@ module Rbbot
       return "Error: the arguments must be a JSON object." unless arguments.is_a?(Hash)
       arguments = arguments.stringify_keys
       missing = tool.missing(arguments, context)
-      return "Error: #{name} needs #{missing.to_sentence}." if missing.any?
+      return "Error: #{context.tool(tool.name)} needs #{missing.to_sentence}." if missing.any?
       result = tool.call(arguments, context)
       result.is_a?(Image) ? result : result.to_s
     end

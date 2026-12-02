@@ -204,7 +204,7 @@ RSpec.describe ClaudeReply do
       ask("Run something", :tool_call, tool_input: {})
 
       expect(chat.status).to eq("idle")
-      expect(chat.tool_calls.sole).to have_attributes(status: "done", result: "Error: execute_ruby needs code.")
+      expect(chat.tool_calls.sole).to have_attributes(status: "done", result: "Error: mcp__rbbot__execute_ruby needs code.")
     end
 
     it "records a call Claude Code answered itself, as when it refuses one" do

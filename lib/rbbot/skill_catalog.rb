@@ -84,10 +84,8 @@ module Rbbot
 
     # Ruby that reads an activated skill on the host
     READ = FILES + <<~RUBY
-      require "json"
-
-      dir = JSON.parse(DATA.read).fetch("dir")
-      puts JSON.generate(text: File.read(File.join(dir, "SKILL.md")).scrub, files: skill_files(dir))
+      dir = RBBOT_DATA.fetch("dir")
+      rbbot_result(text: File.read(File.join(dir, "SKILL.md")).scrub, files: skill_files(dir))
     RUBY
 
     def self.strip_frontmatter(text) = text.sub(FRONTMATTER, "")
@@ -178,9 +176,12 @@ module Rbbot
 
     # The SKILL.md and file list, or an error and nil
     def read_on_host(skill, context)
-      script = context.run_ruby(Rbbot.with_data(READ, dir: skill.dir), tool: "activate_skill", lint: false, approve: false)
+      reading = HostCall.new(READ, dir: skill.dir)
+      script = context.run_ruby(reading.source, tool: "activate_skill", lint: false, approve: false)
       return ["Error: #{script.stderr.presence&.strip || script.status}", nil] unless script.success?
-      JSON.parse(script.stdout).values_at("text", "files")
+      reading.result(script.stdout).values_at("text", "files")
+    rescue HostCall::Error => e
+      ["Error: #{e.message}", nil]
     end
 
     def add(skill)

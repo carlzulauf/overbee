@@ -192,6 +192,13 @@ RSpec.describe Rbbot::Tools do
       expect(File.read(path)).to eq("a = 10\nb = 2\nb = 2\n")
     end
 
+    it "says the host printed no result, not that the arguments are wrong, when it can't find one" do
+      allow_any_instance_of(Rbbot::HostCall).to receive(:output).and_return(nil)
+      result = call("edit_file", {"path" => "app.rb", "old_string" => "a = 1", "new_string" => "a = 10"})
+      expect(result).to start_with("Error: the host's script printed no result, only: ")
+      expect(File.read(path)).to start_with("a = 1\n")
+    end
+
     it "refuses a string that's missing or occurs more than once" do
       expect(call("edit_file", {"path" => "app.rb", "old_string" => "c = 3", "new_string" => ""})).to include("isn't in the file")
       expect(call("edit_file", {"path" => "app.rb", "old_string" => "b = 2", "new_string" => ""})).to include("more than once")

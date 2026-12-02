@@ -82,18 +82,26 @@ RSpec.describe Rbbot::Extensions do
   end
 
   it "says what the installer couldn't install" do
-    stdout = %(Building native extensions. This could take a while...\n{"installed":[],"failed":{"rbbot-no-such-gem":"not found"}}\n)
+    allow(SecureRandom).to receive(:hex).with(16).and_return("abc")
+    stdout = "Building native extensions. This could take a while...\n" \
+      "\nrbbot-result-abc start\n" + %({"installed":[],"failed":{"rbbot-no-such-gem":"not found"}}) + "\nrbbot-result-abc end\n"
     script = Script.new(status: "ran", exit_status: 1, stdout:)
     allow(context).to receive(:run_ruby).and_return(script)
     expect(described_class.install(context, [["rbbot-no-such-gem", []]])).to eq("installed" => [], "error" => "rbbot-no-such-gem: not found")
-    expect(context).to have_received(:run_ruby).with(a_string_including(%(__END__\n{"gems":[["rbbot-no-such-gem",[]]]})),
+    expect(context).to have_received(:run_ruby).with(a_string_including(%(__END__\n{"gems":[["rbbot-no-such-gem",[]]],"rbbot_token":"rbbot-result-abc"})),
       tool: "install_gems", lint: false, approve: false)
+  end
+
+  it "says when the installer printed no result" do
+    script = Script.new(status: "ran", exit_status: 1, stdout: "", stderr: "")
+    allow(context).to receive(:run_ruby).and_return(script)
+    expect(described_class.install(context, [["rbbot-no-such-gem", []]])).to eq("installed" => [], "error" => "the host's script printed no result")
   end
 
   it "installs only the gems the host hasn't got, for a process started without a chat" do
     result = described_class.install_missing(hosts(:local), Dir.home, [["json", [">= 1"]]])
     expect(result).to have_attributes(status: :ran, exit_status: 0)
-    expect(JSON.parse(result.stdout.lines.last)).to eq("installed" => [], "failed" => {})
+    expect(result.stdout).to include(%(\n{"installed":[],"failed":{}}\n))
     expect(described_class.install_missing(hosts(:local), Dir.home, [])).to be_nil
   end
 end

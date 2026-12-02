@@ -16,14 +16,13 @@ module Rbbot
       # How the host's output starts for an image
       IMAGE = "IMAGE "
 
-      # Run on the host, with ImageHeader and NumberedLines, which are plain
-      # Ruby, ahead of it
+      # Run on the host as a HostCall, with ImageHeader and NumberedLines,
+      # which are plain Ruby, ahead of it
       SCRIPT = [
-        "require \"json\"\n",
         Pathname(__dir__).join("../image_header.rb").read,
         Pathname(__dir__).join("../numbered_lines.rb").read,
         <<~'BODY'
-          args = JSON.parse(DATA.read)
+          args = RBBOT_DATA
           shown = args.fetch("path")
           path = File.expand_path(shown)
           first = [args.fetch("offset").to_i, 1].max
@@ -47,14 +46,13 @@ module Rbbot
                 abort "#{shown} is #{width}×#{height}, and an image a model's shown can be #{args.fetch("image_side")} pixels a side at most. " \
                   "Make a smaller copy of it, and read that."
               end
-              puts "IMAGE #{type} #{size} #{width} #{height}"
-              print [data].pack("m0")
+              rbbot_output("IMAGE #{type} #{size} #{width} #{height}\n#{[data].pack("m0")}")
               exit
             end
             # A NUL early on means a binary file, which as lines would only be
             # noise to the model
             abort "#{shown} is a binary file, not text, so it can't be shown" if head.include?("\0")
-            print Rbbot::NumberedLines.format(File.foreach(path), first, limit)
+            rbbot_output(Rbbot::NumberedLines.format(File.foreach(path), first, limit))
           rescue SystemCallError => e
             abort e.message
           end
@@ -86,20 +84,30 @@ module Rbbot
         limit = arguments["limit"].to_i.clamp(1, LIMIT) if arguments["limit"]
         data = {path: arguments["path"], offset: arguments["offset"] || 1, limit: limit || LIMIT,
                 images: context.images?, image_limit: IMAGE_LIMIT, image_side: IMAGE_SIDE}
-        script = context.run_ruby(Rbbot.with_data(SCRIPT, data), tool: name, lint: false, approve: false,
-          record_stdout: ->(stdout) { image?(stdout) ? "#{stdout.lines.first.chomp} [its base64 isn't kept]" : stdout })
+        reading = HostCall.new(SCRIPT, data)
+        script = context.run_ruby(reading.source, tool: name, lint: false, approve: false,
+          record_stdout: ->(stdout) { record(reading.output(stdout) || stdout) })
         return "Error: #{script.stderr.presence&.strip || script.status}" unless script.success?
-        return image(arguments["path"], script) if image?(script.full_stdout)
-        Rbbot.truncate(script.stdout, Rbbot::OUTPUT_LIMIT * 2)
+        if reading.output(script.full_stdout).nil? && script.note.present?
+          return "Error: #{arguments["path"]} came back cut short, so it can't be shown"
+        end
+        output = reading.output!(script.full_stdout)
+        return image(arguments["path"], output) if image?(output)
+        Rbbot.truncate(output, Rbbot::OUTPUT_LIMIT * 2)
+      rescue HostCall::Error => e
+        "Error: #{e.message}"
       end
 
       private
 
-      def image?(stdout) = stdout.start_with?(IMAGE)
+      def image?(output) = output.start_with?(IMAGE)
 
-      def image(path, script)
-        return "Error: #{path} came back cut short, so it can't be shown" if script.note.present?
-        header, data = script.full_stdout.split("\n", 2)
+      # What's kept of the output in the script's record: an image's line
+      # about it, without its base64
+      def record(output) = image?(output) ? "#{output.lines.first.chomp} [its base64 isn't kept]" : output
+
+      def image(path, output)
+        header, data = output.split("\n", 2)
         _, media_type, bytes, width, height = header.split
         Image.new(path:, media_type:, bytes: bytes.to_i, width: width.to_i, height: height.to_i, data: data.to_s)
       end

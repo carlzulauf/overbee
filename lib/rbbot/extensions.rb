@@ -51,12 +51,12 @@ module Rbbot
     RUBY
 
     # Ruby that installs gems, as [name, requirements] pairs, into rbbot's
-    # gem directory, printing the gems it installed as JSON, and failing if
-    # any couldn't be. That directory is made GEM_HOME, rather than passed
-    # as install_dir, which would ignore the host's own gems and install
-    # fresh copies of its default gems too, building the native ones.
+    # gem directory, giving the gems it installed as its result (it runs as
+    # a HostCall), and failing if any couldn't be. That directory is made
+    # GEM_HOME, rather than passed as install_dir, which would ignore the
+    # host's own gems and install fresh copies of its default gems too,
+    # building the native ones.
     INSTALLER = <<~RUBY
-      require "json"
       require "rubygems/dependency_installer"
 
       def install_gems(gems, into:)
@@ -71,7 +71,7 @@ module Rbbot
         rescue => e
           failed[name] = e.message
         end
-        puts JSON.generate(installed: installed, failed: failed)
+        rbbot_result(installed: installed, failed: failed)
         exit(failed.empty?)
       end
     RUBY
@@ -86,12 +86,12 @@ module Rbbot
 
     # Ruby that installs gems on the host: the data is the "gems"
     INSTALL = GEM_DIR + INSTALLER + <<~RUBY
-      install_gems(JSON.parse(DATA.read).fetch("gems"), into: rbbot_gems)
+      install_gems(RBBOT_DATA.fetch("gems"), into: rbbot_gems)
     RUBY
 
     # Ruby that installs those of the "gems" the host hasn't got
     INSTALL_MISSING = MISSING + INSTALLER + <<~RUBY
-      install_gems(missing_gems(JSON.parse(DATA.read).fetch("gems")), into: rbbot_gems)
+      install_gems(missing_gems(RBBOT_DATA.fetch("gems")), into: rbbot_gems)
     RUBY
 
     # Every extension, on or off
@@ -126,13 +126,14 @@ module Rbbot
     # Installs missing gems on the context's host, returning what the probe
     # keeps: {"installed" => [...]}, or with "error" when it couldn't
     def self.install(context, gems)
-      script = context.run_ruby(Rbbot.with_data(INSTALL, gems:), tool: "install_gems", lint: false, approve: false)
-      result = JSON.parse(script.stdout.to_s.lines.last.presence || "{}")
+      installing = HostCall.new(INSTALL, gems:)
+      script = context.run_ruby(installing.source, tool: "install_gems", lint: false, approve: false)
+      result = installing.result(script.stdout)
       return {"installed" => result["installed"].to_a} if script.success?
       failed = result["failed"].to_h.map { |name, message| "#{name}: #{message}" }
       {"installed" => result["installed"].to_a, "error" => failed.join("; ").presence || script.stderr.presence&.strip || script.status}
-    rescue JSON::ParserError
-      {"installed" => [], "error" => script.stderr.presence&.strip || "the installer's output wasn't JSON"}
+    rescue HostCall::Error => e
+      {"installed" => [], "error" => script.stderr.presence&.strip || e.message}
     end
 
     # Installs the gems the host hasn't got, as the probe does for a chat,
@@ -142,9 +143,10 @@ module Rbbot
     # as the process starts without them, saying so in its log.
     def self.install_missing(host, directory, gems = self.gems)
       return if gems.empty?
-      result = Runner.new(host, directory).run(Rbbot.with_data(INSTALL_MISSING, gems:))
+      installing = HostCall.new(INSTALL_MISSING, gems:)
+      result = Runner.new(host, directory).run(installing.source)
       unless result.status == :ran && result.exit_status.zero?
-        Rails.logger.warn "[rbbot] couldn't install rbbot's gems on #{host.name}: #{(result.stdout.lines.last || result.stderr).to_s.strip}"
+        Rails.logger.warn "[rbbot] couldn't install rbbot's gems on #{host.name}: #{(installing.output(result.stdout) || result.stderr).to_s.strip}"
       end
       result
     end

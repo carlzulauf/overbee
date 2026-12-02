@@ -26,12 +26,12 @@ module Rbbot
         nil
       end
 
-      data = JSON.parse(DATA.read)
+      data = RBBOT_DATA
       uname = Etc.uname
       branch = git("rev-parse", "--abbrev-ref", "HEAD")
       status = git("status", "--short") if branch
 
-      puts JSON.generate(
+      rbbot_result(
         hostname: Socket.gethostname,
         os: os_name || uname[:sysname],
         kernel: "#{uname[:sysname]} #{uname[:release]} #{uname[:machine]}",
@@ -50,14 +50,15 @@ module Rbbot
     # the probe couldn't run, which a chat can go on without. Missing gems
     # are installed, and what came of that is its "gems".
     def self.run(context)
-      script = context.run_ruby(Rbbot.with_data(SCRIPT, gems: Extensions.gems, skills: SkillCatalog::PROJECT_DIRECTORIES), tool: "probe", lint: false, approve: false)
+      probe = HostCall.new(SCRIPT, gems: Extensions.gems, skills: SkillCatalog::PROJECT_DIRECTORIES)
+      script = context.run_ruby(probe.source, tool: "probe", lint: false, approve: false)
       return {"error" => script.stderr.presence&.strip || script.status, "skills" => {}} unless script.success?
-      environment = JSON.parse(script.stdout)
+      environment = probe.result(script.stdout)
       missing = environment["missing_gems"].to_a
       environment["gems"] = Extensions.install(context, missing) if missing.any?
       environment
-    rescue JSON::ParserError => e
-      {"error" => "The probe's output wasn't JSON: #{e.message}", "skills" => {}}
+    rescue HostCall::Error => e
+      {"error" => e.message.upcase_first, "skills" => {}}
     end
 
     # The system prompt's section on the environment

@@ -7,7 +7,7 @@
               action: "turbo:submit-end->composer#sent dragenter->composer#enter dragover->composer#over dragleave->composer#leave drop->composer#drop" } do |form| %>
   <%= form.text_area :content, rows: 1, placeholder: placeholder, required: true, autofocus: true,
         class: "max-h-60 min-h-9 flex-1 resize-none overflow-x-hidden bg-transparent px-2 py-1.5 leading-6 outline-none", aria: { label: "Message" },
-        data: { composer_target: "input", action: "input->composer#grow keydown->composer#key paste->composer#paste" } %>
+        data: { composer_target: "input", action: "input->composer#grow keydown->composer#key paste->composer#paste composer:fill->composer#fill" } %>
   <button type="submit" class="chat-send btn btn-primary btn-sm btn-square" aria-label="Send" title="Send (Enter)">
     <%= icon(:arrow_up) %>
   </button>

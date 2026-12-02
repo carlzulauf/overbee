@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { handOff } from "controllers/composer_controller"
 
 const KEY = "overbee:chats-hidden"
 
@@ -24,6 +25,27 @@ export default class extends Controller {
 
   hide() {
     this.dock(false)
+  }
+
+  // New chat, with Search chats' text as its message, when the chat's message
+  // is blank (showing its placeholder): typed in on a new chat, or handed to
+  // the new chat it goes to (ComposerController#takeHandOff). The search is
+  // cleared, as by hand.
+  newChat(event) {
+    const search = this.element.querySelector("[data-shortcut-search]")
+    const message = document.querySelector("[data-composer-target=input]")
+    const text = search?.value
+    if (!text || !message || message.value !== "") return
+
+    search.value = ""
+    search.form.requestSubmit()
+    if (message.form.id === "new_chat") {
+      event.preventDefault()
+      this.toggleTarget.checked = false
+      message.dispatchEvent(new CustomEvent("composer:fill", { detail: { text } }))
+    } else {
+      handOff(text)
+    }
   }
 
   dock(docked) {

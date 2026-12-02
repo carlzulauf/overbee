@@ -15,7 +15,8 @@
         <%= icon(:command_line) %>
       <% end %>
     <% end %>
-    <%= link_to new_host_project_chat_path(@project.host, @project), class: "btn btn-sm btn-square btn-primary", title: "New chat", aria: { label: "New chat" } do %>
+    <%= link_to new_host_project_chat_path(@project.host, @project), class: "btn btn-sm btn-square btn-primary", title: "New chat", aria: { label: "New chat" },
+          data: { action: "sidebar#newChat" } do %>
       <%= icon(:plus) %>
     <% end %>
   </div>

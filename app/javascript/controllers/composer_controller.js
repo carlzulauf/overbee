@@ -9,6 +9,29 @@ import { Controller } from "@hotwired/stimulus"
 // (uploads, the project page's own URL), and each gets a line in the
 // message saying it's attached, with its id, which the model reads and the
 // bubble shows the file for (MessageComponent).
+//
+// A new chat's message can come from Search chats, by the New chat button
+// (SidebarController#newChat): filled in here, or handed over, through this
+// tab's session storage, to the new chat page it goes to.
+const HAND_OFF_KEY = "overbee:new-chat-message"
+const HAND_OFF_MS = 30_000
+
+export function handOff(text) {
+  try {
+    sessionStorage.setItem(HAND_OFF_KEY, JSON.stringify({ text, at: Date.now() }))
+  } catch {}
+}
+
+function takeHandOff() {
+  try {
+    const { text, at } = JSON.parse(sessionStorage.getItem(HAND_OFF_KEY) || "null") || {}
+    sessionStorage.removeItem(HAND_OFF_KEY)
+    return Date.now() - at < HAND_OFF_MS ? text : null
+  } catch {
+    return null
+  }
+}
+
 export default class extends Controller {
   static targets = ["input"]
   static values = { uploads: String }
@@ -16,6 +39,25 @@ export default class extends Controller {
   connect() {
     this.grow()
     this.depth = 0
+    // Not Turbo's preview of a cached page, but the page itself, after it
+    if (this.element.id === "new_chat" && !document.documentElement.hasAttribute("data-turbo-preview")) {
+      const text = takeHandOff()
+      if (text && this.inputTarget.value === "") this.place(text)
+    }
+  }
+
+  // Search chats' text, from the New chat button
+  fill(event) {
+    this.place(event.detail.text)
+  }
+
+  // The message's text, with the caret at its end
+  place(text) {
+    const input = this.inputTarget
+    input.value = text
+    this.grow()
+    input.focus()
+    input.setSelectionRange(text.length, text.length)
   }
 
   enter(event) {

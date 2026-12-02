@@ -1,0 +1,13 @@
+<% if turbo_frame_request? %>
+  <%= render "searches/results", query: @query, results: @results, inline: @inline,
+        recent_attachments: @recent_attachments, recent_chats: @recent_chats %>
+<% else %>
+  <% content_for :title, "Search · Overbee" %>
+  <% content_for :main_class, "max-w-5xl" %>
+  <% content_for :footer, true %>
+
+  <h1 class="text-lg font-semibold">Search</h1>
+  <%= render "searches/form", query: @query, frame: "search_results" %>
+  <%= render "searches/results", query: @query, results: @results, inline: false,
+        recent_attachments: @recent_attachments, recent_chats: @recent_chats %>
+<% end %>

@@ -23,6 +23,8 @@ Rails.application.routes.draw do
   get "desktop/tabs" => "desktop#tabs", :as => :desktop_tabs
   get "desktop/signed_out" => "desktop#signed_out", :as => :desktop_signed_out
   get "stats" => "stats#show"
+  # Every project's attachments and chats, searched at once
+  get "search" => "searches#show"
   get "settings" => "settings#show"
   # What a new chat's model is given, as rbbot --system-prompt shows it
   get "settings/context" => "context_previews#show", :as => :context_preview

@@ -25,7 +25,7 @@ RSpec.describe "managing machines", type: :request do
     expect(response).to redirect_to(root_url)
     expect(Host.ordered.last).to have_attributes(name: "frix", ssh: "carl@frix", enabled: true)
     get "/"
-    expect(page.css("turbo-frame").map { |frame| frame["src"] }).to eq(%w[/hosts/local /hosts/remote /hosts/frix])
+    expect(page.css("turbo-frame[src]").map { |frame| frame["src"] }).to eq(%w[/hosts/local /hosts/remote /hosts/frix])
   end
 
   it "adds the machine overbee runs on when there's no SSH target" do
@@ -49,7 +49,7 @@ RSpec.describe "managing machines", type: :request do
     expect(response).to redirect_to(root_url)
     expect(hosts(:remote).reload).not_to be_enabled
     get "/"
-    expect(page.css("turbo-frame").map { |frame| frame["src"] }).to eq(%w[/hosts/local])
+    expect(page.css("turbo-frame[src]").map { |frame| frame["src"] }).to eq(%w[/hosts/local])
     disabled = page.at_css("details.collapse:has(summary:contains('Disabled machines (1)'))")
     expect(disabled.at_css("li.list-row").text).to include("remote", "carl@remote")
     expect(disabled.css("li.list-row button").map(&:text)).to eq(%w[Enable Delete])

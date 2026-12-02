@@ -3,26 +3,34 @@
 <% content_for :main_class, "w-full" %>
 <% content_for :footer, true %>
 
-<div class="flex items-center justify-end gap-1"
-     data-controller="refresh-all" data-refresh-all-poll-outlet="[data-controller~='poll']" data-action="poll:changed@window->refresh-all#sync">
-  <% if enabled.any? %>
-    <%= render NewSessionFormComponent.new(hosts: enabled) %>
-  <% end %>
-  <%= render NewHostFormComponent.new %>
-  <% if enabled.any? %>
-    <button type="button" popovertarget="refresh-all-controls" style="anchor-name: --refresh-all-controls"
-            aria-label="Refresh controls for all machines" title="Refresh controls" class="btn btn-ghost btn-sm btn-circle"><%= icon(:ellipsis_vertical) %></button>
-    <div popover id="refresh-all-controls" style="position-anchor: --refresh-all-controls"
-         class="dropdown dropdown-end card card-sm mt-1 w-72 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md">
-      <div class="card-body">
-        <h2 class="card-title">All machines</h2>
-        <div class="flex items-center gap-2">
-          <%= render RefreshSettingsComponent.new(controller: "refresh-all", name: "all machines") %>
+<%# The search across every project, its results coming in under it %>
+<div class="flex flex-col gap-2 md:flex-row md:items-center">
+  <div class="min-w-0 flex-1 md:max-w-xl">
+    <%= render "searches/form", query: "", frame: "inline_search_results", inline: true %>
+  </div>
+  <div class="flex items-center justify-end gap-1 md:ml-auto"
+       data-controller="refresh-all" data-refresh-all-poll-outlet="[data-controller~='poll']" data-action="poll:changed@window->refresh-all#sync">
+    <% if enabled.any? %>
+      <%= render NewSessionFormComponent.new(hosts: enabled) %>
+    <% end %>
+    <%= render NewHostFormComponent.new %>
+    <% if enabled.any? %>
+      <button type="button" popovertarget="refresh-all-controls" style="anchor-name: --refresh-all-controls"
+              aria-label="Refresh controls for all machines" title="Refresh controls" class="btn btn-ghost btn-sm btn-circle"><%= icon(:ellipsis_vertical) %></button>
+      <div popover id="refresh-all-controls" style="position-anchor: --refresh-all-controls"
+           class="dropdown dropdown-end card card-sm mt-1 w-72 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md">
+        <div class="card-body">
+          <h2 class="card-title">All machines</h2>
+          <div class="flex items-center gap-2">
+            <%= render RefreshSettingsComponent.new(controller: "refresh-all", name: "all machines") %>
+          </div>
         </div>
       </div>
-    </div>
-  <% end %>
+    <% end %>
+  </div>
 </div>
+<%# contents, so it takes no room in main's gap while it's empty %>
+<%= turbo_frame_tag "inline_search_results", class: "contents" %>
 
 <%# Each machine stays whole in one column, and the disabled ones pack in after them %>
 <div class="machine-columns">

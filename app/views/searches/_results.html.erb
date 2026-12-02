@@ -1,0 +1,38 @@
+<%# On its own page, a search's address is the page's, to go back to and share %>
+<%= turbo_frame_tag(inline ? "inline_search_results" : "search_results", class: ("contents" if inline), data: (inline ? {} : { turbo_action: "advance" })) do %>
+  <% if query.present? %>
+    <section class="card card-sm bg-base-100 shadow-sm" aria-label="Search results">
+      <div class="card-body">
+        <div class="flex items-center gap-2">
+          <h2 class="card-title flex-1 text-base">
+            <%= pluralize(results.size, "result") %><%= "+" if results.size >= GlobalSearch::LIMIT %> for “<%= query %>”
+          </h2>
+          <% if inline %>
+            <%= link_to "Open search", search_path(q: query), class: "btn btn-ghost btn-xs", data: { turbo_frame: "_top" } %>
+          <% end %>
+        </div>
+        <% if results.any? %>
+          <%# The machines page shows the newest few, and the search page the rest %>
+          <ul class="divide-y divide-base-200"><%= render SearchResultComponent.with_collection(inline ? results.first(SearchesController::INLINE_LIMIT) : results) %></ul>
+        <% else %>
+          <p class="text-sm opacity-60">Nothing matches.</p>
+        <% end %>
+      </div>
+    </section>
+  <% elsif !inline %>
+    <div class="grid gap-4 md:grid-cols-2">
+      <% { "Recent attachments" => recent_attachments, "Recent chats" => recent_chats }.each do |heading, items| %>
+        <section class="card card-sm bg-base-100 shadow-sm" aria-label="<%= heading %>">
+          <div class="card-body">
+            <h2 class="card-title text-base"><%= heading %></h2>
+            <% if items.any? %>
+              <ul class="divide-y divide-base-200"><%= render SearchResultComponent.with_collection(items) %></ul>
+            <% else %>
+              <p class="text-sm opacity-60">None yet.</p>
+            <% end %>
+          </div>
+        </section>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>

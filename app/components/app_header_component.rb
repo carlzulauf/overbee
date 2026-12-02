@@ -41,7 +41,7 @@ class AppHeaderComponent < ApplicationComponent
   end
 
   # The icon of each of the menu's buttons
-  MENU_ICONS = {settings: :cog_6_tooth, models: :cube, sign_out: :arrow_right_start_on_rectangle}.freeze
+  MENU_ICONS = {search: :magnifying_glass, settings: :cog_6_tooth, models: :cube, sign_out: :arrow_right_start_on_rectangle}.freeze
 
   # A button's content: the icon on the left, the label centered in the rest
   def menu_item(item, label)

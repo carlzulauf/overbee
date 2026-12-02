@@ -1,0 +1,11 @@
+<%# Searches as I type into the frame below it (search_controller.js) %>
+<%= form_with url: search_path, method: :get, role: "search", class: "w-full",
+      data: { turbo_frame: frame, controller: "search", action: "input->search#submit" } do |form| %>
+  <% if local_assigns[:inline] %><%= hidden_field_tag :inline, 1, id: nil %><% end %>
+  <label class="input w-full <%= "input-sm" if local_assigns[:inline] %>">
+    <%= icon(:magnifying_glass, class: "size-4 opacity-50") %>
+    <%= form.search_field :q, value: query, placeholder: "Search attachments and chats in every project",
+          aria: { label: "Search attachments and chats in every project" }, data: { shortcut_search: true },
+          autocomplete: "off", class: "grow" %>
+  </label>
+<% end %>

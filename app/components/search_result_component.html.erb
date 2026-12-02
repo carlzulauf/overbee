@@ -1,0 +1,26 @@
+<li class="flex items-start gap-3 py-2">
+  <% if attachment? %>
+    <% if thumbnail? %>
+      <%= image_tag path, alt: "", loading: "lazy", class: "size-10 shrink-0 rounded object-cover" %>
+    <% else %>
+      <span class="grid size-10 shrink-0 place-items-center rounded bg-base-200 text-[0.625rem] font-semibold uppercase opacity-70"><%= extension %></span>
+    <% end %>
+  <% else %>
+    <span class="grid size-10 shrink-0 place-items-center rounded bg-base-200 opacity-70"><%= icon(:rbbot, class: "size-5") %></span>
+  <% end %>
+  <div class="min-w-0 flex-1">
+    <div class="flex min-w-0 items-center gap-1">
+      <%= link_to title, path, class: "link link-hover truncate font-medium", **link_options %>
+      <span class="badge badge-xs badge-ghost shrink-0"><%= attachment? ? "attachment" : "chat" %></span>
+      <% if chat&.archived? %><span class="badge badge-xs badge-ghost shrink-0">archived</span><% end %>
+    </div>
+    <% if @result.snippet.present? %>
+      <p class="search-snippet line-clamp-2 text-xs opacity-80"><%= @result.snippet_html %></p>
+    <% end %>
+    <p class="truncate text-xs opacity-60">
+      <%= project_link %> ·
+      <% if attachment? %><%= number_to_human_size(upload.byte_size) %> · <% end %>
+      <%= time_tag %>
+    </p>
+  </div>
+</li>

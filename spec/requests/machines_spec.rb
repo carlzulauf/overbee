@@ -23,7 +23,7 @@ RSpec.describe "the machines page", type: :request do
       get "/"
 
       page = Nokogiri::HTML(response.body)
-      expect(page.css("turbo-frame").map { |frame| frame["src"] }).to eq(%w[/hosts/local /hosts/remote])
+      expect(page.css("turbo-frame[src]").map { |frame| frame["src"] }).to eq(%w[/hosts/local /hosts/remote])
       expect(page.css("turbo-frame [aria-busy]").size).to eq(2)
     end
 

@@ -16,8 +16,12 @@ const TOOLS = [["home", "Project"], ["rbbot", "rbbot"], ["terminal", "Terminal"]
 //          tabs: [{ id, title, tool, active }] }], windows: bool }
 export default class extends Controller {
   static targets = ["groups", "icon"]
+  // signed out, the strip is the title bar alone, and the shell holds its
+  // tabs back until it's ready, once signed in (desktop/signed_out)
+  static values = { signedOut: Boolean }
 
   connect() {
+    if (this.signedOutValue) return
     window.overbeeTabStrip = { update: (state) => this.render(state) }
     sendToShell({ type: "strip-ready" })
   }

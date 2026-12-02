@@ -30,6 +30,34 @@ RSpec.describe "signing in", type: :request do
     expect(response).to redirect_to(sign_in_url)
   end
 
+  it "goes back to the page asked for, signed out" do
+    get "/settings"
+    sign_in
+    expect(response).to redirect_to("/settings")
+  end
+
+  context "in the desktop app's strip" do
+    it "sends it to its own signed-out page, not back to it after signing in" do
+      get "/settings"
+      get "/desktop/tabs"
+      expect(response).to redirect_to(desktop_signed_out_url)
+      sign_in
+      expect(response).to redirect_to("/settings")
+    end
+
+    it "is the title bar alone signed out, with its ×, and doesn't ask for tabs" do
+      get "/desktop/signed_out"
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Sign in to Overbee", 'data-action="desktop-tabs#quit"', 'data-desktop-tabs-signed-out-value="true"')
+    end
+
+    it "goes back to the tabs once signed in" do
+      sign_in
+      get "/desktop/signed_out"
+      expect(response).to redirect_to(desktop_tabs_url)
+    end
+  end
+
   it "lets global admins in" do
     sign_in
     expect(response).to redirect_to(root_url)

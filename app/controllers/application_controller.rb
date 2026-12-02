@@ -32,9 +32,17 @@ class ApplicationController < ActionController::Base
   def require_sign_in!
     sign_in_locally! if Overbee.open? && !signed_in?
     return if signed_in?
-    session[:return_to] = request.fullpath if request.get? && request.format.html?
-    redirect_to sign_in_url
+    remember_page
+    redirect_to signed_out_url
   end
+
+  # Where signing in goes back to: this page, as it's most pages
+  def remember_page
+    session[:return_to] = request.fullpath if request.get? && request.format.html?
+  end
+
+  # Where a page asked for signed out sends the browser instead
+  def signed_out_url = sign_in_url
 
   # Development and native skip underbee: every browser is signed in as the
   # local user (see Overbee.open?)
@@ -71,7 +79,7 @@ class ApplicationController < ActionController::Base
     if current_session.check! == :revoked
       current_user.cli_tokens.delete_all
       end_session!
-      redirect_to sign_in_url, alert: "You've been signed out, as underbee no longer lets you into Overbee."
+      redirect_to signed_out_url, alert: "You've been signed out, as underbee no longer lets you into Overbee."
     end
   end
 

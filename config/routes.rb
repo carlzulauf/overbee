@@ -21,6 +21,7 @@ Rails.application.routes.draw do
   resource :context_toggles, only: :update
   # The desktop app's tab strip (desktop/)
   get "desktop/tabs" => "desktop#tabs", :as => :desktop_tabs
+  get "desktop/signed_out" => "desktop#signed_out", :as => :desktop_signed_out
   get "stats" => "stats#show"
   get "settings" => "settings#show"
   # What a new chat's model is given, as rbbot --system-prompt shows it

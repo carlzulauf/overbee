@@ -174,6 +174,7 @@ class Window {
     this.history = [] // tab ids, most recently shown last
     this.recording = false
     this.stripReady = false
+    this.signedOut = false // the strip's signed out, and a tab signs in below it
     this.restored = false
     this.closed = false
     this.visible = null
@@ -200,10 +201,15 @@ class Window {
     // The tabs load once the strip has, which has its cookies by then:
     // loaded side by side, with none yet, each page started a session of
     // its own, and the last cookie set left the others' CSRF tokens stale
-    // (the editor's start then got a 422)
+    // (the editor's start then got a 422). Signed out, the strip is its
+    // signed-out page, and one tab signs in, the window's own tabs waiting
+    // for the strip that follows (onMessage's strip-ready).
     const stripLoaded = () => {
       this.dressStrip()
-      if (!this.restored) {
+      this.signedOut = this.isSignedOutStrip(this.strip.webContents.getURL())
+      if (this.signedOut) {
+        if (!this.restored && !this.tabs.length) this.openTab(`${this.base}/`)
+      } else if (!this.restored) {
         this.restored = true
         this.restore()
       }
@@ -346,6 +352,17 @@ class Window {
     // Only the tab that shows is laid out; the others when they're shown, so
     // a resize doesn't relayout every page
     if (this.visible) this.visible.view.setBounds({ x: 0, y: STRIP_HEIGHT, width, height: Math.max(0, height - STRIP_HEIGHT) })
+  }
+
+  // Whether uri is overbee's sign-in page, where being signed out sends a tab
+  isSignIn(uri) {
+    return uri.startsWith(this.origin) && safePath(uri) === "/sign_in"
+  }
+
+  // Whether uri is where being signed out sends the strip: its own signed-out
+  // page, or the sign-in page, from an overbee older than that
+  isSignedOutStrip(uri) {
+    return this.isSignIn(uri) || (uri.startsWith(this.origin) && safePath(uri) === "/desktop/signed_out")
   }
 
   openTab(uri, { after = null, show = true } = {}) {
@@ -541,11 +558,19 @@ class Window {
   onLoad(tab) {
     if (!this.tabs.includes(tab)) return
     if (tab.page === null) tab.guess = this.identFor(tab.uri) || tab.guess
-    // signing in happened in a tab; the strip was asked before it
+    // signing in happened in a tab; the strip was asked before it, as were
+    // the other windows' strips, signed out too
     if (!this.stripReady && tab.uri.startsWith(this.origin) && !PASS_THROUGH.test(safePath(tab.uri))) {
-      this.strip.webContents.loadURL(`${this.base}/desktop/tabs`)
+      for (const w of windows) if (w === this || w.signedOut) w.reloadStrip()
+    } else if (this.isSignIn(tab.uri)) {
+      // signed out, as only that lands on the sign-in page: every strip is too
+      for (const w of windows) if (!w.signedOut) w.reloadStrip()
     }
     this.changed()
+  }
+
+  reloadStrip() {
+    this.strip.webContents.loadURL(`${this.base}/desktop/tabs`)
   }
 
   // Messages from pages and the strip (preload.js)
@@ -558,6 +583,8 @@ class Window {
     if (contents === this.strip.webContents) {
       if (kind === "strip-ready") {
         this.stripReady = true
+        this.signedOut = false
+        if (!this.restored) this.restoreAfterSignIn()
         this.changed()
       } else if (kind === "bindings") {
         shared.bindings = pageBindings(message.bindings)
@@ -774,9 +801,23 @@ class Window {
       this.openTab(`${this.base}/`)
       return
     }
+    const before = this.tabs.length
     for (const uri of uris) this.openTab(uri, { show: false })
-    const index = Number.isInteger(state.current) && state.current < this.tabs.length ? state.current : 0
-    this.showTab(this.tabs[index])
+    const index = Number.isInteger(state.current) && state.current < uris.length ? state.current : 0
+    this.showTab(this.tabs[before + index])
+  }
+
+  // Signed in, in the tab that opened for it: the window's own tabs, kept
+  // from last time, in its place, or that tab, home by now, when there are none
+  restoreAfterSignIn() {
+    this.restored = true
+    const signingIn = [...this.tabs]
+    if (!Array.isArray(this.state?.tabs) || !this.state.tabs.length) {
+      this.state = null
+      return
+    }
+    this.restore()
+    for (const tab of signingIn) this.closeTab(tab)
   }
 }
 

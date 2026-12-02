@@ -1,0 +1,12 @@
+<%# The app's strip while signed out, when the tab below it is the sign-in page: no tabs, but still the window's
+    title bar, which moves and maximizes the window, with its ×. It doesn't tell the shell it's ready for tabs. %>
+<div class="flex h-screen items-center gap-2 overflow-hidden bg-base-300 px-3 select-none"
+     data-controller="desktop-tabs" data-desktop-tabs-signed-out-value="true"
+     data-action="mousedown->desktop-tabs#drag dblclick->desktop-tabs#maximize">
+  <span class="truncate text-sm font-semibold">Sign in to Overbee</span>
+  <span class="flex-1"></span>
+  <button type="button" class="btn btn-ghost btn-xs btn-square shrink-0" title="Quit" aria-label="Quit"
+          data-action="desktop-tabs#quit">
+    <%= icon(:x_mark) %>
+  </button>
+</div>

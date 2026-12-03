@@ -1,10 +1,10 @@
 <% @uploads.each do |upload| %>
-  <%= render UploadComponent.new(upload:, project: @project) %>
+  <%= render UploadComponent.new(upload:, project: @project, compact: @compact) %>
 <% end %>
 <% if @more %>
   <%= turbo_frame_tag "uploads_#{next_offset}", class: "contents" do %>
     <div class="pt-3">
-      <%= link_to "Load #{UploadsController::PER_PAGE} more", host_project_uploads_path(@project.host, @project, offset: next_offset),
+      <%= link_to "Load #{UploadsController::PER_PAGE} more", host_project_uploads_path(@project.host, @project, offset: next_offset, compact: (1 if @compact)),
             class: "btn btn-sm btn-soft w-full" %>
     </div>
   <% end %>

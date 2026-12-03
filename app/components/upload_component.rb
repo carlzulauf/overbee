@@ -1,9 +1,10 @@
 # A file kept with a project: a thumbnail if it's an image the browser can
 # show, else its extension; its name, size, age and the chat it came from,
-# if any; and View, Download and Delete
+# if any; and View, Download and Delete. Compact, in a Files widget a column
+# wide, it's its name, size and age, opened by its name, and Delete.
 class UploadComponent < ApplicationComponent
-  def initialize(upload:, project:)
-    @upload, @project = upload, project
+  def initialize(upload:, project:, compact: false)
+    @upload, @project, @compact = upload, project, compact
   end
 
   def thumbnail? = @upload.image? && @upload.content_type.to_s.match?(UploadsController::INLINE)

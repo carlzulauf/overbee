@@ -3,6 +3,15 @@
 # served here, behind sign-in, rather than by Active Storage's public routes.
 class UploadsController < ApplicationController
   PER_PAGE = 10
+  # What a project's own files are served with, here and by a Show file
+  # widget (ProjectWidgetsController#file). Sandboxed without
+  # allow-same-origin: an SVG's or a page's own script runs, in an opaque
+  # origin that can't reach overbee's cookies or pages, and fetches nothing
+  # from elsewhere.
+  SANDBOX = {
+    "Content-Security-Policy" => "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; sandbox allow-scripts",
+    "X-Content-Type-Options" => "nosniff"
+  }
   # What a browser may show in place: anything else, HTML among them,
   # downloads instead. An SVG opened by itself can run its own script, but
   # #serve's sandbox keeps that in an origin of its own, away from overbee.
@@ -59,11 +68,7 @@ class UploadsController < ApplicationController
   private
 
   def serve(disposition)
-    # Sandboxed without allow-same-origin: an SVG's own script runs, in an
-    # opaque origin that can't reach overbee's cookies or pages, and fetches
-    # nothing from elsewhere
-    response.headers["Content-Security-Policy"] = "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; sandbox allow-scripts"
-    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers.merge!(SANDBOX)
     send_file ActiveStorage::Blob.service.path_for(@upload.blob.key),
       filename: @upload.filename.to_s, type: @upload.content_type.presence || "application/octet-stream", disposition:
   end

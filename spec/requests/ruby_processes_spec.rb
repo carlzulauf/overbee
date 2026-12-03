@@ -76,7 +76,7 @@ RSpec.describe "Ruby processes", type: :request do
     expect(rows.first.at_css("form[action='#{base}/ruby/chat-#{chat.id}']")).to be_present
 
     get base
-    expect(page.css("#ruby_processes_card_project_#{project.id} li").map { it.text.squish }).to eq(["Counting 5 minutes · 50 MB · 3 scripts"])
+    expect(page.css("#ruby_processes_list_project_#{project.id} li").map { it.text.squish }).to eq(["Counting 5 minutes · 50 MB · 3 scripts"])
 
     get "/"
     expect(page.text).not_to include("Ruby processes")

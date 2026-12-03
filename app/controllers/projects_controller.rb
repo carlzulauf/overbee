@@ -1,5 +1,5 @@
 # A project's page, its default tool: what overbee knows about it, its Ruby
-# processes, and the files uploaded to it. Its widgets will go here too.
+# processes, and the files uploaded to it, each a widget (see Widgets).
 class ProjectsController < ApplicationController
   before_action :find_project
 
@@ -7,7 +7,9 @@ class ProjectsController < ApplicationController
     @project.touch_access!
     # Overbee's name on the left goes home, and the project's logo reloads this page
     @app_header = {logo: :project, logo_label: @project.name, logo_href: host_project_path(@host, @project)}
-    @uploads = UploadsController.page(@project, 0)
+    Widgets.set_up(@project)
+    # Ones of a kind that's gone are skipped
+    @widgets = @project.widgets.sort_by { [it.position, it.id] }.select(&:kind_class)
   end
 
   private

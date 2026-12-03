@@ -1,0 +1,31 @@
+<%= render WidgetCardComponent.new(widget:) do %>
+  <div class="min-w-0" data-view="<%= view %>">
+    <% case view %>
+    <% when :error %>
+      <p class="text-sm opacity-60"><%= error %></p>
+    <% when :image %>
+      <%= image_tag file_path, alt: file.name, class: "max-h-[40rem] max-w-full rounded-box" %>
+    <% when :video %>
+      <video src="<%= file_path %>" controls playsinline preload="metadata" class="max-h-[40rem] w-full rounded-box"></video>
+    <% when :html %>
+      <iframe src="<%= file_path %>" sandbox="allow-scripts" title="<%= file.name %>" loading="lazy"
+              class="h-[32rem] w-full rounded-box border border-base-300 bg-white"></iframe>
+    <% when :markdown %>
+      <div class="markdown text-sm"><%= markdown %></div>
+    <% when :json %>
+      <div class="max-h-[40rem] overflow-auto rounded-box text-xs"><%= json %></div>
+    <% when :binary %>
+      <p class="text-sm opacity-60">
+        <%= file.name %> is a binary file (<%= size %>).
+        <% if file.size <= ProjectFile::RAW_LIMIT %>
+          <%= link_to "Open it", file_path, target: "_blank", rel: "noopener", class: "link link-hover", data: { turbo: false } %>
+        <% end %>
+      </p>
+    <% else %>
+      <div class="max-h-[40rem] overflow-auto rounded-box text-xs"><%= code %></div>
+    <% end %>
+    <% if truncated? %>
+      <p class="mt-2 text-xs opacity-60">The first <%= number_to_human_size(ProjectFile::TEXT_LIMIT) %> of <%= size %>.</p>
+    <% end %>
+  </div>
+<% end %>

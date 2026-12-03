@@ -1,0 +1,10 @@
+<%= render WidgetCardComponent.new(widget:) do |card| %>
+  <% card.with_action do %>
+    <%= button_to host_project_ruby_processes_path(host, project), class: "btn btn-sm btn-ghost",
+          title: "Ruby REPL for the project", form: { data: { turbo: false } } do %>
+      <%= icon(:command_line) %>
+      REPL
+    <% end %>
+  <% end %>
+  <%= render RubyProcessesListComponent.new(project:) %>
+<% end %>

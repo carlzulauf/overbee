@@ -1,0 +1,15 @@
+<%= render WidgetCardComponent.new(widget:) do |card| %>
+  <% card.with_action do %>
+    <button type="button" popovertarget="<%= settings_id %>" class="btn btn-ghost btn-sm btn-square" title="Edit" aria-label="Edit <%= widget.card_title %>">
+      <%= icon(:pencil) %>
+    </button>
+  <% end %>
+  <% if widget.body.present? %>
+    <div class="markdown min-w-0 text-sm"><%= html %></div>
+  <% else %>
+    <p class="text-sm opacity-60">
+      Nothing here yet.
+      <button type="button" popovertarget="<%= settings_id %>" class="link link-hover">Write some notes</button>
+    </p>
+  <% end %>
+<% end %>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_000300) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_000000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -219,6 +219,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_000300) do
     t.index ["name"], name: "index_model_servers_on_name", unique: true
   end
 
+  create_table "project_widgets", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.string "kind", null: false
+    t.integer "position", default: 0, null: false
+    t.json "settings", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["project_id", "position"], name: "index_project_widgets_on_project_id_and_position"
+  end
+
   create_table "projects", force: :cascade do |t|
     t.integer "host_id", null: false
     t.string "key", null: false
@@ -226,6 +236,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_000300) do
     t.datetime "accessed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "widgets_set_up_at"
     t.index ["host_id", "directory"], name: "index_projects_on_host_id_and_directory"
     t.index ["host_id", "key"], name: "index_projects_on_host_id_and_key", unique: true
   end
@@ -347,6 +358,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_000300) do
   add_foreign_key "cli_tokens", "users"
   add_foreign_key "llm_models", "model_servers"
   add_foreign_key "messages", "chats", on_delete: :cascade
+  add_foreign_key "project_widgets", "projects", on_delete: :cascade
   add_foreign_key "projects", "hosts", on_delete: :cascade
   add_foreign_key "queued_messages", "chats", on_delete: :cascade
   add_foreign_key "ruby_processes", "chats", on_delete: :cascade

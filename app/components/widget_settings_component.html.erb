@@ -1,0 +1,14 @@
+<%= form_with scope: :settings, url:, method: :patch, class: "flex flex-col gap-2" do |form| %>
+  <h3 class="font-semibold"><%= @widget.class.title %> settings</h3>
+  <% settings.each do |name, options| %>
+    <fieldset class="fieldset py-0">
+      <label class="fieldset-legend pb-1" for="<%= field_id(name) %>"><%= options[:label] %></label>
+      <%= field(form, name, options) %>
+      <% if options[:hint] %><p class="label whitespace-normal"><%= options[:hint] %></p><% end %>
+    </fieldset>
+  <% end %>
+  <div class="mt-2 flex justify-end gap-2">
+    <button type="button" class="btn btn-sm btn-ghost" popovertarget="<%= WidgetCardComponent.settings_id(record) %>" popovertargetaction="hide">Cancel</button>
+    <%= form.submit "Save", class: "btn btn-sm btn-primary" %>
+  </div>
+<% end %>

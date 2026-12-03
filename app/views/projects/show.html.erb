@@ -1,12 +1,12 @@
 <% content_for :title, "#{@project.short_name} · #{@project.host.name} | overbee" %>
 <% content_for :tab_icon, "project.svg" %>
 <% content_for :wide, true %>
-<% git = @project.git %>
 
 <%= turbo_stream_from @project, :ruby_processes %>
 <div class="flex flex-col gap-4">
   <section class="rounded-box bg-base-100 shadow-md">
     <header class="flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
+      <%= render WidgetPickerComponent.new(project: @project) %>
       <span class="status <%= @project.active? ? "status-success" : "status-neutral" %>"
             title="<%= @project.active? ? "Running" : "Not running" %>"></span>
       <div class="min-w-0 flex-1">
@@ -19,90 +19,16 @@
     </header>
   </section>
 
-  <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
-    <div class="flex flex-col gap-4">
-      <section class="card bg-base-100 shadow-md">
-        <div class="card-body gap-3">
-          <h2 class="card-title text-base">About</h2>
-          <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
-            <dt class="opacity-60">Project</dt>
-            <dd class="min-w-0 truncate font-medium"><%= @project.name %></dd>
-
-            <dt class="opacity-60">Directory</dt>
-            <dd class="min-w-0 break-all font-mono text-xs leading-5"><%= @project.display_directory %></dd>
-
-            <dt class="opacity-60">Host</dt>
-            <dd class="min-w-0 truncate">
-              <%= link_to @host.name, host_path(@host), class: "link link-hover" %>
-              <span class="opacity-60">· <%= @host.address %></span>
-            </dd>
-
-            <dt class="opacity-60">Session</dt>
-            <dd class="min-w-0 truncate">
-              <% if @project.active? %>
-                <span class="badge badge-sm badge-success badge-soft"><%= @project.session.name %></span>
-                <span class="opacity-60"><%= pluralize(@project.session.window_count, "window") %><%= ", attached" if @project.session.attached? %></span>
-              <% else %>
-                <span class="badge badge-sm badge-ghost">Not running</span>
-              <% end %>
-            </dd>
-
-            <% if @project.tproj %>
-              <dt class="opacity-60">tproj</dt>
-              <dd class="min-w-0 truncate"><%= @project.tproj.key %></dd>
-            <% end %>
-
-            <dt class="opacity-60">Branch</dt>
-            <dd class="min-w-0">
-              <% if git %>
-                <span class="badge badge-sm badge-primary badge-soft font-mono"><%= git.branch %></span>
-                <span class="opacity-60"><%= git.changes.zero? ? "clean" : pluralize(git.changes, "change") %></span>
-                <% if git.commit %><p class="mt-1 truncate text-xs opacity-60" title="<%= git.commit %>"><%= git.commit %></p><% end %>
-              <% else %>
-                <span class="opacity-60">Not a git checkout</span>
-              <% end %>
-            </dd>
-
-            <% if @project.accessed_at %>
-              <dt class="opacity-60">Opened</dt>
-              <dd><%= time_ago_in_words(@project.accessed_at) %> ago</dd>
-            <% end %>
-          </dl>
-        </div>
-      </section>
-
-      <%= render RubyProcessesCardComponent.new(project: @project) %>
+  <% if @widgets.empty? %>
+    <p class="rounded-box bg-base-100 p-6 text-center text-sm opacity-60 shadow-md">
+      No widgets. Add some from the <%= icon(:cog_6_tooth, class: "inline size-4") %> menu above.
+    </p>
+  <% else %>
+    <%# Each widget spans its width, from lg up, packed in as they fit (see Widgets), up against the one above it %>
+    <div class="grid grid-flow-row-dense grid-cols-1 items-start gap-4 lg:grid-cols-3" data-controller="masonry">
+      <% @widgets.each do |record| %>
+        <%= render record.widget.page_card %>
+      <% end %>
     </div>
-
-    <section class="card bg-base-100 shadow-md lg:col-span-2">
-      <div class="card-body gap-4">
-        <h2 class="card-title text-base">Files</h2>
-        <%= form_with url: host_project_uploads_path(@host, @project), multipart: true,
-              data: { controller: "dropzone", dropzone_active_class: "border-primary bg-primary/10",
-                      action: "dragenter->dropzone#enter dragover->dropzone#over dragleave->dropzone#leave drop->dropzone#drop" } do |form| %>
-          <label class="flex min-h-56 cursor-pointer flex-col items-center justify-center gap-3 rounded-box border-2 border-dashed border-base-300 p-8 text-center transition-colors hover:border-primary/60"
-                 data-dropzone-target="area">
-            <%= icon(:arrow_up_tray, class: "size-12 opacity-50") %>
-            <span class="text-lg font-semibold">Drop files here</span>
-            <span class="text-sm opacity-60">or click to choose them, to keep with <%= @project.name %></span>
-            <%= form.file_field :files, multiple: true, class: "hidden", data: { dropzone_target: "input", action: "change->dropzone#choose" } %>
-            <span class="w-full max-w-sm" data-dropzone-target="status" hidden>
-              <progress class="progress progress-primary w-full" value="0" max="100" data-dropzone-target="progress"></progress>
-              <span class="text-sm opacity-60" data-dropzone-target="message"></span>
-            </span>
-          </label>
-          <noscript><%= form.submit "Upload", class: "btn btn-sm mt-2" %></noscript>
-        <% end %>
-
-        <% uploads, more = @uploads %>
-        <% if uploads.empty? %>
-          <p class="text-sm opacity-60">Nothing's been uploaded yet.</p>
-        <% else %>
-          <div id="uploads" class="flex flex-col divide-y divide-base-300">
-            <%= render UploadsPageComponent.new(project: @project, uploads:, more:, offset: 0) %>
-          </div>
-        <% end %>
-      </div>
-    </section>
-  </div>
+  <% end %>
 </div>

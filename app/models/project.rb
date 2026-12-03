@@ -11,6 +11,13 @@ class Project < ApplicationRecord
   has_many :chats, dependent: :destroy
   # Files dropped on its landing page
   has_many_attached :uploads
+  # What its page shows (see Widgets)
+  has_many :widgets, class_name: "ProjectWidget", dependent: :destroy
+
+  # A remote's URL on GitHub, by SSH or HTTPS, and the owner/name in it
+  GITHUB_REMOTE = %r{\A(?:https?://|ssh://)?(?:[^@/]+@)?github\.com[:/](?<repo>[\w.-]+/[\w.-]+?)(?:\.git)?/?\z}
+  # The remote gh would pick, first, when there are more than one
+  GITHUB_REMOTE_PREFERENCE = %w[upstream github origin]
 
   attr_accessor :session, :tproj
 
@@ -67,5 +74,28 @@ class Project < ApplicationRecord
       commit = host.run("git", "-C", directory, "log", "-1", "--format=%h %s (%cr)")
       Git.new(branch: branch.output.strip, changes: status.output.lines.size, commit: commit.output.strip.presence)
     end
+  end
+
+  # The GitHub repository its checkout's remotes point to, as owner/name, or
+  # nil when none do. It's asked of its host and kept ten minutes, unless
+  # the host couldn't say, which is asked again next time.
+  def github_repo
+    return @github_repo if defined?(@github_repo)
+    found = Rails.cache.fetch([host, directory, "github_repo"], expires_in: 10.minutes, skip_nil: true) do
+      remotes = host.run("git", "-C", directory, "remote", "-v")
+      self.class.github_repo_in(remotes.output).to_s if remotes.success?
+    end
+    @github_repo = found.presence
+  end
+
+  # The GitHub repository in `git remote -v`'s output, as owner/name, from
+  # the remote gh would use
+  def self.github_repo_in(remotes)
+    repos = remotes.to_s.lines.filter_map do |line|
+      name, url = line.split
+      repo = url.to_s[GITHUB_REMOTE, :repo]
+      [name, repo] if repo
+    end.to_h
+    GITHUB_REMOTE_PREFERENCE.filter_map { repos[it] }.first || repos.values.first
   end
 end

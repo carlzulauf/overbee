@@ -34,16 +34,16 @@ RSpec.describe "Ruby processes' components", type: :component do
   end
 
   it "lists them on the project's page, or says there are none" do
-    expect(render_inline(RubyProcessesCardComponent.new(project:)).text).to include("None running.")
+    expect(render_inline(RubyProcessesListComponent.new(project:)).text).to include("None running.")
     track
-    expect(render_inline(RubyProcessesCardComponent.new(project:)).css("li").size).to eq(1)
+    expect(render_inline(RubyProcessesListComponent.new(project:)).css("li").size).to eq(1)
   end
 
   it "replaces both lists as one changes, rather than failing quietly" do
     expect(Rails.logger).not_to receive(:warn)
     expect { track }
       .to have_broadcasted_to("#{project.to_gid_param}:chats").with(a_string_including(%(target="ruby_processes_project_#{project.id}"), "Counting"))
-      .and have_broadcasted_to("#{project.to_gid_param}:ruby_processes").with(a_string_including(%(target="ruby_processes_card_project_#{project.id}"), "Counting"))
+      .and have_broadcasted_to("#{project.to_gid_param}:ruby_processes").with(a_string_including(%(target="ruby_processes_list_project_#{project.id}"), "Counting"))
   end
 end
 

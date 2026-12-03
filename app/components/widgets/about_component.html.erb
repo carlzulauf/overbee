@@ -1,0 +1,46 @@
+<%= render WidgetCardComponent.new(widget:) do %>
+  <dl class="<%= details_class %>">
+    <dt class="opacity-60">Project</dt>
+    <dd class="min-w-0 truncate font-medium"><%= project.name %></dd>
+
+    <dt class="opacity-60">Directory</dt>
+    <dd class="min-w-0 break-all font-mono text-xs leading-5"><%= project.display_directory %></dd>
+
+    <dt class="opacity-60">Host</dt>
+    <dd class="min-w-0 truncate">
+      <%= link_to host.name, host_path(host), class: "link link-hover" %>
+      <span class="opacity-60">· <%= host.address %></span>
+    </dd>
+
+    <dt class="opacity-60">Session</dt>
+    <dd class="min-w-0 truncate">
+      <% if project.active? %>
+        <span class="badge badge-sm badge-success badge-soft"><%= project.session.name %></span>
+        <span class="opacity-60"><%= pluralize(project.session.window_count, "window") %><%= ", attached" if project.session.attached? %></span>
+      <% else %>
+        <span class="badge badge-sm badge-ghost">Not running</span>
+      <% end %>
+    </dd>
+
+    <% if project.tproj %>
+      <dt class="opacity-60">tproj</dt>
+      <dd class="min-w-0 truncate"><%= project.tproj.key %></dd>
+    <% end %>
+
+    <dt class="opacity-60">Branch</dt>
+    <dd class="min-w-0">
+      <% if git %>
+        <span class="badge badge-sm badge-primary badge-soft font-mono"><%= git.branch %></span>
+        <span class="opacity-60"><%= git.changes.zero? ? "clean" : pluralize(git.changes, "change") %></span>
+        <% if git.commit %><p class="mt-1 truncate text-xs opacity-60" title="<%= git.commit %>"><%= git.commit %></p><% end %>
+      <% else %>
+        <span class="opacity-60">Not a git checkout</span>
+      <% end %>
+    </dd>
+
+    <% if project.accessed_at %>
+      <dt class="opacity-60">Opened</dt>
+      <dd><%= time_ago_in_words(project.accessed_at) %> ago</dd>
+    <% end %>
+  </dl>
+<% end %>

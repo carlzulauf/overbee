@@ -7,7 +7,7 @@ module RubyProcessesBroadcast
     Turbo::StreamsChannel.broadcast_replace_to [project, :chats],
       target: RubyProcessesSidebarComponent.target(project), renderable: RubyProcessesSidebarComponent.new(project:)
     Turbo::StreamsChannel.broadcast_replace_to [project, :ruby_processes],
-      target: RubyProcessesCardComponent.target(project), renderable: RubyProcessesCardComponent.new(project:)
+      target: RubyProcessesListComponent.target(project), renderable: RubyProcessesListComponent.new(project:)
   rescue => e
     Rails.logger.warn "[overbee] couldn't broadcast Ruby processes: #{e.class}: #{e.message}"
   end

@@ -1,0 +1,38 @@
+<button type="button" popovertarget="<%= ID %>" style="anchor-name: --<%= ID %>" aria-label="Widgets" title="Widgets"
+        class="btn btn-ghost btn-sm btn-square"><%= icon(:cog_6_tooth) %></button>
+<ul popover id="<%= ID %>" style="position-anchor: --<%= ID %>" aria-label="Widgets"
+    class="dropdown menu mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 shadow-md">
+  <li class="menu-title">Widgets</li>
+  <% items.each do |item| %>
+    <% if item.reason %>
+      <li class="menu-disabled" data-kind="<%= item.kind.kind %>">
+        <span aria-disabled="true" title="<%= item.reason %>" aria-description="<%= item.reason %>" class="flex items-start gap-2">
+          <span class="mt-0.5 size-4 shrink-0"><%= icon(item.single? ? :check : :plus, class: "size-4 opacity-0") %></span>
+          <span class="flex flex-col">
+            <span><%= item.kind.title %></span>
+            <span class="text-xs"><%= item.kind.description %></span>
+          </span>
+        </span>
+      </li>
+    <% else %>
+      <li data-kind="<%= item.kind.kind %>">
+        <button type="submit" form="<%= item.id %>" class="flex items-start gap-2"
+                <% if item.single? %>role="menuitemcheckbox" aria-checked="<%= item.placed.any? %>"<% end %>
+                title="<%= item.single? && item.placed.any? ? "Take it off the page" : "Add it to the page" %>">
+          <span class="mt-0.5 size-4 shrink-0">
+            <% if item.single? %>
+              <%= icon(:check, class: "size-4 #{"opacity-0" if item.placed.empty?}") %>
+            <% else %>
+              <%= icon(:plus, class: "size-4") %>
+            <% end %>
+          </span>
+          <span class="flex flex-col items-start text-left">
+            <span><%= item.kind.title %><% if !item.single? && item.placed.any? %><span class="opacity-60"> · <%= item.placed.size %> on the page</span><% end %></span>
+            <span class="text-xs opacity-60"><%= item.kind.description %></span>
+          </span>
+        </button>
+      </li>
+    <% end %>
+  <% end %>
+</ul>
+<% items.reject(&:reason).each do |item| %><%= form(item) %><% end %>

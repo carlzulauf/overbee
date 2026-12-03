@@ -1,0 +1,26 @@
+<%= render WidgetCardComponent.new(widget:) do %>
+  <%= form_with url: host_project_uploads_path(host, project), multipart: true,
+        data: { controller: "dropzone", dropzone_active_class: "border-primary bg-primary/10",
+                action: "dragenter->dropzone#enter dragover->dropzone#over dragleave->dropzone#leave drop->dropzone#drop" } do |form| %>
+    <label class="<%= drop_area_class %>" data-dropzone-target="area">
+      <%= icon(:arrow_up_tray, class: compact? ? "size-6 opacity-50" : "size-12 opacity-50") %>
+      <span class="<%= compact? ? "text-sm font-semibold" : "text-lg font-semibold" %>">Drop files here</span>
+      <span class="<%= compact? ? "text-xs opacity-60" : "text-sm opacity-60" %>">or click to choose them, to keep with <%= project.name %></span>
+      <%= form.file_field :files, multiple: true, class: "hidden", data: { dropzone_target: "input", action: "change->dropzone#choose" } %>
+      <span class="w-full max-w-sm" data-dropzone-target="status" hidden>
+        <progress class="progress progress-primary w-full" value="0" max="100" data-dropzone-target="progress"></progress>
+        <span class="text-sm opacity-60" data-dropzone-target="message"></span>
+      </span>
+    </label>
+    <noscript><%= form.submit "Upload", class: "btn btn-sm mt-2" %></noscript>
+  <% end %>
+
+  <% uploads, more = page %>
+  <% if uploads.empty? %>
+    <p class="text-sm opacity-60">Nothing's been uploaded yet.</p>
+  <% else %>
+    <div id="uploads" class="flex flex-col divide-y divide-base-300">
+      <%= render UploadsPageComponent.new(project:, uploads:, more:, offset: 0, compact: compact?) %>
+    </div>
+  <% end %>
+<% end %>

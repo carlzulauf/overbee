@@ -1,0 +1,9 @@
+<div id="<%= self.class.target(@project) %>">
+  <% if processes.empty? %>
+    <p class="text-sm opacity-60">None running.</p>
+  <% else %>
+    <ul class="w-full p-0">
+      <%= render RubyProcessRowComponent.with_collection(processes) %>
+    </ul>
+  <% end %>
+</div>

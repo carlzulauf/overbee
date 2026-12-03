@@ -1,0 +1,47 @@
+<section id="<%= dom_id(record) %>" class="card min-w-0 bg-base-100 shadow-md <%= span %>" data-widget="<%= widget.class.kind %>">
+  <div class="card-body gap-3">
+    <div class="flex items-center gap-1">
+      <h2 class="card-title mr-auto min-w-0 truncate text-base"><%= widget.card_title %></h2>
+      <% actions.each do |action| %><%= action %><% end %>
+      <% if lazy_kind? && !unavailable %>
+        <%= link_to widget_path, class: "btn btn-ghost btn-sm btn-square", title: "Refresh", aria: { label: "Refresh" },
+              data: { turbo_frame: frame_id } do %>
+          <%= icon(:arrow_path) %>
+        <% end %>
+      <% end %>
+      <button type="button" popovertarget="<%= menu_id %>" style="anchor-name: --<%= menu_id %>"
+              class="btn btn-ghost btn-sm btn-square" aria-label="<%= widget.card_title %> widget's menu" title="Widget menu">
+        <%= icon(:ellipsis_vertical) %>
+      </button>
+      <ul popover id="<%= menu_id %>" style="position-anchor: --<%= menu_id %>" data-controller="hide-popover"
+          class="dropdown dropdown-end menu mt-1 w-48 rounded-box border border-base-300 bg-base-100 shadow-md">
+        <li><button type="button" popovertarget="<%= settings_id %>" data-action="hide-popover#hide">Settings…</button></li>
+        <li class="<%= "menu-disabled" if first? %>"><button type="submit" form="<%= menu_id %>_up" <%= "disabled" if first? %>>Move up</button></li>
+        <li class="<%= "menu-disabled" if last? %>"><button type="submit" form="<%= menu_id %>_down" <%= "disabled" if last? %>>Move down</button></li>
+        <li><button type="submit" form="<%= menu_id %>_remove" class="text-error">Remove</button></li>
+      </ul>
+      <div popover id="<%= settings_id %>" style="position-anchor: --<%= menu_id %>"
+           class="dropdown dropdown-end mt-1 w-[28rem] max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-4 shadow-md">
+        <%= render WidgetSettingsComponent.new(widget:) %>
+      </div>
+      <%= form_with url: move_path(:up), method: :patch, id: "#{menu_id}_up", class: "hidden" do %><% end %>
+      <%= form_with url: move_path(:down), method: :patch, id: "#{menu_id}_down", class: "hidden" do %><% end %>
+      <%= form_with url: widget_path, method: :delete, id: "#{menu_id}_remove", class: "hidden",
+            data: { turbo_confirm: "Take #{widget.card_title} off the page? Its settings go with it." } do %><% end %>
+    </div>
+
+    <% if unavailable %>
+      <p class="text-sm opacity-60"><%= unavailable %></p>
+    <% elsif @lazy %>
+      <%= turbo_frame_tag frame_id, src: widget_path, loading: :lazy, class: "block min-w-0 transition-opacity aria-busy:opacity-50" do %>
+        <p class="flex items-center gap-2 text-sm opacity-60"><span class="loading loading-spinner loading-xs"></span> Loading…</p>
+      <% end %>
+    <% elsif lazy_kind? %>
+      <%= turbo_frame_tag frame_id, class: "block min-w-0 transition-opacity aria-busy:opacity-50" do %>
+        <%= content %>
+      <% end %>
+    <% else %>
+      <%= content %>
+    <% end %>
+  </div>
+</section>

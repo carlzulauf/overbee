@@ -330,6 +330,54 @@ RSpec.describe Chat do
       expect(open.reload).to be_interrupted
       expect(call.reload).to have_attributes(status: "stopped", result: "overbee restarted before it finished.")
     end
+
+    it "says which chats it interrupted" do
+      going = new_chat(status: "generating")
+      claude = project.chats.create!(llm_model: claude_model, status: "waiting")
+      new_chat(status: "waiting")
+      new_chat(status: "interrupted")
+      expect(Chat.interrupt_unfinished!).to contain_exactly(going.id, claude.id)
+    end
+  end
+
+  describe ".resume_after_restart!" do
+    include ActiveJob::TestHelper
+
+    it "carries on the replies the restart cut short, with a note saying so, and only those" do
+      going = new_chat(status: "generating")
+      going.messages.create!(role: "user", content: "Deploy it")
+      going.messages.create!(role: "assistant", content: "Deploying")
+      earlier = new_chat(status: "interrupted")
+      ids = Chat.interrupt_unfinished!
+
+      expect { Chat.resume_after_restart!(ids) }.to have_enqueued_job(ChatReplyJob).exactly(:once).with(going.id)
+      expect(going.reload).to have_attributes(status: "generating", resumed_after_restart_at: be_within(1.second).of(Time.current))
+      expect(going.messages.last).to have_attributes(role: "user", content: Chat::RESTART_NOTE)
+      expect(earlier.reload.status).to eq("interrupted")
+    end
+
+    it "leaves one carried on within the window interrupted, logging why, but carries it on after" do
+      chat = new_chat(status: "interrupted", resumed_after_restart_at: 19.minutes.ago)
+      allow(Rails.logger).to receive(:error)
+      expect { Chat.resume_after_restart!([chat.id]) }.not_to have_enqueued_job(ChatReplyJob)
+      expect(chat.reload.status).to eq("interrupted")
+      expect(Rails.logger).to have_received(:error).with(/chat #{chat.id} .*cut short by a restart again.*left interrupted/)
+
+      chat.update!(resumed_after_restart_at: 21.minutes.ago)
+      expect { Chat.resume_after_restart!([chat.id]) }.to have_enqueued_job(ChatReplyJob).with(chat.id)
+    end
+
+    it "leaves a chat that's been stopped since, as it's no longer interrupted" do
+      chat = new_chat(status: "idle")
+      expect { Chat.resume_after_restart!([chat.id]) }.not_to have_enqueued_job(ChatReplyJob)
+    end
+
+    it "leaves an archived chat, or one whose model's gone, as it is" do
+      archived = new_chat(status: "interrupted", archived_at: Time.current)
+      modelless = project.chats.create!(status: "interrupted")
+      expect { Chat.resume_after_restart!([archived.id, modelless.id]) }.not_to have_enqueued_job(ChatReplyJob)
+      expect([archived.reload.status, modelless.reload.status]).to eq(%w[interrupted interrupted])
+    end
   end
 
   describe ".search" do

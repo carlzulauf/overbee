@@ -32,6 +32,18 @@
 class Chat < ApplicationRecord
   STATUSES = %w[idle generating waiting interrupted failed]
   TITLE_LENGTH = 80
+  # A chat cut short by a restart again within this of being carried on
+  # after one is left interrupted, as it may well be what's restarting
+  # overbee (see resume_after_restart!)
+  RESUME_WINDOW = 20.minutes
+  # My message that carries a reply on after a restart
+  RESTART_NOTE = <<~TEXT.squish
+    [Sent by overbee, not typed by me.] overbee restarted while you were replying, so your reply was cut short,
+    and any tool or script that was running was stopped. overbee is up again, so carry on from where you were.
+    First check how things stand: what was running may have finished, or got part way. Don't run anything
+    again that may already have happened, such as a deploy, which is what restarts overbee, unless you've
+    checked that it didn't.
+  TEXT
 
   class CompactionError < StandardError; end
 
@@ -82,13 +94,52 @@ class Chat < ApplicationRecord
   # A Claude chat waiting on me is too, since its reply waited in a thread
   # that's gone, and its claude with it (see ClaudeCli.start), so nothing's
   # left to answer. Another chat's waits on, as its reply is run again once
-  # I've answered.
+  # I've answered. Returns the ids of the chats it interrupted, for
+  # resume_after_restart!.
   def self.interrupt_unfinished!
-    where(status: "generating").find_each { |chat| chat.interrupt!("overbee restarted before it finished.") }
+    interrupted = []
+    where(status: "generating").find_each do |chat|
+      chat.interrupt!("overbee restarted before it finished.")
+      interrupted << chat.id
+    end
     where(status: "waiting").includes(llm_model: :model_server).find_each do |chat|
-      chat.interrupt!("overbee restarted before it was answered.") if chat.claude?
+      next unless chat.claude?
+      chat.interrupt!("overbee restarted before it was answered.")
+      interrupted << chat.id
     end
     Script.where(status: "running").update_all(status: "stopped", note: "overbee restarted while it ran", updated_at: Time.current)
+    interrupted
+  end
+
+  # Carries on the replies the restart cut short, once overbee's up again
+  # and the chats' old Ruby processes are gone (see config/puma.rb), with
+  # RESTART_NOTE as my message. Only those interrupt_unfinished! just
+  # interrupted: one interrupted before, or stopped, stays as it is.
+  def self.resume_after_restart!(ids)
+    where(id: ids, status: "interrupted").find_each do |chat|
+      chat.resume_after_restart!
+    rescue => e
+      Rails.logger.error "[overbee] couldn't carry on chat #{chat.id} after the restart: #{e.class}: #{e.message}"
+    end
+  end
+
+  # Says whether it carried the reply on. Not when it was carried on after a
+  # restart within RESUME_WINDOW: a chat that keeps being cut short, by a
+  # deploy it runs or a reply that brings overbee down, would restart
+  # overbee round and round, so that's logged, as an error, and it's left
+  # interrupted for me to see to.
+  def resume_after_restart!
+    if resumed_after_restart_at&.after?(RESUME_WINDOW.ago)
+      Rails.logger.error "[overbee] chat #{id} (#{slug}) was cut short by a restart again, " \
+        "#{ActionController::Base.helpers.time_ago_in_words(resumed_after_restart_at)} after it was carried on after one, " \
+        "so it's left interrupted rather than carried on again"
+      return false
+    end
+    return false if archived? || !usable_model || !project.host.enabled?
+    update!(resumed_after_restart_at: Time.current)
+    ask!(RESTART_NOTE)
+    Rails.logger.info "[overbee] carried on chat #{id} (#{slug}) after the restart"
+    true
   end
 
   # A chat by its slug, or by one it had before

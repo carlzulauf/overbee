@@ -29,9 +29,10 @@ RSpec.describe "a project's widgets", type: :request do
       get "/hosts/local/projects/overbee"
     end
 
-    it "shows the default ones the first time, with the cog menu in the header" do
+    it "shows the default ones the first time, with the project menu after the tools" do
       expect(page.css("[data-controller=masonry] > section").map { it["data-widget"] }).to eq(%w[about files ruby_processes])
-      expect(page.at_css("header button[popovertarget=widget-picker]")).to be_present
+      expect(page.at_css("header nav[aria-label=Tools] + button[popovertarget=project-menu]")).to be_present
+      expect(page.at_css("#project-menu button[popovertarget=widget-picker]")).to be_present
       expect(page.css("#widget-picker li[data-kind]").size).to eq(Widgets.kinds.size)
     end
 
@@ -43,19 +44,29 @@ RSpec.describe "a project's widgets", type: :request do
       expect(page.text).to include("No widgets. Add some from the")
     end
 
-    it "adds one from the cog menu, to the end, and loads a lazy one in its frame" do
+    it "adds one from Add a widget, to the end, which refreshes in its frame what it shows when it's stale" do
       post widgets_url, params: {kind: "pull_requests"}
       record = project.widgets.ordered.last
       expect(response).to redirect_to("/hosts/local/projects/overbee#project_widget_#{record.id}")
       expect(record.kind).to eq("pull_requests")
 
-      get "/hosts/local/projects/overbee"
-      frame = page.at_css("section[data-widget=pull_requests] turbo-frame")
-      expect(frame["src"]).to eq("#{widgets_url}/#{record.id}")
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      pr = {"number" => 7, "title" => "Fix it", "url" => "u", "author" => {"login" => "zed"},
+            "isDraft" => false, "updatedAt" => 1.hour.ago.iso8601, "latestReviews" => []}
+      allow_any_instance_of(Host).to receive(:run).with("gh", any_args).and_return(Host::Result.new([pr].to_json, true))
 
-      allow_any_instance_of(Widgets::PullRequests).to receive(:to_review).and_return(Widgets::PullRequests::Result.new)
-      get frame["src"]
-      expect(page.at_css("turbo-frame##{frame["id"]}").text).to include("None need review in carl/overbee")
+      get "/hosts/local/projects/overbee"
+      card = page.at_css("section[data-widget=pull_requests]")
+      expect(card["data-stale-refresh-stale-value"]).to eq("true")
+      expect(card.text).to include("Asking GitHub…")
+
+      get "#{widgets_url}/#{record.id}?refresh=stale"
+      expect(page.at_css("turbo-frame#frame_project_widget_#{record.id}").text).to include("#7 Fix it")
+
+      get "/hosts/local/projects/overbee"
+      card = page.at_css("section[data-widget=pull_requests]")
+      expect(card["data-stale-refresh-stale-value"]).to eq("false")
+      expect(card.text).to include("#7 Fix it", "as of less than a minute ago")
     end
 
     it "won't add a second of a single kind" do
@@ -69,9 +80,8 @@ RSpec.describe "a project's widgets", type: :request do
 
       it "greys out PRs to review, and won't add it" do
         get "/hosts/local/projects/overbee"
-        item = page.at_css("#widget-picker li[data-kind=pull_requests]")
-        expect(item["class"]).to include("menu-disabled")
-        expect(item.at_css("[aria-disabled]")["title"]).to eq("overbee isn't hosted on GitHub")
+        item = page.at_css("#widget-picker li[data-kind=pull_requests] [aria-disabled=true]")
+        expect(item["title"]).to eq("overbee isn't hosted on GitHub")
 
         post widgets_url, params: {kind: "pull_requests"}
         expect(flash[:alert]).to eq("Couldn't add it: Kind overbee isn't hosted on GitHub")
@@ -95,6 +105,18 @@ RSpec.describe "a project's widgets", type: :request do
       patch "#{widgets_url}/#{record.id}", params: {settings: {width: "9"}}
       expect(flash[:alert]).to eq("Couldn't save its settings: Width is 1, 2 or 3 columns")
       expect(record.reload.settings["width"]).to eq(2)
+    end
+
+    it "kills the project's session from its menu, coming back to its page" do
+      expect_any_instance_of(Tmux).to receive(:kill).with("ob")
+      delete "/hosts/local/sessions/ob", params: {return_to: "/hosts/local/projects/overbee"}
+      expect(response).to redirect_to("/hosts/local/projects/overbee")
+    end
+
+    it "goes home from a kill that would go somewhere else" do
+      allow_any_instance_of(Tmux).to receive(:kill)
+      delete "/hosts/local/sessions/ob", params: {return_to: "https://example.com/"}
+      expect(response).to redirect_to("http://www.example.com/")
     end
 
     it "moves one up or down" do

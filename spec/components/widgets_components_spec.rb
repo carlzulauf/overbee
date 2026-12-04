@@ -37,7 +37,7 @@ RSpec.describe "widgets' components", type: :component do
     end
 
     it "loads a lazy kind's contents after the page, with a refresh button for them" do
-      found = render_inline(described_class.new(widget: widget(:pull_requests), lazy: true))
+      found = render_inline(described_class.new(widget: widget(:show_file), lazy: true))
       frame = found.at_css("turbo-frame")
       expect(frame["src"]).to eq("/hosts/local/projects/app/widgets/#{project.widgets.last.id}")
       expect(frame["loading"]).to eq("lazy")
@@ -54,23 +54,54 @@ RSpec.describe "widgets' components", type: :component do
   end
 
   describe WidgetPickerComponent do
-    it "lists every kind, checking the single ones on the page, and greying out those the project can't have" do
+    it "has every kind, those once per project as switches, the rest to add, and greys out those the project can't have" do
       allow_any_instance_of(Project).to receive(:github_repo).and_return(nil)
       Widgets.set_up(project)
+      project.widgets.create!(kind: "notes")
       menu = render_inline(described_class.new(project: project.reload))
-      expect(menu.css("li[data-kind]").map { it["data-kind"] }).to eq(Widgets.kinds.keys)
-      expect(menu.css("[role=menuitemcheckbox][aria-checked=true]").map { it.text.squish.split.first }).to eq(%w[About Files Ruby])
+      picker = menu.at_css("#widget-picker[popover]")
+      expect(picker["style"]).to be_nil # centered, with no anchor
+      expect(picker.at_css("input[type=search][data-filter-target=input]")).to be_present
 
-      pulls = menu.at_css("li[data-kind=pull_requests]")
-      expect(pulls["class"]).to include("menu-disabled")
-      expect(pulls.at_css("[aria-disabled=true]")["title"]).to eq("app isn't hosted on GitHub")
-      expect(pulls.at_css("[aria-disabled=true]")["aria-description"]).to eq("app isn't hosted on GitHub")
-      expect(pulls.at_css("button")).to be_nil
-      expect(menu.at_css("form#widget-picker-pull_requests")).to be_nil
+      groups = picker.css("section[data-filter-target=group]")
+      expect(groups.map { it.at_css("h3").text.squish }).to eq(["Once per project · On or off", "As many as you like · Each adds another"])
+      expect(groups[0].css("li[data-kind]").map { it["data-kind"] }).to eq(%w[about files ruby_processes pull_requests])
+      expect(groups[1].css("li[data-kind]").map { it["data-kind"] }).to eq(%w[notes show_file])
+      expect(picker.css("[role=switch][aria-checked=true]").map { it.at_css(".font-medium").text }).to eq(["About", "Files", "Ruby processes"])
+      expect(picker.at_css("li[data-kind=notes]").text).to include("1 on the page")
+      expect(picker.at_css("li[data-kind=notes]")["data-filter-text"]).to eq("notes notes in markdown, with links and images")
 
-      # Checked ones come off, the rest are added
+      pulls = picker.at_css("li[data-kind=pull_requests] [aria-disabled=true]")
+      expect(pulls["title"]).to eq("app isn't hosted on GitHub")
+      expect(pulls["aria-description"]).to eq("app isn't hosted on GitHub")
+      expect(picker.at_css("li[data-kind=pull_requests] button")).to be_nil
+
+      # Switches that are on take it off; the rest add one
       expect(menu.at_css("form#widget-picker-about input[name=_method]")["value"]).to eq("delete")
       expect(menu.at_css("form#widget-picker-notes input[name=kind]")["value"]).to eq("notes")
+      expect(menu.at_css("form#widget-picker-pull_requests")).to be_nil
+    end
+  end
+
+  describe ProjectMenuComponent do
+    it "kills the project's session, coming back to its page, and adds a widget" do
+      project.session = Tmux::SessionInfo.new("app", 1, 0, Time.current, Time.current, "/src/app")
+      menu = render_inline(described_class.new(project:))
+      buttons = menu.css("#project-menu button")
+      expect(buttons.map { it.text.squish }).to eq(["Kill", "Add a widget"])
+      expect(buttons[0]["form"]).to eq("project-kill")
+      expect(buttons[1]["popovertarget"]).to eq("widget-picker")
+      kill = menu.at_css("form#project-kill")
+      expect(kill["action"]).to eq("/hosts/local/sessions/app")
+      expect(kill.at_css("input[name=return_to]")["value"]).to eq("/hosts/local/projects/app")
+      expect(kill["data-turbo-confirm"]).to eq("Kill app on local?")
+      expect(menu.at_css("#widget-picker")).to be_present
+    end
+
+    it "can't kill a project that isn't running" do
+      kill = render_inline(described_class.new(project:)).at_css("#project-menu button")
+      expect(kill).to have_attribute("disabled")
+      expect(kill["title"]).to eq("app isn't running")
     end
   end
 
@@ -80,7 +111,7 @@ RSpec.describe "widgets' components", type: :component do
       allow_any_instance_of(Widgets::PullRequests).to receive(:to_review).and_return(
         Widgets::PullRequests::Result.new(pull_requests: [Widgets::PullRequests::PullRequest.new(
           number: 7, title: "Fix it", url: "https://github.com/acme/app/pull/7", author: "zed", updated_at: 1.hour.ago, approvals: 1
-        )], total: 1)
+        )], total: 1, fetched_at: Time.current)
       )
       allow_any_instance_of(ProjectFile).to receive_messages(size: 12, text: "puts :hi\n", truncated?: false)
     end
@@ -124,20 +155,56 @@ RSpec.describe "widgets' components", type: :component do
         author: "zieski", updated_at: 11.minutes.ago, approvals: 0)]
     end
 
-    it "links each to GitHub, with its author, when it was updated and its approvals" do
-      allow_any_instance_of(Widgets::PullRequests).to receive(:to_review).and_return(Widgets::PullRequests::Result.new(pull_requests: prs, total: 4))
+    def result(**options) = Widgets::PullRequests::Result.new(**options)
+
+    def answers(result) = allow_any_instance_of(Widgets::PullRequests).to receive(:to_review).and_return(result)
+
+    it "links each to GitHub, with its author, when it was updated, its approvals, and when GitHub said so" do
+      answers(result(pull_requests: prs, total: 4, fetched_at: 3.minutes.ago))
       found = card(widget(:pull_requests))
       expect(found.at_css("a[href='https://github.com/acme/app/pull/9283']").text.squish).to eq("#9283 Release deferred money")
-      expect(found.text.squish).to include("zieski · 11 minutes ago", "0/2 approvals", "1 of the 4 that need review in acme/app")
+      expect(found.text.squish).to include("zieski · 11 minutes ago", "0/2 approvals", "1 of the 4 that need review in acme/app · as of 3 minutes ago")
       expect(found.at_css("a[href^='https://github.com/acme/app/pulls?q=']").text).to eq("Open on GitHub")
     end
 
-    it "says when none need review, or what went wrong" do
-      allow_any_instance_of(Widgets::PullRequests).to receive(:to_review).and_return(Widgets::PullRequests::Result.new)
-      expect(card(widget(:pull_requests)).text).to include("None need review in acme/app")
+    it "refreshes in its frame when what it has is stale, as often as its settings say" do
+      answers(result(pull_requests: prs, total: 1, fetched_at: 10.minutes.ago))
+      allow_any_instance_of(Widgets::PullRequests).to receive(:stale?).and_return(true)
+      record = project.widgets.create!(kind: "pull_requests")
+      record.update_settings("refresh_seconds" => "60", "auto_refresh" => "0")
+      found = card(record.widget)
+      expect(found["data-controller"]).to eq("stale-refresh")
+      expect(found["data-stale-refresh-url-value"]).to eq("/hosts/local/projects/app/widgets/#{record.id}?refresh=stale")
+      expect(found["data-stale-refresh-force-url-value"]).to eq("/hosts/local/projects/app/widgets/#{record.id}?refresh=force")
+      expect(found["data-stale-refresh-stale-value"]).to eq("true")
+      expect(found["data-stale-refresh-auto-value"]).to eq("false")
+      expect(found["data-stale-refresh-seconds-value"]).to eq("60")
+      expect(found.at_css("turbo-frame[data-stale-refresh-target=frame]")["src"]).to be_nil
+      expect(found.at_css("button[data-action='stale-refresh#refresh']")).to be_present
+    end
 
-      allow_any_instance_of(Widgets::PullRequests).to receive(:to_review).and_return(Widgets::PullRequests::Result.new(error: "gh couldn't"))
+    it "has the machines page's refresh controls in its settings" do
+      found = card(widget(:pull_requests))
+      refresh = found.at_css("[popover] form [data-controller=refresh-field]")
+      expect(refresh.at_css("input[type=checkbox][name='settings[auto_refresh]']")).to have_attribute("checked")
+      expect(refresh.at_css("input[type=hidden][name='settings[auto_refresh]']")["value"]).to eq("0")
+      seconds = refresh.at_css("input[type=number][name='settings[refresh_seconds]']")
+      expect([seconds["value"], seconds["min"], seconds["max"]]).to eq(%w[300 30 3600])
+      expect(refresh.at_css("input[type=range]")["name"]).to be_nil
+    end
+
+    it "asks GitHub the first time, and says when none need review, or what went wrong" do
+      answers(result)
+      expect(card(widget(:pull_requests)).text).to include("Asking GitHub…")
+
+      answers(result(fetched_at: Time.current))
+      expect(card(project.widgets.last.widget).text).to include("None need review in acme/app")
+
+      answers(result(error: "gh couldn't"))
       expect(card(project.widgets.last.widget).text).to include("gh couldn't")
+
+      answers(result(pull_requests: prs, total: 1, fetched_at: 1.hour.ago, error: "gh couldn't"))
+      expect(card(project.widgets.last.widget).text).to include("Release deferred money", "Couldn't refresh: gh couldn't")
     end
   end
 

@@ -6,9 +6,13 @@ class ProjectWidgetsController < ApplicationController
   before_action :find_project
   before_action :find_widget, except: :create
 
-  # The widget's card, for its frame, which takes the contents from it
+  # The widget's card, for its frame, which takes the contents from it. One
+  # that refreshes (Widgets::PullRequests) is refreshed first, if what it
+  # has is stale, or with refresh=force, whatever its age.
   def show
-    render @record.widget.component, layout: false
+    widget = @record.widget
+    widget.refresh!(force: params[:refresh] == "force") if params[:refresh].present? && widget.respond_to?(:refresh!)
+    render widget.component, layout: false
   end
 
   def create

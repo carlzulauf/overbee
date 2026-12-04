@@ -40,7 +40,7 @@ RSpec.describe ProjectWidget do
   it "casts and validates its settings, keeping only its kind's" do
     record = project.widgets.create!(kind: "pull_requests")
     expect(record.update_settings("approvals" => "3", "width" => "2", "evil" => "x")).to be(true)
-    expect(record.reload.settings).to eq("width" => 2, "approvals" => 3, "limit" => 10)
+    expect(record.reload.settings).to eq("width" => 2, "approvals" => 3, "limit" => 10, "auto_refresh" => true, "refresh_seconds" => 300)
     expect(record.widget.approvals).to eq(3)
 
     expect(record.update_settings("width" => "4", "approvals" => "0")).to be(false)
@@ -137,25 +137,70 @@ RSpec.describe Widgets::PullRequests do
     expect(described_class.needing_review(list, 3).map(&:number)).to eq([9211, 9283, 9280, 9259])
   end
 
-  it "asks gh on the project's host, for its GitHub repository, and shows as many as its limit" do
-    allow(project).to receive(:github_repo).and_return("n2publishing/portal")
-    expect(project.host).to receive(:run)
-      .with("gh", "pr", "list", "--repo", "n2publishing/portal", "--state", "open", "--limit", "100",
-        "--search", "draft:false sort:updated-desc", "--json", described_class::FIELDS, timeout: 20)
-      .and_return(Host::Result.new(list.to_json, true))
-    result = described_class.new(project:, settings: {"limit" => 2}).to_review
-    expect(result.pull_requests.map(&:number)).to eq([9283, 9280])
-    expect(result.total).to eq(3)
-    expect(result.error).to be_nil
-  end
+  describe "what gh said, kept" do
+    let(:cache) { ActiveSupport::Cache::MemoryStore.new }
 
-  it "says what went wrong when gh can't say" do
-    allow(project).to receive(:github_repo).and_return("n2publishing/portal")
-    allow(project.host).to receive(:run).and_return(Host::Result.new("", false))
-    expect(described_class.new(project:).to_review.error).to include("gh couldn't list n2publishing/portal's pull requests on local", "gh auth status")
+    before do
+      allow(Rails).to receive(:cache).and_return(cache)
+      allow_any_instance_of(Project).to receive(:github_repo).and_return("n2publishing/portal")
+    end
 
-    allow(project.host).to receive(:run).and_return(Host::Result.new("<html>", true))
-    expect(described_class.new(project:).to_review.error).to eq("gh's answer for n2publishing/portal wasn't the JSON expected")
+    def widget(**settings) = described_class.new(project:, settings: settings.stringify_keys)
+
+    def gh_answers(output, success: true)
+      allow(project.host).to receive(:run)
+        .with("gh", "pr", "list", "--repo", "n2publishing/portal", "--state", "open", "--limit", "100",
+          "--search", "draft:false sort:updated-desc", "--json", described_class::FIELDS, timeout: 20)
+        .and_return(Host::Result.new(output, success))
+    end
+
+    it "is asked of gh on the project's host, kept, and shows as many as its limit" do
+      gh_answers(list.to_json)
+      expect(widget.to_review).not_to be_loaded
+      expect(widget).to be_stale
+
+      widget.refresh!
+      result = widget(limit: 2).to_review
+      expect(result.pull_requests.map(&:number)).to eq([9283, 9280])
+      expect(result.total).to eq(3)
+      expect(result.fetched_at).to be_within(1.second).of(Time.current)
+      expect(project.host).to have_received(:run).once
+    end
+
+    it "is asked again only once it's older than its refresh, unless it's forced" do
+      gh_answers(list.to_json)
+      widget.refresh!
+      widget.refresh!
+      expect(project.host).to have_received(:run).once
+      widget.refresh!(force: true)
+      expect(project.host).to have_received(:run).twice
+
+      travel 301.seconds do
+        expect(widget).to be_stale
+        expect(widget(refresh_seconds: 600)).not_to be_stale
+        widget.refresh!
+        expect(project.host).to have_received(:run).exactly(3).times
+      end
+    end
+
+    it "keeps what it had, saying why it couldn't refresh, when gh can't say" do
+      gh_answers("", success: false)
+      failed = widget.tap(&:refresh!)
+      expect(failed.to_review.error).to include("gh couldn't list n2publishing/portal's pull requests on local", "gh auth status")
+      expect(failed.to_review).not_to be_loaded
+
+      gh_answers(list.to_json)
+      widget.refresh!
+      gh_answers("<html>")
+      stale = widget.tap { it.refresh!(force: true) }.to_review
+      expect(stale.error).to eq("gh's answer for n2publishing/portal wasn't the JSON expected")
+      expect(stale.pull_requests.map(&:number)).to eq([9283, 9280, 9259])
+    end
+
+    it "has its refresh within 30 seconds and an hour" do
+      expect(widget(refresh_seconds: 10)).not_to be_valid
+      expect(widget(refresh_seconds: 3600)).to be_valid
+    end
   end
 
   it "isn't for a project that's not on GitHub" do

@@ -1,4 +1,4 @@
-<section id="<%= dom_id(record) %>" class="card min-w-0 bg-base-100 shadow-md <%= span %>" data-widget="<%= widget.class.kind %>">
+<%= tag.section id: dom_id(record), class: "group/widget card min-w-0 bg-base-100 shadow-md #{span}", data: { widget: widget.class.kind, **@data } do %>
   <div class="card-body gap-3">
     <div class="flex items-center gap-1">
       <h2 class="card-title mr-auto min-w-0 truncate text-base"><%= widget.card_title %></h2>
@@ -6,7 +6,7 @@
       <% if lazy_kind? && !unavailable %>
         <%= link_to widget_path, class: "btn btn-ghost btn-sm btn-square", title: "Refresh", aria: { label: "Refresh" },
               data: { turbo_frame: frame_id } do %>
-          <%= icon(:arrow_path) %>
+          <%= icon(:arrow_path, class: "size-4 group-has-[[busy]]/widget:animate-spin") %>
         <% end %>
       <% end %>
       <button type="button" popovertarget="<%= menu_id %>" style="anchor-name: --<%= menu_id %>"
@@ -44,4 +44,4 @@
       <%= content %>
     <% end %>
   </div>
-</section>
+<% end %>

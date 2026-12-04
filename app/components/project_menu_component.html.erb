@@ -1,0 +1,26 @@
+<button type="button" popovertarget="<%= ID %>" style="anchor-name: --<%= ID %>" aria-label="Project menu" title="Project menu"
+        class="btn btn-ghost btn-sm btn-circle"><%= icon(:cog_6_tooth) %></button>
+<div popover id="<%= ID %>" style="position-anchor: --<%= ID %>" data-controller="hide-popover"
+     class="dropdown dropdown-end card card-sm mt-1 w-72 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md">
+  <div class="card-body">
+    <h2 class="card-title"><%= @project.name %></h2>
+    <p class="truncate opacity-60"><%= @host.name %> · <%= @project.display_directory %></p>
+    <div class="mt-2 flex flex-col gap-2">
+      <% if @project.active? %>
+        <button type="submit" form="<%= KILL_FORM %>" class="btn btn-outline btn-error w-full"><%= item(:x_circle, "Kill") %></button>
+      <% else %>
+        <button type="button" class="btn btn-outline btn-error w-full" disabled
+                title="<%= @project.name %> isn't running" aria-description="<%= @project.name %> isn't running"><%= item(:x_circle, "Kill") %></button>
+      <% end %>
+      <button type="button" popovertarget="<%= WidgetPickerComponent::ID %>" popovertargetaction="show" data-action="hide-popover#hide"
+              class="btn btn-outline btn-primary w-full"><%= item(:plus, "Add a widget") %></button>
+    </div>
+  </div>
+</div>
+<% if @project.active? %>
+  <%= form_with url: host_session_path(@host, @project.session.name), method: :delete, id: KILL_FORM, class: "hidden",
+        data: { turbo_confirm: "Kill #{@project.session.name} on #{@host.name}?" } do |form| %>
+    <%= form.hidden_field :return_to, value: host_project_path(@host, @project), id: nil %>
+  <% end %>
+<% end %>
+<%= render WidgetPickerComponent.new(project: @project) %>

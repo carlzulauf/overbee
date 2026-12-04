@@ -1,11 +1,13 @@
 <label class="label text-xs">
-  <%= tag.input type: "checkbox", class: "toggle toggle-xs", aria: { label: "Auto-refresh #{@name}" },
+  <% if @toggle_name %><%= hidden_field_tag @toggle_name, "0", id: nil %><% end %>
+  <%= tag.input type: "checkbox", name: @toggle_name, value: ("1" if @toggle_name), checked: @enabled,
+        class: "toggle toggle-xs", aria: { label: "Auto-refresh #{@name}" },
         data: target("toggle").merge(action: "change->#{@controller}#changed") %>
   Auto
 </label>
-<%= range_field_tag nil, DEFAULT_SECONDS, **seconds_options, data: target("range").merge(action: seconds_action),
+<%= range_field_tag nil, @seconds, **seconds_options, data: target("range").merge(action: seconds_action),
       class: "range range-xs hidden w-24 sm:block" %>
-<label class="input input-xs w-24">
-  <%= number_field_tag nil, DEFAULT_SECONDS, **seconds_options, data: target("number").merge(action: seconds_action) %>
+<label class="input input-xs w-28">
+  <%= number_field_tag @seconds_name, @seconds, **seconds_options, data: target("number").merge(action: seconds_action) %>
   <span class="label">s</span>
 </label>

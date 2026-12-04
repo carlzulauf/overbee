@@ -2,7 +2,11 @@
   <h3 class="font-semibold"><%= @widget.class.title %> settings</h3>
   <% settings.each do |name, options| %>
     <fieldset class="fieldset py-0">
-      <label class="fieldset-legend pb-1" for="<%= field_id(name) %>"><%= options[:label] %></label>
+      <% if labelled?(options) %>
+        <label class="fieldset-legend pb-1" for="<%= field_id(name) %>"><%= options[:label] %></label>
+      <% else %>
+        <legend class="fieldset-legend pb-1"><%= options[:label] %></legend>
+      <% end %>
       <%= field(form, name, options) %>
       <% if options[:hint] %><p class="label whitespace-normal"><%= options[:hint] %></p><% end %>
     </fieldset>

@@ -13,6 +13,7 @@
 # itself, lazy, with a frame to load them into from the widget's address,
 # which renders the kind's component, card and all, for the frame in it.
 # A kind that can't be on the project now says why in place of its contents.
+# It's group/widget, for what's in it to show the frame in it's busy.
 class WidgetCardComponent < ApplicationComponent
   # Whole class names, so Tailwind finds them
   SPANS = {1 => "lg:col-span-1", 2 => "lg:col-span-2", 3 => "lg:col-span-3"}
@@ -23,8 +24,9 @@ class WidgetCardComponent < ApplicationComponent
 
   def self.settings_id(record) = dom_id(record, :settings)
 
-  def initialize(widget:, lazy: false)
-    @widget, @lazy = widget, lazy
+  # data, for the section, as a kind's Stimulus controller
+  def initialize(widget:, lazy: false, data: {})
+    @widget, @lazy, @data = widget, lazy, data
   end
 
   def record = widget.record

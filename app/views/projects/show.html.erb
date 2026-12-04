@@ -6,7 +6,6 @@
 <div class="flex flex-col gap-4">
   <section class="rounded-box bg-base-100 shadow-md">
     <header class="flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
-      <%= render WidgetPickerComponent.new(project: @project) %>
       <span class="status <%= @project.active? ? "status-success" : "status-neutral" %>"
             title="<%= @project.active? ? "Running" : "Not running" %>"></span>
       <div class="min-w-0 flex-1">
@@ -16,12 +15,13 @@
         <p class="truncate text-xs opacity-60" title="<%= @project.display_directory %>"><%= @project.display_directory %></p>
       </div>
       <%= render ToolSwitcherComponent.new(host: @host, project: @project, current: :home) %>
+      <%= render ProjectMenuComponent.new(project: @project) %>
     </header>
   </section>
 
   <% if @widgets.empty? %>
     <p class="rounded-box bg-base-100 p-6 text-center text-sm opacity-60 shadow-md">
-      No widgets. Add some from the <%= icon(:cog_6_tooth, class: "inline size-4") %> menu above.
+      No widgets. Add some from the <%= icon(:cog_6_tooth, class: "inline size-4") %> menu above, with Add a widget.
     </p>
   <% else %>
     <%# Each widget spans its width, from lg up, packed in as they fit (see Widgets), up against the one above it %>

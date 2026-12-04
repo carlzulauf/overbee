@@ -1,35 +1,51 @@
-<%= render WidgetCardComponent.new(widget:) do %>
-  <% if result.error %>
-    <p class="text-sm text-warning"><%= result.error %></p>
-  <% else %>
-    <% if result.pull_requests.any? %>
-      <ul class="flex flex-col divide-y divide-base-300">
-        <% result.pull_requests.each do |pr| %>
-          <li class="py-2">
-            <% if wide? %>
-              <div class="flex items-baseline gap-3 text-sm">
-                <span class="w-14 shrink-0 font-mono text-xs opacity-60">#<%= pr.number %></span>
-                <%= link_to pr.title, pr.url, target: "_blank", rel: "noopener noreferrer", class: "link link-hover min-w-0 flex-1 truncate font-medium", title: pr.title %>
-                <span class="w-32 shrink-0 truncate text-xs opacity-60"><%= pr.author %></span>
-                <span class="w-28 shrink-0 text-xs opacity-60"><%= updated(pr) %></span>
-                <span class="badge badge-sm badge-soft shrink-0 <%= pr.approvals.zero? ? "badge-warning" : "badge-info" %>" title="<%= approvals_title(pr) %>"><%= approvals(pr) %></span>
-              </div>
-            <% else %>
-              <%= link_to pr.url, target: "_blank", rel: "noopener noreferrer", class: "link link-hover block truncate text-sm font-medium", title: pr.title do %>
-                <span class="font-mono text-xs font-normal opacity-60">#<%= pr.number %></span> <%= pr.title %>
-              <% end %>
-              <p class="flex items-center gap-1 truncate text-xs opacity-60">
-                <span class="truncate"><%= pr.author %> · <%= updated(pr) %> ·</span>
-                <span class="shrink-0" title="<%= approvals_title(pr) %>"><%= approvals(pr) %> approvals</span>
-              </p>
-            <% end %>
-          </li>
-        <% end %>
-      </ul>
+<%= render WidgetCardComponent.new(widget:, data: refresh_data) do |card| %>
+  <% unless widget.unavailable_reason %>
+    <% card.with_action do %>
+      <button type="button" data-action="stale-refresh#refresh" class="btn btn-ghost btn-sm btn-square"
+              title="Refresh now" aria-label="Refresh <%= widget.card_title %> now">
+        <%= icon(:arrow_path, class: "size-4 group-has-[[busy]]/widget:animate-spin") %>
+      </button>
     <% end %>
-    <p class="flex flex-wrap items-center justify-between gap-2 text-xs opacity-60">
-      <span><%= summary %> in <%= widget.repo %></span>
-      <%= link_to "Open on GitHub", widget.pulls_url, target: "_blank", rel: "noopener noreferrer", class: "link link-hover" %>
-    </p>
+  <% end %>
+  <%= turbo_frame_tag frame_id, class: "block min-w-0 group-has-[[busy]]/widget:animate-pulse",
+        data: { stale_refresh_target: "frame" } do %>
+    <% if !result.loaded? && !result.error %>
+      <p class="flex items-center gap-2 text-sm opacity-60"><span class="loading loading-spinner loading-xs"></span> Asking GitHub…</p>
+    <% elsif !result.loaded? %>
+      <p class="text-sm text-warning"><%= result.error %></p>
+    <% else %>
+      <% if result.pull_requests.any? %>
+        <ul class="flex flex-col divide-y divide-base-300">
+          <% result.pull_requests.each do |pr| %>
+            <li class="py-2">
+              <% if wide? %>
+                <div class="flex items-baseline gap-3 text-sm">
+                  <span class="w-14 shrink-0 font-mono text-xs opacity-60">#<%= pr.number %></span>
+                  <%= link_to pr.title, pr.url, target: "_blank", rel: "noopener noreferrer", class: "link link-hover min-w-0 flex-1 truncate font-medium", title: pr.title %>
+                  <span class="w-32 shrink-0 truncate text-xs opacity-60"><%= pr.author %></span>
+                  <span class="w-28 shrink-0 text-xs opacity-60"><%= ago(pr.updated_at) %></span>
+                  <span class="badge badge-sm badge-soft shrink-0 <%= pr.approvals.zero? ? "badge-warning" : "badge-info" %>" title="<%= approvals_title(pr) %>"><%= approvals(pr) %></span>
+                </div>
+              <% else %>
+                <%= link_to pr.url, target: "_blank", rel: "noopener noreferrer", class: "link link-hover block truncate text-sm font-medium", title: pr.title do %>
+                  <span class="font-mono text-xs font-normal opacity-60">#<%= pr.number %></span> <%= pr.title %>
+                <% end %>
+                <p class="flex items-center gap-1 truncate text-xs opacity-60">
+                  <span class="truncate"><%= pr.author %> · <%= ago(pr.updated_at) %> ·</span>
+                  <span class="shrink-0" title="<%= approvals_title(pr) %>"><%= approvals(pr) %> approvals</span>
+                </p>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+      <% if result.error %>
+        <p class="text-xs text-warning">Couldn't refresh: <%= result.error %></p>
+      <% end %>
+      <p class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs opacity-60">
+        <span><%= summary %> in <%= widget.repo %> · as of <%= ago(result.fetched_at) %></span>
+        <%= link_to "Open on GitHub", widget.pulls_url, target: "_blank", rel: "noopener noreferrer", class: "link link-hover" %>
+      </p>
+    <% end %>
   <% end %>
 <% end %>

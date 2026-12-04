@@ -3,7 +3,8 @@ import { Controller } from "@hotwired/stimulus"
 const MIN_SECONDS = 5
 const MAX_SECONDS = 300
 
-// A toggle and a linked slider and number field, as _refresh_settings renders them
+// A toggle and a linked slider and number field, as RefreshSettingsComponent
+// renders them, kept within the number field's min and max
 export default class extends Controller {
   static targets = ["toggle", "range", "number"]
 
@@ -27,9 +28,9 @@ export default class extends Controller {
 
   changed(event) {
     const typed = parseInt(this.numberTarget.value, 10)
-    this.seconds = Number.isNaN(typed)
-      ? this.numberTarget.defaultValue
-      : Math.min(Math.max(typed, MIN_SECONDS), MAX_SECONDS)
+    const min = Number(this.numberTarget.min) || MIN_SECONDS
+    const max = Number(this.numberTarget.max) || MAX_SECONDS
+    this.seconds = Number.isNaN(typed) ? this.numberTarget.defaultValue : Math.min(Math.max(typed, min), max)
     this.apply(event)
   }
 }

@@ -56,7 +56,8 @@ class TerminalsController < ApplicationController
   def destroy
     @host.tmux.kill(params[:name])
     log_activity("kill", host: @host.name, session: params[:name])
-    redirect_to root_url, status: :see_other
+    # Back to the page it was killed from, as a project's, if it's overbee's own
+    redirect_to url_from(params[:return_to]) || root_url, status: :see_other
   end
 
   # Where the terminal page goes once it's detached from a session still running

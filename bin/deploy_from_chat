@@ -1,0 +1,146 @@
+#!/usr/bin/env ruby
+# bin/deploy, run from a chat, which wakes the chat once it's done.
+#
+# Deploying restarts overbee, and a reply going on in it stops with it, so
+# a chat's model can't run bin/deploy and wait for it. This starts it in
+# the background, detached, in a session of its own, so it outlives the
+# chat's Ruby process, which the restarted overbee stops. The model ends
+# its turn then; once the deploy's done, it sends the chat a message, over
+# SSH, with `bin/rails chat:wake` on overbee's machine (see ChatWake),
+# saying how it went, which starts the model's next reply.
+#
+# The chat's the one whose script runs this: its Ruby process has its id
+# and its overbee's in OVERBEE_CHAT_ID and OVERBEE_INSTANCE. bin/deploy's
+# output goes to tmp/deploys/<time>.log.
+#
+# For trying it out, DEPLOY_FROM_CHAT_COMMAND runs something else than
+# bin/deploy, and DEPLOY_FROM_CHAT_WAKE is a command, run here, that's given
+# the message on stdin instead of SSH's.
+require "fileutils"
+require "open3"
+require "shellwords"
+require "socket"
+require "time"
+
+class DeployFromChat
+  ROOT = File.expand_path("..", __dir__)
+  # How many of the log's last lines the message gives
+  TAIL = 30
+  # How many times waking the chat is tried, and how long between tries
+  WAKE_TRIES = 3
+  WAKE_INTERVAL = 20
+
+  def initialize(env = ENV)
+    @host = env.fetch("OVERBEE_HOST", "nax")
+    @chat_id = env["OVERBEE_CHAT_ID"].to_s
+    @instance = env["OVERBEE_INSTANCE"].to_s
+    @command = env["DEPLOY_FROM_CHAT_COMMAND"].to_s.empty? ? File.join(ROOT, "bin/deploy") : env["DEPLOY_FROM_CHAT_COMMAND"]
+    @wake_command = env["DEPLOY_FROM_CHAT_WAKE"]
+    @started_at = Time.now
+    @log_path = File.join(ROOT, "tmp/deploys", "#{@started_at.strftime("%Y%m%d-%H%M%S")}.log")
+  end
+
+  def start
+    check!
+    FileUtils.mkdir_p(File.dirname(@log_path))
+    pid = detach { run }
+    puts <<~TEXT
+      The deploy's started in the background (pid #{pid}), detached from this chat, logging to
+      #{Socket.gethostname}:#{@log_path}
+
+      End your turn now. overbee restarts as the deploy finishes, which would cut a reply short.
+      Once it's done, a message comes to this chat (#{@chat_id}) saying how it went, and starts your next turn.
+    TEXT
+  end
+
+  private
+
+  # Only from a chat's script, where there's a chat to wake
+  def check!
+    if @chat_id.empty? || @instance.empty?
+      abort "bin/deploy_from_chat: OVERBEE_CHAT_ID and OVERBEE_INSTANCE aren't set, so there's no chat to wake. " \
+        "Run it from a chat's execute_ruby script, or run bin/deploy."
+    end
+    abort "bin/deploy_from_chat: OVERBEE_CHAT_ID isn't a chat's id: #{@chat_id}" unless @chat_id.match?(/\A\d+\z/)
+    abort "bin/deploy_from_chat: OVERBEE_INSTANCE isn't an overbee's instance: #{@instance}" unless @instance.match?(/\A\h+\z/)
+  end
+
+  # Runs the block in a grandchild, in a session of its own, with its
+  # output going to the log: nothing that stops this process's group, or
+  # the session it's in, stops it. Returns its pid.
+  def detach(&block)
+    reader, writer = IO.pipe
+    child = fork do
+      reader.close
+      Process.setsid
+      grandchild = fork do
+        writer.close
+        Signal.trap("HUP", "IGNORE")
+        $stdin.reopen(File::NULL)
+        $stdout.reopen(@log_path, "a")
+        $stderr.reopen($stdout)
+        $stdout.sync = true
+        block.call
+      end
+      writer.puts(grandchild)
+      exit!(0)
+    end
+    writer.close
+    Process.wait(child)
+    reader.read.to_i
+  ensure
+    reader&.close
+  end
+
+  def run
+    log "bin/deploy_from_chat: deploying for chat #{@chat_id}, with #{@command}"
+    status = system(@command, chdir: ROOT, in: File::NULL) ? 0 : ($?.exitstatus || 1)
+    log "bin/deploy_from_chat: #{File.basename(@command)} exited #{status}"
+    wake(message(status))
+  end
+
+  def message(status)
+    outcome = status.zero? ? "succeeded" : "failed, exiting #{status}"
+    <<~TEXT
+      [Sent by bin/deploy_from_chat, not typed by me.] The deploy you started at #{@started_at.strftime("%H:%M:%S")} #{outcome}, at #{Time.now.strftime("%H:%M:%S")}.
+      Its whole log is #{Socket.gethostname}:#{@log_path}. Its last lines:
+
+      ```
+      #{tail}
+      ```
+
+      Carry on from where you left off.
+    TEXT
+  end
+
+  def tail
+    File.readlines(@log_path).last(TAIL).join.rstrip.gsub("```", "'''")
+  end
+
+  # Tries a few times, as overbee may still be coming up. What happened's
+  # in the log either way.
+  def wake(text)
+    WAKE_TRIES.times do |try|
+      output, status = Open3.capture2e(*wake_argv, stdin_data: text)
+      log output
+      return log("bin/deploy_from_chat: woke chat #{@chat_id}") if status.success?
+      sleep WAKE_INTERVAL unless try == WAKE_TRIES - 1
+    end
+    log "bin/deploy_from_chat: couldn't wake chat #{@chat_id}, so tell it yourself"
+  end
+
+  # bin/rails chat:wake, run over SSH, in the production app, as
+  # bin/deploy_on_server runs its tasks
+  def wake_argv
+    return Shellwords.split(@wake_command) if @wake_command
+    remote = "cd \"$HOME/projects/overbee\" && RAILS_ENV=production INSTANCE=#{@instance} CHAT=#{@chat_id} " \
+      ".runtime/bin/overbee-env bin/rails chat:wake"
+    ["ssh", @host, remote]
+  end
+
+  def log(text)
+    puts "[#{Time.now.iso8601}] #{text}"
+  end
+end
+
+DeployFromChat.new.start

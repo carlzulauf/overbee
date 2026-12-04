@@ -380,6 +380,18 @@ RSpec.describe Chat do
     end
   end
 
+  describe "wake tokens" do
+    it "find their chat, for minutes" do
+      chat = new_chat
+      token = chat.generate_token_for(:wake)
+      expect(Chat.find_by_token_for(:wake, token)).to eq(chat)
+      travel 11.minutes do
+        expect(Chat.find_by_token_for(:wake, token)).to be_nil
+      end
+      expect(Chat.find_by_token_for(:wake, "nonsense")).to be_nil
+    end
+  end
+
   describe ".search" do
     it "finds a project's messages, archived chats' too, best first, with a snippet" do
       chat = new_chat

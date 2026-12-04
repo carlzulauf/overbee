@@ -130,4 +130,15 @@ Models from Claude subscriptions, OpenRouter, or anything OpenAI-compatible:
 ## Production
 
 `bin/deploy` pushes to origin, then builds and restarts the `overbee` user service
-on nax.
+on nax. On nax, the steps (`bin/deploy_on_server`) run as a transient user unit,
+`overbee-deploy-<time>`, so they run to the end even if the SSH session drops.
+Only one runs at a time.
+
+A chat's model deploys with `bin/deploy_from_chat` (see the `deploy-overbee`
+skill) and then ends its turn. That script runs `bin/deploy` detached, logging to
+`tmp/deploys/`. When the deploy is done, it runs `bin/rails chat:wake` on nax, which
+sends the chat a message saying how it went and starts the model's next turn.
+
+A reply that a restart cuts off anyway is carried on once overbee is up again,
+with a note saying what happened. A chat is only carried on once in 20 minutes;
+after that, the cut is logged as an error and the chat stays interrupted.

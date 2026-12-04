@@ -1036,10 +1036,19 @@ module Execute
       FileUtils.mkdir_p(@scripts_dir)
       trap("HUP", "IGNORE")
       trap("TERM") { Thread.new { shutdown } }
+      export_chat
       Boot.new(self).call
       install_streams
       Spawning.install
       listen
+    end
+
+    # Which chat the process's scripts are for, and on which overbee, for
+    # them and what they run: bin/deploy_from_chat wakes the chat with them
+    # once its deploy's done. Neither's a secret.
+    def export_chat
+      ENV["OVERBEE_CHAT_ID"] = @config["chat"].to_s if @config["chat"]
+      ENV["OVERBEE_INSTANCE"] = @config["instance"].to_s if @config["instance"]
     end
 
     def runs = @runs_lock.synchronize { @runs.dup }

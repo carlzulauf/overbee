@@ -193,4 +193,11 @@ RSpec.describe Rbbot::Resident do
     expect(described_class.instance).to match(/\A\h{12}\z/)
     expect(described_class.local_directory).to end_with("/ruby/#{described_class.instance}")
   end
+
+  it "tells a chat's scripts, and what they run, which chat they're for, and on which overbee" do
+    chat = hosts(:local).projects.create!(key: "app", directory: directory).chats.create!(id: 9001)
+    source = %(ENV.values_at("OVERBEE_CHAT_ID", "OVERBEE_INSTANCE").join(" ") + " " + IO.popen(["printenv", "OVERBEE_CHAT_ID"], &:read).strip)
+    result = described_class.start(host, directory, source, name:, chat:, run: {id: "env"}).wait
+    expect(result.value).to eq(%("9001 #{described_class.instance} 9001"))
+  end
 end

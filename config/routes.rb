@@ -73,6 +73,8 @@ Rails.application.routes.draw do
     get "system_prompt" => "system_prompts#show"
     # A chat sent from another overbee (see ChatTransfer)
     post "chat_imports" => "chat_imports#create"
+    # bin/deploy_from_chat's message to its chat, once its deploy's done
+    post "chat_wakes" => "chat_wakes#create"
     resources :chats, only: [:index, :create, :show, :update], param: :slug, constraints: {slug: /[a-z0-9][a-z0-9.-]*/} do
       post :stop, on: :member
       # The chat's Ruby process's REPL, a WebSocket, for the CLI's /pry

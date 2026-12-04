@@ -103,7 +103,7 @@ module Rbbot
     # processes needs no ruby but the client's, so it doesn't wait for it.
     def self.header(mode, host:, directory: nil, name: nil, chat: nil, project: nil, run: nil, fallback: RbbotRuby.on(host, wait: false).to_s)
       {mode:, instance:, name:, directory:, run:, fallback:, launch: Runner::LAUNCH,
-       config: {gems: Extensions.gems, chat: chat&.id, project: (project || chat&.project)&.id,
+       config: {gems: Extensions.gems, instance:, chat: chat&.id, project: (project || chat&.project)&.id,
                 idle_timeout: IDLE_TIMEOUT.to_i, max_runs: MAX_RUNS}}.compact
     end
 

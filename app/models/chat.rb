@@ -45,6 +45,10 @@ class Chat < ApplicationRecord
     checked that it didn't.
   TEXT
 
+  # bin/deploy_from_chat's message, once its deploy's done, is let in by one
+  # of these, which `bin/rails chat:wake` makes on overbee's machine
+  generates_token_for :wake, expires_in: 10.minutes
+
   class CompactionError < StandardError; end
 
   belongs_to :project

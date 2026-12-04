@@ -519,7 +519,10 @@ class Window {
       const same = this.tabs.find((t) => sameIdent(t.ident, target)) || null
       if (same && same === fromTab) return false
       if (same) {
-        if (new URL(uri).pathname !== safePath(same.uri) && target[2] === "rbbot") same.view.webContents.loadURL(uri)
+        // rbbot's tab goes to the chat, or to a new one with the message it's
+        // given (a pull request's Review), as its tab's already on a new chat
+        const wanted = new URL(uri)
+        if (target[2] === "rbbot" && (wanted.pathname !== safePath(same.uri) || wanted.search)) same.view.webContents.loadURL(uri)
         this.showTab(same)
         return true
       }

@@ -32,9 +32,11 @@ if (desktop) {
   document.addEventListener("turbo:click", (event) => {
     const url = new URL(event.detail.url, location.href)
     if (url.origin !== location.origin || !TOOL_PATH.test(url.pathname)) return
-    // rbbot's own chats stay in its tab, as Turbo has them
-    const rbbot = json("overbee-page")?.tools?.rbbot
-    if (rbbot && (url.pathname === rbbot || url.pathname.startsWith(`${rbbot}/`))) return
+    // rbbot's own chats stay in its tab, as Turbo has them; from another
+    // tool, like the project's Review buttons, they go to rbbot's tab
+    const page = json("overbee-page")
+    const rbbot = page?.tools?.rbbot
+    if (page?.tool === "rbbot" && rbbot && (url.pathname === rbbot || url.pathname.startsWith(`${rbbot}/`))) return
     event.preventDefault()
   })
   document.addEventListener("turbo:load", announce)

@@ -1,5 +1,7 @@
 <div id="<%= self.class.target(@chat) %>" class="chat-status flex max-w-full flex-1 flex-wrap items-center gap-x-2 gap-y-1" data-status="<%= @chat.status %>" data-version="<%= @chat.broadcast_version %>">
-  <% if @chat.status == "generating" %>
+  <% if @chat.draft? %>
+    <span class="opacity-60">Draft, not sent to a model yet</span>
+  <% elsif @chat.status == "generating" %>
     <span class="flex items-center gap-1 whitespace-nowrap opacity-70"><span class="loading loading-dots loading-xs"></span> Working</span>
   <% elsif @chat.status == "waiting" %>
     <span class="badge badge-sm badge-warning whitespace-nowrap">Waiting for your approval</span>

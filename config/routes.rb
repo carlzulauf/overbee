@@ -150,6 +150,9 @@ Rails.application.routes.draw do
       resources :chats, only: [:index, :new, :create, :show, :update], constraints: {id: /\d+/} do
         member do
           post :stop
+          # A draft (see Chat): started, or copied to a new chat that's started
+          post :start
+          post :start_new
           post :archive
           post :unarchive
           patch :slug

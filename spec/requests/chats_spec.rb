@@ -294,6 +294,97 @@ RSpec.describe "rbbot's chats", type: :request do
       expect(response).to redirect_to("#{base}/chats/#{chat.id}")
     end
 
+    describe "drafts" do
+      let(:draft) { project.chats.create!(llm_model: model, draft: true) }
+      let(:draft_path) { "#{base}/chats/#{draft.id}" }
+
+      it "is offered on the new chat page only, not in a chat that's started" do
+        get rbbot
+        button = page.at_css("button[name=draft][form=new_chat]")
+        expect(button.text).to include("Save draft")
+        expect(button.key?("formnovalidate")).to be(true)
+
+        get "#{base}/chats/#{chat.id}"
+        expect(page.at_css("button[name=draft]")).to be_nil
+        expect(page.at_css(".chat-draft")).to be_nil
+        expect(page.text).not_to include("Start Chat")
+      end
+
+      it "saves the new chat as a draft, with its message unsent, or with none" do
+        expect { post "#{base}/chats", params: {content: "Lint the pipelines", llm_model_id: model.id, effort: "high", draft: "1"} }
+          .not_to have_enqueued_job(ChatReplyJob)
+        saved = Chat.last
+        expect(response).to redirect_to("#{base}/chats/#{saved.id}")
+        expect(saved).to have_attributes(draft: true, status: "idle", effort: "high", title: "Lint the pipelines")
+        expect(saved.messages).to be_empty
+        expect(saved.queued_messages.sole.content).to eq("Lint the pipelines")
+
+        post "#{base}/chats", params: {content: "", draft: "1"}
+        expect(Chat.last).to have_attributes(draft: true, title: nil)
+        expect(Chat.last.queued_messages).to be_empty
+      end
+
+      it "shows its messages, each removable, with Start Chat and Start in New Chat, and is marked in the sidebar" do
+        draft.add_to_draft!("Lint the pipelines")
+        queued = draft.queued_messages.sole
+        get draft_path
+        bubble = page.at_css("#queued_chat_#{draft.id} #queued_message_#{queued.id}")
+        expect(bubble.text).to include("Draft", "Lint the pipelines")
+        expect(bubble.at_css("button")["title"]).to eq("Remove from the draft")
+        panel = page.at_css(".chat-draft")
+        expect(panel.at_css("form[action='#{draft_path}/start'] button").text).to eq("Start Chat")
+        expect(panel.at_css("form[action='#{draft_path}/start_new'] button").text).to eq("Start in New Chat")
+        expect(page.at_css(".chat-send")["aria-label"]).to eq("Add to draft")
+        expect(page.at_css("#status_chat_#{draft.id}").text).to include("Draft")
+        expect(page.at_css("#item_chat_#{draft.id} .badge").text).to eq("Draft")
+        expect(page.at_css("button[form=chat-compact]")).to be_nil
+
+        delete "#{draft_path}/queued_messages/#{queued.id}"
+        expect(draft.queued_messages.reload).to be_empty
+      end
+
+      it "queues what I send to it, without sending it" do
+        expect { post "#{draft_path}/messages", params: {content: "Then fix what fails"} }.not_to have_enqueued_job(ChatReplyJob)
+        expect(draft.queued_messages.sole.content).to eq("Then fix what fails")
+        expect(draft.messages).to be_empty
+        post "#{draft_path}/messages", params: {content: "/compact"}
+        expect(flash[:alert]).to eq("Start the draft first")
+        expect(draft.queued_messages.count).to eq(1)
+      end
+
+      it "starts, sending its messages to the model" do
+        draft.add_to_draft!("Lint the pipelines")
+        expect { post "#{draft_path}/start" }.to have_enqueued_job(ChatReplyJob).with(draft.id)
+        expect(response).to redirect_to(draft_path)
+        expect(draft.reload).to have_attributes(draft: false, status: "generating")
+        expect(draft.messages.sole.content).to eq("Lint the pipelines")
+
+        get draft_path
+        expect(page.at_css(".chat-draft")).to be_nil
+        expect(page.at_css(".chat-send")["aria-label"]).to eq("Send")
+      end
+
+      it "starts a new chat from a copy of its messages, staying a draft" do
+        draft.add_to_draft!("Lint the pipelines")
+        expect { post "#{draft_path}/start_new" }.to change(Chat, :count).by(1)
+        copy = Chat.last
+        expect(response).to redirect_to("#{base}/chats/#{copy.id}")
+        expect(copy.messages.sole.content).to eq("Lint the pipelines")
+        expect(draft.reload).to have_attributes(draft: true, status: "idle")
+        expect(draft.queued_messages.sole.content).to eq("Lint the pipelines")
+      end
+
+      it "won't start with nothing in it" do
+        post "#{draft_path}/start"
+        expect(response).to redirect_to(draft_path)
+        expect(flash[:alert]).to eq("Add a message to the draft first.")
+        expect(draft.reload.draft).to be(true)
+        post "#{chat_url = "#{base}/chats/#{chat.id}"}/start"
+        expect(flash[:alert]).to eq("This chat isn't a draft.")
+        expect(response).to redirect_to(chat_url)
+      end
+    end
+
     describe "compacting" do
       before do
         chat.messages.create!(role: "user", content: "Hi")

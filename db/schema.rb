@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_000100) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -105,6 +105,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000000) do
     t.boolean "title_custom", default: false, null: false
     t.boolean "slug_custom", default: false, null: false
     t.datetime "resumed_after_restart_at"
+    t.boolean "draft", default: false, null: false
     t.index ["claude_model_server_id"], name: "index_chats_on_claude_model_server_id"
     t.index ["llm_model_id"], name: "index_chats_on_llm_model_id"
     t.index ["project_id", "archived_at", "last_message_at"], name: "index_chats_on_project_id_and_archived_at_and_last_message_at"

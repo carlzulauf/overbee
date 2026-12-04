@@ -34,6 +34,11 @@
           <%= hidden_field_tag :auto_run, "0", form: "new_chat", id: nil %><%= check_box_tag :auto_run, "1", current_user.auto_run?, form: "new_chat", class: "toggle toggle-xs" %> Auto
         </label>
         <%= render "chats/tools_toggle" %>
+        <%# Saves the chat as a draft (see Chat), with the message, if there's one, unsent %>
+        <button type="submit" form="new_chat" name="draft" value="1" formnovalidate class="btn btn-ghost btn-xs ml-auto"
+                title="Save it as a draft, to add messages to and start later, without sending it to the model">
+          <%= icon(:document_text) %> Save draft
+        </button>
       </div>
     </div>
   </div>

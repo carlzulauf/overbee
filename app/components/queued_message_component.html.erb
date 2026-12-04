@@ -1,8 +1,8 @@
 <div id="<%= dom_id(@queued_message) %>" class="queued-message chat chat-end">
   <div class="chat-header mb-1 flex items-center gap-1 text-xs opacity-60">
-    Queued
+    <%= draft? ? "Draft" : "Queued" %>
     <%= button_to cancel_path, method: :delete,
-          class: "btn btn-ghost btn-xs btn-circle", form_class: "inline", aria: { label: "Cancel" }, title: "Cancel" do %>
+          class: "btn btn-ghost btn-xs btn-circle", form_class: "inline", aria: { label: cancel_label }, title: cancel_label do %>
       <%= icon(:x_mark) %>
     <% end %>
   </div>

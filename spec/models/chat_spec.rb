@@ -209,6 +209,77 @@ RSpec.describe Chat do
     end
   end
 
+  describe "drafts" do
+    let(:draft) { new_chat(draft: true) }
+
+    it "keeps its messages queued, unsent, titled by the first" do
+      expect {
+        draft.add_to_draft!("Lint the pipelines")
+        draft.add_to_draft!("Then fix what fails")
+      }.not_to have_enqueued_job(ChatReplyJob)
+
+      expect(draft.reload).to have_attributes(status: "idle", title: "Lint the pipelines", slug: "lint-the-pipelines")
+      expect(draft.queued_messages.map(&:content)).to eq(["Lint the pipelines", "Then fix what fails"])
+      expect(draft.messages).to be_empty
+      draft.send_queued!
+      expect(draft.reload.messages).to be_empty
+      expect(draft.not_compactable).to eq("Start the draft first.")
+    end
+
+    it "is titled Draft until it has a message" do
+      expect(draft.title_or_default).to eq("Draft")
+    end
+
+    it "won't take messages once it's started" do
+      expect { new_chat.add_to_draft!("Hi") }.to raise_error(Chat::DraftError, "This chat isn't a draft.")
+    end
+
+    it "starts, sending its messages together as my first, and is a chat like any other from then on" do
+      draft.add_to_draft!("Lint the pipelines")
+      draft.add_to_draft!("Then fix what fails")
+
+      expect { draft.start_draft! }.to have_enqueued_job(ChatReplyJob).with(draft.id)
+      expect(draft.reload).to have_attributes(draft: false, status: "generating", last_message_at: be_present)
+      expect(draft.messages.sole).to have_attributes(role: "user", content: "Lint the pipelines\n\nThen fix what fails")
+      expect(draft.queued_messages).to be_empty
+      expect(draft.title).to eq("Lint the pipelines Then fix what fails")
+      expect { draft.start_draft! }.to raise_error(Chat::DraftError, "This chat isn't a draft.")
+    end
+
+    it "keeps a title given by hand when it starts" do
+      draft.add_to_draft!("Lint the pipelines")
+      draft.rename!("Pipelines")
+      draft.start_draft!
+      expect(draft.reload.title).to eq("Pipelines")
+    end
+
+    it "starts a new chat with a copy of its messages, its model, effort and Auto, staying as it was" do
+      draft.update!(effort: "high", auto_run: true)
+      draft.add_to_draft!("Lint the pipelines")
+      draft.add_to_draft!("Then fix what fails")
+
+      copy = nil
+      expect { copy = draft.start_copy! }.to have_enqueued_job(ChatReplyJob).once
+      expect(copy).to have_attributes(draft: false, status: "generating", llm_model: model, effort: "high", auto_run: true, title: "Lint the pipelines Then fix what fails")
+      expect(copy.messages.sole.content).to eq("Lint the pipelines\n\nThen fix what fails")
+      expect(draft.reload).to have_attributes(draft: true, status: "idle")
+      expect(draft.queued_messages.size).to eq(2)
+      expect(draft.messages).to be_empty
+    end
+
+    it "won't start with no messages, on a model it can't use, or archived" do
+      expect { draft.start_draft! }.to raise_error(Chat::DraftError, "Add a message to the draft first.")
+      expect { draft.start_copy! }.to raise_error(Chat::DraftError, "Add a message to the draft first.")
+      draft.add_to_draft!("Hi")
+      model.update!(enabled: false)
+      expect { draft.reload.start_draft! }.to raise_error(Chat::DraftError, "Pick another model for this chat first.")
+      model.update!(enabled: true)
+      draft.archive!
+      expect { draft.reload.start_copy! }.to raise_error(Chat::DraftError, "This chat is archived.")
+      expect(Chat.count).to eq(1)
+    end
+  end
+
   describe "#decide!" do
     let(:chat) { new_chat(status: "waiting") }
     let(:reply) { chat.messages.create!(role: "assistant") }

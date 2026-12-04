@@ -4,7 +4,7 @@
     class="dropdown dropdown-end menu mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 shadow-md">
   <li><%= link_to "New chat", new_chat_path %></li>
   <li><%= link_to "Ruby REPL", ruby_process_path, data: { turbo: false }, title: "Pry, in the chat's Ruby process, where its scripts run" %></li>
-  <% unless @chat.archived? %>
+  <% unless @chat.archived? || @chat.draft? %>
     <li>
       <button type="submit" form="chat-compact" data-action="hide-popover#hide"
               title="Give the model a summary of the chat so far in place of it. /compact, with instructions after it, does too.">Compact</button>

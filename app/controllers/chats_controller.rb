@@ -40,11 +40,14 @@ class ChatsController < ApplicationController
     @app_header = rbbot_header
   end
 
+  # Starts a chat with its first message, or, with draft, saves it as a
+  # draft (see Chat), with the message, if there's one, waiting in it
   def create
     @host = Host.enabled.find_by(name: params[:host_name]) or return head(:not_found)
     @project = HostProjects.for(@host).find(params[:key]) or return head(:not_found)
     content = params[:content].to_s.strip
-    return redirect_to(new_host_project_chat_url(@host, @project), alert: "Write a message first", status: :see_other) if content.empty?
+    draft = params[:draft].present?
+    return redirect_to(new_host_project_chat_url(@host, @project), alert: "Write a message first", status: :see_other) if content.empty? && !draft
     return redirect_to(new_host_project_chat_url(@host, @project), alert: "There's nothing to compact yet", status: :see_other) if Compaction.command(content)
 
     model = LlmModel.pickable.find_by(id: params[:llm_model_id]) || LlmModel.default
@@ -54,10 +57,32 @@ class ChatsController < ApplicationController
     effort = params[:effort].presence_in(ClaudeCli::EFFORTS) || Chat.new.effort
     auto_run = params.key?(:auto_run) ? params[:auto_run] == "1" : current_user.auto_run?
     current_user.update!(auto_run:)
-    @chat = @project.chats.create!(llm_model: model, effort:, auto_run:)
+    @chat = @project.chats.create!(llm_model: model, effort:, auto_run:, draft:)
+    if draft
+      @chat.add_to_draft!(content) if content.present?
+      return redirect_to_chat
+    end
     @chat.ask!(content)
     log_activity("chat", host: @host.name, project: @project.key, chat: @chat.id, model: model.model_id)
     redirect_to_chat
+  end
+
+  # Starts a draft, sending its messages to its model
+  def start
+    @chat.start_draft!
+    log_activity("chat", host: @host.name, project: @project.key, chat: @chat.id, model: @chat.llm_model.model_id)
+    redirect_to_chat
+  rescue Chat::DraftError => e
+    redirect_to_chat(alert: e.message)
+  end
+
+  # A new chat started from a copy of a draft's messages, which stays as it is
+  def start_new
+    copy = @chat.start_copy!
+    log_activity("chat", host: @host.name, project: @project.key, chat: copy.id, model: copy.llm_model.model_id)
+    redirect_to chat_url_for(copy), status: :see_other
+  rescue Chat::DraftError => e
+    redirect_to_chat(alert: e.message)
   end
 
   # The model, which must be one that can be picked, its effort, and

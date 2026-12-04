@@ -8,9 +8,15 @@
   <%= form.text_area :content, value: local_assigns[:content], rows: 1, placeholder: placeholder, required: true, autofocus: true,
         class: "max-h-60 min-h-9 flex-1 resize-none overflow-x-hidden bg-transparent px-2 py-1.5 leading-6 outline-none", aria: { label: "Message" },
         data: { composer_target: "input", action: "input->composer#grow keydown->composer#key paste->composer#paste composer:fill->composer#fill" } %>
-  <button type="submit" class="chat-send btn btn-primary btn-sm btn-square" aria-label="Send" title="Send (Enter)">
-    <%= icon(:arrow_up) %>
-  </button>
+  <% if chat&.draft? %>
+    <button type="submit" class="chat-send btn btn-sm btn-square" aria-label="Add to draft" title="Add to the draft (Enter)">
+      <%= icon(:plus) %>
+    </button>
+  <% else %>
+    <button type="submit" class="chat-send btn btn-primary btn-sm btn-square" aria-label="Send" title="Send (Enter)">
+      <%= icon(:arrow_up) %>
+    </button>
+  <% end %>
   <% if chat %>
     <button type="submit" form="<%= dom_id(chat, :stop) %>" class="chat-stop btn btn-sm btn-square" aria-label="Stop" title="Stop">
       <%= icon(:stop) %>

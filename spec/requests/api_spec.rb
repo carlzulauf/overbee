@@ -164,6 +164,19 @@ RSpec.describe "the rbbot CLI's API", type: :request do
         expect(json["error"]).to eq("This chat is archived.")
       end
 
+      it "adds a draft's message to it, unsent, and says it's a draft" do
+        draft = project.chats.create!(llm_model: model, draft: true)
+        draft.add_to_draft!("Lint the pipelines")
+        expect { api(:post, "/chats/#{draft.slug}/messages", content: "Then fix it") }.not_to have_enqueued_job(ChatReplyJob)
+        expect(response).to have_http_status(:accepted)
+        expect(json).to include("queued_message" => include("content" => "Then fix it"), "chat" => include("draft" => true, "status" => "idle"))
+        expect(draft.messages).to be_empty
+
+        api(:post, "/chats/#{draft.slug}/messages", content: "/compact")
+        expect(response).to have_http_status(:conflict)
+        expect(draft.queued_messages.count).to eq(2)
+      end
+
       it "compacts it for /compact, with the summary left out, but not while the model works" do
         expect { api(:post, "/chats/#{chat.slug}/messages", content: "/compact keep the counts") }.to have_enqueued_job(ChatReplyJob)
         expect(response).to have_http_status(:created)

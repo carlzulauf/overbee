@@ -13,7 +13,11 @@ module Api
       raise Error, "This chat's model (#{@chat.llm_model_name}) can't be picked any more. Pick another with --model." unless @chat.usable_model
       require_enabled_host!
 
-      if (instructions = Compaction.command(content))
+      if @chat.draft?
+        raise Error.new("This chat is a draft: start it on its page first.", :conflict) if Compaction.command(content)
+        queued = @chat.add_to_draft!(content)
+        render json: {queued_message: ChatPayload.queued_message(queued), chat: ChatPayload.chat(@chat.reload)}, status: :accepted
+      elsif (instructions = Compaction.command(content))
         compaction = @chat.compact!(instructions)
         render json: {message: ChatPayload.message(compaction), chat: ChatPayload.chat(@chat.reload)}, status: :created
       elsif @chat.status == "generating"

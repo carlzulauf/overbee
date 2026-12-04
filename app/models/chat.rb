@@ -29,6 +29,13 @@
 # Either can be set by hand there too, which _custom marks, and a model
 # never changes it after that; set blank, it's written again. The slugs it
 # had before still find it (ChatSlugAlias, see find_by_slug).
+#
+# A chat can be saved as a draft from the new chat page instead of being
+# started. A draft's messages aren't sent to any model: they wait, queued
+# (see QueuedMessage), each one removable, until it's started, when it's a
+# chat like any other, or until it's used as a template for a new chat,
+# which starts with copies of them, leaving the draft as it was. A chat
+# that's been started is never a draft again.
 class Chat < ApplicationRecord
   STATUSES = %w[idle generating waiting interrupted failed]
   TITLE_LENGTH = 80
@@ -50,6 +57,7 @@ class Chat < ApplicationRecord
   generates_token_for :wake, expires_in: 10.minutes
 
   class CompactionError < StandardError; end
+  class DraftError < StandardError; end
 
   belongs_to :project
   belongs_to :llm_model, optional: true
@@ -195,7 +203,7 @@ class Chat < ApplicationRecord
   end
 
   def title_or_default
-    title.presence || "New chat"
+    title.presence || (draft? ? "Draft" : "New chat")
   end
 
   # A title given by hand, which a model won't change, and the slug made
@@ -255,6 +263,53 @@ class Chat < ApplicationRecord
     started(message)
   end
 
+  # A draft's next message, which waits, unsent, with the others until the
+  # draft's started. Its first gives the draft its title meanwhile.
+  def add_to_draft!(content)
+    raise DraftError, "This chat isn't a draft." unless draft?
+    transaction do
+      queued = queued_messages.create!(content: content)
+      update!(title: content.squish.truncate(TITLE_LENGTH)) if title.nil?
+      queued
+    end
+  end
+
+  # Why a draft can't be started, or used as a new chat's template, now,
+  # or nil if it can
+  def not_startable
+    if !draft? then "This chat isn't a draft."
+    elsif archived? then "This chat is archived."
+    elsif !usable_model then "Pick another model for this chat first."
+    elsif !queued_messages.exists? then "Add a message to the draft first."
+    end
+  end
+
+  # Starts the draft: it's a chat like any other from then on, and its
+  # messages are sent, together, as my first message, as queued ones are.
+  # Its title's written again from them, as a new chat's is, unless it's
+  # custom. Raises DraftError when it can't be started.
+  def start_draft!
+    message = transaction do
+      reload
+      reason = not_startable and raise DraftError, reason
+      self.draft = false
+      self.title = nil unless title_custom?
+      add_message
+    end
+    started(message)
+  end
+
+  # A new chat, with the draft's model, effort and Auto, started with a copy
+  # of its messages, as start_draft! would send them. The draft stays as it
+  # is, to start another from. Raises DraftError when it can't be used.
+  def start_copy!
+    reason = not_startable and raise DraftError, reason
+    content = queued_messages.map(&:content).join("\n\n")
+    copy = project.chats.create!(llm_model: llm_model, effort: effort, auto_run: auto_run)
+    copy.ask!(content)
+    copy
+  end
+
   # Starts compacting the chat: the model's asked for a summary of what it's
   # given of the chat, which is recorded as a compaction, after which only
   # the summary, and what's said after it, is given to the model (see
@@ -276,6 +331,7 @@ class Chat < ApplicationRecord
   # Why the chat can't be compacted now, or nil if it can
   def not_compactable
     if archived? then "This chat is archived."
+    elsif draft? then "Start the draft first."
     elsif busy? then "Wait until the model's done to compact the chat."
     elsif !usable_model then "Pick another model for this chat first."
     elsif !messages.in_context.where.not(role: "compaction").exists? then "There's nothing to compact yet."
@@ -344,7 +400,7 @@ class Chat < ApplicationRecord
   def send_queued!
     message = transaction do
       reload
-      add_message if status == "idle" && !archived? && usable_model && queued_messages.exists?
+      add_message if status == "idle" && !draft? && !archived? && usable_model && queued_messages.exists?
     end
     started(message) if message
   end

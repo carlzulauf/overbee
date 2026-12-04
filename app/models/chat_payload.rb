@@ -22,6 +22,7 @@ module ChatPayload
       effort: chat.effort,
       auto_run: chat.auto_run?,
       archived: chat.archived?,
+      draft: chat.draft?,
       project: {key: project.key, directory: project.directory, machine: project.host.name},
       last_message_at: chat.last_message_at&.iso8601,
       created_at: chat.created_at.iso8601,

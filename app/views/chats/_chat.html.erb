@@ -16,8 +16,19 @@
         <%= button_to "Unarchive", unarchive_host_project_chat_path(project.host, project, chat), class: "btn btn-sm" %>
       </div>
     <% else %>
+      <% if chat.draft? %>
+        <%# A draft's messages wait above, unsent, until it's started, or copied to a new chat that's started (see Chat) %>
+        <div class="chat-draft flex flex-wrap items-center gap-2 rounded-box border border-dashed border-base-300 bg-base-200 p-3 text-sm">
+          <span class="badge badge-sm badge-neutral">Draft</span>
+          <span class="min-w-40 flex-1 opacity-70">Messages wait here, unsent, until it's started.</span>
+          <%= button_to "Start in New Chat", start_new_host_project_chat_path(project.host, project, chat), class: "btn btn-sm",
+                form_class: "inline", title: "Start a new chat with a copy of these messages, and keep this draft as it is" %>
+          <%= button_to "Start Chat", start_host_project_chat_path(project.host, project, chat), class: "btn btn-sm btn-primary",
+                form_class: "inline", title: "Send these messages to the model, and carry on in this chat" %>
+        </div>
+      <% end %>
       <%= render "chats/composer", url: host_project_chat_messages_path(project.host, project, chat), id: dom_id(chat, :input),
-            placeholder: "Message rbbot…", chat: chat, uploads: host_project_uploads_path(project.host, project) %>
+            placeholder: chat.draft? ? "Add a message to the draft…" : "Message rbbot…", chat: chat, uploads: host_project_uploads_path(project.host, project) %>
     <% end %>
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
       <% unless chat.archived? %>

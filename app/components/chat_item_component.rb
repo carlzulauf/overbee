@@ -14,6 +14,7 @@ class ChatItemComponent < ApplicationComponent
   def path = host_project_chat_path(@chat.project.host, @chat.project, @chat)
 
   def marker
+    return tag.span("Draft", class: "badge badge-xs badge-ghost shrink-0", title: "A draft, not sent to a model yet") if @chat.draft?
     case @chat.status
     when "generating" then tag.span(class: "loading loading-dots loading-xs shrink-0 text-info", aria: {label: "Working"})
     when "waiting" then tag.span("?", class: "badge badge-xs badge-warning shrink-0", title: "Waiting for your approval")

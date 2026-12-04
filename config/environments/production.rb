@@ -62,8 +62,10 @@ Rails.application.configure do
   config.hosts = YAML.safe_load(ERB.new(File.read(Rails.root.join("config/overbee.yml"))).result, aliases: true)
     .dig("production", "urls").map { |url| URI(url).host }
   # A chat sent from another overbee comes through an SSH tunnel, with its
-  # port as the host, and has a token, which no page rebinding a name has
-  config.host_authorization = {exclude: ->(request) { request.path.in?(["/up", "/api/chat_imports"]) }}
+  # port as the host, and bin/deploy_from_chat's wake comes from `bin/rails
+  # chat:wake` on this machine, to localhost (see ChatWake). Each has a
+  # token, which no page rebinding a name has.
+  config.host_authorization = {exclude: ->(request) { request.path.in?(["/up", "/api/chat_imports", "/api/chat_wakes"]) }}
 
   # Uploads (config/storage.yml)
   config.active_storage.service = :local

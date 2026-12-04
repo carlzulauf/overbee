@@ -1,6 +1,6 @@
 ---
 name: deploy-overbee
-description: Deploy overbee to production (nax) from a chat, and carry on once it's up again. Use whenever overbee is being deployed, including the deploy step of full-send, half-send, quick-send, worktree-send or any other skill, instead of running bin/deploy yourself.
+description: Deploy overbee to production (nax) from a chat without disruption. Use whenever overbee is being deployed.
 ---
 
 # Deploy overbee from a chat

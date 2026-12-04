@@ -7,6 +7,6 @@
     <%= render ChatSidebarComponent.new(project: @project) %>
   <% end %>
   <% page.with_chat do %>
-    <%= render "chats/new", project: @project %>
+    <%= render "chats/new", project: @project, message: @message %>
   <% end %>
 <% end %>

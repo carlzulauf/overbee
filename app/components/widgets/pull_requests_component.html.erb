@@ -25,15 +25,21 @@
                   <span class="w-32 shrink-0 truncate text-xs opacity-60"><%= pr.author %></span>
                   <span class="w-28 shrink-0 text-xs opacity-60"><%= ago(pr.updated_at) %></span>
                   <span class="badge badge-sm badge-soft shrink-0 <%= pr.approvals.zero? ? "badge-warning" : "badge-info" %>" title="<%= approvals_title(pr) %>"><%= approvals(pr) %></span>
+                  <%= review_button(pr) %>
                 </div>
               <% else %>
-                <%= link_to pr.url, target: "_blank", rel: "noopener noreferrer", class: "link link-hover block truncate text-sm font-medium", title: pr.title do %>
-                  <span class="font-mono text-xs font-normal opacity-60">#<%= pr.number %></span> <%= pr.title %>
-                <% end %>
-                <p class="flex items-center gap-1 truncate text-xs opacity-60">
-                  <span class="truncate"><%= pr.author %> · <%= ago(pr.updated_at) %> ·</span>
-                  <span class="shrink-0" title="<%= approvals_title(pr) %>"><%= approvals(pr) %> approvals</span>
-                </p>
+                <div class="flex items-center gap-2">
+                  <div class="min-w-0 flex-1">
+                    <%= link_to pr.url, target: "_blank", rel: "noopener noreferrer", class: "link link-hover block truncate text-sm font-medium", title: pr.title do %>
+                      <span class="font-mono text-xs font-normal opacity-60">#<%= pr.number %></span> <%= pr.title %>
+                    <% end %>
+                    <p class="flex items-center gap-1 truncate text-xs opacity-60">
+                      <span class="truncate"><%= pr.author %> · <%= ago(pr.updated_at) %> ·</span>
+                      <span class="shrink-0" title="<%= approvals_title(pr) %>"><%= approvals(pr) %> approvals</span>
+                    </p>
+                  </div>
+                  <%= review_button(pr) %>
+                </div>
               <% end %>
             </li>
           <% end %>

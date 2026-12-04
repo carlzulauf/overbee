@@ -206,6 +206,31 @@ RSpec.describe "widgets' components", type: :component do
       answers(result(pull_requests: prs, total: 1, fetched_at: 1.hour.ago, error: "gh couldn't"))
       expect(card(project.widgets.last.widget).text).to include("Release deferred money", "Couldn't refresh: gh couldn't")
     end
+
+    it "has a Review button last in each row once a review skill's picked, starting a chat with it and the pull request" do
+      answers(result(pull_requests: prs, total: 1, fetched_at: 1.minute.ago))
+      expect(card(widget(:pull_requests, width: 2)).css("a.btn").map(&:text)).not_to include("Review")
+
+      href = "/hosts/local/projects/app/chats/new?message=%2Fn2-good-review+https%3A%2F%2Fgithub.com%2Facme%2Fapp%2Fpull%2F9283"
+      [1, 2].each do |width|
+        project.widgets.destroy_all
+        row = card(widget(:pull_requests, width:, review_skill: "n2-good-review")).at_css("li > div")
+        review = row.element_children.last
+        expect(review.text).to eq("Review")
+        expect(review["href"]).to eq(href)
+        expect(review["data-turbo-frame"]).to eq("_top")
+      end
+    end
+
+    it "picks a review skill in its settings, review skills first" do
+      project.chats.create!(environment: {"skills" => {"project" => %w[zeta-review alpha n2-good-review beta].map { |name|
+        {"dir" => "/src/app/.agents/skills/#{name}", "frontmatter" => "name: #{name}\ndescription: #{name.titleize}"}
+      }}})
+      form = card(widget(:pull_requests)).at_css("[popover] form")
+      options = form.css("select[name='settings[review_skill]'] option")
+      expect(options.map(&:text)).to eq(%w[None n2-good-review zeta-review alpha beta])
+      expect(options.first["value"]).to eq("")
+    end
   end
 
   describe Widgets::NotesComponent do

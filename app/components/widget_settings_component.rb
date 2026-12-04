@@ -1,6 +1,7 @@
 # A widget's settings, as a form made from those its kind declares (see
 # Widgets::Base.setting): a :text one is a text area, an :integer a number,
-# one with choices a select, and the rest text fields. One declared with
+# one with choices a select (an array of them, or the name of the widget's
+# method that gives them), and the rest text fields. One declared with
 # field: :refresh is the machines page's refresh controls
 # (RefreshSettingsComponent), its toggle the setting named by toggle:,
 # which, as field: false, isn't a field of its own.
@@ -30,7 +31,7 @@ class WidgetSettingsComponent < ApplicationComponent
     if options[:field] == :refresh
       refresh_field(name, options)
     elsif options[:choices]
-      form.select(name, options[:choices], {selected: value}, id:, class: "select w-full")
+      form.select(name, choices(options), {selected: value}, id:, class: "select w-full")
     else
       case options[:type]
       when :text
@@ -41,6 +42,12 @@ class WidgetSettingsComponent < ApplicationComponent
         form.text_field(name, value:, id:, placeholder: options[:placeholder], class: "input w-full")
       end
     end
+  end
+
+  # A setting's choices, or the widget's method that gives them
+  def choices(options)
+    choices = options[:choices]
+    choices.is_a?(Symbol) ? @widget.public_send(choices) : choices
   end
 
   def refresh_field(name, options)

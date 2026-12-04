@@ -40,7 +40,7 @@ RSpec.describe ProjectWidget do
   it "casts and validates its settings, keeping only its kind's" do
     record = project.widgets.create!(kind: "pull_requests")
     expect(record.update_settings("approvals" => "3", "width" => "2", "evil" => "x")).to be(true)
-    expect(record.reload.settings).to eq("width" => 2, "approvals" => 3, "limit" => 10, "auto_refresh" => true, "refresh_seconds" => 300)
+    expect(record.reload.settings).to eq("width" => 2, "approvals" => 3, "limit" => 10, "auto_refresh" => true, "refresh_seconds" => 300, "review_skill" => nil)
     expect(record.widget.approvals).to eq(3)
 
     expect(record.update_settings("width" => "4", "approvals" => "0")).to be(false)
@@ -127,6 +127,30 @@ RSpec.describe Widgets::PullRequests do
       pr(9259, "2026-12-02T20:03:40Z", ["b", "APPROVED"], ["c", "CHANGES_REQUESTED"]),
       pr(9211, "2026-12-03T23:00:00Z", ["b", "APPROVED"], ["c", "APPROVED"])
     ]
+  end
+
+  def skills(*names)
+    {"skills" => {"project" => names.map { {"dir" => "/src/portal/.agents/skills/#{it}", "frontmatter" => "description: #{it}"} }}}
+  end
+
+  it "offers skills matching review first, then the rest, each by name, keeping the one picked" do
+    expect(described_class.sort_skills(%w[deploy Code-Review alpha n2-good-review])).to eq(%w[Code-Review n2-good-review alpha deploy])
+
+    project.chats.create!(environment: skills("deploy", "n2-good-review"))
+    project.chats.create!(environment: skills("full-send", "n2-good-review"))
+    hosts(:local).projects.create!(key: "other", directory: "/src/other").chats.create!(environment: skills("elsewhere"))
+    expect(described_class.skill_names(project)).to eq(%w[n2-good-review deploy full-send])
+
+    ContextToggle.set(:skill, "deploy", false)
+    widget = described_class.new(project:, settings: {"review_skill" => "gone-review"})
+    expect(widget.review_skill_choices).to eq([["None", ""], *%w[gone-review n2-good-review full-send].map { [it, it] }])
+  end
+
+  it "starts a review with the skill picked and the pull request's URL" do
+    pull = described_class::PullRequest.new(number: 5, title: "Hi", url: "https://github.com/n2publishing/portal/pull/5", author: "a", updated_at: Time.current, approvals: 0)
+    expect(described_class.new(project:).review_message(pull)).to be_nil
+    expect(described_class.new(project:, settings: {review_skill: "n2-good-review"}).review_message(pull))
+      .to eq("/n2-good-review https://github.com/n2publishing/portal/pull/5")
   end
 
   it "needs review if it's not a draft and has fewer approvals than needed, last updated first" do

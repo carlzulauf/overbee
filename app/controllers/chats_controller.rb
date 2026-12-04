@@ -20,12 +20,14 @@ class ChatsController < ApplicationController
   end
 
   # rbbot's page for the project: the chat sidebar, and the composer in the
-  # chat's place. Opening it counts as an access.
+  # chat's place, with message in it, if given (as the PRs to review
+  # widget's Review button gives it). Opening it counts as an access.
   def new
     @host = Host.enabled.find_by(name: params[:host_name]) or return head(:not_found)
     @project = HostProjects.for(@host).find(params[:key]) or
       return redirect_to(root_url, alert: "There's no project #{params[:key]} on #{@host.name}")
     @project.touch_access!
+    @message = params[:message].to_s
     @app_header = rbbot_header
   end
 

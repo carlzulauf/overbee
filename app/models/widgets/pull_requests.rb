@@ -15,6 +15,8 @@ class Widgets::PullRequests < Widgets::Base
   FIELDS = "number,title,url,author,isDraft,updatedAt,latestReviews"
   # What gh said is kept this long past its refresh, to show while it's refreshed
   KEPT = 1.week
+  # How many of the project's chats are looked through for its skills
+  RECENT_CHATS = 20
 
   setting :approvals, :integer, default: 2, label: "Approvals needed", min: 1,
     hint: "A pull request with this many approvals no longer needs review"
@@ -22,6 +24,9 @@ class Widgets::PullRequests < Widgets::Base
   setting :auto_refresh, :boolean, default: true, label: "Auto-refresh", field: false
   setting :refresh_seconds, :integer, default: 300, label: "Refresh", min: 30, max: 3600, field: :refresh, toggle: :auto_refresh,
     hint: "Seconds. Once what GitHub said is older, it's refreshed as the page opens, and with Auto on, as it ages."
+
+  setting :review_skill, :string, label: "Review skill", choices: :review_skill_choices,
+    hint: "Puts a Review button on each pull request, which starts a chat with this skill and the pull request's URL"
 
   validates :approvals, numericality: {only_integer: true, greater_than: 0}
   validates :limit, numericality: {only_integer: true, in: 1..FETCH}
@@ -84,6 +89,31 @@ class Widgets::PullRequests < Widgets::Base
     Rails.cache.write(cache_key, @cached, expires_in: KEPT)
   rescue JSON::ParserError
     @error = "gh's answer for #{repo} wasn't the JSON expected"
+  end
+
+  # The skills a review can start with: the server's, and those the
+  # project's recent chats found in it, review skills first, then by name
+  def self.skill_names(project)
+    environments = project.persisted? ? project.chats.where.not(environment: nil).order(updated_at: :desc).limit(RECENT_CHATS).pluck(:environment) : []
+    catalogs = [Rbbot::SkillCatalog.new, *environments.filter_map { Rbbot::SkillCatalog.new(it["skills"], server: {}) if it.is_a?(Hash) }]
+    disabled = ContextToggle.disabled(:skill)
+    sort_skills(catalogs.flat_map(&:names).uniq.reject { disabled.include?(it) })
+  end
+
+  # Those matching /review/i first, each group by name
+  def self.sort_skills(names) = names.sort_by { [it.match?(/review/i) ? 0 : 1, it] }
+
+  # The settings' select: none, or a skill, the one picked kept even if
+  # it's no longer found
+  def review_skill_choices
+    names = self.class.skill_names(project)
+    names = self.class.sort_skills(names | [review_skill]) if review_skill.present?
+    [["None", ""], *names.map { [it, it] }]
+  end
+
+  # The first message of a chat reviewing it, with the skill picked
+  def review_message(pr)
+    "/#{review_skill} #{pr.url}" if review_skill.present?
   end
 
   def to_review

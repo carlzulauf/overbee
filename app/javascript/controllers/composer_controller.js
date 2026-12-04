@@ -43,6 +43,8 @@ export default class extends Controller {
     if (this.element.id === "new_chat" && !document.documentElement.hasAttribute("data-turbo-preview")) {
       const text = takeHandOff()
       if (text && this.inputTarget.value === "") this.place(text)
+      // A message the page came with, as a PR's Review button gives it
+      else if (this.inputTarget.value !== "") this.place(this.inputTarget.value)
     }
   }
 

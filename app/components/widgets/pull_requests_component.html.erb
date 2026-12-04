@@ -21,7 +21,7 @@
               <% if wide? %>
                 <div class="flex items-baseline gap-3 text-sm">
                   <span class="w-14 shrink-0 font-mono text-xs opacity-60">#<%= pr.number %></span>
-                  <%= link_to pr.title, pr.url, target: "_blank", rel: "noopener noreferrer", class: "link link-hover min-w-0 flex-1 truncate font-medium", title: pr.title %>
+                  <%= link_to pr.url, target: "_blank", rel: "noopener noreferrer", class: "link link-hover min-w-0 flex-1 truncate font-medium", title: pr.title do %><%= star(pr) %><%= pr.title %><% end %>
                   <span class="w-32 shrink-0 truncate text-xs opacity-60"><%= pr.author %></span>
                   <span class="w-28 shrink-0 text-xs opacity-60"><%= ago(pr.updated_at) %></span>
                   <span class="badge badge-sm badge-soft shrink-0 <%= pr.approvals.zero? ? "badge-warning" : "badge-info" %>" title="<%= approvals_title(pr) %>"><%= approvals(pr) %></span>
@@ -31,7 +31,7 @@
                 <div class="flex items-center gap-2">
                   <div class="min-w-0 flex-1">
                     <%= link_to pr.url, target: "_blank", rel: "noopener noreferrer", class: "link link-hover block truncate text-sm font-medium", title: pr.title do %>
-                      <span class="font-mono text-xs font-normal opacity-60">#<%= pr.number %></span> <%= pr.title %>
+                      <span class="font-mono text-xs font-normal opacity-60">#<%= pr.number %></span> <%= star(pr) %><%= pr.title %>
                     <% end %>
                     <p class="flex items-center gap-1 truncate text-xs opacity-60">
                       <span class="truncate"><%= pr.author %> · <%= ago(pr.updated_at) %> ·</span>

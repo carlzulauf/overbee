@@ -167,6 +167,18 @@ RSpec.describe "widgets' components", type: :component do
       expect(found.at_css("a[href^='https://github.com/acme/app/pulls?q=']").text).to eq("Open on GitHub")
     end
 
+    it "stars the title of each whose review is requested of you" do
+      requested = prs.first.with(number: 9300, title: "Pick me", url: "https://github.com/acme/app/pull/9300", requested: true)
+      answers(result(pull_requests: [requested, *prs], total: 2, fetched_at: 1.minute.ago))
+      [1, 2].each do |width|
+        project.widgets.destroy_all
+        links = card(widget(:pull_requests, width:)).css("li a[href^='https://github.com/acme/app/pull/']")
+        expect(links.map { it.text.squish }).to eq((width == 1) ? ["#9300 ⭐Pick me", "#9283 Release deferred money"] : ["⭐Pick me", "Release deferred money"])
+        expect(links.first.at_css("[role=img]")["aria-label"]).to eq("Your review is requested")
+        expect(links.last.at_css("[role=img]")).to be_nil
+      end
+    end
+
     it "refreshes in its frame when what it has is stale, as often as its settings say" do
       answers(result(pull_requests: prs, total: 1, fetched_at: 10.minutes.ago))
       allow_any_instance_of(Widgets::PullRequests).to receive(:stale?).and_return(true)

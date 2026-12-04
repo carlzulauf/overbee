@@ -28,6 +28,12 @@ class Widgets::PullRequestsComponent < Widgets::BaseComponent
       title: "Start a chat: #{widget.review_message(pr)}"
   end
 
+  # Before the title of one whose review is requested of you
+  def star(pr)
+    return unless pr.requested
+    tag.span("⭐", class: "mr-1", title: "Your review is requested", aria: {label: "Your review is requested"}, role: "img")
+  end
+
   def approvals(pr) = "#{pr.approvals}/#{widget.approvals}"
 
   def approvals_title(pr) = "#{pr.approvals} of the #{pluralize(widget.approvals, "approval")} needed"

@@ -54,6 +54,8 @@ RSpec.describe "a project's widgets", type: :request do
       pr = {"number" => 7, "title" => "Fix it", "url" => "u", "author" => {"login" => "zed"},
             "isDraft" => false, "updatedAt" => 1.hour.ago.iso8601, "latestReviews" => []}
       allow_any_instance_of(Host).to receive(:run).with("gh", any_args).and_return(Host::Result.new([pr].to_json, true))
+      allow_any_instance_of(Host).to receive(:run).with("gh", *Array.new(9) { anything }, "review-requested:@me sort:updated-desc", any_args)
+        .and_return(Host::Result.new("[]", true))
 
       get "/hosts/local/projects/overbee"
       card = page.at_css("section[data-widget=pull_requests]")

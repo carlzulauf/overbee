@@ -171,11 +171,31 @@ RSpec.describe Widgets::PullRequests do
 
     def widget(**settings) = described_class.new(project:, settings: settings.stringify_keys)
 
-    def gh_answers(output, success: true)
+    def gh_answers(output, success: true, requested: "[]")
       allow(project.host).to receive(:run)
         .with("gh", "pr", "list", "--repo", "n2publishing/portal", "--state", "open", "--limit", "100",
           "--search", "draft:false sort:updated-desc", "--json", described_class::FIELDS, timeout: 20)
         .and_return(Host::Result.new(output, success))
+      allow(project.host).to receive(:run)
+        .with("gh", "pr", "list", "--repo", "n2publishing/portal", "--state", "open", "--limit", "100",
+          "--search", "review-requested:@me sort:updated-desc", "--json", described_class::FIELDS, timeout: 20)
+        .and_return(Host::Result.new(requested, success))
+    end
+
+    it "puts those requested of you first, starred, even approved ones or drafts" do
+      gh_answers(list.to_json, requested: [list[0], pr(9300, "2026-12-01T00:00:00Z", draft: true)].to_json)
+      widget.refresh!
+      result = widget.to_review
+      expect(result.pull_requests.map(&:number)).to eq([9234, 9300, 9283, 9280, 9259])
+      expect(result.pull_requests.map(&:requested)).to eq([true, true, false, false, false])
+      expect(result.pull_requests.first.approvals).to eq(3)
+      expect(result.total).to eq(5)
+    end
+
+    it "is stale if it's from before review requests were asked for" do
+      cache.write(["widgets/pull_requests", "local", "n2publishing/portal"], {list: list, at: Time.current})
+      expect(widget).to be_stale
+      expect(widget.to_review.pull_requests.map(&:number)).to eq([9283, 9280, 9259])
     end
 
     it "is asked of gh on the project's host, kept, and shows as many as its limit" do
@@ -188,22 +208,22 @@ RSpec.describe Widgets::PullRequests do
       expect(result.pull_requests.map(&:number)).to eq([9283, 9280])
       expect(result.total).to eq(3)
       expect(result.fetched_at).to be_within(1.second).of(Time.current)
-      expect(project.host).to have_received(:run).once
+      expect(project.host).to have_received(:run).twice # all open ones, and those requested of you
     end
 
     it "is asked again only once it's older than its refresh, unless it's forced" do
       gh_answers(list.to_json)
       widget.refresh!
       widget.refresh!
-      expect(project.host).to have_received(:run).once
-      widget.refresh!(force: true)
       expect(project.host).to have_received(:run).twice
+      widget.refresh!(force: true)
+      expect(project.host).to have_received(:run).exactly(4).times
 
       travel 301.seconds do
         expect(widget).to be_stale
         expect(widget(refresh_seconds: 600)).not_to be_stale
         widget.refresh!
-        expect(project.host).to have_received(:run).exactly(3).times
+        expect(project.host).to have_received(:run).exactly(6).times
       end
     end
 

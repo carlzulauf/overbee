@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 # Deploys what's pushed to origin/main onto nax, then restarts the service.
 # Terminals reconnect on their own, and tmux sessions aren't touched.
+#
+# The deploy itself (bin/deploy_on_server) runs on nax as a transient user
+# unit, overbee-deploy-<time>, rather than under this SSH session, so it
+# goes on to the end should the session drop, as it does when this runs in
+# a chat's Ruby process, which the restarted overbee stops. Its output's
+# followed here from nax's journal, and its exit status is this one's.
+# From a chat, run bin/deploy_from_chat instead, which wakes the chat
+# once it's done.
 set -euo pipefail
 
 host="${OVERBEE_HOST:-nax}"
@@ -10,30 +18,26 @@ git push origin main
 ssh "$host" bash -s <<'REMOTE'
 set -euo pipefail
 app="$HOME/projects/overbee"
+
+if [ -n "$(systemctl --user list-units --no-legend 'overbee-deploy-*')" ]; then
+  echo "A deploy is already running on $(hostname):" >&2
+  systemctl --user list-units --no-legend 'overbee-deploy-*' >&2
+  exit 1
+fi
+
 [ -d "$app/.git" ] || git clone git@mrks.io:overbee "$app"
 cd "$app"
 git pull --ff-only origin main
 
-nix build .#runtime -o .runtime
-nix develop --command bash -c '
-  bundle install --quiet
-  RAILS_ENV=production SECRET_KEY_BASE_DUMMY=1 bin/rails assets:precompile
-'
-RAILS_ENV=production .runtime/bin/overbee-env bin/rails db:prepare
-
-mkdir -p "$HOME/.config/systemd/user"
-install -m 644 config/deploy/overbee.service "$HOME/.config/systemd/user/overbee.service"
-systemctl --user daemon-reload
-systemctl --user enable overbee.service
-systemctl --user restart overbee.service
-
-for attempt in $(seq 1 30); do
-  if curl -fsS -o /dev/null http://localhost:3336/up; then
-    echo "overbee is up on $(hostname)"
-    exit 0
-  fi
-  sleep 1
-done
-journalctl --user -u overbee.service -n 40 --no-pager
-exit 1
+unit="overbee-deploy-$(date +%Y%m%d-%H%M%S)"
+echo "Deploying as $unit on $(hostname): journalctl --user -u $unit"
+journalctl --user --follow --output=cat --lines=all --unit "$unit" &
+follower=$!
+status=0
+systemd-run --user --unit "$unit" --collect --wait --quiet \
+  --working-directory="$app" --setenv=PATH="$PATH" --setenv=LANG="${LANG:-en_US.UTF-8}" \
+  bin/deploy_on_server || status=$?
+sleep 1
+kill "$follower" 2>/dev/null || true
+exit "$status"
 REMOTE

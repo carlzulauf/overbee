@@ -142,3 +142,8 @@ sends the chat a message saying how it went and starts the model's next turn.
 A reply that a restart cuts off anyway is carried on once overbee is up again,
 with a note saying what happened. A chat is only carried on once in 20 minutes;
 after that, the cut is logged as an error and the chat stays interrupted.
+
+## License
+
+[MIT](LICENSE). Vendored third-party code keeps its own license beside it, in
+`emulators/*/vendor/`.

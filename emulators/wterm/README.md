@@ -7,3 +7,6 @@ names break relative imports:
 
 `vendor/terminal.css` is the package's `src/terminal.css`. Versions: @wterm/dom
 and @wterm/core 0.5.10.
+
+Its license is `vendor/wterm.LICENSE` (Apache-2.0, shared by @wterm/dom and
+@wterm/core, which have no NOTICE file).

@@ -4,7 +4,7 @@
   "description": "Back to overbee's projects, on to the project's rbbot or terminal, or exit",
   "publisher": "overbee",
   "version": "0.2.1",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "engines": { "vscode": "^1.90.0" },
   "main": "./extension.js",
   "activationEvents": [],

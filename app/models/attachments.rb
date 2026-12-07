@@ -18,6 +18,8 @@ class Attachments
   SCHEME = "attachment:"
   REFERENCE = /\Aattachment:(\d+)\z/
   IMAGE = %r{\Aimage/(png|jpeg|gif|webp|avif|bmp|svg\+xml)\z}
+  # The line in a message of mine that says I attached a file (attached_line)
+  ATTACHED = /\[Attached: [^\n]*?, attachment:(\d+)\]/
 
   attr_reader :project
 
@@ -57,6 +59,34 @@ class Attachments
   def self.attached_line(upload)
     "[Attached: #{upload.filename} (#{upload.content_type}, #{upload.byte_size.to_fs(:human_size)}), #{reference(upload)}]"
   end
+
+  # The project's files that my message says I attached, in its order, once
+  # each, leaving out any that are gone
+  def attached(content)
+    content.to_s.scan(ATTACHED).flatten.uniq.filter_map { find(it) }
+  end
+
+  # The file as an image a model is shown (Rbbot::Image), when it's one a
+  # model can be: PNG, JPEG, GIF or WebP, within Rbbot::Tools::ReadFile's
+  # limits. Otherwise, why not, as a sentence; nil if it isn't an image.
+  def self.image(upload)
+    file = self.file(upload)
+    head = File.open(file, "rb") { it.read(8192) }.to_s
+    type = Rbbot::ImageHeader.type(head) or return
+    limits = Rbbot::Tools::ReadFile
+    size = File.size(file)
+    return "#{about(upload)} is over the #{limits::IMAGE_LIMIT / 1_000_000} MB an image can be to look at." if size > limits::IMAGE_LIMIT
+    data = File.binread(file)
+    width, height = Rbbot::ImageHeader.size(type, data)
+    return "#{about(upload)} doesn't look like a whole #{type.delete_prefix("image/").upcase} image." unless width
+    if [width, height].max > limits::IMAGE_SIDE
+      return "#{about(upload)} is #{width}×#{height}, and an image you're shown can be #{limits::IMAGE_SIDE} pixels a side at most."
+    end
+    Rbbot::Image.new(path: upload.filename.to_s, media_type: type, bytes: size, width:, height:, data: [data].pack("m0"))
+  end
+
+  # A file, as a model's told of it: "shot.png (image/png, 27.6 KB)"
+  def self.about(upload) = "#{upload.filename} (#{upload.content_type.presence || "unknown type"}, #{upload.byte_size.to_fs(:human_size)})"
 
   # The project's upload of that id, with its blob, looked up once a render
   def find(id)

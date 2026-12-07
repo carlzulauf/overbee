@@ -11,7 +11,7 @@ class MessageComponent < ApplicationComponent
 
   # The line the composer (or the CLI's /attach) puts in my message for a
   # file I attached (see Attachments.attached_line)
-  ATTACHED = /\[Attached: [^\n]*?, attachment:(\d+)\]\n?/
+  ATTACHED = /#{Attachments::ATTACHED.source}\n?/
 
   def content_html
     Markdown.to_html(message.content, id: dom_id(message), attachments:)

@@ -113,6 +113,22 @@ RSpec.describe ClaudeReply do
     ENV.delete("ANTHROPIC_API_KEY")
   end
 
+  it "gives the model the images I attached with my message, and leaves the rest to read_attachment" do
+    png = "\x89PNG\r\n\x1A\n\x00\x00\x00\rIHDR".b + [1100, 700].pack("NN") + "\x08\x02\x00\x00\x00 pixels".b
+    project.uploads.attach(io: StringIO.new(png), filename: "shot.png", content_type: "image/png", identify: false)
+    project.uploads.attach(io: StringIO.new("a log"), filename: "app.log", content_type: "text/plain", identify: false)
+    shot, log = project.uploads.includes(:blob).order(:id).to_a
+    content = "What's wrong here?\n#{Attachments.attached_line(shot)}\n#{Attachments.attached_line(log)}\n"
+    ask(content, :plain)
+
+    expect(sent).to eq([
+      {"type" => "text", "text" => content},
+      {"type" => "text", "text" => "Image: shot.png (PNG, 1100×700, 36 Bytes), attached as attachment:#{shot.id}:"},
+      {"type" => "image", "source" => {"type" => "base64", "media_type" => "image/png", "data" => [png].pack("m0")}}
+    ])
+    expect(replies.sole.content).to eq("Paris.")
+  end
+
   it "records the model's thinking, and its rate" do
     ask("Is 53 × 79 − 31 × 67 prime?", :thinking)
 

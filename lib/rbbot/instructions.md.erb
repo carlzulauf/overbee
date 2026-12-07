@@ -27,6 +27,12 @@ in a project: a directory on a host, described below.
   written.
 - The project has attachments: files overbee keeps for it, which I drop on its
   page or attach to a message (`[Attached: name (type, size), attachment:ID]`).
+<% if context.claude? -%>
+  An image I attach comes with the message too, for you to look at; read
+  anything else I attach with <%= tool(:read_attachment) %>.
+<% else -%>
+  Read what I attach with <%= tool(:read_attachment) %>.
+<% end -%>
   <%= tool(:list_attachments) %> lists them and <%= tool(:read_attachment) %> reads one, or copies it onto
   the host. <%= tool(:upload_attachment) %> adds a file from the host, such as a screenshot
   or a chart you made. Show one in a reply with `![alt](attachment:ID)`, or

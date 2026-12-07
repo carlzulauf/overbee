@@ -193,9 +193,28 @@ class ClaudeReply < ChatReply
   # My message. claude's stdin is left open for any I queue meanwhile, and
   # closed once it's had them all (see #another_turn?).
   def send_message
-    write_message(first_message, @asked&.id)
+    write_message(with_images(first_message, @asked&.content), @asked&.id)
   rescue Errno::EPIPE, IOError
     # claude's gone already, which its stream ending says
+  end
+
+  # A message of mine as the model's given it: its text, and after it, the
+  # images it says I attached (Attachments::ATTACHED), each after a line
+  # naming it, for the model to look at without reading them first. An
+  # attachment that isn't an image the model can be shown, such as a log
+  # or one too big, stays a line in the text, for it to read_attachment.
+  def with_images(text, mine)
+    images = Attachments.new(chat.project).attached(mine).filter_map do |upload|
+      image = Attachments.image(upload)
+      [upload, image] if image.is_a?(Rbbot::Image)
+    rescue SystemCallError
+      nil
+    end
+    return text if images.empty?
+    [{type: "text", text: text}] + images.flat_map do |upload, image|
+      [{type: "text", text: "#{image}, attached as #{Attachments.reference(upload)}:"},
+        {type: "image", source: {type: "base64", media_type: image.media_type, data: image.data}}]
+    end
   end
 
   # A message of mine, as one stream-json line, noted with its record's id,
@@ -224,7 +243,7 @@ class ClaudeReply < ChatReply
     return false if @compaction || @failure || @stopped || superseded?
     QueuedMessage.where(chat_id: chat.id).order(:id).to_a.count do |queued|
       Chat.find(chat.id).steer!(queued) do |message|
-        write_message(queued.content, message.id)
+        write_message(with_images(queued.content, queued.content), message.id)
         @stdin_lock.synchronize { @steered_ids << message.id }
       end
     end.positive?

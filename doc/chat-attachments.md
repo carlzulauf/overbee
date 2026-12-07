@@ -281,6 +281,17 @@ As designed, but for these:
   and the composer puts the lines where the cursor is. The bubble shows
   the file in place of its line; a line whose attachment is gone stays
   as written.
+- **The composer's paper clip** picks files to attach, as a drop or a
+  paste does: its file input isn't the form's, so the files only ever go
+  to the uploads endpoint, and the message gets their lines.
+- **A Claude model sees the images I attach** without reading them: my
+  message goes to claude as content blocks, its text, then each image the
+  message's lines name (`Attachments#attached`) that a model can be shown
+  (`Attachments.image`, `read_attachment`'s checks), after a line naming it
+  and its `attachment:ID`. Anything else stays a line for the model to
+  `read_attachment`, as do the images in a chat on any other server, which
+  can't show models images. Images in earlier messages aren't sent again
+  when a new session is given the chat's history, only their lines.
 - **Not done:** an upload from a slow SSH host shows progress, but the
   page has no progress bar of its own for it, only the call's live
   output.

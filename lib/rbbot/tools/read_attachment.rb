@@ -43,7 +43,7 @@ module Rbbot
         return save(upload, arguments["save_to"], context) if arguments["save_to"].present?
         file = Attachments.file(upload)
         head = File.open(file, "rb") { it.read(8192) }.to_s
-        return image(upload, file, head, context) if ImageHeader.type(head)
+        return image(upload, context) if ImageHeader.type(head)
         return text(file, arguments) if text?(upload.content_type, head)
         "#{about(upload)} isn't text, so it can't be read here. Give save_to, a path on the host, " \
           "to copy it there and work on it with a script."
@@ -53,7 +53,7 @@ module Rbbot
 
       private
 
-      def about(upload) = "#{upload.filename} (#{upload.content_type.presence || "unknown type"}, #{upload.byte_size.to_fs(:human_size)})"
+      def about(upload) = Attachments.about(upload)
 
       def text?(content_type, head)
         type = content_type.to_s.split(";").first.to_s.strip.downcase
@@ -67,25 +67,14 @@ module Rbbot
         Rbbot.truncate(NumberedLines.format(File.foreach(file), first, limit), Rbbot::OUTPUT_LIMIT * 2)
       end
 
-      def image(upload, file, head, context)
-        type = ImageHeader.type(head)
+      def image(upload, context)
         unless context.images?
           return "#{about(upload)} is an image, which this chat's model can't be shown. " \
             "It shows in a reply as #{Attachments.markdown(upload)}."
         end
-        size = File.size(file)
-        if size > ReadFile::IMAGE_LIMIT
-          return "Error: #{about(upload)} is over the #{ReadFile::IMAGE_LIMIT / 1_000_000} MB an image can be to look at. " \
-            "Save a copy onto the host with save_to, and make a smaller one there."
-        end
-        data = File.binread(file)
-        width, height = ImageHeader.size(type, data)
-        return "Error: #{about(upload)} doesn't look like a whole #{type.delete_prefix("image/").upcase} image." unless width
-        if [width, height].max > ReadFile::IMAGE_SIDE
-          return "Error: #{about(upload)} is #{width}×#{height}, and an image you're shown can be #{ReadFile::IMAGE_SIDE} pixels a side at most. " \
-            "Save a copy onto the host with save_to, and make a smaller one there."
-        end
-        Image.new(path: upload.filename.to_s, media_type: type, bytes: size, width:, height:, data: [data].pack("m0"))
+        image = Attachments.image(upload)
+        return image if image.is_a?(Image)
+        "Error: #{image} Save a copy onto the host with save_to, to work on it there."
       end
 
       def save(upload, path, context)

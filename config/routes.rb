@@ -141,6 +141,11 @@ Rails.application.routes.draw do
           get :file
         end
       end
+      # Videos downloaded from links by its Download video widget, taken off
+      # its list, and a failed one given to rbbot
+      resources :video_downloads, only: [:create, :destroy], constraints: {id: /\d+/} do
+        post :ask_rbbot, on: :member
+      end
       # Its resident Ruby processes: a chat's (chat-29), or its own
       # (project-7), with a REPL page and its socket
       resources :ruby_processes, path: "ruby", only: [:show, :create, :destroy], param: :name,

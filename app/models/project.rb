@@ -13,6 +13,8 @@ class Project < ApplicationRecord
   has_many_attached :uploads
   # What its page shows (see Widgets)
   has_many :widgets, class_name: "ProjectWidget", dependent: :destroy
+  # Videos downloaded from links by its Download video widget
+  has_many :video_downloads, dependent: :delete_all
 
   # A remote's URL on GitHub, by SSH or HTTPS, and the owner/name in it
   GITHUB_REMOTE = %r{\A(?:https?://|ssh://)?(?:[^@/]+@)?github\.com[:/](?<repo>[\w.-]+/[\w.-]+?)(?:\.git)?/?\z}

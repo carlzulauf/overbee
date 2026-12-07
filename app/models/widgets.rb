@@ -11,6 +11,7 @@ module Widgets
     Widgets::PullRequests
     Widgets::Notes
     Widgets::ShowFile
+    Widgets::DownloadVideo
   ]
 
   # Every kind, by its key (as Widgets::PullRequests is pull_requests)

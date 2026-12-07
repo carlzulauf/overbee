@@ -1,0 +1,60 @@
+<div id="<%= self.class.target(project) %>">
+  <% if downloads.any? %>
+    <ul class="flex flex-col divide-y divide-base-300">
+      <% downloads.each do |download| %>
+        <li class="flex flex-col gap-1 py-2" id="<%= dom_id(download) %>" data-status="<%= download.failed? ? "failed" : download.status %>">
+          <div class="flex items-center gap-2">
+            <% if download.running? %>
+              <span class="loading loading-spinner loading-xs shrink-0" aria-label="Downloading"></span>
+            <% elsif download.done? %>
+              <span class="shrink-0 text-success" title="Downloaded"><%= icon(:check) %></span>
+            <% else %>
+              <span class="shrink-0 text-error" title="Failed"><%= icon(:x_circle) %></span>
+            <% end %>
+            <%= link_to download.url, download.url, target: "_blank", rel: "noopener noreferrer",
+                  class: "link link-hover min-w-0 flex-1 truncate text-sm", title: download.url %>
+            <%= button_to download_path(download), method: :delete, class: "btn btn-xs btn-ghost btn-square",
+                  title: "Take it off the list", aria: { label: "Take #{download.site} off the list" }, form: { class: "contents" } do %>
+              <%= icon(:x_mark) %>
+            <% end %>
+          </div>
+          <% if download.running? %>
+            <% if (done = percent(download)) %>
+              <progress class="progress progress-primary w-full" value="<%= done %>" max="100" aria-label="<%= done %>% downloaded"></progress>
+            <% else %>
+              <progress class="progress w-full" aria-label="<%= download.status.capitalize %>"></progress>
+            <% end %>
+          <% elsif download.done? %>
+            <% uploads = download.uploads.to_a %>
+            <% if uploads.empty? %>
+              <p class="pl-6 text-xs opacity-60">Its files have been deleted.</p>
+            <% end %>
+            <% uploads.each do |upload| %>
+              <p class="truncate pl-6 text-xs">
+                <%= link_to upload.filename.to_s, upload_path(upload), target: "_blank", rel: "noopener", class: "link link-hover",
+                      data: { turbo: false }, title: Attachments.reference(upload) %>
+                <span class="opacity-60">· <%= number_to_human_size(upload.byte_size) %> · <%= Attachments.reference(upload) %></span>
+              </p>
+            <% end %>
+          <% else %>
+            <p class="line-clamp-3 whitespace-pre-line break-words pl-6 text-xs opacity-70" title="<%= download.failure %>"><%= download.failure %></p>
+            <div class="pl-6">
+              <% if download.chat %>
+                <%= link_to chat_path(download.chat), class: "btn btn-xs btn-soft", data: { turbo_frame: "_top" } do %>
+                  <%= icon(:rbbot) %> rbbot's chat
+                <% end %>
+              <% else %>
+                <%= button_to ask_rbbot_path(download), class: "btn btn-xs btn-soft", form: { class: "contents" },
+                      title: "Ask rbbot to download it, in a new chat" do %>
+                  <%= icon(:rbbot) %> Ask rbbot
+                <% end %>
+              <% end %>
+            </div>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="text-sm opacity-60">Nothing's been downloaded yet.</p>
+  <% end %>
+</div>

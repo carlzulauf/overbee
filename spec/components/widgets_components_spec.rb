@@ -65,7 +65,7 @@ RSpec.describe "widgets' components", type: :component do
 
       groups = picker.css("section[data-filter-target=group]")
       expect(groups.map { it.at_css("h3").text.squish }).to eq(["Once per project · On or off", "As many as you like · Each adds another"])
-      expect(groups[0].css("li[data-kind]").map { it["data-kind"] }).to eq(%w[about files ruby_processes pull_requests])
+      expect(groups[0].css("li[data-kind]").map { it["data-kind"] }).to eq(%w[about files ruby_processes pull_requests download_video])
       expect(groups[1].css("li[data-kind]").map { it["data-kind"] }).to eq(%w[notes show_file])
       expect(picker.css("[role=switch][aria-checked=true]").map { it.at_css(".font-medium").text }).to eq(["About", "Files", "Ruby processes"])
       expect(picker.at_css("li[data-kind=notes]").text).to include("1 on the page")

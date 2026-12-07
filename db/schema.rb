@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_000100) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -348,6 +348,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000000) do
     t.index ["sub"], name: "index_users_on_sub", unique: true
   end
 
+  create_table "video_downloads", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.string "url", null: false
+    t.string "status", default: "queued", null: false
+    t.string "progress"
+    t.text "error"
+    t.json "upload_ids", default: [], null: false
+    t.integer "chat_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["chat_id"], name: "index_video_downloads_on_chat_id"
+    t.index ["project_id", "created_at"], name: "index_video_downloads_on_project_id_and_created_at"
+  end
+
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "catalog_endpoints", "model_servers"
@@ -369,6 +383,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000000) do
   add_foreign_key "ruby_processes", "projects", on_delete: :cascade
   add_foreign_key "sessions", "users"
   add_foreign_key "tool_calls", "messages", on_delete: :cascade
+  add_foreign_key "video_downloads", "chats", on_delete: :nullify
+  add_foreign_key "video_downloads", "projects", on_delete: :cascade
 
   # Virtual tables defined in this database.
   # Note that virtual tables may not work with other database engines. Be careful if changing database.

@@ -4,8 +4,8 @@
 # $PORT (3337), and overbee-rails runs bin/rails, for a console or a runner,
 # on the same database. Its database and secret are in $XDG_DATA_HOME/overbee.
 set -eu
-# The machine's tools first, then the package's: coreutils, and tmux, git
-# and diff (OVERBEE_TOOLS, which what the server starts gets too)
+# The machine's tools first, then the package's: coreutils, and tmux, git,
+# diff and yt-dlp (OVERBEE_TOOLS, which what the server starts gets too)
 export PATH="${PATH:+$PATH:}@coreutils@/bin:@tools@/bin"
 export OVERBEE_TOOLS=@tools@/bin
 app=@app@

@@ -44,10 +44,11 @@
           export OVERBEE_RBBOT_RUBY="${rbbotRuby}"
         '';
         # What the package's server falls back on, after the machine's own,
-        # for itself and what it starts here: tmux, and git and diff
+        # for itself and what it starts here: tmux, git and diff, and yt-dlp
+        # (with its ffmpeg) for the Download video widget
         tools = pkgs.buildEnv {
           name = "overbee-tools";
-          paths = [ pkgs.tmux pkgs.git pkgs.diffutils ];
+          paths = [ pkgs.tmux pkgs.git pkgs.diffutils pkgs.yt-dlp ];
           pathsToLink = [ "/bin" ];
         };
 

@@ -1,0 +1,16 @@
+<%= render WidgetCardComponent.new(widget:) do %>
+  <%= turbo_stream_from project, :video_downloads %>
+  <%= form_with url: create_path, class: "flex gap-2" do |form| %>
+    <label for="<%= input_id %>" class="sr-only">Link to the video</label>
+    <%= form.url_field :url, id: input_id, required: true, autocomplete: "off", maxlength: 2048,
+          placeholder: "https://x.com/…/status/…", class: "input input-sm min-w-0 flex-1" %>
+    <%= form.button type: "submit", class: "btn btn-sm btn-primary", title: "Download it into the project's files" do %>
+      <%= icon(:arrow_down_tray) %>
+      Download
+    <% end %>
+  <% end %>
+  <p class="mt-1 text-xs opacity-60">A tweet, a Facebook post, a YouTube video or short, Instagram, TikTok, Reddit, Vimeo and more, by yt-dlp.</p>
+  <div class="mt-3">
+    <%= render VideoDownloadsListComponent.new(project:) %>
+  </div>
+<% end %>

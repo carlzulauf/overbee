@@ -6,7 +6,7 @@ RSpec.describe Widgets do
   before { allow_any_instance_of(Project).to receive(:github_repo).and_return("acme/app") }
 
   it "has each kind by its key, each with a title, a description and a component" do
-    expect(described_class.kinds.keys).to eq(%w[about files ruby_processes pull_requests notes show_file])
+    expect(described_class.kinds.keys).to eq(%w[about files ruby_processes pull_requests notes show_file download_video])
     described_class.kinds.each_value do |kind|
       expect(kind.title).to be_present
       expect(kind.description).to be_present

@@ -93,6 +93,15 @@ RSpec.describe "rbbot's chats", type: :request do
       expect(page.at_css("select[name=effort][form=new_chat] option[selected]")["value"]).to eq("medium")
     end
 
+    it "has a paper clip that attaches files to the project, without sending them with the message" do
+      get rbbot
+      form = page.at_css("form#new_chat")
+      expect(form["data-composer-uploads-value"]).to eq("#{base}/uploads")
+      picker = form.at_css("label[aria-label='Attach files'] input[type=file][multiple]")
+      expect(picker.to_h).to include("data-action" => "change->composer#pick", "form" => "")
+      expect(picker["name"]).to be_nil
+    end
+
     it "starts a new chat's message with what it's given, as a pull request's Review button gives it" do
       get rbbot, params: {message: "/n2-good-review https://github.com/acme/app/pull/5"}
       expect(page.at_css("form#new_chat textarea[name=content]").text.strip).to eq("/n2-good-review https://github.com/acme/app/pull/5")

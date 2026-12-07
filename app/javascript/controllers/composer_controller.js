@@ -5,7 +5,8 @@ import { Controller } from "@hotwired/stimulus"
 // new line, and the Send button sends. While the model's replying, what's
 // sent is queued, and goes once it's done.
 //
-// Files dropped or pasted on it are uploaded to the project's attachments
+// Files dropped or pasted on it, or picked with its paper clip, are
+// uploaded to the project's attachments
 // (uploads, the project page's own URL), and each gets a line in the
 // message saying it's attached, with its id, which the model reads and the
 // bubble shows the file for (MessageComponent).
@@ -33,7 +34,7 @@ function takeHandOff() {
 }
 
 export default class extends Controller {
-  static targets = ["input"]
+  static targets = ["input", "picker"]
   static values = { uploads: String }
 
   connect() {
@@ -93,6 +94,14 @@ export default class extends Controller {
     const files = [...(event.clipboardData?.files || [])]
     if (files.length === 0 || !this.uploadsValue) return
     event.preventDefault()
+    this.attach(files)
+  }
+
+  // Files picked with the paper clip; the input's cleared, so the same
+  // file can be picked again
+  pick(event) {
+    const files = [...event.target.files]
+    event.target.value = ""
     this.attach(files)
   }
 

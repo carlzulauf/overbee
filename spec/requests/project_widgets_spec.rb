@@ -166,10 +166,18 @@ RSpec.describe "a project's widgets", type: :request do
         expect(page.at_css("turbo-frame#frame_project_widget_#{record.id} .markdown h1").text).to eq("Hello")
       end
 
+      # A file beside the project's directory, wherever the temporary
+      # directory is (a nix shell's is deeper than /tmp, so ../../etc/passwd
+      # isn't there)
       it "isn't found outside the project's directory" do
-        get "#{widgets_url}/#{show("../../etc/passwd").id}/file"
+        outside = Pathname(Dir.mktmpdir("overbee-outside"))
+        outside.join("secret.txt").write("secret")
+        get "#{widgets_url}/#{show("../#{outside.basename}/secret.txt").id}/file"
         expect(response).to have_http_status(:not_found)
         expect(response.body).to include("outside the project's directory")
+        expect(response.body).not_to eq("secret")
+      ensure
+        FileUtils.rm_rf(outside) if outside
       end
 
       it "isn't there for other kinds" do

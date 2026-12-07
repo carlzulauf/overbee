@@ -1,7 +1,8 @@
 # The project's pull requests in need of review, as gh last said, each
 # linked to GitHub: a line for its number and title and one for its author,
-# when it was last updated and its approvals, a column wide; a row each,
-# wider, with a Review button last when a review skill's picked. When
+# when it was last updated and its approvals, a column wide, or wider but
+# narrower than @2xl (a phone); a row each, wider than that, with a Review
+# button last when a review skill's picked. When
 # that's stale it's refreshed in its frame, by the stale-refresh
 # controller, the old list staying up with ↻ spinning.
 class Widgets::PullRequestsComponent < Widgets::BaseComponent

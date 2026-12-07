@@ -7,7 +7,7 @@
       </button>
     <% end %>
   <% end %>
-  <%= turbo_frame_tag frame_id, class: "block min-w-0 group-has-[[busy]]/widget:animate-pulse",
+  <%= turbo_frame_tag frame_id, class: "@container block min-w-0 group-has-[[busy]]/widget:animate-pulse",
         data: { stale_refresh_target: "frame" } do %>
     <% if !result.loaded? && !result.error %>
       <p class="flex items-center gap-2 text-sm opacity-60"><span class="loading loading-spinner loading-xs"></span> Asking GitHub…</p>
@@ -19,7 +19,7 @@
           <% result.pull_requests.each do |pr| %>
             <li class="py-2">
               <% if wide? %>
-                <div class="flex items-baseline gap-3 text-sm">
+                <div class="hidden items-baseline gap-3 text-sm @2xl:flex">
                   <span class="w-14 shrink-0 font-mono text-xs opacity-60">#<%= pr.number %></span>
                   <%= link_to pr.url, target: "_blank", rel: "noopener noreferrer", class: "link link-hover min-w-0 flex-1 truncate font-medium", title: pr.title do %><%= star(pr) %><%= pr.title %><% end %>
                   <span class="w-32 shrink-0 truncate text-xs opacity-60"><%= pr.author %></span>
@@ -27,20 +27,19 @@
                   <span class="badge badge-sm badge-soft shrink-0 <%= pr.approvals.zero? ? "badge-warning" : "badge-info" %>" title="<%= approvals_title(pr) %>"><%= approvals(pr) %></span>
                   <%= review_button(pr) %>
                 </div>
-              <% else %>
-                <div class="flex items-center gap-2">
-                  <div class="min-w-0 flex-1">
-                    <%= link_to pr.url, target: "_blank", rel: "noopener noreferrer", class: "link link-hover block truncate text-sm font-medium", title: pr.title do %>
-                      <span class="font-mono text-xs font-normal opacity-60">#<%= pr.number %></span> <%= star(pr) %><%= pr.title %>
-                    <% end %>
-                    <p class="flex items-center gap-1 truncate text-xs opacity-60">
-                      <span class="truncate"><%= pr.author %> · <%= ago(pr.updated_at) %> ·</span>
-                      <span class="shrink-0" title="<%= approvals_title(pr) %>"><%= approvals(pr) %> approvals</span>
-                    </p>
-                  </div>
-                  <%= review_button(pr) %>
-                </div>
               <% end %>
+              <div class="flex items-center gap-2 <%= "@2xl:hidden" if wide? %>">
+                <div class="min-w-0 flex-1">
+                  <%= link_to pr.url, target: "_blank", rel: "noopener noreferrer", class: "link link-hover block truncate text-sm font-medium", title: pr.title do %>
+                    <span class="font-mono text-xs font-normal opacity-60">#<%= pr.number %></span> <%= star(pr) %><%= pr.title %>
+                  <% end %>
+                  <p class="flex items-center gap-1 truncate text-xs opacity-60">
+                    <span class="truncate"><%= pr.author %> · <%= ago(pr.updated_at) %> ·</span>
+                    <span class="shrink-0" title="<%= approvals_title(pr) %>"><%= approvals(pr) %> approvals</span>
+                  </p>
+                </div>
+                <%= review_button(pr) %>
+              </div>
             </li>
           <% end %>
         </ul>

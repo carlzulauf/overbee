@@ -1,4 +1,5 @@
-# Adding a machine, disabling or enabling it, and deleting it
+# Adding a machine, disabling or enabling it, moving it up or down the
+# dashboard, and deleting it
 class HostsController < ApplicationController
   before_action :find_host, except: :create
 
@@ -16,6 +17,11 @@ class HostsController < ApplicationController
     @host.update!(enabled: params[:enabled] == "true")
     log_activity(@host.enabled? ? "enable host" : "disable host", host: @host.name)
     redirect_to root_url, notice: "#{@host.enabled? ? "Enabled" : "Disabled"} #{@host.name}", status: :see_other
+  end
+
+  def move
+    @host.move!((params[:direction] == "up") ? -1 : 1)
+    redirect_to root_url, status: :see_other
   end
 
   def destroy

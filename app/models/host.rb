@@ -39,10 +39,11 @@ class Host < ApplicationRecord
     format: {with: NAME, message: "uses letters, numbers, ., - and _"}
   validates :ssh, length: {maximum: 255}, format: {with: SSH, message: "is a host or user@host", allow_nil: true}
 
-  scope :ordered, -> { order(:id) }
+  scope :ordered, -> { order(:position, :id) }
   scope :enabled, -> { where(enabled: true).ordered }
   scope :disabled, -> { where(enabled: false).ordered }
 
+  before_create :place_last
   after_destroy :forget
 
   # The machine the rbbot CLI runs on, by its hostname: the host of that
@@ -75,6 +76,23 @@ class Host < ApplicationRecord
 
   def self.forget_this_machine_ensured
     @this_machine_ensured = nil
+  end
+
+  # Swaps places on the dashboard with the enabled machine before it (-1) or
+  # after it (1). The disabled ones keep their places among the rest, so one
+  # enabled again comes back where it was.
+  def move!(direction)
+    neighbors = self.class.enabled.to_a
+    index = neighbors.index(self) or return
+    other_index = index + direction.to_i.clamp(-1, 1)
+    return if other_index.negative? || other_index >= neighbors.size || other_index == index
+    other = neighbors[other_index]
+    hosts = self.class.ordered.to_a
+    mine, theirs = hosts.index(self), hosts.index(other)
+    hosts[mine], hosts[theirs] = hosts[theirs], hosts[mine]
+    transaction do
+      hosts.each_with_index { |host, position| host.update_column(:position, position) }
+    end
   end
 
   def to_param
@@ -271,6 +289,10 @@ class Host < ApplicationRecord
   end
 
   private
+
+  def place_last
+    self.position = (self.class.maximum(:position) || -1) + 1
+  end
 
   def forget
     self.class.offline_until.delete(name)

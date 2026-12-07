@@ -129,6 +129,28 @@ RSpec.describe Host, "seeding" do
     expect(Host.pluck(:name)).to eq(%w[local])
   end
 
+  describe "#move!" do
+    it "places a new machine last, and swaps one with its enabled neighbor, past the disabled ones" do
+      frix = Host.create!(name: "frix", ssh: "carl@frix")
+      nax = Host.create!(name: "nax", ssh: "carl@nax")
+      expect(Host.ordered.pluck(:name)).to eq(%w[local remote frix nax])
+
+      frix.update!(enabled: false)
+      nax.move!(-1)
+      expect(Host.ordered.pluck(:name)).to eq(%w[local nax frix remote])
+      expect(Host.enabled.pluck(:name)).to eq(%w[local nax remote])
+
+      frix.update!(enabled: true)
+      expect(Host.enabled.pluck(:name)).to eq(%w[local nax frix remote])
+    end
+
+    it "leaves the first where it is going up, and the last going down" do
+      hosts(:local).move!(-1)
+      hosts(:remote).move!(1)
+      expect(Host.ordered.pluck(:name)).to eq(%w[local remote])
+    end
+  end
+
   describe ".for_cli" do
     it "finds the CLI's machine by name, ignoring case and domain, or by SSH target, or as overbee's own" do
       expect(Host.for_cli("REMOTE.tailnet.ts.net")).to eq(hosts(:remote))

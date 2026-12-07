@@ -34,8 +34,8 @@
 
 <%# Each machine stays whole in one column, and the disabled ones pack in after them %>
 <div class="machine-columns">
-  <% enabled.each do |host| %>
-    <%= render HostPanelComponent.new(host: host) %>
+  <% enabled.each_with_index do |host, index| %>
+    <%= render HostPanelComponent.new(host: host, first: index.zero?, last: index == enabled.size - 1) %>
   <% end %>
 
   <% if enabled.empty? %>

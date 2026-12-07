@@ -67,6 +67,21 @@ RSpec.describe "managing machines", type: :request do
     expect(hosts(:remote).reload).to be_enabled
   end
 
+  it "moves a machine up or down the dashboard, and keeps it there" do
+    patch "/hosts/remote/move", params: {direction: "up"}
+
+    expect(response).to redirect_to(root_url)
+    get "/"
+    expect(page.css("turbo-frame[src]").map { |frame| frame["src"] }).to eq(%w[/hosts/remote /hosts/local])
+    expect(page.css("form[action='/hosts/remote/move'] button[disabled]").map(&:text)).to eq(["Move up"])
+    expect(page.css("form[action='/hosts/local/move'] button[disabled]").map(&:text)).to eq(["Move down"])
+
+    patch "/hosts/remote/move", params: {direction: "up"}
+    expect(Host.ordered.pluck(:name)).to eq(%w[remote local])
+    patch "/hosts/remote/move", params: {direction: "down"}
+    expect(Host.ordered.pluck(:name)).to eq(%w[local remote])
+  end
+
   it "deletes a machine" do
     delete "/hosts/remote"
     expect(response).to redirect_to(root_url)

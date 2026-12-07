@@ -112,6 +112,8 @@ Rails.application.routes.draw do
     get "/" => "machines#show", :as => :host
     patch "/" => "hosts#update"
     delete "/" => "hosts#destroy"
+    # Up or down a place on the dashboard
+    patch "move" => "hosts#move", :as => :move_host
     get "sessions/:name" => "terminals#show", :as => :host_session
     delete "sessions/:name" => "terminals#destroy"
     get "sessions/:name/socket" => "terminals#socket", :as => :host_session_socket

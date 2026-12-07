@@ -1,8 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 
 // The project landing page's drop area: files dropped on it, or chosen with
-// a click, are posted to its form's URL with their progress shown, and the
-// page reloads to list them
+// a click, are posted to its form's URL with their progress shown. The
+// Files widget's list updates itself, by its broadcast (ProjectUploads).
 export default class extends Controller {
   static targets = ["area", "input", "status", "progress", "message"]
   static classes = ["active"]
@@ -49,6 +49,8 @@ export default class extends Controller {
   upload(files) {
     if (files.length === 0 || this.busy) return
     this.busy = true
+    clearTimeout(this.hideTimer)
+    this.progressTarget.classList.replace("progress-error", "progress-primary")
     const data = new FormData()
     for (const file of files) data.append("files[]", file)
 
@@ -62,7 +64,9 @@ export default class extends Controller {
     request.addEventListener("load", () => {
       if (request.status >= 200 && request.status < 300) {
         this.show(100, "Done")
-        window.Turbo ? window.Turbo.visit(location.href, { action: "replace" }) : location.reload()
+        this.busy = false
+        clearTimeout(this.hideTimer)
+        this.hideTimer = setTimeout(() => { this.statusTarget.hidden = true }, 2000)
       } else {
         this.fail(`Upload failed (${request.status})`)
       }

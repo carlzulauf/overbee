@@ -77,6 +77,18 @@ RSpec.describe "a project's page", type: :request do
       expect(response).to have_http_status(:no_content)
     end
 
+    it "updates the Files widget's list as files are dropped and deleted, without a reload" do
+      get "/hosts/local/projects/overbee"
+      project = hosts(:local).projects.find_by!(key: "overbee")
+      stream = "#{project.to_gid_param}:uploads"
+      expect(Nokogiri::HTML(response.body).at_css("section[data-widget=files] turbo-cable-stream-source")).to be_present
+
+      expect { post "/hosts/local/projects/overbee/uploads", params: {files: [file("a.txt", "text/plain")]}, xhr: true }
+        .to have_broadcasted_to(stream).with(a_string_including("a.txt"))
+      expect { delete "/hosts/local/projects/overbee/uploads/#{project.uploads.sole.id}" }
+        .to have_broadcasted_to(stream).with(a_string_including("Nothing's been uploaded yet."))
+    end
+
     it "shows safe files in place, downloads the rest, and deletes them" do
       post "/hosts/local/projects/overbee/uploads", params: {files: [file("a.txt", "text/plain"), file("x.html", "text/html", "<script>1</script>")]}
       text, html = project.uploads.sort_by(&:id)

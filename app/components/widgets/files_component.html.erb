@@ -1,4 +1,5 @@
 <%= render WidgetCardComponent.new(widget:) do %>
+  <%= turbo_stream_from project, :uploads %>
   <%= form_with url: host_project_uploads_path(host, project), multipart: true,
         data: { controller: "dropzone", dropzone_active_class: "border-primary bg-primary/10",
                 action: "dragenter->dropzone#enter dragover->dropzone#over dragleave->dropzone#leave drop->dropzone#drop" } do |form| %>
@@ -15,12 +16,5 @@
     <noscript><%= form.submit "Upload", class: "btn btn-sm mt-2" %></noscript>
   <% end %>
 
-  <% uploads, more = page %>
-  <% if uploads.empty? %>
-    <p class="text-sm opacity-60">Nothing's been uploaded yet.</p>
-  <% else %>
-    <div id="uploads" class="flex flex-col divide-y divide-base-300">
-      <%= render UploadsPageComponent.new(project:, uploads:, more:, offset: 0, compact: compact?) %>
-    </div>
-  <% end %>
+  <%= render UploadsListComponent.new(project:, compact: compact?) %>
 <% end %>

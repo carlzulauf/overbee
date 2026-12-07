@@ -34,14 +34,13 @@ class VideoDownloadJob < ApplicationJob
 
   # The ids of the attachments made of the files
   def attach(download, files)
-    blobs = files.map do |path|
-      File.open(path) do |io|
-        ActiveStorage::Blob.create_and_upload!(io:, filename: File.basename(path),
-          metadata: {"source" => "video_download", "url" => download.url})
-      end
+    ios = files.map { File.open(it, "rb") }
+    added = ios.zip(files).map do |io, path|
+      {io:, filename: File.basename(path), metadata: {"source" => "video_download", "url" => download.url}}
     end
-    download.project.uploads.attach(blobs)
-    download.project.uploads.where(blob_id: blobs.map(&:id)).order(:id).pluck(:id)
+    ProjectUploads.new(download.project).add(added).map(&:id)
+  ensure
+    ios&.each(&:close)
   end
 
   def failed(download, message)

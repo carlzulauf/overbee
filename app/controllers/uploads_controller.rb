@@ -38,15 +38,13 @@ class UploadsController < ApplicationController
     files = Array(params[:files]).select { |file| file.respond_to?(:original_filename) }
     return head(:unprocessable_content) if files.empty?
     @project.touch_access!
-    blobs = files.map { ActiveStorage::Blob.create_and_upload!(io: it, filename: it.original_filename, content_type: it.content_type) }
-    @project.uploads.attach(blobs)
+    uploads = ProjectUploads.new(@project).add(files.map { {io: it, filename: it.original_filename, content_type: it.content_type} })
     log_activity("upload", host: @host.name, project: @project.key, files: files.size)
     # The chat's composer puts the line saying each is attached in my message
     if request.format.json?
-      uploads = @project.uploads.includes(:blob).where(blob_id: blobs.map(&:id)).order(:id)
       return render(json: {attachments: uploads.map { {id: it.id, line: Attachments.attached_line(it)} }})
     end
-    # The drop area's fetch reloads the list itself
+    # The drop area's fetch leaves the list to its broadcast (ProjectUploads)
     return head(:no_content) if request.xhr?
     redirect_to host_project_path(@host, @project), status: :see_other
   end
@@ -61,7 +59,7 @@ class UploadsController < ApplicationController
   end
 
   def destroy
-    @upload.purge
+    ProjectUploads.new(@project).delete(@upload)
     redirect_to host_project_path(@host, @project), status: :see_other
   end
 

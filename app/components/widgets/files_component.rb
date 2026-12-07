@@ -1,10 +1,9 @@
 # The files uploaded to the project, ten at a time, newest first, under
 # where to drop more. A column wide, the drop area's smaller and each
-# file's row is simpler (UploadComponent's compact one).
+# file's row is simpler (UploadComponent's compact one). The list's kept
+# up to date as files are added or deleted (ProjectUploads).
 class Widgets::FilesComponent < Widgets::BaseComponent
   def compact? = !wide?
-
-  def page = @page ||= UploadsController.page(project, 0)
 
   def drop_area_class
     size = compact? ? "min-h-28 gap-1 p-4" : "min-h-56 gap-3 p-8"

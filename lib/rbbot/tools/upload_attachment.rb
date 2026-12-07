@@ -43,10 +43,8 @@ module Rbbot
       def attach(project, file, filename, context)
         content_type = Marcel::MimeType.for(file, name: filename)
         file.rewind
-        blob = ActiveStorage::Blob.create_and_upload!(io: file, filename:, content_type:, identify: false,
+        ProjectUploads.new(project).add_one(io: file, filename:, content_type:, identify: false,
           metadata: {"source" => "rbbot", "chat_id" => context.chat.id, "tool_call_id" => context.tool_call_id})
-        project.uploads.attach(blob)
-        project.uploads.find_by!(blob_id: blob.id)
       end
     end
   end

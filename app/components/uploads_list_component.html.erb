@@ -1,0 +1,10 @@
+<div id="<%= self.class.target(project) %>">
+  <% uploads, more = page %>
+  <% if uploads.empty? %>
+    <p class="text-sm opacity-60">Nothing's been uploaded yet.</p>
+  <% else %>
+    <div id="uploads" class="flex flex-col divide-y divide-base-300">
+      <%= render UploadsPageComponent.new(project:, uploads:, more:, offset: 0, compact: @compact) %>
+    </div>
+  <% end %>
+</div>

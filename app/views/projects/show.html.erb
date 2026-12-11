@@ -4,20 +4,9 @@
 
 <%= turbo_stream_from @project, :ruby_processes %>
 <div class="flex flex-col gap-4">
-  <section class="rounded-box bg-base-100 shadow-md">
-    <header class="flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
-      <span class="status <%= @project.active? ? "status-success" : "status-neutral" %>"
-            title="<%= @project.active? ? "Running" : "Not running" %>"></span>
-      <div class="min-w-0 flex-1">
-        <h1 class="truncate font-semibold">
-          <%= @project.name %><% if Host.enabled.many? %><span class="font-normal opacity-60">@<%= @host.name %></span><% end %>
-        </h1>
-        <p class="truncate text-xs opacity-60" title="<%= @project.display_directory %>"><%= @project.display_directory %></p>
-      </div>
-      <%= render ToolSwitcherComponent.new(host: @host, project: @project, current: :home) %>
-      <%= render ProjectMenuComponent.new(project: @project) %>
-    </header>
-  </section>
+  <%= render ProjectHeaderComponent.new(project: @project, current: :home) do |header| %>
+    <% header.with_menu { render ProjectMenuComponent.new(project: @project) } %>
+  <% end %>
 
   <% if @widgets.empty? %>
     <p class="rounded-box bg-base-100 p-6 text-center text-sm opacity-60 shadow-md">

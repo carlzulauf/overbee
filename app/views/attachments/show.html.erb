@@ -1,0 +1,45 @@
+<% content_for :title, "#{@upload.filename} · #{@project.short_name} | overbee" %>
+<% content_for :tab_icon, "project.svg" %>
+<% content_for :wide, true %>
+<% path = host_project_upload_path(@host, @project, @upload) %>
+
+<div class="flex flex-col gap-4">
+  <%= render ProjectHeaderComponent.new(project: @project, link: true) %>
+
+  <section class="flex flex-col gap-4 rounded-box bg-base-100 p-4 shadow-md">
+    <header class="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div class="min-w-0 flex-1">
+        <h2 class="truncate text-lg font-semibold"><%= @upload.filename %></h2>
+        <p class="truncate text-xs opacity-60">
+          <%= Attachments.reference(@upload) %> ·
+          <%= @upload.content_type.presence || "unknown type" %> ·
+          <%= number_to_human_size(@upload.byte_size) %> ·
+          <time datetime="<%= @upload.created_at.iso8601 %>" title="<%= l(@upload.created_at, format: :long) %>"><%= time_ago_in_words(@upload.created_at) %> ago</time>
+        </p>
+      </div>
+      <div class="join shrink-0">
+        <% if @kind == :inline %>
+          <%= link_to "Open", path, target: "_blank", rel: "noopener", class: "btn btn-sm btn-ghost join-item", data: { turbo: false } %>
+        <% end %>
+        <%= link_to "Download", download_host_project_upload_path(@host, @project, @upload), class: "btn btn-sm btn-ghost join-item", data: { turbo: false } %>
+        <%= button_to "Delete", path, method: :delete, class: "btn btn-sm btn-ghost join-item text-error",
+              form: { class: "contents", data: { turbo_confirm: "Delete #{@upload.filename}?" } } %>
+      </div>
+    </header>
+
+    <div class="grid place-items-center">
+      <% case @kind %>
+      <% when :video %>
+        <%= tag.video src: path, controls: true, preload: "metadata", title: @upload.filename.to_s, class: "max-h-[75vh] w-full max-w-5xl rounded-box bg-black" %>
+      <% when :audio %>
+        <%= tag.audio src: path, controls: true, preload: "metadata", title: @upload.filename.to_s, class: "w-full max-w-xl" %>
+      <% when :image %>
+        <%= image_tag path, alt: @upload.filename.to_s, class: "max-h-[75vh] max-w-full rounded-box" %>
+      <% when :inline %>
+        <p class="py-8 text-sm opacity-60">Open it in a tab of its own, or download it.</p>
+      <% else %>
+        <p class="py-8 text-sm opacity-60">This kind of file isn't shown here. Download it to open it.</p>
+      <% end %>
+    </div>
+  </section>
+</div>

@@ -1,0 +1,23 @@
+<% if thumbnail? %>
+  <%= image_tag path, alt: "", loading: "lazy", class: "#{@size} shrink-0 rounded object-cover" %>
+<% elsif video? %>
+  <span class="contents" data-controller="video-dialog">
+    <button type="button" class="btn btn-square btn-soft btn-primary <%= @size %> min-h-0 shrink-0 rounded"
+            data-action="video-dialog#open" title="Play" aria-label="Play <%= @upload.filename %>" aria-haspopup="dialog">
+      <%= icon(:play, class: "size-4") %>
+    </button>
+    <dialog id="<%= dialog_id %>" class="modal" aria-label="<%= @upload.filename %>" data-video-dialog-target="dialog" data-action="close->video-dialog#closed click->video-dialog#backdrop">
+      <div class="modal-box relative w-11/12 max-w-5xl p-4 pt-12">
+        <h3 class="absolute top-3.5 left-4 right-14 truncate text-sm font-semibold"><%= @upload.filename %></h3>
+        <form method="dialog">
+          <button class="btn btn-sm btn-circle btn-ghost absolute top-2 right-2" aria-label="Close" title="Close"><%= icon(:x_mark, class: "size-4") %></button>
+        </form>
+        <%= tag.video src: path, controls: true, preload: "none", title: @upload.filename.to_s,
+              class: "max-h-[75vh] w-full rounded-box bg-black", data: { video_dialog_target: "video" } %>
+      </div>
+      <form method="dialog" class="modal-backdrop"><button tabindex="-1">close</button></form>
+    </dialog>
+  </span>
+<% else %>
+  <span class="grid <%= @size %> shrink-0 place-items-center rounded bg-base-200 <%= @size == "size-8" ? "text-[0.5625rem]" : "text-[0.625rem]" %> font-semibold uppercase opacity-70"><%= extension %></span>
+<% end %>

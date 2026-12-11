@@ -133,6 +133,9 @@ Rails.application.routes.draw do
       resources :uploads, only: [:index, :create, :show, :destroy], constraints: {id: /\d+/} do
         get :download, on: :member
       end
+      # An upload's own page, which View opens: the project's header, and the
+      # file played, shown or offered to download
+      resources :attachments, only: :show, constraints: {id: /\d+/}
       # The widgets on its page (see Widgets): added from its cog menu, set,
       # moved and taken off, a lazy one's frame, and a Show file widget's file
       resources :widgets, controller: :project_widgets, only: [:show, :create, :update, :destroy], constraints: {id: /\d+/} do

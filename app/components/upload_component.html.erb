@@ -1,13 +1,9 @@
 <% if @compact %>
   <div class="flex items-center gap-2 py-1.5">
-    <% if thumbnail? %>
-      <%= image_tag path, alt: "", loading: "lazy", class: "size-8 shrink-0 rounded object-cover" %>
-    <% else %>
-      <span class="grid size-8 shrink-0 place-items-center rounded bg-base-200 text-[0.5625rem] font-semibold uppercase opacity-70"><%= extension %></span>
-    <% end %>
+    <%= render UploadThumbnailComponent.new(upload: @upload, project: @project, size: "size-8") %>
     <div class="min-w-0 flex-1">
-      <%= link_to @upload.filename.to_s, path, target: "_blank", rel: "noopener",
-            class: "link link-hover block truncate text-sm", data: { turbo: false },
+      <%= link_to @upload.filename.to_s, page_path,
+            class: "link link-hover block truncate text-sm", data: { turbo_frame: "_top" },
             title: reference, aria: { description: reference } %>
       <p class="truncate text-xs opacity-60">
         <%= number_to_human_size(@upload.byte_size) %> ·
@@ -21,14 +17,10 @@
   </div>
 <% else %>
   <div class="flex items-center gap-3 py-2">
-    <% if thumbnail? %>
-      <%= image_tag path, alt: "", loading: "lazy", class: "size-10 shrink-0 rounded object-cover" %>
-    <% else %>
-      <span class="grid size-10 shrink-0 place-items-center rounded bg-base-200 text-[0.625rem] font-semibold uppercase opacity-70"><%= extension %></span>
-    <% end %>
+    <%= render UploadThumbnailComponent.new(upload: @upload, project: @project, size: "size-10") %>
     <div class="min-w-0 flex-1">
-      <%= link_to @upload.filename.to_s, path, target: "_blank", rel: "noopener",
-            class: "link link-hover block truncate font-medium", data: { turbo: false },
+      <%= link_to @upload.filename.to_s, page_path,
+            class: "link link-hover block truncate font-medium", data: { turbo_frame: "_top" },
             title: reference, aria: { description: reference } %>
       <p class="truncate text-xs opacity-60">
         <span title="<%= reference %>">#<%= @upload.id %></span> ·
@@ -37,8 +29,8 @@
       </p>
     </div>
     <div class="join shrink-0">
-      <%= link_to "View", path, target: "_blank", rel: "noopener",
-            class: "btn btn-xs btn-ghost join-item", data: { turbo: false },
+      <%= link_to "View", page_path,
+            class: "btn btn-xs btn-ghost join-item", data: { turbo_frame: "_top" },
             title: reference, aria: { description: reference } %>
       <%= link_to "Download", download_path, class: "btn btn-xs btn-ghost join-item", data: { turbo: false } %>
       <%= button_to "Delete", path, method: :delete,

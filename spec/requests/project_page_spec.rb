@@ -134,6 +134,50 @@ RSpec.describe "a project's page", type: :request do
       expect(rows.last.text).not_to include("from")
     end
 
+    it "views a file on its own page, under the project's header, its name leading back and no tool active" do
+      post "/hosts/local/projects/overbee/uploads", params: {files: [file("clip.mp4", "video/mp4", "mp4")]}
+      clip = project.uploads.sole
+
+      get "/hosts/local/projects/overbee"
+      view = Nokogiri::HTML(response.body).css("#uploads a.btn").find { it.text == "View" }
+      expect(view["href"]).to eq("/hosts/local/projects/overbee/attachments/#{clip.id}")
+      expect(view["target"]).to be_nil
+
+      get view["href"]
+      expect(response).to have_http_status(:ok)
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("h1 a")["href"]).to eq("/hosts/local/projects/overbee")
+      expect(page.css("nav[aria-label=Tools] a")).not_to be_empty
+      expect(page.css("nav[aria-label=Tools] a[aria-current]")).to be_empty
+      expect(page.at_css("##{ProjectMenuComponent::ID}")).to be_nil
+      video = page.at_css("main video[controls]")
+      expect(video["src"]).to eq("/hosts/local/projects/overbee/uploads/#{clip.id}")
+      expect(page.text).to include("clip.mp4", "attachment:#{clip.id}")
+    end
+
+    it "plays a video from the list in a dialog, and shows anything else's extension" do
+      post "/hosts/local/projects/overbee/uploads", params: {files: [file("clip.mp4", "video/mp4", "mp4"), file("notes.txt", "text/plain")]}
+      clip = project.uploads.find { it.filename.to_s == "clip.mp4" }
+
+      get "/hosts/local/projects/overbee"
+      page = Nokogiri::HTML(response.body)
+      play = page.at_css("#uploads button[data-action='video-dialog#open']")
+      expect(play["aria-label"]).to eq("Play clip.mp4")
+      dialog = page.at_css("dialog#upload_#{clip.id}_player")
+      expect(dialog.at_css("video")["src"]).to eq("/hosts/local/projects/overbee/uploads/#{clip.id}")
+      expect(dialog.at_css("button[aria-label=Close]")).to be_present
+      expect(dialog.at_css("form.modal-backdrop")).to be_present
+      expect(page.css("#uploads dialog").size).to eq(1)
+      expect(page.css("#uploads span.uppercase").map(&:text)).to eq(["txt"])
+    end
+
+    it "shows another project's upload on neither project's page" do
+      post "/hosts/local/projects/overbee/uploads", params: {files: [file("a.txt", "text/plain")]}
+      hosts(:local).projects.create!(key: "other", directory: "/src/other")
+      get "/hosts/local/projects/other/attachments/#{project.uploads.first.id}"
+      expect(response).to have_http_status(:not_found)
+    end
+
     it "won't serve another project's upload" do
       post "/hosts/local/projects/overbee/uploads", params: {files: [file("a.txt", "text/plain")]}
       other = hosts(:local).projects.create!(key: "other", directory: "/src/other")

@@ -172,10 +172,15 @@ RSpec.describe "widgets' components", type: :component do
       answers(result(pull_requests: [requested, *prs], total: 2, fetched_at: 1.minute.ago))
       [1, 2].each do |width|
         project.widgets.destroy_all
-        links = card(widget(:pull_requests, width:)).css("li a[href^='https://github.com/acme/app/pull/']")
-        expect(links.map { it.text.squish }).to eq((width == 1) ? ["#9300 ⭐Pick me", "#9283 Release deferred money"] : ["⭐Pick me", "Release deferred money"])
-        expect(links.first.at_css("[role=img]")["aria-label"]).to eq("Your review is requested")
-        expect(links.last.at_css("[role=img]")).to be_nil
+        found = card(widget(:pull_requests, width:))
+        two_line = found.css("li > div:last-child a[href^='https://github.com/acme/app/pull/']").map { it.text.squish }
+        expect(two_line).to eq(["#9300 ⭐Pick me", "#9283 Release deferred money"])
+        # Wider, each has its row too, shown from @2xl up, in place of the two lines
+        rows = found.css("li > div[class~='@2xl:flex'] a[href^='https://github.com/acme/app/pull/']").map { it.text.squish }
+        expect(rows).to eq((width == 1) ? [] : ["⭐Pick me", "Release deferred money"])
+        stars = found.css("li a[href^='https://github.com/acme/app/pull/']").group_by { it["href"] }
+          .transform_values { |links| links.map { it.at_css("[role=img]")&.[]("aria-label") }.uniq }
+        expect(stars).to eq("https://github.com/acme/app/pull/9300" => ["Your review is requested"], "https://github.com/acme/app/pull/9283" => [nil])
       end
     end
 

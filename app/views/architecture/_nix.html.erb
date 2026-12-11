@@ -44,8 +44,10 @@
     <summary>Under the hood: a deploy, line by line</summary>
     <div>
       <ol class="arch-prose">
-        <li><code>git push origin main</code>, then over ssh to nax:</li>
-        <li><code>git pull --ff-only</code> in the checkout, cloning it the first time.</li>
+        <li><code>git push origin main</code>, then over ssh to nax, where <%= arch_file "bin/deploy_latest" %> runs as a transient user unit. A push to
+        main by any other way, a pull request merging included, starts it too: GitHub's webhook posts to <code>/webhooks/github</code>, and
+        <%= arch_file "app/models/github_deploy.rb" %> starts the unit. One deploy runs at a time, and the next waits for it.</li>
+        <li><code>git pull --ff-only</code> in the checkout, stopping there if that's what's deployed already.</li>
         <li><code>nix build .#runtime</code>, the ruby and libraries the service runs with.</li>
         <li><code>bundle install</code> and <code>assets:precompile</code> inside <code>nix develop</code>; <code>db:prepare</code> with the runtime.</li>
         <li>Install <%= arch_file "config/deploy/overbee.service" %> as a systemd <em>user</em> unit, and restart it.</li>

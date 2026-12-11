@@ -2,32 +2,35 @@
 # Deploys what's pushed to origin/main onto nax, then restarts the service.
 # Terminals reconnect on their own, and tmux sessions aren't touched.
 #
-# The deploy itself (bin/deploy_on_server) runs on nax as a transient user
-# unit, overbee-deploy-<time>, rather than under this SSH session, so it
-# goes on to the end should the session drop, as it does when this runs in
-# a chat's Ruby process, which the restarted overbee stops. Its output's
-# followed here from nax's journal, and its exit status is this one's.
-# From a chat, run bin/deploy_from_chat instead, which wakes the chat
-# once it's done.
+#   bin/deploy           # deploys origin/main, unless it's deployed already
+#   bin/deploy --force   # deploys it all the same
+#
+# The deploy itself (bin/deploy_latest, which pulls, then runs
+# bin/deploy_on_server) runs on nax as a transient user unit,
+# overbee-deploy-<time>, rather than under this SSH session, so it goes on
+# to the end should the session drop, as it does when this runs in a chat's
+# Ruby process, which the restarted overbee stops. Its output's followed here
+# from nax's journal, and its exit status is this one's. From a chat, run
+# bin/deploy_from_chat instead, which wakes the chat once it's done.
+#
+# The push to main has GitHub tell overbee, which starts a deploy of its own
+# (GithubWebhooksController). Only one deploy runs at a time, so this one
+# waits for that one, and then finds what it deployed is deployed already.
 set -euo pipefail
 
 host="${OVERBEE_HOST:-nax}"
 
 git push origin main
 
-ssh "$host" bash -s <<'REMOTE'
+ssh "$host" bash -s -- "$@" <<'REMOTE'
 set -euo pipefail
 app="$HOME/projects/overbee"
 
-if [ -n "$(systemctl --user list-units --no-legend 'overbee-deploy-*')" ]; then
-  echo "A deploy is already running on $(hostname):" >&2
-  systemctl --user list-units --no-legend 'overbee-deploy-*' >&2
-  exit 1
-fi
-
 [ -d "$app/.git" ] || git clone git@mrks.io:overbee "$app"
 cd "$app"
-git pull --ff-only origin main
+# Only for a checkout from before there was one: bin/deploy_latest pulls,
+# once no other deploy is going, which a pull here would change under it
+[ -x bin/deploy_latest ] || git pull --ff-only origin main
 
 unit="overbee-deploy-$(date +%Y%m%d-%H%M%S)"
 echo "Deploying as $unit on $(hostname): journalctl --user -u $unit"
@@ -36,7 +39,7 @@ follower=$!
 status=0
 systemd-run --user --unit "$unit" --collect --wait --quiet \
   --working-directory="$app" --setenv=PATH="$PATH" --setenv=LANG="${LANG:-en_US.UTF-8}" \
-  bin/deploy_on_server || status=$?
+  bin/deploy_latest "$@" || status=$?
 sleep 1
 kill "$follower" 2>/dev/null || true
 exit "$status"

@@ -11,6 +11,8 @@ Deploying restarts production overbee, and your reply runs inside it. If you run
 
 ## Steps
 
+Pushing `main` to GitHub deploys production by itself: GitHub's webhook tells overbee, which starts `bin/deploy_latest` on nax. So does a pull request merging into `main`. From a chat, don't push `main` any other way than with `bin/deploy_from_chat`, which waits for that deploy and wakes the chat once it's done; a plain `git push origin main` restarts overbee under your reply, and nothing wakes it.
+
 1. Get everything ready first. `bin/deploy` pushes `main` to origin and deploys what's on origin/main, so the work must already be merged into local `main`. Tests and linters should pass.
 2. Run it from the checkout on `main`, in an `execute_ruby` script:
 
@@ -29,4 +31,5 @@ Deploying restarts production overbee, and your reply runs inside it. If you run
 - **The script says `OVERBEE_CHAT_ID` and `OVERBEE_INSTANCE` aren't set.** Your chat's Ruby process started before overbee set them. End it with a script that runs `exit!`, so the next script starts a fresh process, then run `bin/deploy_from_chat` again.
 - **No message arrives.** Look at the log's last lines. It records whether the chat was woken, and why not if it wasn't.
 - **A message from overbee says it restarted while you were replying** (`[Sent by overbee, not typed by me.]`). Something restarted overbee during your reply: probably a deploy you ran with plain `bin/deploy`, or one somebody else ran. Check how things stand before doing anything again. In particular, check whether the deploy happened (look at `git log origin/main`, and at what's running on nax) rather than simply deploying again. overbee carries a chat on like this only once in 20 minutes.
-- **`bin/deploy` says a deploy is already running.** Wait for that deploy's message rather than starting another.
+- **The log says it's waiting for the deploy that's going to finish.** Another deploy is running, maybe one a push to `main` started. Leave it be: once that one's done, yours pulls, and either deploys or says what it pulled is deployed already. The message comes when it does.
+- **It says what's on `main` is deployed already, but you need it deployed again.** Run `system("bin/deploy_from_chat", "--force")`, which passes `--force` on to `bin/deploy`.

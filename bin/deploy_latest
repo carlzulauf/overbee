@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Deploys origin/main on overbee's machine, in its checkout: pulls it, then
+# runs bin/deploy_on_server, as it's just been pulled. Both bin/deploy and a
+# push to main on GitHub (GithubWebhooksController) start it, each as a
+# transient user unit, overbee-deploy-<time>, so it goes on to the end
+# however the SSH session or the overbee that started it ends.
+#
+# One runs at a time: another waits for the one going to finish, then pulls.
+# One that finds what it pulled is what's deployed already says so and
+# stops, so pushes that come close together are deployed once, by whichever
+# gets there first, and bin/deploy, whose own push started one, waits for
+# it rather than deploying again. What's deployed is only written once a
+# deploy has succeeded, so one that failed is tried again. --force deploys
+# all the same.
+#
+# For trying it out, DEPLOY_ON_SERVER is a command to run in place of
+# bin/deploy_on_server.
+set -euo pipefail
+
+# All in a function, which bash reads whole before running any of it, as
+# the pull may change this file under it
+main() {
+  local force=false
+  [ "${1:-}" = --force ] && force=true
+
+  mkdir -p tmp
+  local lock=tmp/deploy.lock deployed=tmp/deployed_revision
+  exec 9>"$lock"
+  if ! flock --nonblock 9; then
+    echo "Waiting for the deploy that's going to finish"
+    flock 9
+  fi
+
+  git pull --ff-only --quiet origin main
+  local revision
+  revision="$(git rev-parse HEAD)"
+  if [ "$force" = false ] && [ "$(cat "$deployed" 2>/dev/null)" = "$revision" ]; then
+    echo "$(git log -1 --format='%h %s') is deployed already"
+    return 0
+  fi
+
+  echo "Deploying $(git log -1 --format='%h %s')"
+  rm -f "$deployed"
+  "${DEPLOY_ON_SERVER:-bin/deploy_on_server}" 9>&-
+  echo "$revision" > "$deployed"
+}
+
+main "$@"
+exit

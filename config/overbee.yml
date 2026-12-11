@@ -32,3 +32,6 @@ production:
   # tmux servers started by overbee mustn't land in its service's cgroup, where
   # the next restart would kill them
   systemd_scope: true
+  # A push to main on GitHub deploys this overbee (GithubDeploy), its webhook
+  # signed with the credentials' github_webhook_secret
+  github_deploys: true

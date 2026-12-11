@@ -54,6 +54,9 @@ Rails.application.routes.draw do
     get "download", action: :download, as: :download_shared_attachment
   end
 
+  # GitHub's webhook: a push to main deploys production (GithubDeploy)
+  post "webhooks/github" => "github_webhooks#create", :as => :github_webhook
+
   # the host comes from the form, whose CSRF token is tied to this one path
   post "sessions" => "terminals#create", :as => :sessions
 

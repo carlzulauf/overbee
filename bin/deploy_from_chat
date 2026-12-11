@@ -11,7 +11,8 @@
 #
 # The chat's the one whose script runs this: its Ruby process has its id
 # and its overbee's in OVERBEE_CHAT_ID and OVERBEE_INSTANCE. bin/deploy's
-# output goes to tmp/deploys/<time>.log.
+# output goes to tmp/deploys/<time>.log. Its arguments are bin/deploy's, as
+# --force.
 #
 # For trying it out, DEPLOY_FROM_CHAT_COMMAND runs something else than
 # bin/deploy, and DEPLOY_FROM_CHAT_WAKE is a command, run here, that's given
@@ -30,7 +31,8 @@ class DeployFromChat
   WAKE_TRIES = 3
   WAKE_INTERVAL = 20
 
-  def initialize(env = ENV)
+  def initialize(env = ENV, args: [])
+    @args = args
     @host = env.fetch("OVERBEE_HOST", "nax")
     @chat_id = env["OVERBEE_CHAT_ID"].to_s
     @instance = env["OVERBEE_INSTANCE"].to_s
@@ -93,8 +95,8 @@ class DeployFromChat
   end
 
   def run
-    log "bin/deploy_from_chat: deploying for chat #{@chat_id}, with #{@command}"
-    status = system(@command, chdir: ROOT, in: File::NULL) ? 0 : ($?.exitstatus || 1)
+    log "bin/deploy_from_chat: deploying for chat #{@chat_id}, with #{[@command, *@args].join(" ")}"
+    status = system(@command, *@args, chdir: ROOT, in: File::NULL) ? 0 : ($?.exitstatus || 1)
     log "bin/deploy_from_chat: #{File.basename(@command)} exited #{status}"
     wake(message(status))
   end
@@ -143,4 +145,4 @@ class DeployFromChat
   end
 end
 
-DeployFromChat.new.start
+DeployFromChat.new(args: ARGV).start

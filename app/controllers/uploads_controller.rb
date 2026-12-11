@@ -2,6 +2,8 @@
 # ten at a time, newest first, and viewed, downloaded or deleted. They're
 # served here, behind sign-in, rather than by Active Storage's public routes.
 class UploadsController < ApplicationController
+  include ServesUploads
+
   PER_PAGE = 10
   # What a project's own files are served with, here and by a Show file
   # widget (ProjectWidgetsController#file). Sandboxed without
@@ -50,12 +52,11 @@ class UploadsController < ApplicationController
   end
 
   def show
-    inline = @upload.content_type.to_s.match?(INLINE)
-    serve(inline ? "inline" : "attachment")
+    serve_in_place(@upload)
   end
 
   def download
-    serve("attachment")
+    serve_upload(@upload, "attachment")
   end
 
   def destroy
@@ -64,12 +65,6 @@ class UploadsController < ApplicationController
   end
 
   private
-
-  def serve(disposition)
-    response.headers.merge!(SANDBOX)
-    send_file ActiveStorage::Blob.service.path_for(@upload.blob.key),
-      filename: @upload.filename.to_s, type: @upload.content_type.presence || "application/octet-stream", disposition:
-  end
 
   def find_project
     @host = Host.enabled.find_by(name: params[:host_name]) or return head(:not_found)

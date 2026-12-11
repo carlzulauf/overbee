@@ -1,0 +1,7 @@
+<% content_for :title, "#{@upload.filename} | overbee" %>
+<% content_for :wide, true %>
+<% content_for :no_app_header, true %>
+
+<%= render "attachments/file", upload: @upload, kind: @kind,
+      file_path: shared_attachment_file_path(@share.slug), download_path: download_shared_attachment_path(@share.slug),
+      share: AttachmentShareComponent.new(share: @share, url_prefix: AttachmentShareComponent.url_prefix(request), read_only: true) %>

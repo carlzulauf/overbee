@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -37,6 +37,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000100) do
     t.bigint "blob_id", null: false
     t.string "variation_digest", null: false
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  create_table "attachment_shares", force: :cascade do |t|
+    t.integer "attachment_id", null: false
+    t.string "slug", null: false
+    t.boolean "public", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["attachment_id"], name: "index_attachment_shares_on_attachment_id", unique: true
+    t.index ["slug"], name: "index_attachment_shares_on_slug", unique: true
   end
 
   create_table "catalog_endpoints", force: :cascade do |t|
@@ -364,6 +374,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000100) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "attachment_shares", "active_storage_attachments", column: "attachment_id", on_delete: :cascade
   add_foreign_key "catalog_endpoints", "model_servers"
   add_foreign_key "catalog_models", "model_servers"
   add_foreign_key "catalog_providers", "model_servers"

@@ -46,6 +46,14 @@ Rails.application.routes.draw do
   # Their old addresses, for bookmarks
   get "preview/:page" => redirect("/previews/%{page}"), :constraints => {page: /buttons|inputs|notifications/}
 
+  # An upload shared publicly (AttachmentShare): its page, and its file, to
+  # anyone with the link, signed in or not
+  scope "s/:slug", controller: :shared_attachments, constraints: {slug: /[A-Za-z0-9_-]+/}, format: false do
+    get "/", action: :show, as: :shared_attachment
+    get "file", action: :file, as: :shared_attachment_file
+    get "download", action: :download, as: :download_shared_attachment
+  end
+
   # the host comes from the form, whose CSRF token is tied to this one path
   post "sessions" => "terminals#create", :as => :sessions
 
@@ -135,7 +143,10 @@ Rails.application.routes.draw do
       end
       # An upload's own page, which View opens: the project's header, and the
       # file played, shown or offered to download
-      resources :attachments, only: :show, constraints: {id: /\d+/}
+      resources :attachments, only: :show, constraints: {id: /\d+/} do
+        # Sharing it publicly, at /s/:slug, and its slug
+        resource :share, only: :update, controller: "attachment_shares"
+      end
       # The widgets on its page (see Widgets): added from its cog menu, set,
       # moved and taken off, a lazy one's frame, and a Show file widget's file
       resources :widgets, controller: :project_widgets, only: [:show, :create, :update, :destroy], constraints: {id: /\d+/} do

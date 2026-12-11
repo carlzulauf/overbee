@@ -1,0 +1,38 @@
+<% if @read_only %>
+  <div id="<%= FORM_ID %>" class="flex flex-col gap-3" data-controller="clipboard">
+    <input type="text" readonly value="<%= url %>" aria-label="Share link" autocomplete="off" spellcheck="false"
+           class="input input-sm w-full bg-base-200 font-mono"
+           data-clipboard-target="source" data-attachment-share-target="link" data-action="click->clipboard#select">
+    <div class="grid grid-cols-2 gap-2">
+      <%= copy_button %>
+      <%= copied %>
+    </div>
+  </div>
+<% else %>
+  <%= form_with model: @share, scope: :share, url: path, method: :patch, id: FORM_ID,
+        class: "flex flex-col gap-3", data: { controller: "clipboard" } do |form| %>
+    <label class="flex cursor-pointer items-center justify-between gap-3 text-sm font-semibold">
+      Share publicly
+      <%= form.check_box :public, { checked: shared?, class: "toggle toggle-sm toggle-primary",
+            data: { attachment_share_target: "toggle", action: "attachment-share#toggle" } } %>
+    </label>
+    <%= tag.fieldset disabled: !shared?, class: "flex flex-col gap-3 disabled:opacity-50", data: { attachment_share_target: "fields" } do %>
+      <label class="input input-sm w-full gap-0 pe-1 font-mono <%= "input-error" if error %>">
+        <span class="shrink-0 opacity-60"><%= @url_prefix %></span>
+        <%= form.text_field :slug, required: true, maxlength: AttachmentShare::MAX_LENGTH, pattern: "[A-Za-z0-9_\\-]+",
+              autocapitalize: "off", autocorrect: "off", spellcheck: false, autocomplete: "off", class: "min-w-0 grow",
+              aria: { label: "Slug of the share link" },
+              data: { attachment_share_target: "slug", action: "input->attachment-share#edited", saved: saved_slug } %>
+      </label>
+      <% if error %><p class="-mt-1 text-xs text-error"><%= error %></p><% end %>
+      <input type="hidden" value="<%= url %>" data-clipboard-target="source">
+      <div class="grid grid-cols-2 gap-2">
+        <%= tag.button icon(:check, class: "size-4 shrink-0") + tag.span("Save"), type: "submit",
+              class: ["btn btn-sm col-start-1 row-start-1", ("hidden" if @share.slug == saved_slug)],
+              data: { attachment_share_target: "save" } %>
+        <%= copy_button %>
+        <%= copied %>
+      </div>
+    <% end %>
+  <% end %>
+<% end %>

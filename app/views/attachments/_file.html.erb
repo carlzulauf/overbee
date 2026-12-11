@@ -1,0 +1,53 @@
+<%# An upload's card, on its project's page for it (attachments/show) and on its page shared publicly
+    (shared_attachments/show): its name and details, Open for what the browser shows in a tab, the Share,
+    Download and Delete buttons, and the file. Without delete_path there's no Delete, and without
+    reference no attachment:ID. share is the Share popover's content (AttachmentShareComponent). %>
+<% delete_path = local_assigns[:delete_path] %>
+<% popover = AttachmentShareComponent::POPOVER_ID %>
+<section class="flex flex-col gap-4 rounded-box bg-base-100 p-4 shadow-md">
+  <header class="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div class="min-w-0 flex-1">
+      <h2 class="truncate text-lg font-semibold"><%= upload.filename %></h2>
+      <p class="truncate text-xs opacity-60">
+        <% if local_assigns[:reference] %><%= Attachments.reference(upload) %> ·<% end %>
+        <%= upload.content_type.presence || "unknown type" %> ·
+        <%= number_to_human_size(upload.byte_size) %> ·
+        <time datetime="<%= upload.created_at.iso8601 %>" title="<%= l(upload.created_at, format: :long) %>"><%= time_ago_in_words(upload.created_at) %> ago</time>
+      </p>
+    </div>
+    <% if kind == :inline %>
+      <%= link_to "Open", file_path, target: "_blank", rel: "noopener", class: "btn btn-sm btn-ghost shrink-0", data: { turbo: false } %>
+    <% end %>
+    <%# The popover lines up with the group's end %>
+    <div role="group" aria-label="File actions" class="join shrink-0" style="anchor-name: --<%= popover %>">
+      <button type="button" popovertarget="<%= popover %>"
+              title="Share" aria-label="Share" class="btn btn-sm btn-square join-item"><%= icon(:share) %></button>
+      <%= link_to icon(:arrow_down_tray), download_path, title: "Download", aria: { label: "Download" },
+            class: "btn btn-sm btn-square join-item", data: { turbo: false } %>
+      <% if delete_path %>
+        <%= button_to delete_path, method: :delete, title: "Delete", aria: { label: "Delete" }, class: "btn btn-sm btn-square join-item text-error",
+              form: { class: "contents", data: { turbo_confirm: "Delete #{upload.filename}?" } } do %><%= icon(:trash) %><% end %>
+      <% end %>
+    </div>
+    <div popover id="<%= popover %>" style="position-anchor: --<%= popover %>"
+         data-controller="attachment-share" data-action="toggle->attachment-share#opened"
+         class="dropdown dropdown-end mt-1 w-96 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-4 shadow-md">
+      <%= render share %>
+    </div>
+  </header>
+
+  <div class="grid place-items-center">
+    <% case kind %>
+    <% when :video %>
+      <%= tag.video src: file_path, controls: true, preload: "metadata", title: upload.filename.to_s, class: "max-h-[75vh] w-full max-w-5xl rounded-box bg-black" %>
+    <% when :audio %>
+      <%= tag.audio src: file_path, controls: true, preload: "metadata", title: upload.filename.to_s, class: "w-full max-w-xl" %>
+    <% when :image %>
+      <%= image_tag file_path, alt: upload.filename.to_s, class: "max-h-[75vh] max-w-full rounded-box" %>
+    <% when :inline %>
+      <p class="py-8 text-sm opacity-60">Open it in a tab of its own, or download it.</p>
+    <% else %>
+      <p class="py-8 text-sm opacity-60">This kind of file isn't shown here. Download it to open it.</p>
+    <% end %>
+  </div>
+</section>

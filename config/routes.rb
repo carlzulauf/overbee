@@ -144,8 +144,9 @@ Rails.application.routes.draw do
       # An upload's own page, which View opens: the project's header, and the
       # file played, shown or offered to download
       resources :attachments, only: :show, constraints: {id: /\d+/} do
-        # Sharing it publicly, at /s/:slug, and its slug
-        resource :share, only: :update, controller: "attachment_shares"
+        # Sharing it publicly, at /s/:slug, and its slug, and the Files
+        # widget's Share popover's form for it
+        resource :share, only: [:show, :update], controller: "attachment_shares"
       end
       # The widgets on its page (see Widgets): added from its cog menu, set,
       # moved and taken off, a lazy one's frame, and a Show file widget's file

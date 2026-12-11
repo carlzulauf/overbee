@@ -36,9 +36,9 @@ RSpec.describe "sharing a project's upload publicly", type: :request do
     expect(buttons.map { it["title"] }).to eq(%w[Share Download Delete])
     expect(buttons.map { it["aria-label"] }).to eq(%w[Share Download Delete])
     expect(buttons.map { it.text.strip }).to all(be_empty)
-    expect(buttons.first["popovertarget"]).to eq("attachment-share")
+    expect(buttons.first["popovertarget"]).to eq("attachment-share-#{upload.id}")
 
-    form = page.at_css("#attachment-share form#attachment_share")
+    form = page.at_css("#attachment-share-#{upload.id} form#attachment_share_#{upload.id}")
     expect(form.at_css("input[type=checkbox][name='share[public]']")["checked"]).to be_nil
     expect(form.at_css("fieldset")["disabled"]).to be_present
     expect(form.at_css("label.input span").text).to eq("http://www.example.com/s/")
@@ -47,10 +47,21 @@ RSpec.describe "sharing a project's upload publicly", type: :request do
     expect(AttachmentShare.count).to eq(0)
   end
 
+  it "loads Share's form into the Files widget's popover, in the frame it's sent back into" do
+    get share_path, headers: {"Turbo-Frame" => "attachment_share_frame_#{upload.id}"}
+
+    expect(response).to have_http_status(:ok)
+    frame = Nokogiri::HTML(response.body).at_css("turbo-frame#attachment_share_frame_#{upload.id}")
+    form = frame.at_css("form#attachment_share_#{upload.id}")
+    expect(form["action"]).to eq(share_path)
+    expect(form.at_css("#share_slug")["value"]).to match(/\A[A-Za-z0-9]{4}\z/)
+    expect(AttachmentShare.count).to eq(0)
+  end
+
   it "shares it with its slug, which anyone can then see, signed out, without the nav bar, header or Delete" do
     share(public: "1", slug: "Ab12")
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include(%(<turbo-stream action="replace" target="attachment_share">), "http://www.example.com/s/Ab12")
+    expect(response.body).to include(%(<turbo-stream action="replace" target="attachment_share_#{upload.id}">), "http://www.example.com/s/Ab12")
     expect(AttachmentShare.sole).to have_attributes(attachment: upload, slug: "Ab12", public: true)
 
     sign_out
@@ -62,10 +73,10 @@ RSpec.describe "sharing a project's upload publicly", type: :request do
     expect(page.css("[aria-label='File actions'] .btn").map { it["title"] }).to eq(%w[Share Download])
     expect(page.text).not_to include("attachment:#{upload.id}")
     expect(page.at_css("main img")["src"]).to eq("/s/Ab12/file")
-    link = page.at_css("#attachment-share input[readonly]")
+    link = page.at_css("#attachment-share-#{upload.id} input[readonly]")
     expect(link["value"]).to eq("http://www.example.com/s/Ab12")
-    expect(page.at_css("#attachment-share button[data-action='clipboard#copy']").text.strip).to eq("Copy")
-    expect(page.at_css("#attachment-share form")).to be_nil
+    expect(page.at_css("#attachment-share-#{upload.id} button[data-action='clipboard#copy']").text.strip).to eq("Copy")
+    expect(page.at_css("#attachment-share-#{upload.id} form")).to be_nil
 
     get "/s/Ab12/file"
     expect(response.body).to eq("png")

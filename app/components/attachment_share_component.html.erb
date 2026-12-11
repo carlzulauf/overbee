@@ -1,5 +1,5 @@
 <% if @read_only %>
-  <div id="<%= FORM_ID %>" class="flex flex-col gap-3" data-controller="clipboard">
+  <div id="<%= form_id %>" class="flex flex-col gap-3" data-controller="clipboard">
     <input type="text" readonly value="<%= url %>" aria-label="Share link" autocomplete="off" spellcheck="false"
            class="input input-sm w-full bg-base-200 font-mono"
            data-clipboard-target="source" data-attachment-share-target="link" data-action="click->clipboard#select">
@@ -9,7 +9,7 @@
     </div>
   </div>
 <% else %>
-  <%= form_with model: @share, scope: :share, url: path, method: :patch, id: FORM_ID,
+  <%= form_with model: @share, scope: :share, url: path, method: :patch, id: form_id,
         class: "flex flex-col gap-3", data: { controller: "clipboard" } do |form| %>
     <label class="flex cursor-pointer items-center justify-between gap-3 text-sm font-semibold">
       Share publicly

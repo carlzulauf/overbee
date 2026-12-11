@@ -20,7 +20,7 @@ RSpec.describe ProjectUploads do
   it "replaces the Files widget's list as it adds and deletes them" do
     project.widgets.create!(kind: "files").update_settings("width" => "2")
     expect { uploads.add_one(**file("clip.mp4")) }
-      .to have_broadcasted_to(stream).with(a_string_including(%(action="replace"), target, "clip.mp4", ">Download<"))
+      .to have_broadcasted_to(stream).with(a_string_including(%(action="replace"), target, "clip.mp4", 'aria-label="Download"'))
 
     upload = project.uploads.sole
     expect { uploads.delete(upload) }
@@ -32,7 +32,7 @@ RSpec.describe ProjectUploads do
   it "lists them compact in a widget a column wide" do
     project.widgets.create!(kind: "files").update_settings("width" => "1")
     expect { uploads.add_one(**file("notes.txt")) }
-      .to have_broadcasted_to(stream).with(a_string_including("notes.txt").and(excluding(">Download<")))
+      .to have_broadcasted_to(stream).with(a_string_including("notes.txt").and(excluding('aria-label="Download"')))
   end
 
   it "says nothing to a project without a Files widget" do

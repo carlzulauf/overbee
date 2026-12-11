@@ -1,0 +1,3 @@
+<%= turbo_frame_tag AttachmentShareComponent.frame_id(@upload) do %>
+  <%= render AttachmentShareComponent.new(share: @share, url_prefix: @url_prefix) %>
+<% end %>

@@ -131,12 +131,20 @@ RSpec.describe "widgets' components", type: :component do
   describe Widgets::FilesComponent do
     it "is simpler a column wide, with its files' names, sizes and ages, and a way to delete each" do
       project.uploads.attach(io: StringIO.new("hi"), filename: "notes.txt", content_type: "text/plain")
+      upload = project.uploads.sole
       wide = card(widget(:files))
-      expect(wide.css("a.btn").map(&:text)).to include("View", "Download")
+      buttons = wide.css("[aria-label='File actions'] .btn")
+      expect(buttons.map { it["title"] }).to eq(%w[View Share Download Delete])
+      expect(buttons.map { it.text.strip }).to all(be_empty)
+      expect(buttons.first["href"]).to eq("/hosts/local/projects/app/attachments/#{upload.id}")
+      expect(buttons[1]["popovertarget"]).to eq("attachment-share-#{upload.id}")
+      frame = wide.at_css("#attachment-share-#{upload.id} turbo-frame")
+      expect(frame["src"]).to eq("/hosts/local/projects/app/attachments/#{upload.id}/share")
+      expect(frame["loading"]).to eq("lazy")
 
       project.widgets.find_by!(kind: "files").update_settings("width" => "1")
       narrow = card(project.widgets.find_by!(kind: "files").widget)
-      expect(narrow.css("a.btn").map(&:text)).not_to include("View", "Download")
+      expect(narrow.at_css("[aria-label='File actions']")).to be_nil
       expect(narrow.at_css("button[aria-label='Delete notes.txt']")).to be_present
       expect(narrow.text).to include("notes.txt", "2 Bytes")
     end

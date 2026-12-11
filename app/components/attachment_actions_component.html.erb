@@ -1,0 +1,26 @@
+<%# The popover lines up with the group's end %>
+<div role="group" aria-label="File actions" class="join shrink-0" style="anchor-name: --<%= popover_id %>">
+  <% if @view_path %>
+    <%= link_to icon(:eye), @view_path, title: "View", aria: { label: "View", description: reference },
+          class: button_class, data: { turbo_frame: "_top" } %>
+  <% end %>
+  <button type="button" popovertarget="<%= popover_id %>"
+          title="Share" aria-label="Share" class="<%= button_class %>"><%= icon(:share) %></button>
+  <%= link_to icon(:arrow_down_tray), @download_path, title: "Download", aria: { label: "Download" },
+        class: button_class, data: { turbo: false } %>
+  <% if @delete_path %>
+    <%= button_to @delete_path, method: :delete, title: "Delete", aria: { label: "Delete" }, class: "#{button_class} text-error",
+          form: { class: "contents", data: { turbo_confirm: delete_confirmation, turbo_frame: "_top" } } do %><%= icon(:trash) %><% end %>
+  <% end %>
+</div>
+<div popover id="<%= popover_id %>" style="position-anchor: --<%= popover_id %>"
+     data-controller="attachment-share" data-action="toggle->attachment-share#opened"
+     class="dropdown dropdown-end mt-1 w-96 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-4 shadow-md">
+  <% if @share %>
+    <%= render @share %>
+  <% else %>
+    <%= turbo_frame_tag AttachmentShareComponent.frame_id(@upload), src: @share_src, loading: :lazy do %>
+      <div class="grid place-items-center py-4"><span class="loading loading-spinner loading-sm" aria-label="Loading"></span></div>
+    <% end %>
+  <% end %>
+</div>

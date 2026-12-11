@@ -1,4 +1,4 @@
-# What the Share popover on an upload's page holds (attachments/_page). On
+# What an upload's Share popover holds (AttachmentActionsComponent). On
 # a project's own page, a form: Share publicly, which shares it or stops as
 # it's toggled, and the link, overbee's address and /s/ then the slug, a
 # random one to start, which can be changed and saved; Copy copies the link
@@ -6,10 +6,15 @@
 # shared page itself (read_only), just the link, selected as the popover
 # opens so it can be copied right away, and Copy.
 # (attachment_share_controller.js does the toggling, Save's showing and the
-# selecting.)
+# selecting.) Its ids are the upload's, as the Files widget has a popover
+# for each of its files.
 class AttachmentShareComponent < ApplicationComponent
-  FORM_ID = "attachment_share"
-  POPOVER_ID = "attachment-share"
+  def self.popover_id(upload) = "attachment-share-#{upload.id}"
+
+  # The frame the Files widget's popover loads this into (AttachmentSharesController#show)
+  def self.frame_id(upload) = "attachment_share_frame_#{upload.id}"
+
+  def self.form_id(upload) = "attachment_share_#{upload.id}"
 
   # The link's start, at the address the page is being seen at
   def self.url_prefix(request) = "#{request.base_url}/s/"
@@ -17,6 +22,8 @@ class AttachmentShareComponent < ApplicationComponent
   def initialize(share:, url_prefix:, read_only: false)
     @share, @url_prefix, @read_only = share, url_prefix, read_only
   end
+
+  def form_id = self.class.form_id(@share.attachment)
 
   # The slug as it's saved, which the link has until a new one's saved
   def saved_slug = @share.persisted? ? @share.slug_in_database : @share.slug

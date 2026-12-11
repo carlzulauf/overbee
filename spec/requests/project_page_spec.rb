@@ -139,7 +139,7 @@ RSpec.describe "a project's page", type: :request do
       clip = project.uploads.sole
 
       get "/hosts/local/projects/overbee"
-      view = Nokogiri::HTML(response.body).css("#uploads a.btn").find { it.text == "View" }
+      view = Nokogiri::HTML(response.body).at_css("#uploads a.btn[title=View]")
       expect(view["href"]).to eq("/hosts/local/projects/overbee/attachments/#{clip.id}")
       expect(view["target"]).to be_nil
 

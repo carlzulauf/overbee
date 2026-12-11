@@ -28,14 +28,6 @@
         <time datetime="<%= @upload.created_at.iso8601 %>" title="<%= l(@upload.created_at, format: :long) %>"><%= time_ago_in_words(@upload.created_at) %> ago</time><%= origin_link %>
       </p>
     </div>
-    <div class="join shrink-0">
-      <%= link_to "View", page_path,
-            class: "btn btn-xs btn-ghost join-item", data: { turbo_frame: "_top" },
-            title: reference, aria: { description: reference } %>
-      <%= link_to "Download", download_path, class: "btn btn-xs btn-ghost join-item", data: { turbo: false } %>
-      <%= button_to "Delete", path, method: :delete,
-            class: "btn btn-xs btn-ghost join-item text-error",
-            form: { class: "contents", data: { turbo_confirm: "Delete #{@upload.filename}?", turbo_frame: "_top" } } %>
-    </div>
+    <%= render AttachmentActionsComponent.new(upload: @upload, view_path: page_path, download_path:, delete_path: path, share_src: share_path) %>
   </div>
 <% end %>

@@ -14,17 +14,16 @@ concurrency:
 permissions:
   contents: read
 
+# Short, for Unix socket paths, which can't be over 108 bytes
+env:
+  TMPDIR: /tmp
+
 jobs:
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-
-      # Specs run tmux as the machine's own, outside the dev shell
-      # (Host.child_path), as overbee does
-      - name: Install tmux
-        run: sudo apt-get update && sudo apt-get install -y tmux
 
       - uses: cachix/install-nix-action@v32
         with:
@@ -36,6 +35,13 @@ jobs:
           primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'editor/**', 'nix/**') }}
           restore-prefixes-first-match: nix-${{ runner.os }}-
           gc-max-store-size-linux: 8G
+
+      # What overbee runs as the machine's own, outside the dev shell
+      # (Host.child_path), as a NixOS machine has them: the flake's ruby,
+      # rather than the runner's older one, tmux, and yt-dlp for the Download
+      # video widget
+      - name: Install the machine's tools
+        run: nix profile install --inputs-from . nixpkgs#ruby_4_0 nixpkgs#tmux nixpkgs#yt-dlp
 
       # Where the dev shell's BUNDLE_PATH puts them
       - name: Cache gems

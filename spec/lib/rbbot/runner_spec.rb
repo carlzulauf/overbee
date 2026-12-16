@@ -116,8 +116,10 @@ RSpec.describe Rbbot::Runner do
       stand_in("#{@dir}/host/ruby", "echo host") if host_ruby
       stand_in("#{@dir}/shell/ruby", "echo devshell") if shell_ruby
       stand_in("#{@dir}/fallback/bin/ruby", "echo fallback") if fallback
-      # /bin for sh alone, which NixOS keeps there
-      path = ["#{@dir}/tools", ("#{@dir}/host" if host_ruby), "/bin"].compact.join(":")
+      # sh alone, without the rest of /bin, which has a ruby on some systems
+      FileUtils.mkdir_p("#{@dir}/system")
+      FileUtils.ln_sf("/bin/sh", "#{@dir}/system/sh")
+      path = ["#{@dir}/tools", ("#{@dir}/host" if host_ruby), "#{@dir}/system"].compact.join(":")
       output, status = Open3.capture2e({"PATH" => path}, "/bin/sh", "-c", described_class::LAUNCH, "rbbot", project,
         fallback ? "#{@dir}/fallback" : "", "-e", "", unsetenv_others: true)
       [output.strip, status.exitstatus]

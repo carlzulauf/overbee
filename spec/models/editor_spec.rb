@@ -29,6 +29,12 @@ RSpec.describe Editor do
     end
   end
 
+  # The pids whose command lines match, from pgrep run without a shell,
+  # which would match too where sh doesn't exec it (dash)
+  def servers(pattern)
+    Open3.capture2("pgrep", "-f", "--", pattern).first.split
+  end
+
   before do
     stub_const("ENV", ENV.to_h.merge("OVERBEE_EDITOR" => package, "XDG_RUNTIME_DIR" => dir))
   end
@@ -82,10 +88,10 @@ RSpec.describe Editor do
       expect(run_remote_start(editor)).to eq("socket #{socket}")
       expect { UNIXSocket.new(socket).close }.not_to raise_error
       expect(File.read("#{socket}.args").split("\n")).to eq(["--socket-path", socket, *editor.server_options])
-      server = `pgrep -f -- "--socket-path #{socket}"`.split
+      server = servers("--socket-path #{socket}")
 
       expect(run_remote_start(editor)).to eq("socket #{socket}")
-      expect(`pgrep -f -- "--socket-path #{socket}"`.split).to eq(server)
+      expect(servers("--socket-path #{socket}")).to eq(server)
     end
 
     it "says when the host hasn't the package, or nix to copy it there with" do
@@ -123,7 +129,7 @@ RSpec.describe Editor do
 
       editor.stop
       expect(editor.running?).to be(false)
-      expect(`pgrep -f -- "--socket-path [^ ]*/editor-#{name}-"`).to be_empty
+      expect(servers("--socket-path [^ ]*/editor-#{name}-")).to be_empty
       expect(File.exist?(older)).to be(false)
       expect(File.exist?(other)).to be(true)
     end

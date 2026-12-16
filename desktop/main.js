@@ -717,12 +717,13 @@ class Window {
     } else if ((action === "next_tab" || action === "prev_tab") && ordered.includes(current)) {
       const step = action === "next_tab" ? 1 : -1
       this.showTab(ordered[(ordered.indexOf(current) + step + ordered.length) % ordered.length])
-    } else if ((action === "next_project" || action === "prev_project") && projects.length) {
-      // the projects' tabs, not the home tab's pages; from there, the first or last
+    } else if ((action === "next_project" || action === "prev_project") && groups.length) {
+      // the strip's groups, in its order, the home tab's among them; with none
+      // current, the first or last
       const step = action === "next_project" ? 1 : -1
-      const ids = projects.map(([gid]) => gid)
+      const ids = groups.map(([gid]) => gid)
       const here = current && ids.includes(current.group) ? ids.indexOf(current.group) : step === 1 ? -1 : 0
-      this.showTab(lastShown(projects[(here + step + projects.length) % projects.length][1]))
+      this.showTab(lastShown(groups[(here + step + groups.length) % groups.length][1]))
     } else if (/^project_\d+$/.test(action)) {
       const n = parseInt(action.slice(8), 10) - 1
       if (n >= 0 && n < projects.length) this.showTab(lastShown(projects[n][1]))

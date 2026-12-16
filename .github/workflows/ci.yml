@@ -1,0 +1,52 @@
+# bin/ci (config/ci.rb) in the flake's dev shell, as it runs locally.
+# Pull requests can't be merged into main until the "ci" job passes.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # Specs run tmux as the machine's own, outside the dev shell
+      # (Host.child_path), as overbee does
+      - name: Install tmux
+        run: sudo apt-get update && sudo apt-get install -y tmux
+
+      - uses: cachix/install-nix-action@v32
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cache the Nix store
+        uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'editor/**', 'nix/**') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+          gc-max-store-size-linux: 8G
+
+      # Where the dev shell's BUNDLE_PATH puts them
+      - name: Cache gems
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/gems/overbee
+          key: gems-${{ runner.os }}-${{ hashFiles('flake.lock', 'Gemfile.lock', 'rbbot-cli/Gemfile.lock') }}
+          restore-keys: gems-${{ runner.os }}-
+
+      - name: Build the dev shell
+        run: nix develop --command true
+
+      - name: bin/ci
+        run: nix develop --command bin/ci

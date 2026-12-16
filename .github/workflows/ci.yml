@@ -48,5 +48,9 @@ jobs:
       - name: Build the dev shell
         run: nix develop --command true
 
+      # bin/ci boots the bundle before its setup step can install it
+      - name: Install gems
+        run: nix develop --command bundle install
+
       - name: bin/ci
         run: nix develop --command bin/ci

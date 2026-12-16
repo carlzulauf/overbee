@@ -7,11 +7,9 @@ CI.run do
 
   step "Security: Importmap vulnerability audit", "bin/importmap audit"
 
-  # Optional: set a green GitHub commit status to unblock PR merge.
-  # Requires the `gh` CLI and `gh extension install basecamp/gh-signoff`.
-  # if success?
-  #   step "Signoff: All systems go. Ready for merge and deploy.", "gh signoff"
-  # else
-  #   failure "Signoff: CI failed. Do not merge or deploy.", "Fix the issues and try again."
-  # end
+  step "Build: Tailwind CSS", "bin/rails tailwindcss:build"
+
+  step "Tests: RSpec", "bundle exec rspec"
+
+  step "Tests: rbbot CLI", "cd rbbot-cli && (bundle check || bundle install) && bundle exec rspec"
 end

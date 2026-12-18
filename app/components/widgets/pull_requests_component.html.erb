@@ -48,7 +48,7 @@
         <p class="text-xs text-warning">Couldn't refresh: <%= result.error %></p>
       <% end %>
       <p class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs opacity-60">
-        <span><%= summary %> in <%= widget.repo %> · as of <%= ago(result.fetched_at) %></span>
+        <span><%= summary %> in <%= link_to widget.repo, widget.repo_url, target: "_blank", rel: "noopener noreferrer", class: "link link-hover" %> · as of <%= ago(result.fetched_at) %></span>
         <%= link_to "Open on GitHub", widget.pulls_url, target: "_blank", rel: "noopener noreferrer", class: "link link-hover" %>
       </p>
     <% end %>

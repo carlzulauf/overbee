@@ -1,9 +1,18 @@
 import { Controller } from "@hotwired/stimulus"
+import { markupOf, textOf, offsetOf, pointAt } from "markup"
 
 // The message input: grows with what's typed, up to its max height, and
 // Enter sends, Shift+Enter being a new line. On a touch screen Enter is a
 // new line, and the Send button sends. While the model's replying, what's
 // sent is queued, and goes once it's done.
+//
+// It's an editor showing the message's Markdown as it'll look (markup.js):
+// code in backticks is code, its backticks showing only while the caret's at
+// it, so they can be changed, and fenced code is a block. The text, which is
+// the message, backticks and all, goes to the form's hidden content field,
+// the input target, as it's typed. Each change draws the editor again from
+// the text, putting the caret back where it was in it, and keeps the text
+// for undo, the browser's own undo knowing nothing of what's drawn.
 //
 // Files dropped or pasted on it, or picked with its paper clip, are
 // uploaded to the project's attachments
@@ -33,13 +42,20 @@ function takeHandOff() {
   }
 }
 
+const UNDO_PAUSE_MS = 1000
+const UNDO_LIMIT = 200
+
 export default class extends Controller {
-  static targets = ["input", "picker"]
+  static targets = ["input", "editor", "picker"]
   static values = { uploads: String }
 
   connect() {
-    this.grow()
     this.depth = 0
+    this.undos = []
+    this.redos = []
+    this.selected = () => this.caretMoved()
+    document.addEventListener("selectionchange", this.selected)
+    this.show(this.inputTarget.value)
     // Not Turbo's preview of a cached page, but the page itself, after it
     if (this.element.id === "new_chat" && !document.documentElement.hasAttribute("data-turbo-preview")) {
       const text = takeHandOff()
@@ -49,6 +65,10 @@ export default class extends Controller {
     }
   }
 
+  disconnect() {
+    document.removeEventListener("selectionchange", this.selected)
+  }
+
   // Search chats' text, from the New chat button
   fill(event) {
     this.place(event.detail.text)
@@ -56,11 +76,130 @@ export default class extends Controller {
 
   // The message's text, with the caret at its end
   place(text) {
-    const input = this.inputTarget
-    input.value = text
-    this.grow()
-    input.focus()
-    input.setSelectionRange(text.length, text.length)
+    this.change(text, text.length)
+    this.editorTarget.focus()
+    this.select(text.length)
+  }
+
+  get text() {
+    return this.inputTarget.value
+  }
+
+  // Where the caret is in the text, as [start, end] for a selection, or
+  // null when it's not in the editor
+  get selection() {
+    const selection = window.getSelection()
+    const editor = this.editorTarget
+    if (!selection?.rangeCount || !editor.contains(selection.anchorNode)) return null
+    const range = selection.getRangeAt(0)
+    return [offsetOf(editor, range.startContainer, range.startOffset), offsetOf(editor, range.endContainer, range.endOffset)]
+  }
+
+  select(start, end = start) {
+    const editor = this.editorTarget
+    const selection = window.getSelection()
+    const range = document.createRange()
+    range.setStart(...pointAt(editor, start))
+    range.setEnd(...pointAt(editor, end))
+    selection.removeAllRanges()
+    selection.addRange(range)
+    this.reveal(start, end)
+  }
+
+  // What's been typed, deleted or dropped, the browser having changed the
+  // editor: the text it has now, drawn again, unless it's being composed
+  // (an accent, say), which waits for the composition's end
+  input(event) {
+    if (event.isComposing) return
+    const editor = this.editorTarget
+    const [start, end] = this.selection || [this.text.length, this.text.length]
+    this.change(textOf(editor), end, event.inputType)
+    if (document.activeElement === editor) this.select(start, end)
+  }
+
+  // A line break goes in the text, rather than as the browser's own <div>
+  // or <br>, and undo and redo are the composer's own.
+  beforeInput(event) {
+    switch (event.inputType) {
+      case "insertParagraph":
+      case "insertLineBreak":
+        event.preventDefault()
+        this.type("\n")
+        break
+      case "historyUndo":
+        event.preventDefault()
+        this.undo()
+        break
+      case "historyRedo":
+        event.preventDefault()
+        this.redo()
+        break
+    }
+  }
+
+  // Text put in place of what's selected, the caret after it
+  type(inserted, kind = "insertText") {
+    const [start, end] = this.selection || [this.text.length, this.text.length]
+    const text = this.text.slice(0, start) + inserted + this.text.slice(end)
+    const caret = start + inserted.length
+    this.change(text, caret, kind)
+    this.select(caret)
+  }
+
+  // The text changed to this, for the form and as it's shown, what it was
+  // kept for undo: a run of typing is undone together, a pause, or
+  // something else, as deleting or pasting, starting another
+  change(text, caret, kind = "replace") {
+    const now = Date.now()
+    if (text !== this.text) {
+      const run = kind === this.lastKind && now - this.lastChange < UNDO_PAUSE_MS
+      if (!run) this.undos = [...this.undos, { text: this.text, caret: this.caret ?? this.text.length }].slice(-UNDO_LIMIT)
+      this.redos = []
+    }
+    this.lastKind = kind
+    this.lastChange = now
+    this.show(text)
+    this.caret = caret
+  }
+
+  undo() {
+    this.restore(this.undos, this.redos)
+  }
+
+  redo() {
+    this.restore(this.redos, this.undos)
+  }
+
+  restore(from, to) {
+    const state = from.pop()
+    if (!state) return
+    to.push({ text: this.text, caret: this.caret ?? this.text.length })
+    this.lastKind = null
+    this.show(state.text)
+    this.caret = state.caret
+    this.select(state.caret)
+  }
+
+  // The text in the form's field, and drawn in the editor
+  show(text) {
+    this.inputTarget.value = text
+    this.editorTarget.innerHTML = markupOf(text)
+    this.editorTarget.classList.toggle("composer-empty", text === "")
+  }
+
+  // Code the caret's at, or that's selected, shows its backticks
+  caretMoved() {
+    const selection = this.selection
+    if (!selection) return
+    this.caret = selection[1]
+    this.reveal(...selection)
+  }
+
+  reveal(start, end) {
+    for (const code of this.editorTarget.querySelectorAll(".composer-code")) {
+      const editing = start <= Number(code.dataset.end) && end >= Number(code.dataset.start)
+      code.classList.toggle("composer-editing", editing)
+    }
   }
 
   enter(event) {
@@ -89,12 +228,13 @@ export default class extends Controller {
     this.attach([...event.dataTransfer.files])
   }
 
-  // A screenshot pasted, say; text pastes as it always does
+  // A screenshot pasted, say, is attached; text pastes as plain text,
+  // whatever it was copied from
   paste(event) {
     const files = [...(event.clipboardData?.files || [])]
-    if (files.length === 0 || !this.uploadsValue) return
     event.preventDefault()
-    this.attach(files)
+    if (files.length > 0 && this.uploadsValue) this.attach(files)
+    else this.type(event.clipboardData?.getData("text/plain") || "", "insertFromPaste")
   }
 
   // Files picked with the paper clip; the input's cleared, so the same
@@ -109,12 +249,20 @@ export default class extends Controller {
     return this.uploadsValue && event.dataTransfer?.types?.includes("Files")
   }
 
+  get placeholder() {
+    return this.editorTarget.dataset.placeholder
+  }
+
+  set placeholder(text) {
+    this.editorTarget.dataset.placeholder = text
+  }
+
   async attach(files) {
     if (files.length === 0 || this.attaching) return
     this.attaching = true
     this.element.classList.add("composer-attaching")
-    const placeholder = this.inputTarget.placeholder
-    this.inputTarget.placeholder = `Attaching ${files.length === 1 ? files[0].name : `${files.length} files`}…`
+    const placeholder = this.placeholder
+    this.placeholder = `Attaching ${files.length === 1 ? files[0].name : `${files.length} files`}…`
     const data = new FormData()
     for (const file of files) data.append("files[]", file)
     try {
@@ -130,10 +278,10 @@ export default class extends Controller {
       if (!response.ok) throw new Error(`Attaching failed (${response.status})`)
       const { attachments } = await response.json()
       this.insert(attachments.map((attachment) => attachment.line).join("\n"))
-      this.inputTarget.placeholder = placeholder
+      this.placeholder = placeholder
     } catch (error) {
-      this.inputTarget.placeholder = error.message
-      setTimeout(() => { this.inputTarget.placeholder = placeholder }, 4000)
+      this.placeholder = error.message
+      setTimeout(() => { this.placeholder = placeholder }, 4000)
     } finally {
       this.attaching = false
       this.element.classList.remove("composer-attaching")
@@ -142,37 +290,50 @@ export default class extends Controller {
 
   // Lines of their own where the cursor is, with the cursor after them
   insert(text) {
-    const input = this.inputTarget
-    const start = input.selectionStart ?? input.value.length
-    const end = input.selectionEnd ?? start
-    const before = input.value.slice(0, start)
+    const [start, end] = this.selection || [this.caret ?? this.text.length, this.caret ?? this.text.length]
+    const before = this.text.slice(0, start)
     const lead = before && !before.endsWith("\n") ? "\n" : ""
     const inserted = `${lead}${text}\n`
-    input.value = `${before}${inserted}${input.value.slice(end)}`
     const caret = start + inserted.length
-    input.setSelectionRange(caret, caret)
-    input.focus()
-    this.grow()
+    this.change(`${before}${inserted}${this.text.slice(end)}`, caret, "insertAttachment")
+    this.editorTarget.focus()
+    this.select(caret)
   }
 
-  grow() {
-    const input = this.inputTarget
-    input.style.height = "auto"
-    input.style.height = `${input.scrollHeight}px`
-  }
-
+  // Enter sends, Shift+Enter being a new line (beforeInput), as is Enter
+  // on a touch screen. Undo and redo are the composer's own.
   key(event) {
+    const mod = event.metaKey || event.ctrlKey
+    if (mod && !event.altKey && event.key.toLowerCase() === "z") {
+      event.preventDefault()
+      event.shiftKey ? this.redo() : this.undo()
+      return
+    }
+    if (mod && !event.altKey && event.key.toLowerCase() === "y") {
+      event.preventDefault()
+      this.redo()
+      return
+    }
     if (event.key !== "Enter" || event.shiftKey || event.isComposing) return
     if (window.matchMedia("(pointer: coarse)").matches) return
     event.preventDefault()
-    if (this.inputTarget.value.trim() === "") return
     this.element.requestSubmit()
+  }
+
+  // A blank message isn't sent
+  submit(event) {
+    if (this.text.trim() !== "") return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    this.editorTarget.focus()
   }
 
   // The message is in the chat by its broadcast, so the input's cleared
   sent(event) {
     if (!event.detail.success) return
-    this.inputTarget.value = ""
-    this.grow()
+    this.undos = []
+    this.redos = []
+    this.caret = 0
+    this.show("")
   }
 }

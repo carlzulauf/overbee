@@ -1,20 +1,25 @@
-<%# The message input: it grows as it's typed in, Enter sends and Shift+Enter is a new line. While the model works,
+<%# The message input: it grows as it's typed in, Enter sends and Shift+Enter is a new line. It's an editor that shows
+    the message's Markdown as it'll look, code in backticks as code (composer_controller.js), writing the text to the
+    hidden content field the form sends. While the model works,
     Send queues the message, and Stop (application.css) beside it submits the stop form. Files dropped or pasted on it
     go to the project's attachments, uploads, with a line in the message saying so, as do files picked with the
     paper clip, whose input isn't the form's, so a file never goes with the message itself. %>
 <% chat = local_assigns[:chat] %>
 <%= form_with url: url, id: id, class: "composer flex items-end gap-2 rounded-box border border-base-300 bg-base-100 p-2 shadow-sm focus-within:border-primary",
       data: { controller: "composer", composer_uploads_value: local_assigns[:uploads],
-              action: "turbo:submit-end->composer#sent dragenter->composer#enter dragover->composer#over dragleave->composer#leave drop->composer#drop" } do |form| %>
+              action: "submit->composer#submit turbo:submit-end->composer#sent dragenter->composer#enter dragover->composer#over dragleave->composer#leave drop->composer#drop" } do |form| %>
   <% if local_assigns[:uploads] %>
     <label class="composer-attach btn btn-ghost btn-sm btn-square" title="Attach files" aria-label="Attach files">
       <%= icon(:paper_clip) %>
       <input type="file" multiple class="hidden" form="" data-composer-target="picker" data-action="change->composer#pick">
     </label>
   <% end %>
-  <%= form.text_area :content, value: local_assigns[:content], rows: 1, placeholder: placeholder, required: true, autofocus: true,
-        class: "max-h-60 min-h-9 flex-1 resize-none overflow-x-hidden bg-transparent px-2 py-1.5 leading-6 outline-none", aria: { label: "Message" },
-        data: { composer_target: "input", action: "input->composer#grow keydown->composer#key paste->composer#paste composer:fill->composer#fill" } %>
+  <%= form.text_area :content, value: local_assigns[:content], hidden: true, data: { composer_target: "input", action: "composer:fill->composer#fill" } %>
+  <div contenteditable="true" role="textbox" aria-multiline="true" aria-label="Message" autofocus spellcheck="true"
+       class="composer-editor max-h-60 min-h-9 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-2 py-1.5 leading-6 outline-none"
+       data-placeholder="<%= placeholder %>"
+       data-composer-target="editor"
+       data-action="input->composer#input beforeinput->composer#beforeInput keydown->composer#key paste->composer#paste compositionend->composer#input"></div>
   <% if chat&.draft? %>
     <button type="submit" class="chat-send btn btn-sm btn-square" aria-label="Add to draft" title="Add to the draft (Enter)">
       <%= icon(:plus) %>

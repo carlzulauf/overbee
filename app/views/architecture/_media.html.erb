@@ -52,7 +52,7 @@
         <tr><th><code>![alt](https://…/x.png)</code></th><td>An image, linked to itself</td><td>Loads by itself only from a trusted host; anything else waits for a click</td></tr>
         <tr><th>A video or audio file's URL, a YouTube or Vimeo link</th><td>A player, YouTube's from <code>youtube-nocookie.com</code></td><td>The same trust, with the player given only the video's id</td></tr>
         <tr><th>A tweet's link</th><td>Twitter's own embed, in the page's theme</td><td>The same trust</td></tr>
-        <tr><th><code>attachment:ID</code></th><td>An image, video or audio inline; anything else a link to download</td><td>The chat's project only; HTML is never inline</td></tr>
+        <tr><th><code>attachment:ID</code></th><td>An image, video or audio inline; an HTML page, PDF or text a link that opens it; anything else a link to download</td><td>The chat's project only; HTML is never in the chat, and opens sandboxed</td></tr>
         <tr><th><code>```html embed</code>, or the model's <code>&lt;script&gt;</code></th><td>An iframe whose page is that HTML</td><td><code>sandbox="allow-scripts"</code>, without <code>allow-same-origin</code>, and a CSP</td></tr>
       </tbody>
     </table>

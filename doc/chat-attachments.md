@@ -56,10 +56,12 @@ Status: built, steps 1 to 8 (see As built, at the end).
 - **Same rules for showing as for serving.** An attachment is shown inline
   only when `UploadsController::INLINE` would serve it inline: images
   (SVG too, which an `<img>` never runs script in), video, audio, PDF and
-  plain text. Anything else, HTML included, is a download link with its
-  name and size, never an `<img>` or an `<iframe>`. (SVG was a download at
-  first, and became an image once uploads were served with `sandbox
-  allow-scripts` and no `allow-same-origin`.)
+  plain text, and HTML is a link that opens it in a tab. Anything else is a
+  download link with its name and size, never an `<img>` or an `<iframe>`.
+  (SVG and HTML were downloads at first: SVG became an image once uploads
+  were served with `sandbox allow-scripts` and no `allow-same-origin`, and
+  HTML, under the same sandbox, a page that opens in a tab and is framed on
+  the attachment's own page.)
 - **Display is Markdown, not a tool.** The model already writes Markdown to
   show things. The tools that return an attachment (`list_attachments`,
   `upload_attachment`) also give the line to display it, so the model can

@@ -14,10 +14,10 @@ class UploadsController < ApplicationController
     "Content-Security-Policy" => "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; sandbox allow-scripts",
     "X-Content-Type-Options" => "nosniff"
   }
-  # What a browser may show in place: anything else, HTML among them,
-  # downloads instead. An SVG opened by itself can run its own script, but
-  # #serve's sandbox keeps that in an origin of its own, away from overbee.
-  INLINE = %r{\A(image/(png|jpeg|gif|webp|avif|bmp|svg\+xml)|video/.+|audio/.+|application/pdf|text/plain)\z}
+  # What a browser may show in place: anything else downloads instead. An
+  # SVG or an HTML page opened by itself can run its own script, but
+  # SANDBOX keeps that in an origin of its own, away from overbee.
+  INLINE = %r{\A(image/(png|jpeg|gif|webp|avif|bmp|svg\+xml)|video/.+|audio/.+|application/pdf|text/plain|text/html|application/xhtml\+xml)\z}
 
   before_action :find_project
   before_action :find_upload, only: [:show, :download, :destroy]

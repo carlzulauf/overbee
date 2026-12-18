@@ -90,8 +90,9 @@ RSpec.describe "a project's page", type: :request do
     end
 
     it "shows safe files in place, downloads the rest, and deletes them" do
-      post "/hosts/local/projects/overbee/uploads", params: {files: [file("a.txt", "text/plain"), file("x.html", "text/html", "<script>1</script>")]}
-      text, html = project.uploads.sort_by(&:id)
+      post "/hosts/local/projects/overbee/uploads", params: {files: [file("a.txt", "text/plain"), file("x.html", "text/html", "<script>1</script>"),
+        file("a.zip", "application/zip")]}
+      text, html, zip = project.uploads.sort_by(&:id)
 
       get "/hosts/local/projects/overbee/uploads/#{text.id}"
       expect(response.body).to eq("hello")
@@ -99,6 +100,11 @@ RSpec.describe "a project's page", type: :request do
       expect(response.headers["Content-Security-Policy"]).to include("sandbox")
 
       get "/hosts/local/projects/overbee/uploads/#{html.id}"
+      expect(response.headers["Content-Disposition"]).to start_with("inline")
+      expect(response.headers["Content-Security-Policy"]).to include("sandbox allow-scripts")
+      expect(response.headers["Content-Security-Policy"]).not_to include("allow-same-origin")
+
+      get "/hosts/local/projects/overbee/uploads/#{zip.id}"
       expect(response.headers["Content-Disposition"]).to start_with("attachment")
 
       get "/hosts/local/projects/overbee/uploads/#{text.id}/download"
@@ -106,7 +112,7 @@ RSpec.describe "a project's page", type: :request do
 
       delete "/hosts/local/projects/overbee/uploads/#{text.id}"
       expect(response).to redirect_to("/hosts/local/projects/overbee")
-      expect(project.uploads.count).to eq(1)
+      expect(project.uploads.count).to eq(2)
     end
 
     it "serves an SVG in place, its script sandboxed in an origin of its own" do
@@ -153,6 +159,23 @@ RSpec.describe "a project's page", type: :request do
       video = page.at_css("main video[controls]")
       expect(video["src"]).to eq("/hosts/local/projects/overbee/uploads/#{clip.id}")
       expect(page.text).to include("clip.mp4", "attachment:#{clip.id}")
+    end
+
+    it "frames a page, a PDF or text on its own page, a page sandboxed, and a binary file not at all" do
+      post "/hosts/local/projects/overbee/uploads", params: {files: [file("x.html", "text/html", "<p>hi</p>"),
+        file("doc.pdf", "application/pdf", "%PDF"), file("a.zip", "application/zip")]}
+      html, pdf, zip = project.uploads.sort_by(&:id)
+      frame = ->(upload) {
+        get "/hosts/local/projects/overbee/attachments/#{upload.id}"
+        Nokogiri::HTML(response.body).at_css("main iframe")
+      }
+
+      expect(frame.call(html).to_h).to include("src" => "/hosts/local/projects/overbee/uploads/#{html.id}", "sandbox" => "allow-scripts")
+      expect(Nokogiri::HTML(response.body).at_css("main a[target=_blank]")["href"]).to eq("/hosts/local/projects/overbee/uploads/#{html.id}")
+      expect(frame.call(pdf)["src"]).to eq("/hosts/local/projects/overbee/uploads/#{pdf.id}")
+      expect(frame.call(pdf)["sandbox"]).to be_nil
+      expect(frame.call(zip)).to be_nil
+      expect(response.body).to include("isn't shown here")
     end
 
     it "plays a video from the list in a dialog, and shows anything else's extension" do

@@ -11,7 +11,8 @@
 #
 # What's shown inline follows UploadsController::INLINE, what the browser
 # is served inline: images (SVG among them, which an <img> never runs
-# script in), video and audio. HTML is only ever a link to download.
+# script in), video and audio. HTML, PDF and plain text are a link that
+# opens them in a tab, sandboxed (UploadsController::SANDBOX).
 class Attachments
   # The most a model can upload, or copy onto a host, in bytes
   LIMIT = 100.megabytes
@@ -32,7 +33,7 @@ class Attachments
   def self.id(reference) = reference.to_s.strip[REFERENCE, 1]&.to_i
 
   # How a file of content_type is shown: :image, :video or :audio inline,
-  # :inline as a link that opens it (PDF, plain text), or :download
+  # :inline as a link that opens it (HTML, PDF, plain text), or :download
   def self.kind(content_type)
     type = content_type.to_s
     if type.match?(IMAGE) then :image

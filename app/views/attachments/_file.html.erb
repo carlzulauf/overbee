@@ -1,6 +1,6 @@
 <%# An upload's card, on its project's page for it (attachments/show) and on its page shared publicly
     (shared_attachments/show): its name and details, Open for what the browser shows in a tab, the Share,
-    Download and Delete buttons (AttachmentActionsComponent), and the file. Without delete_path there's no
+    Download and Delete buttons (AttachmentActionsComponent), and the file, a page, PDF or text framed. Without delete_path there's no
     Delete, and without reference no attachment:ID. share is the Share popover's content (AttachmentShareComponent). %>
 <section class="flex flex-col gap-4 rounded-box bg-base-100 p-4 shadow-md">
   <header class="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -28,7 +28,11 @@
     <% when :image %>
       <%= image_tag file_path, alt: upload.filename.to_s, class: "max-h-[75vh] max-w-full rounded-box" %>
     <% when :inline %>
-      <p class="py-8 text-sm opacity-60">Open it in a tab of its own, or download it.</p>
+      <%# Served sandboxed (UploadsController::SANDBOX) whatever frames it; the frame's own sandbox would stop
+          the browser's PDF viewer, so only a page gets one too, as the Show file widget's does %>
+      <%= tag.iframe src: file_path, title: upload.filename.to_s,
+            sandbox: ("allow-scripts" unless upload.content_type == "application/pdf"),
+            class: "h-[75vh] w-full rounded-box border border-base-300 bg-white" %>
     <% else %>
       <p class="py-8 text-sm opacity-60">This kind of file isn't shown here. Download it to open it.</p>
     <% end %>

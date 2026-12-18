@@ -8,9 +8,9 @@ module Markdown
   # attribute, which #show and #links resolve after, against the chat's
   # project. They're served by overbee itself (UploadsController), so
   # they're trusted, and shown inline only as UploadsController::INLINE
-  # would serve them: an image (SVG too) or video or audio plays, PDF and
-  # plain text are a link that opens them, and anything else, HTML among
-  # them, is a link to download it.
+  # would serve them: an image (SVG too) or video or audio plays, HTML, PDF
+  # and plain text are a link that opens them in a tab, sandboxed, and
+  # anything else is a link to download it.
   module Attached
     ATTRIBUTE = "data-attachment"
 
@@ -77,8 +77,8 @@ module Markdown
       Media::Shown.new(shown, shown, kind.to_s, [path])
     end
 
-    # A link to a file the browser doesn't show in the page: PDF and plain
-    # text open in a tab, the rest download, with its type and size
+    # A link to a file the browser doesn't show in the page: HTML, PDF and
+    # plain text open in a tab, the rest download, with its type and size
     def file(document, upload, attachments, label)
       inline = Attachments.kind(upload.content_type) == :inline
       span = document.create_element("span", "class" => "attachment-file")

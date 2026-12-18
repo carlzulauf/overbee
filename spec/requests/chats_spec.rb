@@ -93,6 +93,17 @@ RSpec.describe "rbbot's chats", type: :request do
       expect(page.at_css("select[name=effort][form=new_chat] option[selected]")["value"]).to eq("medium")
     end
 
+    it "types the message in an editor that shows its Markdown, sending its text in a hidden field" do
+      get rbbot
+      form = page.at_css("form#new_chat")
+      field = form.at_css("textarea[name=content]")
+      expect(field.to_h).to include("hidden" => "hidden", "data-composer-target" => "input")
+      expect(field["required"]).to be_nil
+      editor = form.at_css("[contenteditable=true][role=textbox]")
+      expect(editor.to_h).to include("aria-label" => "Message", "data-composer-target" => "editor", "data-placeholder" => "Ask rbbot about #{project.key}…")
+      expect(form["data-action"]).to include("submit->composer#submit")
+    end
+
     it "has a paper clip that attaches files to the project, without sending them with the message" do
       get rbbot
       form = page.at_css("form#new_chat")

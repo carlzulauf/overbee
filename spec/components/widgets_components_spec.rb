@@ -173,6 +173,7 @@ RSpec.describe "widgets' components", type: :component do
       expect(found.at_css("a[href='https://github.com/acme/app/pull/9283']").text.squish).to eq("#9283 Release deferred money")
       expect(found.text.squish).to include("zieski · 11 minutes ago", "0/2 approvals", "1 of the 4 that need review in acme/app · as of 3 minutes ago")
       expect(found.at_css("a[href^='https://github.com/acme/app/pulls?q=']").text).to eq("Open on GitHub")
+      expect(found.at_css("a[href='https://github.com/acme/app']").text).to eq("acme/app")
     end
 
     it "stars the title of each whose review is requested of you" do

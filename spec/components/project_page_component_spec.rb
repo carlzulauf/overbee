@@ -14,6 +14,13 @@ RSpec.describe ProjectPageComponent, type: :component do
     expect(render_inline(described_class.new(project:)).at_css("header h1").text.squish).to eq("overbee")
   end
 
+  it "links the project's name to its landing page" do
+    project.save!
+    link = render_inline(described_class.new(project:)).at_css("header h1 a")
+    expect(link.text).to eq("overbee")
+    expect(link["href"]).to eq("/hosts/#{project.host.to_param}/projects/#{project.to_param}")
+  end
+
   it "has the tools, rbbot active, leaving out Editor without an editor" do
     page = render_inline(described_class.new(project:))
     expect(page.css("header nav.join a").map { |link| link["title"] }).to eq(%w[Project rbbot Terminal])

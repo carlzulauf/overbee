@@ -12,6 +12,8 @@
 # only those from trusted hosts load by themselves (TrustedMediaHost), and
 # the rest wait for a click. The project's own files, referred to as
 # attachment:ID (see Attachments), are overbee's, so they always load.
+# Bare URLs read without their scheme, and plain http links are marked
+# insecure (see Markdown::Links).
 module Markdown
   OPTIONS = {
     parse: {smart: false},
@@ -55,6 +57,7 @@ module Markdown
     checkboxes(fragment)
     Media.show(fragment, id, trust, attachments)
     Embed.show(fragment, embeds, id, trust)
+    Links.show(fragment)
     fragment.css("a[href]").each do |link|
       link["target"] = "_blank"
       link["rel"] = "noopener noreferrer"

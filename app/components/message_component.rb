@@ -19,19 +19,19 @@ class MessageComponent < ApplicationComponent
 
   # Mine, as typed, but for the files I attached, which show as the model's
   # do (Markdown::Attached), in place of their lines, or stay as written
-  # when they're gone
+  # when they're gone, and URLs, which are links (Markdown::Links)
   def user_html
     content = message.content.to_s
     parts = []
     at = 0
     index = 0
     while (match = ATTACHED.match(content, at))
-      parts << ERB::Util.html_escape(content[at...match.begin(0)])
+      parts << Markdown::Links.linkify(content[at...match.begin(0)])
       parts << attached_html(match, index)
       at = match.end(0)
       index += 1
     end
-    parts << ERB::Util.html_escape(content[at..])
+    parts << Markdown::Links.linkify(content[at..])
     safe_join(parts)
   end
 

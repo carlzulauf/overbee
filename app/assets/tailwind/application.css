@@ -152,6 +152,17 @@
   .attachment-file small { opacity: 0.6; }
 }
 
+/* URLs in the chat (Markdown::Links): links in my messages, as the model's
+   are underlined, and the badge after one to plain http */
+.message .chat-bubble a { text-decoration: underline; text-underline-offset: 2px; }
+.insecure-badge {
+  display: inline-block; margin-left: 0.35em; padding: 0 0.4em; vertical-align: 0.1em;
+  font-size: 0.7em; font-weight: 600; line-height: 1.5; text-transform: uppercase; letter-spacing: 0.03em;
+  white-space: nowrap; overflow-wrap: normal; text-decoration: none; cursor: help;
+  border-radius: var(--radius-selector);
+  color: var(--color-warning-content); background: var(--color-warning);
+}
+
 /* Files dragged over the chat's composer, and being attached (composer_controller.js) */
 .composer.composer-dropping { border-color: var(--color-primary); border-style: dashed; background: color-mix(in oklab, var(--color-primary) 8%, var(--color-base-100)); }
 .composer.composer-attaching .composer-editor { opacity: 0.6; }

@@ -47,6 +47,15 @@ RSpec.describe MessageComponent, type: :component do
     expect(bubble.text).to include("[Attached: gone.txt (text/plain, 1 Byte), attachment:999999]\nThanks")
   end
 
+  it "links the URLs in mine, without their scheme, badging those to http" do
+    message = chat.messages.create!(role: "user", content: "See https://example.com/a and http://example.com/b.")
+    bubble = render_inline(described_class.new(message:)).at_css(".chat-bubble")
+    expect(bubble.css("a").map(&:text)).to eq(%w[example.com/a example.com/b])
+    expect(bubble.css("a").map { it["href"] }).to eq(%w[https://example.com/a http://example.com/b])
+    expect(bubble.at_css("a + .insecure-badge").previous_element["href"]).to eq("http://example.com/b")
+    expect(bubble.text).to eq("See example.com/a and example.com/binsecure.")
+  end
+
   it "marks a reply that only called tools, which goes when tools are hidden" do
     message = chat.messages.create!(role: "assistant", thinking: "Hmm", output_tokens: 5)
     expect(render_inline(described_class.new(message:)).at_css(".message")["data-tools-only"]).to be_nil

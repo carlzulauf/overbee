@@ -44,3 +44,8 @@ test:
 production:
   <<: *default
   database: storage/production.sqlite3
+
+# In the container, storage/ is a storage mount
+staging:
+  <<: *default
+  database: storage/staging.sqlite3

@@ -19,3 +19,10 @@ test:
 production:
   issuer: https://underbee.mrks.io
   recheck_minutes: 60
+
+# a staging underbee, with overbee's client there
+staging:
+  issuer: <%= ENV["UNDERBEE_ISSUER"] %>
+  recheck_minutes: 60
+  client_id: <%= ENV["UNDERBEE_CLIENT_ID"] %>
+  client_secret: <%= ENV["UNDERBEE_CLIENT_SECRET"] %>

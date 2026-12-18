@@ -35,3 +35,10 @@ production:
   # A push to main on GitHub deploys this overbee (GithubDeploy), its webhook
   # signed with the credentials' github_webhook_secret
   github_deploys: true
+
+# A staging overbee in a container (config/environments/staging.rb)
+staging:
+  urls:
+    - <%= ENV["OVERBEE_URL"] %>
+  default_emulator: wterm
+  systemd_scope: false

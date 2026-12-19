@@ -753,11 +753,17 @@ started with the extension from before.
 
 What the chat is built on, all in `lib/rbbot/` but the `Script` model:
 
-- **`Rbbot::Lint.check(source)`**: Prism, then standard in process, with no
-  autocorrect. Returns a `Result` with the syntax errors (which reject the
-  script), the offenses and Metrics advice (`#warnings`, neither of which
-  does). Records from before linting was informational keep their
-  corrected source and diff. The config is built once; the first check
+- **`Rbbot::Lint.check(source, mode:)`**: Prism, then standard in process,
+  with no autocorrect. Returns a `Result` with the syntax errors (which
+  reject the script), the offenses and Metrics advice. The mode
+  (`Rbbot::LintMode`) says what the offenses do: informational, the
+  default, makes them warnings, and the script runs; blocking rejects the
+  script with them, for the model to send again (advice never blocks);
+  disabled skips standard, leaving only Prism. Settings → Context sets
+  every model's mode (`Setting.lint_mode`), and a model's popover on the
+  Models page its own, which `execute_ruby`'s description follows: it
+  says nothing of linting when it's disabled. Records from before linting
+  was informational keep their corrected source and diff. The config is built once; the first check
   costs about half a second, and later ones a few milliseconds.
 - **`Rbbot::Runner`**: `ruby -C <directory> -e <wrapper>` through `Host`'s
   argv/SSH path, with `Host.child_env`. The wrapper reads the script from

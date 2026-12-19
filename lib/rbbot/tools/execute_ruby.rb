@@ -6,8 +6,6 @@ module Rbbot
         Runs a Ruby script on the host, in the project's directory, and returns its output.
         These scripts are potentially read by a human and may require human approval, so
         readability is a higher priority than brevity.
-        The script is run through a linter as well and any lint issues are returned with the
-        output. Try to reduce lint feedback by following the standardrb linting rules.
         Scripts run with a timeout of #{Runner::TIMEOUT} seconds and long output is trimmed in the middle.
       TEXT
       parameters properties: {code: {type: "string", description: "The Ruby script"}}, required: %w[code]
@@ -25,10 +23,12 @@ module Rbbot
         `Execute.init_rails` boots the project's Rails app in the process, once, so its models are there for every script after. `Execute.forget(:name)` lets a big local or @ivar go. `Execute.help` lists the rest.
       TEXT
 
-      # With what a chat's process keeps, and a line for each thing rbbot's
-      # extensions add to scripts
+      # With how the script's linted, unless it isn't (see LintMode), what a
+      # chat's process keeps, and a line for each thing rbbot's extensions
+      # add to scripts
       def description(context = nil)
-        text = super
+        linting = LintMode::INSTRUCTIONS[context&.lint_mode || LintMode::DEFAULT]
+        text = [super, linting].compact.join(" ")
         text += "\n\n#{PERSISTENT.chomp}" if context.nil? || context.resident_scripts?
         docs = Extensions.docs
         return text if docs.empty?
@@ -65,8 +65,9 @@ module Rbbot
       end
 
       def rejected(lint)
+        because = lint.blocked? ? "the linter's offenses. Fix them, and send it again" : "syntax errors"
         <<~TEXT.strip
-          The script wasn't run, because of syntax errors:
+          The script wasn't run, because of #{because}:
           #{lint.errors.map { |error| "- #{error}" }.join("\n")}
         TEXT
       end

@@ -72,6 +72,43 @@ RSpec.describe Rbbot::Tools do
       expect(elsewhere).to include("Style/StringLiterals")
     end
 
+    describe "by lint mode" do
+      def context_in(mode)
+        Rbbot::Context.new(host: hosts(:local), directory:, lint_mode: mode).tap do |context|
+          allow(context).to receive(:skills).and_return(no_skills)
+        end
+      end
+
+      def description(mode) = described_class.all.find { it.name == "execute_ruby" }.description(context_in(mode))
+
+      it "describes linting as the mode does" do
+        expect(description("informational")).to include("any lint issues are returned with the output")
+        expect(description("blocking")).to include("the script isn't run, and they come back for you to fix")
+        expect(description("disabled")).not_to match(/lint|standard/i)
+      end
+
+      it "rejects a script with offenses when blocking, without running it, but runs one with only advice" do
+        context = context_in("blocking")
+        result = described_class.call("execute_ruby", {"code" => "puts 'hi'"}, context)
+        expect(result).to start_with("The script wasn't run, because of the linter's offenses. Fix them, and send it again:\n- line 1: Style/StringLiterals")
+        expect(Script.last).to have_attributes(status: "rejected", stdout: nil)
+
+        body = (1..11).map { %(  puts "line") }.join("\n")
+        result = described_class.call("execute_ruby", {"code" => "def long\n#{body}\nend\nlong"}, context)
+        expect(result).to start_with("Exit status 0, in ")
+        expect(result).to include("Metrics/MethodLength")
+      end
+
+      it "runs a script with offenses when disabled, without a word about them, but still rejects a syntax error" do
+        context = context_in("disabled")
+        result = described_class.call("execute_ruby", {"code" => "puts 'hi'"}, context)
+        expect(result).to start_with("Exit status 0, in ")
+        expect(result).not_to include("Lint", "Style/")
+        expect(Script.last.lint_result).to have_attributes(mode: "disabled", offenses: [])
+        expect(described_class.call("execute_ruby", {"code" => "def ("}, context)).to start_with("The script wasn't run, because of syntax errors:")
+      end
+    end
+
     it "cuts long output down for the model, keeping it all in the record" do
       result = call("execute_ruby", {"code" => %(puts "x" * 50_000)})
       expect(result.length).to be < 25_000

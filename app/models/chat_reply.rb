@@ -260,6 +260,7 @@ class ChatReply
 
   def build_context(model)
     @context = Rbbot::Context.new(host: chat.project.host, directory: chat.project.directory, chat: chat, model: model.model_id, approver: approver,
+      lint_mode: model.effective_lint_mode,
       auto: method(:auto_run?), on_output: ->(_stream, text, call_id = nil) { output(text, call_id) })
     @context.activated_skills.merge(chat.activated_skills)
     @context.compaction_check = method(:compaction_check?) unless @compaction

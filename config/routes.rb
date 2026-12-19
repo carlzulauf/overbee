@@ -19,6 +19,7 @@ Rails.application.routes.draw do
   resource :keybindings, only: :update
   # Skills, extensions and tools turned on or off for rbbot's chats
   resource :context_toggles, only: :update
+  resource :lint_mode, only: :update
   # The desktop app's tab strip (desktop/)
   get "desktop/tabs" => "desktop#tabs", :as => :desktop_tabs
   get "desktop/signed_out" => "desktop#signed_out", :as => :desktop_signed_out

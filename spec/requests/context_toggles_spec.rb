@@ -57,6 +57,36 @@ RSpec.describe "the settings page's Context section", type: :request do
     expect(response).to redirect_to(sign_in_url)
   end
 
+  it "sets how every model's scripts are linted, informational by default" do
+    sign_in
+    picker = page.at_css("#linting [role=group][aria-label=Linting]")
+    expect(picker.at_css("button[aria-pressed=true]")["value"]).to eq("informational")
+
+    patch "/lint_mode", params: {id: "blocking"}
+    expect(response).to redirect_to("/settings#linting")
+    expect(Setting.lint_mode).to eq("blocking")
+    expect(page.at_css("#linting button[aria-pressed=true]")["value"]).to eq("blocking")
+    expect(page.at_css("#linting").text).to include(Rbbot::LintMode::HINTS["blocking"])
+
+    patch "/lint_mode", params: {id: "strict"}
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(Setting.lint_mode).to eq("blocking")
+  end
+
+  it "previews what the default model's lint mode tells it" do
+    sign_in
+    hosts(:local).projects.create!(key: "app", directory: Dir.tmpdir, accessed_at: Time.current)
+    Setting.lint_mode = "disabled"
+    get "/settings/context"
+    tool = Nokogiri::HTML(response.body).at_css("#piece-tool-execute_ruby pre").text
+    expect(tool).not_to include("standardrb")
+
+    Setting.lint_mode = "blocking"
+    get "/settings/context"
+    tool = Nokogiri::HTML(response.body).at_css("#piece-tool-execute_ruby pre").text
+    expect(tool).to include("for you to fix and send the script again")
+  end
+
   it "links to a preview of what a new chat in the last opened project is given, its JSON pretty printed" do
     sign_in
     expect(page.at_css("#context a[href='/settings/context']").text).to include("Preview Context")

@@ -15,7 +15,8 @@ class ContextPreviewsController < ApplicationController
     return unless @project
 
     @model = LlmModel.default
-    context = Rbbot::Context.new(host: @project.host, directory: @project.directory, model: @model&.model_id)
+    context = Rbbot::Context.new(host: @project.host, directory: @project.directory, model: @model&.model_id,
+      lint_mode: @model&.effective_lint_mode || Setting.lint_mode)
     prompt = Rbbot::SystemPrompt.new(context)
     @pieces = prompt.pieces
     @chars = prompt.chars(@pieces)

@@ -123,6 +123,25 @@ RSpec.describe "the Models page", type: :request do
     expect(page.at_css("turbo-stream[target=llm_model_#{model.id}] button[popovertarget^=context_]").text.squish).to eq("128k")
   end
 
+  it "gives a model its own lint mode, or the default again, from the same form" do
+    model = add_frix.llm_models.find_by!(model_id: "gemma4:12b")
+    Setting.lint_mode = "blocking"
+
+    get "/models/servers/#{model.model_server_id}"
+    select = page.at_css("[popover]#context_llm_model_#{model.id} form select[name='llm_model[lint_mode]']")
+    expect(select.css("option").map { [it.text, it["value"]] }).to eq([["Default (blocking)", ""], ["Blocking", "blocking"], ["Informational", "informational"], ["Disabled", "disabled"]])
+
+    patch "/models/#{model.id}", params: {llm_model: {lint_mode: "disabled"}}, as: :turbo_stream
+    expect(model.reload).to have_attributes(lint_mode: "disabled", effective_lint_mode: "disabled")
+    expect(page.css("turbo-stream[target=llm_model_#{model.id}] .badge").map(&:text)).to include("lint disabled")
+
+    patch "/models/#{model.id}", params: {llm_model: {lint_mode: "strict"}}, as: :turbo_stream
+    expect(model.reload.lint_mode).to eq("disabled")
+
+    patch "/models/#{model.id}", params: {llm_model: {lint_mode: ""}}, as: :turbo_stream
+    expect(model.reload).to have_attributes(lint_mode: nil, effective_lint_mode: "blocking")
+  end
+
   it "refreshes a server's models" do
     server = add_frix
     stub_ollama(models: %w[qwen3:30b llama3:8b])

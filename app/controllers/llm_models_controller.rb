@@ -7,7 +7,7 @@
 class LlmModelsController < ApplicationController
   def update
     @model = LlmModel.find_by(id: params[:id]) or return head(:not_found)
-    attributes = params.expect(llm_model: [:enabled, :context_length_override, :slug, :auto_compact, :auto_compact_at])
+    attributes = params.expect(llm_model: [:enabled, :context_length_override, :slug, :auto_compact, :auto_compact_at, :lint_mode])
     if @model.update(attributes)
       log_activity("update model", server: @model.model_server.name, model: @model.model_id, enabled: @model.enabled?)
     else

@@ -745,6 +745,7 @@ class ClaudeReply < ChatReply
     return interrupt! if @stopped
     return fail!(ended_early) unless @result
     learn(@result)
+    return overflowed! if blocking_limit? && !@compaction
     return fail!(result_error) if @result["is_error"] || @result["terminal_reason"] != "completed"
     finish("idle")
   end
@@ -816,6 +817,12 @@ class ClaudeReply < ChatReply
   def interrupt!
     return end_quietly if superseded?
     chat.close_open_tool_calls("Stopped before it ran.", statuses: %w[waiting])
+    super
+  end
+
+  def overflowed!(error = nil)
+    return end_quietly if superseded?
+    chat.close_open_tool_calls("The context overflowed before it ran.", statuses: %w[waiting])
     super
   end
 

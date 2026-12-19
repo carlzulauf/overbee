@@ -791,6 +791,24 @@ RSpec.describe ClaudeReply do
       expect(model_flag).to eq("claude-sonnet-5-5")
     end
 
+    it "compacts the chat when claude finds the session too long for the model, without recording its complaint" do
+      ask("What's the capital of France?", :plain)
+      ask("And of Spain?", :blocking_limit)
+
+      expect(chat.status).to eq("generating")
+      expect(compaction).to have_attributes(trigger: "overflow", content: "")
+      expect(replies.map(&:content)).to eq(["Paris."])
+    end
+
+    it "fails, saying how to go on, when the chat doesn't compact by itself" do
+      chat.update!(auto_compact: false)
+      ask("What's the capital of France?", :blocking_limit)
+
+      expect(chat).to have_attributes(status: "failed",
+        error: "The chat's too long for Claude Sonnet 5.5. Compact it (⋮ or /compact), or turn on auto-compaction.")
+      expect(replies).to be_empty
+    end
+
     it "gives a new session the conversation, without the compaction, when the chat has no session to resume" do
       ask("What's the capital of France?", :plain)
       File.delete(session_file)

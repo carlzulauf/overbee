@@ -150,6 +150,7 @@ class ChatReply
   rescue RubyLLM::CancelledError
     @failure ? fail!(@failure) : interrupt!
   rescue RubyLLM::Error => e
+    return overflowed!(e) if !@compaction && overflow?(e)
     Rails.logger.warn "[rbbot] chat #{chat.id}'s model failed: #{e.class}: #{e.message}"
     fail!(e.message.presence || e.class.name)
   rescue => e
@@ -526,6 +527,24 @@ class ChatReply
   def finish_compaction
     return fail!("The model didn't write a summary, so the chat wasn't compacted.") if @compaction.reload.content.blank?
     chat.compacted!(@compaction)
+  end
+
+  # The conversation's grown past what the model takes, so it wasn't
+  # asked: what streamed is cut short, and calls left open are closed. A
+  # chat that compacts by itself is compacted, and carries on (see
+  # Chat#carry_on!); one that doesn't fails, saying how to go on.
+  def overflowed!(error = nil)
+    Rails.logger.info "[rbbot] chat #{chat.id}'s context overflowed #{@model.label}#{": #{error.message}" if error}"
+    finish_draft
+    chat.close_open_tool_calls("The context overflowed before it ran.")
+    chat.reload
+    unless chat.auto_compact? && chat.usable_model&.auto_compact?
+      return fail!("The chat's too long for #{@model.display_name}. Compact it (⋮ or /compact), or turn on auto-compaction.")
+    end
+    chat.update!(status: "idle", error: nil)
+    chat.compact!(trigger: "overflow")
+  rescue Chat::CompactionError => e
+    fail!(e.message)
   end
 
   def interrupt!

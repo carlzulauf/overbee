@@ -6,10 +6,11 @@
 # LENGTH characters: "Lint the pipeline's errors" is lint-the-pipelines-errors. A
 # model's comes from its id, after its last "/", with its pinned providers
 # and zdr after it: deepseek/deepseek-v4.1-flash pinned to DeepInfra is
-# deepseek-v4.1-flash-deepinfra.
+# deepseek-v4.1-flash-deepinfra. Pinned to many, it's cut to MAX_LENGTH, at
+# a "-" where it can be, keeping zdr at the end.
 module Slug
   FORMAT = /\A[a-z0-9][a-z0-9.-]*\z/
-  MAX_LENGTH = 64
+  MAX_LENGTH = 80
   WORDS = 6
   LENGTH = 40
 
@@ -25,9 +26,20 @@ module Slug
 
   # A model's, then with its server's name, should that be taken
   def self.model_candidates(model_id, providers, zero_retention, server_name)
-    base = [clean(model_id.to_s.split("/").last), *Array(providers).map { clean(it) }, ("zdr" if zero_retention)].compact_blank.join("-")
-    base = "model" if base.empty?
-    [base, ("#{base}-#{clean(server_name)}" if clean(server_name).present?)].compact
+    tail = zero_retention ? "-zdr" : ""
+    base = [clean(model_id.to_s.split("/").last).presence || "model", *Array(providers).map { clean(it) }].compact_blank.join("-")
+    server = fit(clean(server_name), MAX_LENGTH / 4)
+    [fit(base, MAX_LENGTH - tail.size) + tail,
+      ("#{fit(base, MAX_LENGTH - tail.size - server.size - 1)}#{tail}-#{server}" if server.present?)].compact
+  end
+
+  # Cut to length, at its last "-" if that keeps at least half of it
+  def self.fit(text, length = MAX_LENGTH)
+    return text if text.size <= length
+    cut = text.first(length + 1)
+    boundary = cut.rindex("-")
+    cut = (boundary && boundary >= length / 2) ? cut.first(boundary) : cut.first(length)
+    cut.gsub(/[-.]+\z/, "")
   end
 
   # Lowercased, with anything else made "-", and runs of "-" squeezed
@@ -35,11 +47,12 @@ module Slug
     text.to_s.downcase.gsub(/[^a-z0-9.-]+/, "-").squeeze("-").gsub(/\A[-.]+|[-.]+\z/, "").first(MAX_LENGTH)
   end
 
-  # The first candidate that isn't taken, or else the last numbered from 2
+  # The first candidate that isn't taken, or else the last numbered from 2,
+  # cut to make room for the number
   def self.unused(*candidates, &taken)
     candidates.each { |candidate| return candidate unless taken.call(candidate) }
     (2..).each do |number|
-      candidate = "#{candidates.last}-#{number}"
+      candidate = "#{fit(candidates.last, MAX_LENGTH - number.to_s.size - 1)}-#{number}"
       return candidate unless taken.call(candidate)
     end
   end

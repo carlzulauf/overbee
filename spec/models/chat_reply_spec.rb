@@ -559,6 +559,40 @@ RSpec.describe ChatReply do
           error: "The chat's too long for qwen3:30b. Compact it (⋮ or /compact), or turn on auto-compaction.")
         expect(chat.messages.where(role: "compaction")).to be_empty
       end
+
+      # Ollama's stream for a prompt over num_ctx whose oldest messages it
+      # dropped, so it counted only the system prompt and the last one
+      def truncated_by_ollama
+        chunks = [
+          {choices: [{index: 0, delta: {role: "assistant", content: "UNKNOWN."}, finish_reason: nil}]},
+          {choices: [{index: 0, delta: {}, finish_reason: "stop"}]},
+          {choices: [], usage: {prompt_tokens: 44, completion_tokens: 2, total_tokens: 46}}
+        ]
+        body = chunks.map { "data: #{it.merge(id: "chatcmpl-1", object: "chat.completion.chunk", model: "qwen3:30b").to_json}\n\n" }.join + "data: [DONE]\n\n"
+        stub_request(:post, "http://frix:11434/v1/chat/completions").to_return(status: 200, headers: {"Content-Type" => "text/event-stream"}, body: body)
+      end
+
+      it "takes a reply that Ollama made from part of the conversation as an overflow, keeping nothing of it" do
+        model.update!(context_length: 8_192)
+        chat.messages.create!(role: "user", content: "x" * 30_000)
+        chat.update!(status: "generating")
+        truncated_by_ollama
+        reply
+
+        expect(chat.status).to eq("generating")
+        expect(compaction).to have_attributes(trigger: "overflow")
+        expect(chat.messages.where(role: "assistant").map(&:content)).to eq(["Hello."])
+      end
+
+      it "keeps a reply whose prompt Ollama counted fewer tokens of than estimated, when it fits" do
+        chat.messages.create!(role: "user", content: "x" * 3_000)
+        chat.update!(status: "generating")
+        truncated_by_ollama
+        reply
+
+        expect(chat.status).to eq("idle")
+        expect(last_reply.content).to eq("UNKNOWN.")
+      end
     end
 
     describe "a conversation too big for the model whole" do

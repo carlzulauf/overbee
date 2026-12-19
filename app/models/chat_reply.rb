@@ -146,6 +146,7 @@ class ChatReply
     build_context(@model)
     return interrupt! if @stopped
     activate_typed_skill unless @compaction
+    @first_request = chat.context_estimate unless @compaction
     @llm = build_client(@model)
     return interrupt! if @stopped
     finish(@compaction ? compact : converse)
@@ -295,7 +296,41 @@ class ChatReply
   # The model's message is in, so a round of its tool calls starts
   def new_round(message)
     @request_tokens = message.context_tokens if message.context_tokens
+    @first_request = nil
     @round_lock.synchronize { @round_chars = 0 }
+  end
+
+  # About how many tokens the last request sent: the chat as it was, for
+  # the reply's first; the request before, as the provider counted it, and
+  # the round's results, for the rest
+  def request_estimate
+    @first_request || (@request_tokens.to_i + LlmModel.estimate_tokens(@round_chars))
+  end
+
+  # Whether Ollama answered a request too long for the model from part of
+  # it. Its Chat Completions API doesn't refuse one, as its own API does
+  # with truncate false, which RubyLLM can't send: it drops the oldest
+  # messages that don't fit, keeping the system prompt and the last one,
+  # and says so only in the prompt's tokens, which fall far short of what
+  # was sent.
+  def truncated?(message)
+    return false if @compaction || !@model&.model_server&.ollama? || !message.input_tokens
+    sent = request_estimate
+    sent >= @model.compaction_length && message.input_tokens < sent / 2
+  end
+
+  # A reply from part of the conversation isn't kept, and the chat's
+  # context overflowed (see #overflowed!)
+  def truncated!(message)
+    Rails.logger.info "[rbbot] chat #{chat.id}'s request of about #{request_estimate} tokens came back with #{message.input_tokens}, so Ollama dropped some of it"
+    discard(message) if message.persisted?
+    raise RubyLLM::ContextLengthExceededError, "The conversation's longer than the model's context, so Ollama dropped the start of it."
+  end
+
+  # A message of the model's that isn't kept
+  def discard(message)
+    message.destroy!
+    message.broadcast_remove_to(chat)
   end
 
   # Whether the chat's on auto-run, read afresh at each call that needs
@@ -432,6 +467,7 @@ class ChatReply
     message.assign_attributes(content: llm_message.content.to_s, interrupted: llm_message.cancelled?)
     message.thinking = llm_message.thinking.text if llm_message.thinking&.text.present?
     message.assign_attributes(token_stats(llm_message.tokens, chunks, message))
+    return truncated!(message) if truncated?(message)
     message.save!
     new_round(message)
     llm_message.tool_calls.each_value do |llm_call|

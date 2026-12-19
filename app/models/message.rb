@@ -64,6 +64,15 @@ class Message < ApplicationRecord
     [rate, context].compact.join(" · ").presence
   end
 
+  # How much of it the model's given, in characters, to estimate its tokens
+  # by (see Chat#context_estimate): its content, or a compaction's summary
+  # as it's given, and its tool calls' arguments and results. Thinking
+  # isn't given back.
+  def context_characters
+    return Compaction.context(content).length if compaction?
+    content.to_s.length + tool_calls.sum { it.arguments.to_json.length + it.result.to_s.length }
+  end
+
   # The message as RubyLLM takes it, followed by its tool calls' results. A
   # compaction's summary is given as mine, in place of the conversation.
   def to_llm

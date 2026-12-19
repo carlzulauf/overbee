@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_000000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -116,6 +116,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
     t.boolean "slug_custom", default: false, null: false
     t.datetime "resumed_after_restart_at"
     t.boolean "draft", default: false, null: false
+    t.boolean "auto_compact", default: true, null: false
     t.index ["claude_model_server_id"], name: "index_chats_on_claude_model_server_id"
     t.index ["llm_model_id"], name: "index_chats_on_llm_model_id"
     t.index ["project_id", "archived_at", "last_message_at"], name: "index_chats_on_project_id_and_archived_at_and_last_message_at"
@@ -185,6 +186,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
     t.boolean "default_model", default: false, null: false
     t.string "slug"
     t.boolean "summarizer_model", default: false, null: false
+    t.boolean "auto_compact", default: true, null: false
+    t.integer "auto_compact_at"
     t.index ["default_model"], name: "index_llm_models_on_one_default", unique: true, where: "default_model"
     t.index ["model_server_id", "model_id", "providers", "zero_retention"], name: "index_llm_models_uniquely", unique: true
     t.index ["model_server_id"], name: "index_llm_models_on_model_server_id"
@@ -212,7 +215,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
     t.float "api_cost_usd"
     t.boolean "compacted", default: false, null: false
     t.text "instructions"
+    t.string "trigger"
+    t.integer "trigger_tokens"
+    t.integer "summarizer_model_id"
     t.index ["chat_id"], name: "index_messages_on_chat_id"
+    t.index ["summarizer_model_id"], name: "index_messages_on_summarizer_model_id"
   end
 
   create_table "model_servers", force: :cascade do |t|
@@ -386,6 +393,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
   add_foreign_key "cli_tokens", "users"
   add_foreign_key "llm_models", "model_servers"
   add_foreign_key "messages", "chats", on_delete: :cascade
+  add_foreign_key "messages", "llm_models", column: "summarizer_model_id", on_delete: :nullify
   add_foreign_key "project_widgets", "projects", on_delete: :cascade
   add_foreign_key "projects", "hosts", on_delete: :cascade
   add_foreign_key "queued_messages", "chats", on_delete: :cascade

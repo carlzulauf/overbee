@@ -129,4 +129,50 @@ RSpec.describe LlmModel do
       expect(LlmModel.default).to eq(gemma)
     end
   end
+
+  describe "auto-compaction's threshold" do
+    let(:frix) { server("frix") }
+
+    def model_with(**attributes)
+      frix.llm_models.create!(model_id: "m#{SecureRandom.hex(3)}", **attributes)
+    end
+
+    it "is worked out from the context length: 80% of it, keeping room for the summary, rounded down, at most 400k" do
+      {1_000_000 => 400_000, 1_048_576 => 400_000, 262_144 => 200_000, 262_000 => 200_000, 131_072 => 99_000, 32_768 => 24_000}.each do |length, threshold|
+        expect(model_with(context_length: length).auto_compact_threshold).to eq(threshold), "#{length} gave #{threshold}"
+      end
+    end
+
+    it "falls back to an Ollama model's maximum, since frix's server runs it at that, but not another server's" do
+      expect(model_with(max_context_length: 262_144).auto_compact_threshold).to eq(200_000)
+      expect(model_with(max_context_length: 1_048_576).auto_compact_threshold).to eq(400_000)
+      openai = ModelServer.new(name: "lm", base_url: "http://lm/v1", kind: "openai").tap { it.save!(validate: false) }
+      expect(openai.llm_models.create!(model_id: "x", max_context_length: 262_144).auto_compact_threshold).to be_nil
+    end
+
+    it "is nil with no length to work it out from, or when it's off, and takes one set by hand" do
+      expect(model_with.auto_compact_threshold).to be_nil
+      model = model_with(context_length: 1_000_000)
+      model.update!(auto_compact_at: 250_000)
+      expect(model.auto_compact_threshold).to eq(250_000)
+      model.update!(auto_compact: false)
+      expect(model.auto_compact_threshold).to be_nil
+    end
+
+    it "is under the context length, when it's known" do
+      model = model_with(context_length: 32_768)
+      expect(model.update(auto_compact_at: 40_000)).to be(false)
+      expect(model.errors[:auto_compact_at]).to eq(["has to be less than the context length, 32k"])
+      expect(model.update(auto_compact_at: 0)).to be(false)
+      expect(model.update(auto_compact_at: 20_000)).to be(true)
+      expect(model_with.update(auto_compact_at: 5_000_000)).to be(true)
+    end
+
+    it "says whether a request fits, with room for the answer" do
+      model = model_with(context_length: 1_000_000)
+      expect(model.fits?(968_000)).to be(true)
+      expect(model.fits?(968_001)).to be(false)
+      expect(model_with.fits?(10_000_000)).to be(true)
+    end
+  end
 end

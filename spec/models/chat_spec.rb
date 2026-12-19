@@ -119,6 +119,51 @@ RSpec.describe Chat do
     end
   end
 
+  describe "#context_estimate and #compaction_due?" do
+    let(:model) { server.llm_models.create!(model_id: "qwen3:30b", enabled: true, context_length: 32_768, auto_compact_at: 1_000) }
+
+    it "estimates every message in context from its characters, with no reply counted yet" do
+      chat = new_chat
+      chat.messages.create!(role: "user", content: "x" * 300)
+      reply = chat.messages.create!(role: "assistant", content: "y" * 150)
+      reply.tool_calls.create!(call_id: "c1", name: "read_file", arguments: {"path" => "a"}, result: "z" * 1_000)
+      expect(chat.context_estimate).to eq(LlmModel.estimate_tokens(300 + 150 + {"path" => "a"}.to_json.length + 1_000))
+      expect(chat.context_estimate(adding: "w" * 30)).to eq(chat.context_estimate + 10)
+    end
+
+    it "takes the last reply's count, and adds its results and what's come since" do
+      chat = new_chat
+      chat.messages.create!(role: "user", content: "x" * 30_000)
+      reply = chat.messages.create!(role: "assistant", content: "Reading", output_tokens: 10, context_tokens: 900)
+      reply.tool_calls.create!(call_id: "c1", name: "read_file", arguments: {}, result: "z" * 300)
+      chat.messages.create!(role: "user", content: "w" * 600)
+      expect(chat.context_estimate).to eq(900 + 100 + 200)
+    end
+
+    it "is due at the threshold, unless it's off for the chat or the model, or the chat's just been compacted" do
+      chat = new_chat
+      chat.messages.create!(role: "user", content: "Hi")
+      chat.messages.create!(role: "assistant", content: "Hello", output_tokens: 5, context_tokens: 990)
+      expect(chat.compaction_due?).to be(false)
+      expect(chat.compaction_due?(adding: "x" * 30)).to be(true)
+
+      chat.update!(auto_compact: false)
+      expect(chat.compaction_due?(adding: "x" * 30)).to be(false)
+      chat.update!(auto_compact: true)
+      model.update!(auto_compact: false)
+      expect(chat.reload.compaction_due?(adding: "x" * 30)).to be(false)
+      model.update!(auto_compact: true, auto_compact_at: nil, context_length: nil)
+      expect(chat.reload.compaction_due?(adding: "x" * 300_000)).to be(false)
+      model.update!(auto_compact_at: 1_000, context_length: 32_768)
+
+      chat.reload.compact!.update!(content: "x" * 30_000)
+      chat.compacted!(chat.messages.last)
+      expect(chat.compaction_due?).to be(false)
+      chat.messages.create!(role: "user", content: "Go on")
+      expect(chat.compaction_due?).to be(true)
+    end
+  end
+
   describe "#close_open_tool_calls" do
     it "shows their messages again, with them stopped, once that's committed" do
       chat = new_chat(status: "generating")

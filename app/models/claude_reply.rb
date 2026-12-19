@@ -568,13 +568,6 @@ class ClaudeReply < ChatReply
     message.broadcast_replace
   end
 
-  # A message of the model's that the interrupt cut off before it said
-  # anything (see #interrupt_for_compaction), which isn't kept
-  def discard(message)
-    message.destroy!
-    message.broadcast_remove_to(chat)
-  end
-
   # The API's usage as ChatReply#token_stats takes it
   def tokens(usage)
     usage ||= {}

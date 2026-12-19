@@ -16,7 +16,7 @@
   <button type="button" popovertarget="<%= menu_id %>" style="anchor-name: --<%= menu_id %>" title="<%= length_title %>"
           aria-label="Context length of <%= @model.display_name %>: <%= length_label %>"
           class="btn btn-ghost btn-sm tabular-nums <%= "opacity-60" unless @model.effective_context_length %>">
-    <%= length_label %><% if @model.context_length_override %>*<% end %>
+    <%= length_text %><% if @model.context_length_override %>*<% end %><% if (threshold = @model.auto_compact_threshold) %><span class="opacity-60"> · compacts at <%= LlmModel.short_tokens(threshold) %></span><% end %>
   </button>
   <div popover id="<%= menu_id %>" style="position-anchor: --<%= menu_id %>"
        class="dropdown dropdown-end card card-sm mt-1 w-72 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md">
@@ -33,6 +33,17 @@
             <% else %>
               In tokens. The server hasn't said<%= ", and the model takes up to #{number_with_delimiter(@model.max_context_length)}" if @model.max_context_length %>.
             <% end %>
+          </p>
+          <legend class="fieldset-legend mt-2">Compaction</legend>
+          <label class="label">
+            <%= form.check_box :auto_compact, class: "checkbox checkbox-sm", id: "#{menu_id}_auto_compact" %>
+            Compact automatically
+          </label>
+          <label class="label" for="<%= menu_id %>_auto_compact_at">At</label>
+          <%= form.number_field :auto_compact_at, min: 1, step: 1, id: "#{menu_id}_auto_compact_at", placeholder: default_threshold,
+                class: "input w-full", aria: { label: "Tokens #{@model.display_name}'s chats are compacted at" } %>
+          <p class="label whitespace-normal">
+            A chat's compacted before the model's sent more than this. Blank works it out from the context length<%= ", which isn't known yet" unless @model.compaction_length %>.
           </p>
           <div class="card-actions mt-2">
             <%= form.submit "Save", class: "btn btn-primary btn-sm" %>

@@ -83,7 +83,9 @@ class Chat < ApplicationRecord
   after_update_commit :broadcast_names, if: -> { saved_change_to_title? || saved_change_to_slug? || saved_change_to_title_custom? || saved_change_to_slug_custom? }
   # Its model, effort and Auto change from the page too, and its title and
   # slug from a job
-  after_update_commit :broadcast_status_json, if: -> { saved_change_to_llm_model_id? || saved_change_to_effort? || saved_change_to_auto_run? || saved_change_to_archived_at? || saved_change_to_title? || saved_change_to_slug? }
+  after_update_commit :broadcast_status_json, if: -> { saved_change_to_llm_model_id? || saved_change_to_effort? || saved_change_to_auto_run? || saved_change_to_auto_compact? || saved_change_to_archived_at? || saved_change_to_title? || saved_change_to_slug? }
+  # ...and its auto-compaction, in its ⋮ menu, as it changes from another tab
+  after_update_commit :broadcast_compact_item, if: -> { saved_change_to_auto_compact? || saved_change_to_llm_model_id? }
 
   scope :active, -> { where(archived_at: nil) }
   scope :archived, -> { where.not(archived_at: nil) }
@@ -708,6 +710,10 @@ class Chat < ApplicationRecord
   # there's one to write it
   def summarize_first_message
     ActiveRecord.after_all_transactions_commit { ChatTitleJob.perform_later(id) } if LlmModel.summarizer
+  end
+
+  def broadcast_compact_item
+    broadcast_replace_to self, target: ChatCompactItemComponent.target(self), renderable: ChatCompactItemComponent.new(chat: self)
   end
 
   # Its title and slug in its ⋮ menu, as a job writes them

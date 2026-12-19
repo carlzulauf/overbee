@@ -1,5 +1,5 @@
 # The chat's ⋮ menu, in the project page's header: a new chat, its Ruby
-# REPL, Compact, its title and slug (ChatNamesComponent), Export, Send to
+# REPL, Compact and its Auto switch (ChatCompactItemComponent), its title and slug (ChatNamesComponent), Export, Send to
 # another machine's overbee, and Archive. Its buttons submit forms kept
 # outside it, as daisyUI styles a menu's items only as its li's direct
 # children.

@@ -85,10 +85,10 @@ class ChatsController < ApplicationController
     redirect_to_chat(alert: e.message)
   end
 
-  # The model, which must be one that can be picked, its effort, and
-  # auto-run, which new chats then start with
+  # The model, which must be one that can be picked, its effort,
+  # auto-run, which new chats then start with, and auto-compaction
   def update
-    attributes = params.expect(chat: [:llm_model_id, :effort, :auto_run])
+    attributes = params.expect(chat: [:llm_model_id, :effort, :auto_run, :auto_compact])
     if attributes.key?(:llm_model_id) && !LlmModel.pickable.exists?(id: attributes[:llm_model_id])
       return redirect_to_chat(alert: "That model can't be picked")
     end

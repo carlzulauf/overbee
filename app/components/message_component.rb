@@ -67,7 +67,19 @@ class MessageComponent < ApplicationComponent
     end
     by = " by #{message.llm_model_name}" if message.llm_model_name.present?
     instructions = ": #{message.instructions.squish}" if message.instructions.present?
-    "#{state}#{by}#{instructions}"
+    cause = compaction_cause unless compacting?
+    "#{state}#{cause}#{"," if cause && by}#{by}#{instructions}"
+  end
+
+  # What started a compaction by itself: before my message, mid-reply, or
+  # an overflow, with the estimate then. One of mine says nothing.
+  def compaction_cause
+    at = ", at #{LlmModel.short_tokens(message.trigger_tokens)}" if message.trigger_tokens
+    case message.trigger
+    when "before_message" then " before your message#{at}"
+    when "mid_reply" then " mid-reply#{at}"
+    when "overflow" then " when the context overflowed"
+    end
   end
 
   # Once it's written

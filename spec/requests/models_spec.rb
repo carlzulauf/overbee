@@ -49,7 +49,7 @@ RSpec.describe "the Models page", type: :request do
     rows = page.css("li.list-row[data-model-list-target=row]")
     expect(rows.map { |row| row.at_css(".font-medium").text }).to eq(%w[gemma4:12b qwen3:30b])
     expect(rows.map { |row| row.at_css("input[type=checkbox]")["checked"] }).to eq([nil, nil])
-    expect(rows.map { |row| row.at_css("button[popovertarget^=context_]").text.squish }).to eq(["max 256k", "32k"])
+    expect(rows.map { |row| row.at_css("button[popovertarget^=context_]").text.squish }).to eq(["max 256k · compacts at 200k", "32k · compacts at 24k"])
   end
 
   it "shows the first server at /models" do
@@ -92,7 +92,7 @@ RSpec.describe "the Models page", type: :request do
 
     patch "/models/#{model.id}", params: {llm_model: {context_length_override: "65536"}}, as: :turbo_stream
     expect(model.reload.effective_context_length).to eq(65536)
-    expect(page.at_css("turbo-stream[target=llm_model_#{model.id}] button[popovertarget^=context_]").text.squish).to eq("64k*")
+    expect(page.at_css("turbo-stream[target=llm_model_#{model.id}] button[popovertarget^=context_]").text.squish).to eq("64k* · compacts at 49k")
 
     patch "/models/#{model.id}", params: {llm_model: {context_length_override: "-1"}}, as: :turbo_stream
     expect(page.at_css("turbo-stream[target=toasts] [role=alert]").text).to include("must be greater than 0")
@@ -100,6 +100,27 @@ RSpec.describe "the Models page", type: :request do
 
     patch "/models/#{model.id}", params: {llm_model: {context_length_override: ""}}, as: :turbo_stream
     expect(model.reload.context_length_override).to be_nil
+  end
+
+  it "sets when a model's chats are compacted, or turns that off, from the context length's form" do
+    model = add_frix.llm_models.find_by!(model_id: "gemma4:12b")
+    model.update!(context_length: 131_072)
+
+    get "/models/servers/#{model.model_server_id}"
+    form = page.at_css("[popover]#context_llm_model_#{model.id} form")
+    expect(form.at_css("input[type=checkbox][name='llm_model[auto_compact]']")["checked"]).to eq("checked")
+    expect(form.at_css("input[name='llm_model[auto_compact_at]']")["placeholder"]).to eq("99k by default")
+
+    patch "/models/#{model.id}", params: {llm_model: {auto_compact_at: "50000"}}, as: :turbo_stream
+    expect(model.reload.auto_compact_threshold).to eq(50_000)
+    expect(page.at_css("turbo-stream[target=llm_model_#{model.id}] button[popovertarget^=context_]").text.squish).to eq("128k · compacts at 50k")
+
+    patch "/models/#{model.id}", params: {llm_model: {auto_compact_at: "200000"}}, as: :turbo_stream
+    expect(page.at_css("turbo-stream[target=toasts] [role=alert]").text).to include("has to be less than the context length, 128k")
+
+    patch "/models/#{model.id}", params: {llm_model: {auto_compact: "0", auto_compact_at: ""}}, as: :turbo_stream
+    expect(model.reload).to have_attributes(auto_compact: false, auto_compact_at: nil, auto_compact_threshold: nil)
+    expect(page.at_css("turbo-stream[target=llm_model_#{model.id}] button[popovertarget^=context_]").text.squish).to eq("128k")
   end
 
   it "refreshes a server's models" do
@@ -195,7 +216,7 @@ RSpec.describe "the Models page", type: :request do
       expect(account.at_css("#usage_limits_model_server_#{server.id}")).to be_nil
       rows = page.css("li.list-row[data-model-list-target=row]")
       expect(rows.map { |row| row.at_css(".font-medium").text }).to eq(["Claude Haiku 5.5", "Claude Opus 5.5", "Claude Sonnet 5.5"])
-      expect(rows.map { |row| row.at_css("button[popovertarget^=context_]").text.squish }).to eq(%w[1M 1M 1M])
+      expect(rows.map { |row| row.at_css("button[popovertarget^=context_]").text.squish }).to eq(["1M · compacts at 400k"] * 3)
       expect(page.at_css("[popover]#edit-model-server input[name='model_server[config_dir]']")["value"]).to eq(server.config_dir)
     end
 

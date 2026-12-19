@@ -26,6 +26,12 @@ class ChatStatusComponent < ApplicationComponent
     [last_reply.context_tokens, last_reply.context_length].compact.map { LlmModel.short_tokens(it) }.join(" / ")
   end
 
+  # What the context figure is, and when the chat's compacted by itself
+  def context_title
+    threshold = @chat.auto_compact_threshold
+    ["Context: the last request and its reply, of the model's length", ("compacts at #{LlmModel.short_tokens(threshold)}" if threshold)].compact.join("; ")
+  end
+
   def average_tip
     average = @chat.average_rate
     "Average #{average.round} tok/s over the chat" if average

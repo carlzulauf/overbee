@@ -356,6 +356,29 @@ class Chat < ApplicationRecord
     name!(new_title) if new_title
   end
 
+  # The model server compacted the conversation itself, mid-reply, as Claude
+  # Code does when the context nears its window: its summary's recorded as
+  # a compaction where it happened, so the chat shows it, and what came
+  # before is compacted, as the server's model no longer has it, so another
+  # model, or a new session, is given the summary in its place. Messages
+  # from kept_from on, which the server kept verbatim after its summary,
+  # stay in context, as they are for the server's model. details say who
+  # compacted it, and how (see Message).
+  #
+  # The session goes on, holding the summary already, and the reply with
+  # it. Skills are activated again as they're needed, as after a
+  # compaction of mine, since the summary doesn't hold their instructions.
+  def server_compacted!(summary, details:, kept_from: nil, model_name: llm_model_name)
+    compaction = transaction do
+      created = messages.create!(role: "compaction", content: summary.to_s.strip, llm_model_name: model_name, compaction_details: details)
+      messages.in_context.where(id: ...(kept_from || created.id)).update_all(compacted: true, updated_at: Time.current)
+      update!(activated_skills: [])
+      created
+    end
+    compaction.broadcast_append
+    compaction
+  end
+
   # A compaction that stopped or failed before its summary was written is
   # marked so, and left out of what the model's given, which is as it was
   def abandon_compaction!

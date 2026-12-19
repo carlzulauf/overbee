@@ -261,9 +261,10 @@ class ChatReply
     end
   end
 
-  # What the model's given of the chat, but the compaction being written
+  # What the model's given of the chat, but the compaction being written, in
+  # the order it's given them (see Message.in_context_order)
   def context_messages
-    messages = chat.messages.in_context
+    messages = chat.messages.in_context.in_context_order
     @compaction ? messages.where.not(id: @compaction.id) : messages
   end
 

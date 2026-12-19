@@ -59,6 +59,7 @@ require "json"
 require "open3"
 require "io/wait"
 require "fileutils"
+require "securerandom"
 
 CONFIG_DIR = ENV.fetch("CLAUDE_CONFIG_DIR") { abort "fake claude: no CLAUDE_CONFIG_DIR" }
 SCRIPT = begin
@@ -327,9 +328,10 @@ class Turn
     replay_message(@message)
   end
 
-  # As --replay-user-messages says a message back
+  # As --replay-user-messages says a message back, with the uuid of its entry
+  # in the session's transcript
   def replay_message(message)
-    emit({"type" => "user", "message" => message[:message], "session_id" => @session_id, "isReplay" => true})
+    emit({"type" => "user", "message" => message[:message], "session_id" => @session_id, "uuid" => SecureRandom.uuid, "isReplay" => true})
   end
 
   # Messages written to its stdin by now, which the model has with the

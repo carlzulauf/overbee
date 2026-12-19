@@ -53,8 +53,9 @@ class MessageComponent < ApplicationComponent
   end
 
   # A compaction is a line across the chat, saying where it happened, and
-  # by which model, with my instructions for it. Its summary isn't shown,
-  # but loaded into a popover when I ask.
+  # by which model, with my instructions for it, or by which model server,
+  # when it compacted the chat itself, and how. Its summary isn't shown, but
+  # loaded into a popover when I ask.
   def compacting?
     return @compacting if defined?(@compacting)
     @compacting = message.compacting?
@@ -65,7 +66,8 @@ class MessageComponent < ApplicationComponent
     elsif message.interrupted? then "Compaction stopped"
     else "Compacted"
     end
-    by = " by #{message.llm_model_name}" if message.llm_model_name.present?
+    by = message.compacted_by || message.llm_model_name.presence
+    by = " by #{by}" if by
     instructions = ": #{message.instructions.squish}" if message.instructions.present?
     "#{state}#{by}#{instructions}"
   end

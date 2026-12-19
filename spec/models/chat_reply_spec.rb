@@ -401,6 +401,16 @@ RSpec.describe ChatReply do
       expect(llms.last.tools).not_to be_empty
     end
 
+    it "gives the model a server's summary first, then what it kept verbatim, then what's said after it" do
+      stub_replies "Hello.", "Hello again."
+      ask("Hi")
+      kept = chat.messages.where(role: "assistant").last
+      chat.server_compacted!("We said hi.", kept_from: kept.id, details: {"by" => "Claude Code", "trigger" => "auto"})
+      ask("Again")
+
+      expect(sent.drop(1)).to eq([[:user, Compaction.context("We said hi.")], [:assistant, "Hello."], [:user, "Again"], [:assistant, "Hello again."]])
+    end
+
     it "summarizes the last summary, and what's come since, when it's compacted again" do
       stub_replies "Hello.", "We said hello.", "Hello again.", "We said hello twice."
       ask("Hi")

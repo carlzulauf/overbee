@@ -88,6 +88,16 @@ RSpec.describe MessageComponent, type: :component do
     expect(page.at_css("[popover]")).to be_nil
   end
 
+  it "says which model server compacted the chat itself, and how, with its summary behind an eye" do
+    kept = chat.messages.create!(role: "assistant", content: "Kept")
+    message = chat.server_compacted!("The summary", kept_from: kept.id, model_name: "claude-opus-5-5",
+      details: {"by" => "Claude Code", "trigger" => "auto", "pre_tokens" => 367_392})
+    page = render_inline(described_class.new(message:))
+    expect(page.at_css(".compaction").text.squish).to eq("Compacted by Claude Code automatically, at 367k tokens")
+    expect(page.at_css(".compaction .loading")).to be_nil
+    expect(page.at_css("[popover] turbo-frame[loading=lazy]")).to be_present
+  end
+
   it "shows a reply that's just started as dots, and an interrupted one as such" do
     message = chat.messages.create!(role: "assistant", llm_model_name: "qwen3:30b")
     expect(render_inline(described_class.new(message:)).at_css(".loading")).to be_present

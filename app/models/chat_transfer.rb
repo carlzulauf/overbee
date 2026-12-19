@@ -27,7 +27,8 @@ class ChatTransfer
   SH
 
   CHAT_ATTRIBUTES = %w[title title_custom slug slug_custom status error auto_run effort activated_skills environment last_message_at archived_at created_at llm_model_name]
-  SKIPPED = %w[id chat_id message_id tool_call_id ruby_process_id]
+  # A message's claude_uuid is its Claude session's, which isn't carried over
+  SKIPPED = %w[id chat_id message_id tool_call_id ruby_process_id claude_uuid]
 
   # This machine's transfer token, made if there's none
   def self.token

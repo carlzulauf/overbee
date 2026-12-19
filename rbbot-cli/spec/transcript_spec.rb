@@ -40,6 +40,12 @@ RSpec.describe RbbotCli::Transcript do
     expect(plain(units.last.lines.first)).to start_with("── compaction stopped by qwen3:30b")
   end
 
+  it "says which model server compacted the chat itself, and how" do
+    messages << {"id" => 4, "role" => "compaction", "content" => "", "model_name" => "claude-opus-5-5", "instructions" => nil,
+                  "compacted_by" => "Claude Code automatically, at 367k tokens", "compacting" => false, "interrupted" => false, "tool_calls" => []}
+    expect(plain(units.last.lines.first)).to start_with("── compacted by Claude Code automatically, at 367k tokens ──")
+  end
+
   it "shows what I've queued dimmed, wrapped, with how to take one back, and nothing when there's none" do
     queued = [{"id" => 1, "content" => "Then lint it"}, {"id" => 2, "content" => "And then run every spec in the suite, and fix whatever fails"}]
     lines = transcript.queued(queued, width: 30)

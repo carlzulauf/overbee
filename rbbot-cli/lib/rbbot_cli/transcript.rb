@@ -74,13 +74,15 @@ module RbbotCli
     end
 
     # Where the chat was compacted, as a rule across it: the model's given a
-    # summary of what's above in place of it. The summary isn't shown.
+    # summary of what's above in place of it. The summary isn't shown. One a
+    # model server made itself says which, and how (compacted_by).
     def compaction(message)
       state = if message["compacting"] then "compacting…"
       elsif message["interrupted"] then "compaction stopped"
       else "compacted"
       end
-      by = " by #{message["model_name"]}" if message["model_name"]
+      by = message["compacted_by"] || message["model_name"]
+      by = " by #{by}" if by
       instructions = ": #{message["instructions"].split.join(" ")}" if message["instructions"]
       label = Terminal.truncate("── #{state}#{by}#{instructions} ", @width)
       line = label + "─" * [@width - Terminal.width_of(label), 0].max

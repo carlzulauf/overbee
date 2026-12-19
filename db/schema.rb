@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_000000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -212,6 +212,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
     t.float "api_cost_usd"
     t.boolean "compacted", default: false, null: false
     t.text "instructions"
+    t.string "claude_uuid"
+    t.json "compaction_details"
+    t.index ["chat_id", "claude_uuid"], name: "index_messages_on_chat_id_and_claude_uuid"
     t.index ["chat_id"], name: "index_messages_on_chat_id"
   end
 

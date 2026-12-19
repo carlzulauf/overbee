@@ -15,6 +15,20 @@
 # model's given in place of those messages, compacted, from then on. I see
 # where it happened in the chat, but its summary only when I ask.
 #
+# A model server may compact the conversation itself, as Claude Code does
+# when the context nears its window, which is recorded as a compaction too
+# (see Chat#server_compacted!), with compaction_details saying so:
+#
+#   "by"          who compacted it, as "Claude Code"
+#   "trigger"     "auto", as the context neared the window, or "manual"
+#   "pre_tokens"  the context's tokens before, and "post_tokens" after
+#
+# Such a summary may keep the most recent messages verbatim after it, which
+# stay in context though they're before it, so the model's given a chat's
+# compaction first (see in_context_order). claude_uuid is the uuid of the
+# entry in Claude Code's transcript that a message started at, by which
+# those messages are found.
+#
 # messages_search, an FTS5 table, indexes content by row id, kept in step
 # by callbacks as Script's is. A compaction's summary isn't indexed: only
 # what was said is searched, compacted or not.
@@ -36,15 +50,30 @@ class Message < ApplicationRecord
   # What the model's given: what hasn't been compacted, from the last
   # compaction on
   scope :in_context, -> { where(compacted: false) }
+  # In the order the model's given them: the compaction first, as what's
+  # after it goes on from it, then the rest as they came. Only one is ever
+  # in context, and only a server's has messages before it that are.
+  scope :in_context_order, -> { reorder(Arel.sql("CASE messages.role WHEN 'compaction' THEN 0 ELSE 1 END"), :id) }
 
   def user? = role == "user"
   def assistant? = role == "assistant"
   def compaction? = role == "compaction"
+  def server_compaction? = compaction? && compaction_details.present?
 
   # A compaction that's still being written, before the messages before it
   # are compacted. One abandoned is compacted itself (Chat#abandon_compaction!).
+  # A server's is written once it's recorded, and may keep messages before it.
   def compacting?
-    compaction? && !compacted? && Message.in_context.where(chat_id: chat_id, id: ...id).exists?
+    compaction? && !server_compaction? && !compacted? && Message.in_context.where(chat_id: chat_id, id: ...id).exists?
+  end
+
+  # Who compacted the chat, when a server did, and how, as
+  # "Claude Code automatically, at 367k tokens"
+  def compacted_by
+    return unless server_compaction?
+    details = compaction_details
+    tokens = ", at #{LlmModel.short_tokens(details["pre_tokens"])} tokens" if details["pre_tokens"].is_a?(Integer)
+    "#{details["by"].presence || "the model server"}#{" automatically" if details["trigger"] == "auto"}#{tokens}"
   end
 
   # The share of the model's context the conversation took, or nil

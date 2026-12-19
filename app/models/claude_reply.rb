@@ -41,6 +41,18 @@
 # reply, but any call's refused, and none is recorded. Once it's done, the
 # chat leaves the session, and the next reply starts a new one, given the
 # summary as the conversation before it.
+#
+# Claude Code compacts a session itself, too, when its context nears the
+# window it compacts at (about 400k tokens for Opus, though the model has
+# 1M), before asking the model, mid-turn or as a turn starts: its stream
+# says so with a compact_boundary, and then the summary it gives the model
+# in place of the conversation, as a message of mine that isn't. That's
+# recorded as a compaction where it happened (see Chat#server_compacted!),
+# and the session and the reply go on. Its summary may keep the most recent
+# messages verbatim after it, which the boundary names by the uuids of their
+# entries in the session's transcript, and which stay in context: each
+# message keeps the uuid it started at, as the stream gives it (claude_uuid),
+# so they're found, whichever reply they came in.
 class ClaudeReply < ChatReply
   # What Claude Code puts before the name of each of rbbot's tools
   TOOL_PREFIX = "mcp__rbbot__"
@@ -152,10 +164,11 @@ class ClaudeReply < ChatReply
   #
   # A compaction leaves the chat's session as it was: once it's done, the
   # chat has none (see Chat#compacted!), and if it isn't, the session the
-  # chat had is still the one to resume.
+  # chat had is still the one to resume. One Claude Code made itself is the
+  # session's own, so it's been seen.
   def keep_session
     return unless @session_id && !@compaction
-    seen = [@asked&.id, @activation&.id, @last_message_id, @last_replayed_id].compact.max
+    seen = [@asked&.id, @activation&.id, @last_message_id, @last_replayed_id, @server_compaction_id].compact.max
     columns = {claude_session_id: @session_id, claude_model_server_id: @model.model_server_id, claude_session_message_id: seen}
     columns[:claude_session_cost_usd] = nil unless @session_id == chat.claude_session_id
     chat.update_columns(columns)
@@ -251,12 +264,22 @@ class ClaudeReply < ChatReply
     false
   end
 
-  # claude has taken in the next message written to it, and said it back
-  def replayed
-    @last_replayed_id = @stdin_lock.synchronize do
+  # claude has taken in the next message written to it, and said it back,
+  # with the uuid it has in the session's transcript
+  def replayed(event)
+    id = @stdin_lock.synchronize do
       @replayed += 1
       @written[@replayed - 1]
-    end || @last_replayed_id
+    end
+    note_uuid(id, event["uuid"])
+    @last_replayed_id = id || @last_replayed_id
+  end
+
+  # The uuid of the transcript entry a message started at, kept the first
+  # time it's given, as a message's later entries have their own
+  def note_uuid(message_id, uuid)
+    return unless message_id && uuid.present?
+    Message.where(id: message_id, claude_uuid: nil).update_all(claude_uuid: uuid)
   end
 
   # Whether claude has a message written to it that it hasn't taken in yet
@@ -334,15 +357,64 @@ class ClaudeReply < ChatReply
   # Anything else, such as system/status, isn't used
   def record(event)
     case event["type"]
-    when "system" then check_init(event) if event["subtype"] == "init"
+    when "system" then system_event(event)
     when "rate_limit_event" then rate_limit(event["rate_limit_info"])
     when "stream_event" then stream_event(event["event"] || {})
     when "assistant" then assistant(event)
-    when "user" then event["isReplay"] ? replayed : tool_results(event)
+    when "user" then user_event(event)
     when "result"
       finish_message
       @result = event
     end
+  end
+
+  # A compact_boundary is kept until the summary that follows it
+  def system_event(event)
+    case event["subtype"]
+    when "init" then check_init(event)
+    when "compact_boundary" then @boundary = event["compact_metadata"].is_a?(Hash) ? event["compact_metadata"] : {}
+    end
+  end
+
+  # Mine said back, or the summary after a compact_boundary, which Claude
+  # Code made rather than me, or else tool results
+  def user_event(event)
+    if event["isReplay"] then replayed(event)
+    elsif event["isSynthetic"] && @boundary then server_compacted(event)
+    else tool_results(event)
+    end
+  end
+
+  # Claude Code compacted the session itself (see the class's comment),
+  # recorded as the session's own. A compaction of mine that's being
+  # written compacts everything anyway, so one Claude Code made first, as
+  # its request came, isn't recorded.
+  def server_compacted(event)
+    metadata = @boundary
+    @boundary = nil
+    return if @compaction
+    finish_message
+    summary = summary_text(event.dig("message", "content"))
+    details = {"by" => "Claude Code", "trigger" => metadata["trigger"], "pre_tokens" => metadata["pre_tokens"], "post_tokens" => metadata["post_tokens"]}.compact
+    compaction = Chat.find(chat.id).server_compacted!(summary, details: details, kept_from: kept_from(metadata), model_name: @model.model_id)
+    @server_compaction_id = compaction.id
+    @context.activated_skills.clear
+    keep_session
+  end
+
+  # A string, or text blocks
+  def summary_text(content)
+    content.is_a?(Array) ? content.filter_map { |block| block["text"] if block.is_a?(Hash) }.join("\n\n") : content.to_s
+  end
+
+  # The first message the summary kept verbatim, found by its transcript
+  # entries' uuids: the preserved segment's head, or else the first of its
+  # messages known here. When none is, as for messages recorded before
+  # claude_uuid was, it's nil, and everything before the summary is
+  # compacted.
+  def kept_from(metadata)
+    uuids = [metadata.dig("preserved_segment", "head_uuid"), *Array(metadata.dig("preserved_messages", "all_uuids"))].compact_blank
+    Message.where(chat_id: chat.id, claude_uuid: uuids).minimum(:id) if uuids.any?
   end
 
   # The session's tools have to be rbbot's and no others, and its key the
@@ -432,6 +504,7 @@ class ClaudeReply < ChatReply
       return
     end
     begin_message(message["id"], message["usage"]) unless @draft && @message_id == message["id"]
+    note_uuid(@draft.id, event["uuid"])
     blocks.each do |block|
       case block["type"]
       when "text" then @texts << block["text"].to_s

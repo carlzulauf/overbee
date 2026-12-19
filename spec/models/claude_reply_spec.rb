@@ -743,6 +743,89 @@ RSpec.describe ClaudeReply do
     end
   end
 
+  describe "Claude Code compacting the session itself" do
+    def compaction = chat.messages.where(role: "compaction").sole
+
+    def roles(scope) = scope.map(&:role)
+
+    it "records its summary where it compacted mid-turn, keeping the round it kept verbatim, and goes on in the session" do
+      ask("What's the capital of France?", :plain)
+      earlier = chat.messages.to_a
+      ask("What's Ruby's version?", :compaction_mid_turn)
+
+      asking, (round, answer) = chat.messages.where(role: "user").last, replies.last(2)
+      expect(chat).to have_attributes(status: "idle", error: nil, activated_skills: [])
+      expect(compaction).to have_attributes(content: start_with("This session is being continued").and(include("The user asked which version")),
+        llm_model_name: model.model_id, compacted: false, compacting?: false,
+        compaction_details: {"by" => "Claude Code", "trigger" => "auto", "pre_tokens" => 367_392, "post_tokens" => 4008})
+      expect(compaction.id).to be > round.id
+      expect(compaction.id).to be < answer.id
+      expect(chat.messages.where(id: earlier.map(&:id) + [asking.id]).pluck(:compacted)).to all(be(true))
+      expect(round.reload).to have_attributes(compacted: false, claude_uuid: "10000000-0000-4000-8000-000000000021")
+      expect(round.tool_calls.sole).to have_attributes(status: "done", result: include("4."))
+      expect(answer).to have_attributes(compacted: false, content: include("4.0"))
+
+      # The session goes on, holding the summary already, which is never
+      # carried over to it
+      expect(chat.claude_session_id).to eq("00000000-0000-4000-8000-000000000001")
+      expect(chat.claude_session_message_id).to eq(answer.id)
+      ask("Thanks", :plain)
+      expect(resumed).to eq("00000000-0000-4000-8000-000000000001")
+      expect(sent).to eq("Thanks")
+    end
+
+    it "keeps what it kept from an earlier reply, and my message, as a turn starts" do
+      ask("What's the capital of France?", :plain)
+      first_answer = replies.last
+      expect(first_answer.claude_uuid).to eq("10000000-0000-4000-8000-000000000006")
+      ask("What's the capital of France, again?", :compaction_at_start)
+
+      asking = chat.messages.where(role: "user").last
+      expect(asking.claude_uuid).to be_present
+      expect(compaction.compaction_details).to include("pre_tokens" => 402_118)
+      expect(roles(chat.messages.where(compacted: true))).to eq(%w[user])
+      expect(roles(chat.messages.in_context.in_context_order)).to eq(%w[compaction assistant user assistant])
+      expect(chat.messages.in_context.in_context_order.second).to eq(first_answer)
+    end
+
+    it "gives another model, or a new session, the summary and what it kept, in its place" do
+      ask("What's the capital of France?", :plain)
+      ask("What's Ruby's version?", :compaction_mid_turn)
+      File.delete(session_file)
+      ask("Thanks", :plain)
+
+      expect(resumed).to be_nil
+      expect(sent).to start_with(<<~TEXT)
+        The conversation so far, carried over from another model or session:
+
+        <previous_conversation>
+        #{Compaction.context(compaction.content)}
+
+        <message role="assistant">
+        <tool_call name="mcp__rbbot__execute_ruby">
+      TEXT
+      expect(sent).not_to include("What's the capital of France?")
+      expect(sent).to end_with("</previous_conversation>\n\nThanks")
+    end
+
+    it "lets skills be activated again, since the summary doesn't hold their instructions" do
+      chat.update!(activated_skills: ["tidy"])
+      ask("What's Ruby's version?", :compaction_mid_turn)
+
+      expect(chat.activated_skills).to eq([])
+    end
+
+    it "isn't recorded while a compaction of mine is written, which compacts everything anyway" do
+      ask("What's the capital of France?", :plain)
+      claude_replies(config_dir, :compaction_mid_turn)
+      chat.compact!
+      reply
+
+      expect(chat.messages.where(role: "compaction").sole).to have_attributes(compaction_details: nil, compacted: false)
+      expect(chat.messages.where(compacted: false).map(&:role)).to eq(%w[compaction])
+    end
+  end
+
   describe "a skill typed as /name" do
     let(:skill) { File.join(directory, "skills", "tidy") }
     let(:environment) do

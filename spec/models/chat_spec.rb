@@ -119,6 +119,37 @@ RSpec.describe Chat do
     end
   end
 
+  describe "#server_compacted!" do
+    let(:details) { {"by" => "Claude Code", "trigger" => "auto", "pre_tokens" => 367_392, "post_tokens" => 4008} }
+
+    it "records the server's summary where it happened, compacting what came before but what it kept, and keeps the session" do
+      chat = new_chat(status: "generating", activated_skills: ["tidy"], claude_session_id: "abc", claude_session_message_id: 3)
+      said = chat.messages.create!(role: "user", content: "the frobnicator")
+      kept = chat.messages.create!(role: "assistant", content: "the widget")
+
+      compaction = chat.server_compacted!("  We discussed the frobnicator  ", details: details, kept_from: kept.id, model_name: "claude-opus-5-5")
+
+      expect(compaction).to have_attributes(role: "compaction", content: "We discussed the frobnicator", llm_model_name: "claude-opus-5-5",
+        compaction_details: details, compacted: false, compacting?: false, server_compaction?: true)
+      expect(said.reload).to be_compacted
+      expect(kept.reload).not_to be_compacted
+      expect(chat.reload).to have_attributes(status: "generating", activated_skills: [], claude_session_id: "abc", claude_session_message_id: 3)
+      expect(chat.messages.in_context.in_context_order).to eq([compaction, kept])
+      expect(Chat.search(project, "frobnicator").map(&:id)).to eq([said.id])
+    end
+
+    it "compacts everything before it when it kept nothing known, the last compaction too" do
+      chat = new_chat
+      chat.messages.create!(role: "compaction", content: "Older", compaction_details: details)
+      chat.messages.create!(role: "user", content: "Hi")
+
+      compaction = chat.server_compacted!("Newer", details: details)
+
+      expect(chat.messages.in_context).to eq([compaction])
+      expect(compaction.llm_model_name).to eq("qwen3:30b")
+    end
+  end
+
   describe "#close_open_tool_calls" do
     it "shows their messages again, with them stopped, once that's committed" do
       chat = new_chat(status: "generating")

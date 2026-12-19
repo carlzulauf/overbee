@@ -38,7 +38,8 @@ module ChatPayload
 
   # A compaction's summary is the model's, not mine to read here, so its
   # content is left out, and what's shown is where it happened (and whether
-  # it's still going), with my instructions for it
+  # it's still going), with my instructions for it, or who compacted it,
+  # when a model server did (see Message#compacted_by)
   def message(message)
     {
       id: message.id,
@@ -46,6 +47,7 @@ module ChatPayload
       content: message.compaction? ? "" : message.content,
       compacted: message.compacted?,
       compacting: message.compacting?,
+      compacted_by: message.compacted_by,
       instructions: message.instructions,
       thinking: message.thinking,
       model_name: message.llm_model_name,

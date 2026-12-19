@@ -38,9 +38,14 @@ class ClaudeCli
   SLUG_LENGTH = 200
   # What a reply turns off besides, which would put things in the model's
   # context that rbbot didn't: auto memory, the advisor tool (which asks
-  # Opus), and CLAUDE.md files
+  # Opus), and CLAUDE.md files; and Claude Code's own compaction, since
+  # overbee compacts a chat itself, from its records (see
+  # Chat#compaction_due?), so what the model's given and what's recorded
+  # stay the same conversation. The first of those stops auto-compaction,
+  # the second manual and reactive compaction too.
   REPLY_ENV = {
-    "CLAUDE_CODE_DISABLE_AUTO_MEMORY" => "1", "CLAUDE_CODE_DISABLE_ADVISOR_TOOL" => "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS" => "1"
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY" => "1", "CLAUDE_CODE_DISABLE_ADVISOR_TOOL" => "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS" => "1",
+    "DISABLE_AUTO_COMPACT" => "1", "DISABLE_COMPACT" => "1"
   }.freeze
 
   # What `claude auth status --json` says of a config directory. raw is its

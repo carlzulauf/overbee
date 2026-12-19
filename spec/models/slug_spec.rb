@@ -20,9 +20,24 @@ RSpec.describe Slug do
     expect(Slug.model_candidates("hf.co/unsloth/Qwen3_GGUF:Q4_K_M", [], false, nil)).to eq(%w[qwen3-gguf-q4-k-m])
   end
 
+  it "cuts a model's pinned to many providers to 80 characters, at a -, keeping zdr and the server's name" do
+    providers = %w[baseten cloudflare cohere coreweave crusoe deepinfra digitalocean fireworks inference-net modal]
+    slug, with_server = Slug.model_candidates("deepseek/deepseek-v4.1-flash-1017", providers, true, "OpenRouter (Unabridged)")
+    expect(slug).to eq("deepseek-v4.1-flash-1017-baseten-cloudflare-cohere-coreweave-crusoe-zdr")
+    expect(with_server).to eq("deepseek-v4.1-flash-1017-baseten-cloudflare-cohere-coreweave-zdr-openrouter")
+    expect([slug, with_server].map(&:size)).to all(be <= Slug::MAX_LENGTH)
+    expect(Slug.model_candidates("x/#{"a" * 100}", [], false, nil)).to eq(["a" * 80])
+  end
+
   it "takes the first candidate that's free, or else numbers the last" do
     taken = %w[a a-frix a-frix-2]
     expect(Slug.unused("a", "a-frix") { taken.include?(it) }).to eq("a-frix-3")
     expect(Slug.unused("b") { taken.include?(it) }).to eq("b")
+  end
+
+  it "makes room for the number in a long one" do
+    long = "#{"a" * 40}-#{"b" * 39}"
+    expect(Slug.unused(long) { it == long }).to eq("#{"a" * 40}-2")
+    expect(Slug.unused("c" * 80) { it.start_with?("c") && !it.end_with?("-2") }).to eq("#{"c" * 78}-2")
   end
 end

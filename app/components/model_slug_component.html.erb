@@ -1,6 +1,6 @@
 <button type="button" popovertarget="<%= menu_id %>" style="anchor-name: --<%= menu_id %>"
         title="Its slug, for rbbot --model" aria-label="Slug of <%= @model.display_name %>: <%= @model.slug %>"
-        class="cursor-pointer truncate font-mono hover:underline"><%= @model.slug %></button>
+        class="max-w-full cursor-pointer truncate font-mono hover:underline"><%= @model.slug %></button>
 <div popover id="<%= menu_id %>" style="position-anchor: --<%= menu_id %>"
      class="dropdown card card-sm mt-1 w-72 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md">
   <div class="card-body">

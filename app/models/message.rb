@@ -26,6 +26,8 @@ class Message < ApplicationRecord
   CONTEXT_WARNING = 0.8
 
   belongs_to :chat
+  # A compaction's, when it isn't the chat's own model (see Chat#compaction_summarizer)
+  belongs_to :summarizer_model, class_name: "LlmModel", optional: true
   has_many :tool_calls, -> { order(:id) }, dependent: :destroy, inverse_of: :message
 
   validates :role, inclusion: {in: ROLES}

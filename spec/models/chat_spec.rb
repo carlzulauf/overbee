@@ -73,10 +73,55 @@ RSpec.describe Chat do
       expect(chat.queued_messages.map(&:content)).to eq(["Later"])
     end
 
+    it "keeps what triggered it, and the estimate then, when it wasn't me" do
+      chat = new_chat
+      chat.messages.create!(role: "user", content: "x" * 300)
+      expect(chat.compact!).to have_attributes(trigger: "manual", trigger_tokens: nil, summarizer_model: nil)
+      chat.abandon_compaction!
+      chat.update!(status: "idle")
+      expect(chat.compact!(trigger: "mid_reply")).to have_attributes(trigger: "mid_reply", trigger_tokens: 100)
+    end
+
+    describe "its summarizer" do
+      let(:model) { server.llm_models.create!(model_id: "small", enabled: true, context_length: 32_768) }
+      let!(:big) { server.llm_models.create!(model_id: "big", enabled: true, context_length: 1_000_000) }
+      let(:chat) { new_chat }
+
+      before do
+        chat.messages.create!(role: "user", content: "Hi")
+        chat.messages.create!(role: "assistant", content: "Hello", llm_model_name: "big", output_tokens: 5, context_tokens: 100_000)
+      end
+
+      it "is the model that wrote the last reply, when the chat's moved to one the conversation doesn't fit" do
+        compaction = chat.compact!
+        expect(compaction).to have_attributes(summarizer_model: big, llm_model_name: "big")
+        expect(chat.reply_model).to eq(big)
+        big.update!(enabled: false)
+        expect(chat.reply_model).to eq(model)
+      end
+
+      it "is the chat's own model when the conversation fits it, or no other does" do
+        chat.messages.last.update!(context_tokens: 1_000)
+        expect(chat.compaction_summarizer).to eq(model)
+        chat.messages.last.update!(context_tokens: 990_000)
+        expect(chat.compaction_summarizer).to eq(model)
+        expect(chat.compact!).to have_attributes(summarizer_model: nil, llm_model_name: "small")
+      end
+
+      it "is replied to through claude when it's on a Claude server, whatever the chat's model" do
+        opus = claude_model(claude_server, model_id: "claude-opus-5-5")
+        chat.messages.last.update!(llm_model_name: "claude-opus-5-5")
+        chat.compact!
+        expect(chat.reply_model).to eq(opus)
+        expect_any_instance_of(ClaudeReply).to receive(:run)
+        ChatReplyJob.perform_now(chat.id)
+      end
+    end
+
     it "is what /compact does, from #ask!, with no instructions when it's alone" do
       chat = new_chat
       chat.messages.create!(role: "user", content: "Hi")
-      expect(chat.ask!("/compact")).to have_attributes(role: "compaction", instructions: nil)
+      expect(chat.ask!("/compact")).to have_attributes(role: "compaction", instructions: nil, trigger: "manual")
       expect(Compaction.command("/compacted")).to be_nil
       expect(Compaction.command("Please /compact")).to be_nil
       expect(Compaction.command("/compact\nfocus on\nthe tests")).to eq("focus on\nthe tests")

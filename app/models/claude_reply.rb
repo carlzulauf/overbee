@@ -76,9 +76,9 @@ class ClaudeReply < ChatReply
   private
 
   def reply
-    @compaction = pending_compaction
+    @compaction = chat.pending_compaction
     @asked = chat.messages.where(role: "user").last unless @compaction
-    @model = chat.usable_model or return fail!(unusable_model)
+    @model = chat.reply_model or return fail!(unusable_model)
     build_context(@model)
     # Claude Code gives the model the images in MCP results, and names
     # rbbot's tools as an MCP server's, as the prompt then does too

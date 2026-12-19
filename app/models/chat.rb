@@ -43,9 +43,11 @@ class Chat < ApplicationRecord
   # after one is left interrupted, as it may well be what's restarting
   # overbee (see resume_after_restart!)
   RESUME_WINDOW = 20.minutes
+  # What starts a message of mine that overbee sent, rather than I typed
+  SENT_BY_OVERBEE = "[Sent by overbee, not typed by me.]"
   # My message that carries a reply on after a restart
   RESTART_NOTE = <<~TEXT.squish
-    [Sent by overbee, not typed by me.] overbee restarted while you were replying, so your reply was cut short,
+    #{SENT_BY_OVERBEE} overbee restarted while you were replying, so your reply was cut short,
     and any tool or script that was running was stopped. overbee is up again, so carry on from where you were.
     First check how things stand: what was running may have finished, or got part way. Don't run anything
     again that may already have happened, such as a deploy, which is what restarts overbee, unless you've
@@ -425,6 +427,27 @@ class Chat < ApplicationRecord
     compaction.reload.broadcast_replace
     broadcast_status
     name!(new_title) if new_title
+    carry_on!(compaction) if compaction.trigger.in?(Compaction::CARRIES_ON)
+  end
+
+  # A reply cut short to compact the chat, mid-reply or as it overflowed,
+  # carries on by itself, with my message saying so (Compaction.carry_on),
+  # and what's queued meanwhile with it. Unless the chat was compacted just
+  # before as well, with no reply of the model's since, which would go round
+  # in a circle, so it's stopped.
+  def carry_on!(compaction)
+    previous = messages.where(role: "compaction", interrupted: false).where(id: ...compaction.id).last
+    if previous && !messages.where(role: "assistant", id: previous.id..compaction.id).where.not(output_tokens: nil).exists?
+      update!(status: "failed", error: "The chat was compacted twice in a row without the model getting anywhere, so it was stopped. Send a message to go on.")
+      return broadcast_status
+    end
+    return if archived? || !usable_model
+    ask!(Compaction.carry_on(my_last_message&.content, compaction.trigger))
+  end
+
+  # The last message I typed, rather than overbee sent for me
+  def my_last_message
+    messages.where(role: "user").where.not("content LIKE ?", "[Sent by%").last
   end
 
   # A compaction that stopped or failed before its summary was written is

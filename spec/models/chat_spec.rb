@@ -209,6 +209,62 @@ RSpec.describe Chat do
     end
   end
 
+  describe "carrying on after a compaction mid-reply" do
+    let(:chat) { new_chat }
+
+    def compacted_mid_reply(trigger: "mid_reply")
+      chat.update!(status: "idle")
+      compaction = chat.compact!(trigger: trigger)
+      compaction.update!(content: "Summary.")
+      chat.compacted!(compaction)
+      chat.reload
+    end
+
+    before do
+      chat.messages.create!(role: "user", content: "Read every file")
+      chat.messages.create!(role: "user", content: "#{Chat::SENT_BY_OVERBEE} overbee restarted")
+      chat.messages.create!(role: "assistant", content: "Reading", output_tokens: 5)
+    end
+
+    it "carries on, with my last message, not overbee's, and what's queued meanwhile" do
+      chat.queued_messages.create!(content: "And the tests")
+      # the compaction's reply, and the one that carries on
+      expect { compacted_mid_reply }.to have_enqueued_job(ChatReplyJob).with(chat.id).twice
+
+      expect(chat.status).to eq("generating")
+      note = chat.messages.last
+      expect(note).to have_attributes(role: "user", compacted: false)
+      expect(note.content).to start_with("And the tests\n\n#{Chat::SENT_BY_OVERBEE} The conversation was compacted while you were replying, as it neared")
+        .and end_with("<my_last_message>\nRead every file\n</my_last_message>")
+      expect(chat.queued_messages).to be_empty
+    end
+
+    it "says when it outgrew the context, and cuts a long message of mine" do
+      chat.messages.create!(role: "user", content: "a" * 9_000 + "b" * 9_000)
+      chat.messages.create!(role: "assistant", content: "On it", output_tokens: 5)
+      compacted_mid_reply(trigger: "overflow")
+
+      note = chat.messages.last.content
+      expect(note).to include("as it outgrew the model's context", "a" * 8_000 + "\n[… 2000 characters cut …]\n" + "b" * 8_000)
+      expect(note).not_to include("a" * 8_001)
+    end
+
+    it "doesn't carry on after a manual compaction" do
+      chat.compact!.update!(content: "Summary.")
+      chat.compacted!(chat.messages.last)
+      expect(chat.reload).to have_attributes(status: "idle")
+    end
+
+    it "stops, rather than go round in a circle, when it's compacted twice in a row without a reply of the model's" do
+      compacted_mid_reply
+      chat.messages.last.update!(content: "Go on")
+      chat.messages.create!(role: "assistant", content: "", output_tokens: nil)
+      compacted_mid_reply
+
+      expect(chat).to have_attributes(status: "failed", error: start_with("The chat was compacted twice in a row without the model getting anywhere"))
+    end
+  end
+
   describe "#close_open_tool_calls" do
     it "shows their messages again, with them stopped, once that's committed" do
       chat = new_chat(status: "generating")

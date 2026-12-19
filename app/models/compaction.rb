@@ -29,6 +29,18 @@ module Compaction
   # .way)
   WAYS = %i[whole records pieces].freeze
 
+  # My message that carries a reply on once the chat's been compacted in
+  # the middle of it (see Chat#compacted!), with why, and the message it
+  # was replying to
+  CARRY_ON = <<~TEXT.squish
+    %{sent_by} The conversation was compacted while you were replying, as it %{why}, so the summary above is what you
+    have of it. Carry on from where you were. First check how things stand: don't run anything again that may already
+    have happened. My last message, which you were working on, was:
+  TEXT
+  CARRY_ON_WHY = {"mid_reply" => "neared the model's context", "overflow" => "outgrew the model's context"}.freeze
+  # The triggers a reply carries on after
+  CARRIES_ON = CARRY_ON_WHY.keys.freeze
+
   # The title after the summary, as the prompt asks for it
   TITLE = %r{\s*<title>(.*?)</title>\s*\z}m
 
@@ -53,6 +65,14 @@ module Compaction
   def prompt(instructions = nil)
     return PROMPT if instructions.blank?
     "#{PROMPT}\nMy instructions for this summary, which come first:\n\n#{instructions.strip}\n"
+  end
+
+  # CARRY_ON for a compaction of this trigger, with my last message, cut to
+  # its start and end if it's long
+  def carry_on(my_last_message, trigger = "mid_reply")
+    why = CARRY_ON_WHY.fetch(trigger, CARRY_ON_WHY["mid_reply"])
+    message = ClaudeHistory.cut(my_last_message.to_s.strip, ClaudeHistory::CONTENT_EDGE)
+    "#{format(CARRY_ON, sent_by: Chat::SENT_BY_OVERBEE, why: why)}\n\n<my_last_message>\n#{message}\n</my_last_message>"
   end
 
   # The conversation from the records, as one message, for a summarizer it

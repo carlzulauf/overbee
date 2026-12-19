@@ -331,10 +331,12 @@ class ClaudeReply < ChatReply
     nil
   end
 
-  # Anything else, such as system/status, isn't used
+  # Anything else, such as most of system/status, isn't used
   def record(event)
     case event["type"]
-    when "system" then check_init(event) if event["subtype"] == "init"
+    when "system"
+      check_init(event) if event["subtype"] == "init"
+      notice_compaction(event)
     when "rate_limit_event" then rate_limit(event["rate_limit_info"])
     when "stream_event" then stream_event(event["event"] || {})
     when "assistant" then assistant(event)
@@ -348,7 +350,8 @@ class ClaudeReply < ChatReply
   # The session's tools have to be rbbot's and no others, and its key the
   # subscription's, not an API key that would bill tokens
   def check_init(event)
-    Rails.logger.info "[rbbot] chat #{chat.id}'s claude is Claude Code #{event["claude_code_version"]}"
+    @claude_code_version = event["claude_code_version"]
+    Rails.logger.info "[rbbot] chat #{chat.id}'s claude is Claude Code #{@claude_code_version}"
     @session_id = event["session_id"].presence
     keep_session
     expected = @tools.map { |name| "#{TOOL_PREFIX}#{name}" }
@@ -360,6 +363,18 @@ class ClaudeReply < ChatReply
     elsif (missing = expected - tools).any?
       halt("claude didn't offer the model rbbot's #{missing.map { |tool| tool.delete_prefix(TOOL_PREFIX) }.join(", ")}, so it was stopped.")
     end
+  end
+
+  # Claude Code's own compaction is switched off (see ClaudeCli::REPLY_ENV),
+  # so one that happens anyway, as when an update renames the switch, is
+  # only logged, for me to see to, and the reply goes on as if it hadn't:
+  # its summary's user event is passed over as any other that isn't a
+  # replay or a tool's result is
+  def notice_compaction(event)
+    compacting = event["subtype"] == "compact_boundary" || (event["subtype"] == "status" && event["status"] == "compacting")
+    return unless compacting
+    Rails.logger.warn "[rbbot] chat #{chat.id}'s claude (Claude Code #{@claude_code_version || "of an unknown version"}) " \
+      "compacted its session in spite of DISABLE_AUTO_COMPACT (#{event["subtype"]}#{" #{event["compact_metadata"].to_json}" if event["compact_metadata"]})"
   end
 
   # The subscription's usage windows, once a turn, kept on the server. A

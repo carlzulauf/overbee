@@ -85,12 +85,12 @@ RSpec.describe ClaudeCli do
     end
   end
 
-  it "runs a reply with only what it needs of the environment, and what turns off context rbbot didn't put there" do
+  it "runs a reply with only what it needs of the environment, what turns off context rbbot didn't put there, and Claude Code's compaction" do
     env = ClaudeCli.reply_env("~/.config/claude-personal")
     expect(env.keys).to match_array(%w[HOME USER LANG PATH CLAUDE_CONFIG_DIR DISABLE_AUTOUPDATER
-      CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_ADVISOR_TOOL CLAUDE_CODE_DISABLE_CLAUDE_MDS])
+      CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_ADVISOR_TOOL CLAUDE_CODE_DISABLE_CLAUDE_MDS DISABLE_AUTO_COMPACT DISABLE_COMPACT])
     expect(env).to include("CLAUDE_CONFIG_DIR" => File.join(Dir.home, ".config/claude-personal"), "CLAUDE_CODE_DISABLE_AUTO_MEMORY" => "1",
-      "CLAUDE_CODE_DISABLE_ADVISOR_TOOL" => "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS" => "1")
+      "CLAUDE_CODE_DISABLE_ADVISOR_TOOL" => "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS" => "1", "DISABLE_AUTO_COMPACT" => "1", "DISABLE_COMPACT" => "1")
   end
 
   describe ".chat_directory" do

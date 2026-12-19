@@ -459,6 +459,13 @@ RSpec.describe ChatReply do
     expect(RubyLLM.config.openai_api_base).to be_nil
   end
 
+  it "switches off the provider's compaction, and RubyLLM's trimming of tool results, since overbee compacts" do
+    client = ChatReply.client(model)
+    expect(client.instance_variable_get(:@compaction)).to be(false)
+    expect(client.instance_variable_get(:@context_budget)).to be_nil
+    expect(client.instance_variable_get(:@context_budget_chosen)).to be(true)
+  end
+
   it "sends OpenRouter's provider routing for a model with providers pinned" do
     openrouter = ModelServer.new(name: "OpenRouter", base_url: "https://openrouter.ai/api/v1", kind: "openrouter", api_key: "or-key")
       .tap { |server| server.save!(validate: false) }

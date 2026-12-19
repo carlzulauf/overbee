@@ -107,7 +107,7 @@ RSpec.describe ClaudeReply do
     expect(call["argv"].each_cons(2).to_h).to include("--model" => "claude-sonnet-5-5", "--effort" => "medium")
     expect(call["argv"][call["argv"].index("--system-prompt") + 1]).to include("You are rbbot", "- Working directory: #{directory}", "Use mcp__rbbot__read_file to read a file")
     expect(call["env"].keys).to match_array(%w[HOME USER LANG PATH CLAUDE_CONFIG_DIR DISABLE_AUTOUPDATER
-      CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_ADVISOR_TOOL CLAUDE_CODE_DISABLE_CLAUDE_MDS])
+      CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_ADVISOR_TOOL CLAUDE_CODE_DISABLE_CLAUDE_MDS DISABLE_AUTO_COMPACT DISABLE_COMPACT])
     expect(File.directory?(ClaudeCli.chat_directory(chat.id))).to be(true)
   ensure
     ENV.delete("ANTHROPIC_API_KEY")
@@ -687,6 +687,22 @@ RSpec.describe ClaudeReply do
     end
 
     def compaction = chat.messages.where(role: "compaction").last
+
+    it "only logs a compaction of Claude Code's own, which is switched off, and goes on as if it hadn't happened" do
+      warnings = []
+      allow(Rails.logger).to receive(:warn).and_wrap_original do |original, message|
+        warnings << message
+        original.call(message)
+      end
+      ask("What's Ruby's version?", :compact_boundary)
+
+      expect(chat).to have_attributes(status: "idle", error: nil)
+      expect(replies.map(&:content)).to eq(["", "Ruby version is 4.0.9."])
+      expect(chat.tool_calls.sole).to have_attributes(status: "done", result: include("stdout"))
+      expect(chat.messages.where(role: "compaction")).to be_empty
+      expect(warnings.grep(/compacted its session in spite of DISABLE_AUTO_COMPACT/).size).to eq(2)
+      expect(warnings.last).to include("compact_boundary", '"pre_tokens":367392')
+    end
 
     it "asks the session it resumes for the summary, and leaves it once it's written" do
       ask("What's Ruby's version?", :tool_call)

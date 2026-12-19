@@ -94,6 +94,12 @@ class ChatReply
       context.chat(model: endpoint.model_id, provider: provider, assume_model_exists: true,
         protocol: (:chat_completions if provider == :openai))
         .with_provider_options(endpoint.provider_options)
+        # overbee compacts a chat itself, from its records (see
+        # Chat#compaction_due?), so neither the provider's compaction nor
+        # RubyLLM's trimming of old tool results changes what the model's
+        # given, whatever a RubyLLM update makes the default
+        .with_compaction(false)
+        .with_context_budget(nil)
     end
   end
 

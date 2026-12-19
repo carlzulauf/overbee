@@ -11,7 +11,7 @@ module Rbbot
           Loads a skill: instructions for a particular kind of task, with any scripts and
           references it comes with. When a task matches a skill's description, activate it
           before starting. Where a skill says to run a shell command or one of its scripts,
-          run it from Ruby with `system` or `Open3` and an argv array.
+          run it from Ruby.
 
           The skills:
           #{catalog}

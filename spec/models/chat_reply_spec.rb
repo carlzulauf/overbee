@@ -53,7 +53,7 @@ RSpec.describe ChatReply do
     allow(ChatReply).to receive(:client).and_wrap_original { |original, *args| llm = original.call(*args) }
     ask("Hi")
     system = llm.messages.find { |message| message.role == :system }.content
-    expect(system).to include("execute_ruby", "argv array", "- Host: local, Linux", "- Working directory: #{directory}")
+    expect(system).to include("execute_ruby", "readable Ruby", "- Host: local, Linux", "- Working directory: #{directory}")
 
     # What rbbot --system-prompt shows is what was sent
     context = Rbbot::Context.new(host: project.host, directory: directory, chat: chat)

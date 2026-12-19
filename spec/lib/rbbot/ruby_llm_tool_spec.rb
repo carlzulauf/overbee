@@ -17,7 +17,7 @@ RSpec.describe Rbbot::RubyLlmTool do
   it "offers the tools under their own names and schemas" do
     stub_replies "Hi"
     tool = chat.tools[:execute_ruby]
-    expect(tool.description).to include("argv array")
+    expect(tool.description).to include("standardrb")
     expect(tool.parameters_schema["required"]).to eq(["code"])
     expect(chat.tools.keys).to eq(%i[edit_file execute_ruby read_file search_scripts])
   end

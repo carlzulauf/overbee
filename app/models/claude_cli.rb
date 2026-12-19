@@ -8,6 +8,9 @@ require "open3"
 # sense.
 class ClaudeCli
   class Error < StandardError; end
+  # The prompt's more than the model's context takes, so claude didn't ask it
+  # (its result's terminal_reason is blocking_limit)
+  class TooLong < Error; end
 
   # The CLI has no documented way to list its models, so they're known here,
   # each as a ModelServerClient::Listing. A plan may give a model less context
@@ -220,6 +223,7 @@ class ClaudeCli
     output, errors = run(config_dir, *ask_arguments(model:, system_prompt:), stdin: prompt, timeout:, extra_env: REPLY_ENV)
     json = parse(output)
     raise Error, "claude didn't answer#{": #{errors.lines.first.strip}" if errors.present?}" unless json
+    raise TooLong, "claude failed: #{json["result"]}" if json["is_error"] && json["terminal_reason"] == "blocking_limit"
     raise Error, "claude failed: #{json["result"].presence || json["subtype"]}" if json["is_error"]
     json["result"].to_s
   end

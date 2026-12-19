@@ -184,11 +184,70 @@ class ChatReply
   end
 
   # The compaction's summary, asked for after the conversation, and
-  # streamed into it
+  # streamed into it, however the conversation fits the model (see
+  # Compaction.way): whole, or else from the records, or else in pieces,
+  # each falling back to the next if the model's context overflows
   def compact
-    @llm.add_message(role: :user, content: Compaction.prompt(@compaction.instructions))
-    @llm.complete { |chunk| stream(chunk) }
+    estimate = chat.context_estimate
+    records = Compaction.records(context_messages.includes(:tool_calls).to_a)
+    way, why = Compaction.way(@model, estimate:, records:)
+    Rails.logger.info "[rbbot] chat #{chat.id}'s compaction is written #{way}, since #{why}"
+    begin
+      summarize(way, records)
+    rescue RubyLLM::ContextLengthExceededError, RubyLLM::BadRequestError => e
+      tokens = (way == :whole) ? estimate : LlmModel.estimate_tokens(records.length)
+      raise if way == :pieces || !overflow?(e, tokens)
+      following = Compaction::WAYS[Compaction::WAYS.index(way) + 1]
+      Rails.logger.info "[rbbot] chat #{chat.id}'s compaction overflowed #{@model.label} written #{way}, so it's written #{following} instead"
+      way = following
+      @draft = nil
+      @compaction.update!(content: "")
+      retry
+    end
     "idle"
+  end
+
+  # The summary, written one way
+  def summarize(way, records)
+    prompt = Compaction.prompt(@compaction.instructions)
+    case way
+    when :whole then @llm.add_message(role: :user, content: prompt)
+    when :records
+      @llm = summarizer_client
+      @llm.add_message(role: :user, content: "#{records}\n\n#{prompt}")
+    when :pieces then return summarize_in_pieces
+    end
+    @llm.complete { |chunk| stream(chunk) }
+  end
+
+  # A fresh conversation with the model, with no tools, for the summary of
+  # a conversation given as text
+  def summarizer_client
+    self.class.client(@model).with_instructions(instructions).after_message { |message| saved(message) }
+  end
+
+  # The summary of a conversation too big for the model even from the
+  # records, a piece at a time (see Compaction::Pieces), each by a request
+  # of its own. Nothing streams: the compaction has the last summary once
+  # it's written.
+  def summarize_in_pieces
+    pieces = Compaction::Pieces.new(context_messages.includes(:tool_calls).to_a, length: @model.compaction_length, instructions: @compaction.instructions)
+    summary = pieces.summarize(overflow: [RubyLLM::ContextLengthExceededError]) do |text|
+      raise RubyLLM::CancelledError if @stopped
+      @llm = self.class.client(@model).with_instructions(instructions)
+      @llm.ask(text).content.to_s
+    end
+    Rails.logger.info "[rbbot] chat #{chat.id}'s compaction was written in #{pieces.asked} pieces"
+    @compaction.update!(content: summary.to_s, llm_model_name: @model.model_id)
+  end
+
+  # Whether an error's the model's context overflowing: RubyLLM's own, or
+  # a bad request when the estimate's within COMPACTION_RESERVE of the
+  # model's length, since a provider may word it otherwise
+  def overflow?(error, estimate = chat.context_estimate)
+    return true if error.is_a?(RubyLLM::ContextLengthExceededError)
+    length = @model&.compaction_length or return false
+    error.is_a?(RubyLLM::BadRequestError) && estimate.to_i >= length - LlmModel::COMPACTION_RESERVE
   end
 
   def unusable_model

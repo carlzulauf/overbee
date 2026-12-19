@@ -48,6 +48,9 @@ class ClaudeReply < ChatReply
   CALL_WAIT = 10
   # How long claude has to exit, once it's done or told to, before it's killed
   STOP_WAIT = 3
+  # How long claude has to summarize a piece of a conversation (see
+  # Compaction::Pieces), in seconds
+  PIECE_TIMEOUT = 600
 
   def initialize(chat)
     super
@@ -103,8 +106,15 @@ class ClaudeReply < ChatReply
   # call that was in progress recorded stands, and only what's left open is
   # closed. A session claude can't find, though its file was there, is
   # started again as a new one.
+  #
+  # A compaction's summary is written however the conversation fits the
+  # model (see Compaction.way): whole, by resuming the session; or else from
+  # the records, in a new one; or else in pieces, each falling back to the
+  # next when claude finds the prompt too long.
   def converse
-    @resumed = resumable_session
+    @way = compaction_way if @compaction
+    return summarize_in_pieces if @way == :pieces
+    @resumed = resumable_session unless @way == :records
     run_claude
     if lost_session?
       Rails.logger.warn "[rbbot] chat #{chat.id}'s claude couldn't find session #{@resumed}, so a new one starts with the chat's history"
@@ -112,8 +122,55 @@ class ClaudeReply < ChatReply
       close_claude
       run_claude
     end
+    while compaction_overflowed?
+      following = Compaction::WAYS[Compaction::WAYS.index(@way) + 1]
+      Rails.logger.info "[rbbot] chat #{chat.id}'s compaction was too long for #{@model.label} written #{@way}, so it's written #{following} instead"
+      @way = following
+      @resumed = @result = nil
+      close_claude
+      return summarize_in_pieces if @way == :pieces
+      run_claude
+    end
     shut_down
     conclude
+  end
+
+  # How the compaction's summary is to be written, as Compaction.way says
+  def compaction_way
+    estimate = chat.context_estimate
+    @records = Compaction.records(context_messages.includes(:tool_calls).to_a)
+    way, why = Compaction.way(@model, estimate:, records: @records)
+    Rails.logger.info "[rbbot] chat #{chat.id}'s compaction is written #{way}, since #{why}"
+    way
+  end
+
+  # claude found the prompt for the summary more than the model takes
+  def compaction_overflowed?
+    @compaction && blocking_limit? && !@stopped && !@failure
+  end
+
+  # claude didn't ask the model, since the prompt's more than it takes
+  def blocking_limit?
+    @result&.dig("terminal_reason") == "blocking_limit"
+  end
+
+  # The summary of a conversation too big for the model even from the
+  # records, a piece at a time (see Compaction::Pieces), each asked of
+  # claude on its own, with no session. Nothing streams: the compaction has
+  # the last summary once it's written.
+  def summarize_in_pieces
+    shut_down
+    pieces = Compaction::Pieces.new(context_messages.includes(:tool_calls).to_a, length: @model.compaction_length, instructions: @compaction.instructions)
+    summary = catch(:stopped) do
+      pieces.summarize(overflow: [ClaudeCli::TooLong]) do |text|
+        throw :stopped if @stopped
+        ClaudeCli.ask(@model.model_server.config_dir, model: @model.model_id, prompt: text, system_prompt: instructions, timeout: PIECE_TIMEOUT)
+      end
+    end
+    return interrupt! if @stopped
+    Rails.logger.info "[rbbot] chat #{chat.id}'s compaction was written in #{pieces.asked} pieces"
+    @compaction.update!(content: summary.to_s, llm_model_name: @model.model_id)
+    finish("idle")
   end
 
   def run_claude
@@ -278,7 +335,10 @@ class ClaudeReply < ChatReply
   # skill my message activated, if it did; or, compacting, the request for
   # the summary
   def first_message
-    return [carried_over, Compaction.prompt(@compaction.instructions)].compact.join("\n\n") if @compaction
+    if @compaction
+      conversation = (@way == :records) ? @records.presence : carried_over
+      return [conversation, Compaction.prompt(@compaction.instructions)].compact.join("\n\n")
+    end
     [carried_over, typed_skill, @asked&.content.to_s].compact.join("\n\n")
   end
 
@@ -438,10 +498,12 @@ class ClaudeReply < ChatReply
   # The API message, once per content block, the same message each time.
   # claude's own error (signed out, say) comes as one too, unstreamed, which
   # isn't the model's, so it's kept for the chat's error rather than shown.
+  # So does claude's "Prompt is too long", as a message of a <synthetic>
+  # model, when it didn't ask the model at all (see #blocking_limit?).
   def assistant(event)
     message = event["message"] || {}
     blocks = Array(message["content"]).grep(Hash)
-    if event["error"]
+    if event["error"] || message["model"] == "<synthetic>"
       @api_error = event["error"]
       @api_error_text = blocks.filter_map { |block| block["text"] }.join("\n")
       return

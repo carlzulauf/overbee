@@ -16,6 +16,22 @@ class LlmModel < ApplicationRecord
   # (OpenRouter's provider routing)
   Endpoint = Data.define(:base_url, :api_key, :model_id, :kind, :provider_options)
 
+  # A chat's compacted before it's sent more than this, by default, at most
+  AUTO_COMPACT_CAP = 400_000
+  # ...or this share of the context length
+  AUTO_COMPACT_SHARE = 0.8
+  # What's kept free beyond it, at most: the summary prompt and its answer,
+  # and what a round of tool calls adds before it's checked
+  COMPACTION_RESERVE = 32_000
+  # Characters a token, to estimate what's not been counted. Dense text
+  # measured about 2.8 on OpenRouter.
+  CHARS_PER_TOKEN = 3
+
+  # Characters as tokens, by CHARS_PER_TOKEN
+  def self.estimate_tokens(characters)
+    (characters.to_f / CHARS_PER_TOKEN).ceil
+  end
+
   belongs_to :model_server
   # A chat keeps its model's name, and needs another picked to go on
   has_many :chats, dependent: :nullify
@@ -28,6 +44,8 @@ class LlmModel < ApplicationRecord
     format: {with: Slug::FORMAT, message: "uses lowercase letters, digits, . and -"}
   validate :configured_once
   validates :context_length_override, numericality: {only_integer: true, greater_than: 0, allow_nil: true}
+  validates :auto_compact_at, numericality: {only_integer: true, greater_than: 0, allow_nil: true}
+  validate :auto_compact_at_within_length
 
   before_validation :assign_slug, on: :create
   before_save :undefault_others, if: -> { default_model? && default_model_changed? }
@@ -100,6 +118,39 @@ class LlmModel < ApplicationRecord
   # The length set by hand, or else the one the server gave, or nil
   def effective_context_length
     context_length_override || context_length
+  end
+
+  # The length thresholds and fits are worked out from: as the chat shows
+  # it, or else, for Ollama, the model's maximum, which frix's server uses
+  # (a model's length is only learned if it's loaded at a refresh)
+  def compaction_length
+    effective_context_length || (max_context_length if model_server&.ollama?)
+  end
+
+  # The tokens its chats are compacted at, before the model's sent more (see
+  # Chat#compaction_due?): set on the Models page, or else worked out from
+  # its length. nil when it's off, or there's no length to work it out from.
+  def auto_compact_threshold
+    return unless auto_compact?
+    auto_compact_at || default_auto_compact_at
+  end
+
+  # 400k for 1M, 200k for 256k, 99k for 128k, 24k for 32k
+  def default_auto_compact_at
+    length = compaction_length or return
+    [AUTO_COMPACT_CAP, round_down([(length * AUTO_COMPACT_SHARE).floor, length - compaction_reserve(length)].min)].min
+  end
+
+  # Whether a request of this many tokens fits, with room for the answer.
+  # One whose length isn't known is taken to fit.
+  def fits?(tokens)
+    length = compaction_length
+    length.nil? || tokens <= length - compaction_reserve(length)
+  end
+
+  # What's kept free beyond a threshold, for a model of this length
+  def compaction_reserve(length = compaction_length)
+    [COMPACTION_RESERVE, length / 4].min
   end
 
   # Its name, then its pinned providers': "DeepSeek V3.2 · DeepInfra, Fireworks"
@@ -179,5 +230,17 @@ class LlmModel < ApplicationRecord
 
   def routing_names
     [provider_names.join(", ").presence, ("ZDR" if zero_retention?)].compact
+  end
+
+  def auto_compact_at_within_length
+    length = compaction_length
+    return unless auto_compact_at.is_a?(Integer) && length && auto_compact_at >= length
+    errors.add(:auto_compact_at, "has to be less than the context length, #{self.class.short_tokens(length)}")
+  end
+
+  # To 10k at 100k and over, and to 1k below
+  def round_down(tokens)
+    step = (tokens >= 100_000) ? 10_000 : 1_000
+    tokens / step * step
   end
 end

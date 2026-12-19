@@ -97,6 +97,10 @@ class ModelServer < ApplicationRecord
     kind == "claude"
   end
 
+  def ollama?
+    kind == "ollama"
+  end
+
   # Where it's reached, for people: its URL, or a Claude server's directory
   def address
     claude? ? config_dir : base_url

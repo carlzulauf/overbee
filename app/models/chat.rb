@@ -187,6 +187,38 @@ class Chat < ApplicationRecord
     messages.in_context.where(role: "assistant").where.not(output_tokens: nil).last
   end
 
+  # What the next request to the model would take, in tokens: the last
+  # reply's context, as its provider counted it, and what's come since,
+  # its tool calls' results and the messages after it, estimated from
+  # their characters (see LlmModel::CHARS_PER_TOKEN), with adding, the
+  # message about to be sent. With no reply counted in context yet, as
+  # just after a compaction, it's all estimated.
+  def context_estimate(adding: nil)
+    reply = last_reply
+    reply = nil unless reply&.context_tokens
+    after = messages.in_context.includes(:tool_calls)
+    after = after.where(id: (reply.id + 1)..) if reply
+    characters = after.sum(&:context_characters) + adding.to_s.length
+    characters += reply.tool_calls.sum { it.result.to_s.length } if reply
+    reply&.context_tokens.to_i + LlmModel.estimate_tokens(characters)
+  end
+
+  # Whether the chat's to be compacted before the model's asked again: it's
+  # on for the chat and its model, the model has a threshold, and the
+  # estimate's at or over it. A chat that's just been compacted isn't again
+  # until something new's been said. tokens, if given, is the estimate,
+  # worked out by whoever asks.
+  def compaction_due?(adding: nil, tokens: nil)
+    threshold = auto_compact_threshold or return false
+    return false if messages.in_context.last&.compaction?
+    (tokens || context_estimate(adding:)) >= threshold
+  end
+
+  # The tokens it's compacted at, or nil when it isn't, by itself
+  def auto_compact_threshold
+    usable_model&.auto_compact_threshold if auto_compact?
+  end
+
   # The model's rate over the chat, in tokens a second
   def average_rate
     messages.where(role: "assistant").average(:tokens_per_second)&.to_f

@@ -562,8 +562,9 @@ total                         13,650    3,410  1.3% of 256k
 The first pass will find duplication that's already there. The skill
 catalog goes to the model three times: in the instructions' Skills section,
 in `activate_skill`'s description, and as its `name` parameter's `enum`.
-The rule to run commands with `system` or `Open3` and an argv array is in
-the instructions, `execute_ruby`'s description, and `activate_skill`'s.
+The rule to run commands with `system` or `Open3` and an argv array was in
+the instructions, `execute_ruby`'s description, and `activate_skill`'s, and
+has since been dropped.
 
 ## Installing
 

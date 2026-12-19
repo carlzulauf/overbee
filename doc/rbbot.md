@@ -632,9 +632,8 @@ December 2025). Codex, Cursor, Augment and others read it.
   `/name` in the GUI activates one directly. Skills already loaded aren't
   loaded twice, and they're kept if older messages are ever trimmed.
 - **Skills meet Ruby-only.** Skills tell the model to run shell commands and
-  their own `scripts/`. In rbbot those become Ruby, `system("git", "status")`
-  or `Open3.capture2e(...)` with argv arrays, which keeps each call readable
-  and auditable. The tool instructions say so.
+  their own `scripts/`. In rbbot those run from Ruby, through `system` or
+  `Open3`, and `activate_skill`'s description says so.
 - `allowed-tools` is ignored at first. Later it could let a skill's scripts
   skip approval.
 

@@ -33,7 +33,11 @@ module Rbbot
       arguments = arguments.stringify_keys
       missing = tool.missing(arguments, context)
       return "Error: #{name} needs #{missing.to_sentence}." if missing.any?
-      with_approver { tool.call(arguments, context) }
+      result = with_approver { tool.call(arguments, context) }
+      # The model isn't asked again once the round's done: the chat's
+      # compacted first (see ChatReply#compaction_check?)
+      return halt(result) if context.compaction_check&.call(result.to_s)
+      result
     end
 
     # Asks for an approval in the chat, through RubyLLM

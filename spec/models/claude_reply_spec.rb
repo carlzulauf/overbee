@@ -791,6 +791,26 @@ RSpec.describe ClaudeReply do
       expect(model_flag).to eq("claude-sonnet-5-5")
     end
 
+    it "interrupts claude once a round's results take the next request over the threshold, and compacts, resuming the session" do
+      model.update!(auto_compact_at: 1_000)
+      ask("What's Ruby's version?", :tool_call, interrupt_wait: 5)
+
+      expect(chat.status).to eq("generating")
+      expect(compaction).to have_attributes(trigger: "mid_reply", trigger_tokens: be > 1_000)
+      expect(replies.size).to eq(1)
+      expect(replies.sole).to have_attributes(interrupted: false)
+      expect(chat.tool_calls.sole).to have_attributes(status: "done")
+      interrupt = JSON.parse(File.readlines(File.join(config_dir, "stdin.jsonl")).last)
+      expect(interrupt).to include("type" => "control_request", "request" => {"subtype" => "interrupt"})
+      expect(chat.claude_session_id).to eq("00000000-0000-4000-8000-000000000002")
+
+      claude_replies(config_dir, :plain)
+      reply
+      expect(resumed).to eq("00000000-0000-4000-8000-000000000002")
+      expect(compaction.content).to eq("Paris.")
+      expect(chat.messages.last).to have_attributes(role: "user", content: include("as it neared the model's context", "What's Ruby's version?"))
+    end
+
     it "compacts the chat when claude finds the session too long for the model, without recording its complaint" do
       ask("What's the capital of France?", :plain)
       ask("And of Spain?", :blocking_limit)

@@ -24,6 +24,10 @@ module Rbbot
   class Context
     attr_reader :host, :directory, :chat, :model, :timeout, :auto
     attr_accessor :on_output
+    # Given a tool call's result, says whether the model's turn is to end
+    # once the round's calls are done, as the chat's due to be compacted
+    # (see ChatReply#compaction_check?), or nil to never end it
+    attr_accessor :compaction_check
     attr_writer :approver
     attr_writer :images
     attr_writer :claude

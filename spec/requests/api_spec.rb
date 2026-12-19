@@ -60,7 +60,7 @@ RSpec.describe "the rbbot CLI's API", type: :request do
     server.llm_models.create!(model_id: "off")
     api(:get, "/models")
     expect(json["models"].map { it.values_at("slug", "server", "default") }).to eq([["gemma4-12b", "frix", true], ["qwen3.6-35b", "frix", false]])
-    expect(json["models"].last).to include("context_length" => 262144, "name" => "qwen3.6:35b")
+    expect(json["models"].last).to include("context_length" => 262144, "auto_compact_at" => 200_000, "name" => "qwen3.6:35b")
   end
 
   it "finds the project for a directory, or one above it, on the CLI's machine or the one named" do
@@ -197,6 +197,16 @@ RSpec.describe "the rbbot CLI's API", type: :request do
 
         api(:post, "/chats", here.merge(content: "/compact"))
         expect(json["error"]).to eq("There's nothing to compact yet.")
+      end
+
+      it "switches its auto-compaction, and says when it compacts, and why it did" do
+        expect(ChatPayload.chat(chat)).to include(auto_compact: true, auto_compact_at: 200_000)
+        api(:patch, "/chats/#{chat.slug}", auto_compact: false)
+        expect(json["chat"]).to include("auto_compact" => false, "auto_compact_at" => 200_000)
+        expect(chat.reload.auto_compact).to be(false)
+
+        compaction = chat.compact!(trigger: "mid_reply")
+        expect(ChatPayload.message(compaction)).to include(trigger: "mid_reply", trigger_tokens: be_positive)
       end
 
       it "changes its model, effort and Auto, unarchives it, and stops it" do

@@ -17,7 +17,7 @@ RSpec.describe "the Models page's components", type: :component do
       toggle = row.at_css("form[action='/models/#{model.id}'] input[type=checkbox].toggle")
       expect(toggle["checked"]).to eq("checked")
       expect(toggle["data-action"]).to eq("model-list#submit")
-      expect(row.at_css("button[popovertarget=context_llm_model_#{model.id}]").text.squish).to eq("32k")
+      expect(row.at_css("button[popovertarget=context_llm_model_#{model.id}]").text.squish).to eq("32k · compacts at 24k")
       form = row.at_css("[popover]#context_llm_model_#{model.id} form")
       expect(form.at_css("input[name='llm_model[context_length_override]']")["placeholder"]).to eq("32768")
       expect(form.text).to include("Blank uses the server's, 32,768")
@@ -25,8 +25,9 @@ RSpec.describe "the Models page's components", type: :component do
 
     it "marks a length set by hand, the model's maximum when that's all that's known, and nothing known" do
       [
-        [{context_length: 32768, context_length_override: 65536}, "64k*"],
-        [{max_context_length: 262144}, "max 256k"],
+        [{context_length: 32768, context_length_override: 65536}, "64k* · compacts at 49k"],
+        [{max_context_length: 262144}, "max 256k · compacts at 200k"],
+        [{context_length: 32768, auto_compact: false}, "32k"],
         [{}, "—"]
       ].each_with_index do |(attributes, label), index|
         model = server.llm_models.create!(model_id: "m#{index}", **attributes)

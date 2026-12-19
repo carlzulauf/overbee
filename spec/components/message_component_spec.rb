@@ -88,6 +88,23 @@ RSpec.describe MessageComponent, type: :component do
     expect(page.at_css("[popover]")).to be_nil
   end
 
+  it "says why a compaction overbee did by itself happened, once it's done" do
+    chat.messages.create!(role: "user", content: "Hi")
+    message = chat.messages.create!(role: "compaction", llm_model_name: "qwen3:30b", trigger: "before_message", trigger_tokens: 402_118)
+    label = -> { render_inline(described_class.new(message: message.reload)).at_css(".compaction").text.squish }
+    expect(label.call).to eq("Compacting by qwen3:30b")
+
+    message.update!(content: "The summary")
+    chat.compacted!(message)
+    expect(label.call).to eq("Compacted before your message, at 402k, by qwen3:30b")
+    message.update!(trigger: "mid_reply", trigger_tokens: 405_000)
+    expect(label.call).to eq("Compacted mid-reply, at 405k, by qwen3:30b")
+    message.update!(trigger: "overflow", llm_model_name: nil)
+    expect(label.call).to eq("Compacted when the context overflowed")
+    message.update!(trigger: "manual")
+    expect(label.call).to eq("Compacted")
+  end
+
   it "shows a reply that's just started as dots, and an interrupted one as such" do
     message = chat.messages.create!(role: "assistant", llm_model_name: "qwen3:30b")
     expect(render_inline(described_class.new(message:)).at_css(".loading")).to be_present

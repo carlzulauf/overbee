@@ -51,6 +51,7 @@ module Api
         attributes[:effort] = params[:effort]
       end
       attributes[:auto_run] = ActiveModel::Type::Boolean.new.cast(params[:auto_run]) if params.key?(:auto_run)
+      attributes[:auto_compact] = ActiveModel::Type::Boolean.new.cast(params[:auto_compact]) if params.key?(:auto_compact)
       attributes[:archived_at] = nil if params.key?(:archived) && !ActiveModel::Type::Boolean.new.cast(params[:archived])
       @chat.update!(attributes)
       current_user.update!(auto_run: @chat.auto_run?) if attributes.key?(:auto_run)

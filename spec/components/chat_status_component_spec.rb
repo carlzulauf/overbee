@@ -35,6 +35,17 @@ RSpec.describe ChatStatusComponent, type: :component do
     expect(stats["data-tip"]).to eq("Average 41 tok/s over the chat")
   end
 
+  it "says, over the context, when the chat's compacted by itself" do
+    server = ModelServer.new(name: "frix", base_url: "http://frix:11434/v1", kind: "ollama").tap { it.save!(validate: false) }
+    chat.update!(llm_model: server.llm_models.create!(model_id: "qwen", enabled: true, context_length: 1_000_000))
+    chat.messages.create!(role: "assistant", content: "Done", output_tokens: 10, context_tokens: 120_000, context_length: 1_000_000)
+    title = -> { status_line.at_css(".chat-stats [title]")["title"] }
+
+    expect(title.call).to eq("Context: the last request and its reply, of the model's length; compacts at 400k")
+    chat.update!(auto_compact: false)
+    expect(title.call).to eq("Context: the last request and its reply, of the model's length")
+  end
+
   it "has no figures, nor usage windows, before a reply on another server's model" do
     expect(status_line.at_css(".chat-stats, .chat-limits")).to be_nil
   end

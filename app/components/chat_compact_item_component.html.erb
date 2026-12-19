@@ -1,0 +1,14 @@
+<li id="<%= self.class.target(@chat) %>">
+  <div class="flex items-center gap-2">
+    <button type="submit" form="chat-compact" data-action="hide-popover#hide" class="flex-1 text-left"
+            title="Give the model a summary of the chat so far in place of it. /compact, with instructions after it, does too.">Compact</button>
+    <%= form_with model: @chat, url: chat_path, method: :patch, id: dom_id(@chat, :auto_compact), class: "contents",
+          data: { controller: "auto-submit", action: "change->auto-submit#submit" } do |form| %>
+      <label class="flex items-center gap-2 text-sm opacity-60" title="<%= auto_title %>">
+        Auto
+        <%= form.check_box :auto_compact, class: "toggle toggle-xs", disabled: threshold.nil?, checked: @chat.auto_compact? && threshold.present?,
+              aria: { label: "Compact automatically" } %>
+      </label>
+    <% end %>
+  </div>
+</li>

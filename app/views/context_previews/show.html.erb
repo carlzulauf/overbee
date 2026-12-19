@@ -98,10 +98,18 @@
           Anything typed after <code>/compact</code> is added at the end, as instructions for the summary.
           The summary then replaces the conversation, given to the model as the second prompt.
         </p>
+        <p class="text-sm opacity-70">
+          A chat's also compacted by itself, unless that's off in its ⋮ menu or for its model on the Models page, once the model's
+          about to be sent more than the model's threshold (400k tokens for a 1M context, by default): before your next message, which
+          is sent after the summary, or between rounds of tool calls, or when the context overflows the model. One that's too big
+          for the model is summarized from its records, cut, or in pieces. A reply that was cut short carries on by itself,
+          with the third prompt as your message.
+        </p>
       </div>
       <div class="flex flex-col gap-2">
         <% [["compaction-prompt", "summary request", Compaction.prompt("…")],
-            ["compaction-context", "compacted context", Compaction.context("…")]].each do |id, name, text| %>
+            ["compaction-context", "compacted context", Compaction.context("…")],
+            ["compaction-carry-on", "carrying on", Compaction.carry_on("…")]].each do |id, name, text| %>
           <%= render "context_previews/prompt", id:, name:, about: sizes.(text), text: %>
         <% end %>
       </div>

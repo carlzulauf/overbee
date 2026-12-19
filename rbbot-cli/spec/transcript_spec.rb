@@ -40,6 +40,18 @@ RSpec.describe RbbotCli::Transcript do
     expect(plain(units.last.lines.first)).to start_with("── compaction stopped by qwen3:30b")
   end
 
+  it "says why overbee compacted the chat by itself" do
+    messages << {"id" => 4, "role" => "compaction", "content" => "", "model_name" => "qwen3:30b", "trigger" => "mid_reply",
+                  "trigger_tokens" => 405_000, "compacting" => false, "interrupted" => false, "tool_calls" => []}
+    expect(plain(units.last.lines.first)).to start_with("── compacted mid-reply, at 405k, by qwen3:30b ──")
+    messages.last.merge!("trigger" => "before_message", "trigger_tokens" => 402_118)
+    expect(plain(units.last.lines.first)).to start_with("── compacted before your message, at 402k, by qwen3:30b")
+    messages.last.merge!("trigger" => "overflow", "model_name" => nil)
+    expect(plain(units.last.lines.first)).to start_with("── compacted when the context overflowed ──")
+    messages.last["trigger"] = "manual"
+    expect(plain(units.last.lines.first)).to start_with("── compacted ──")
+  end
+
   it "shows what I've queued dimmed, wrapped, with how to take one back, and nothing when there's none" do
     queued = [{"id" => 1, "content" => "Then lint it"}, {"id" => 2, "content" => "And then run every spec in the suite, and fix whatever fails"}]
     lines = transcript.queued(queued, width: 30)

@@ -74,17 +74,28 @@ module RbbotCli
     end
 
     # Where the chat was compacted, as a rule across it: the model's given a
-    # summary of what's above in place of it. The summary isn't shown.
+    # summary of what's above in place of it. The summary isn't shown. One
+    # overbee did by itself says why, as the page does.
     def compaction(message)
       state = if message["compacting"] then "compacting…"
       elsif message["interrupted"] then "compaction stopped"
       else "compacted"
       end
+      cause = compaction_cause(message) unless message["compacting"]
       by = " by #{message["model_name"]}" if message["model_name"]
       instructions = ": #{message["instructions"].split.join(" ")}" if message["instructions"]
-      label = Terminal.truncate("── #{state}#{by}#{instructions} ", @width)
+      label = Terminal.truncate("── #{state}#{cause}#{"," if cause && by}#{by}#{instructions} ", @width)
       line = label + "─" * [@width - Terminal.width_of(label), 0].max
       Unit.new(key: "m#{message["id"]}", lines: [@t.paint(line, :gray)], final: !message["compacting"], compact: false)
+    end
+
+    def compaction_cause(message)
+      at = ", at #{Lists.tokens(message["trigger_tokens"])}" if message["trigger_tokens"]
+      case message["trigger"]
+      when "before_message" then " before your message#{at}"
+      when "mid_reply" then " mid-reply#{at}"
+      when "overflow" then " when the context overflowed"
+      end
     end
 
     def assistant(message, streaming:)

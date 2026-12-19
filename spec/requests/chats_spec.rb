@@ -510,6 +510,14 @@ RSpec.describe "rbbot's chats", type: :request do
       expect(chat.reload.llm_model).to eq(other)
     end
 
+    it "switches the chat's auto-compaction, from its ⋮ menu, without leaving the chat" do
+      patch "#{base}/chats/#{chat.id}", params: {chat: {auto_compact: "0"}}, as: :turbo_stream
+      expect(response).to have_http_status(:ok)
+      expect(chat.reload.auto_compact).to be(false)
+      patch "#{base}/chats/#{chat.id}", params: {chat: {auto_compact: "1"}}
+      expect(chat.reload.auto_compact).to be(true)
+    end
+
     it "changes the chat's effort, to one claude takes" do
       patch "#{base}/chats/#{chat.id}", params: {chat: {effort: "max"}}
       expect(chat.reload.effort).to eq("max")

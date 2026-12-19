@@ -76,6 +76,8 @@ RSpec.describe "the settings page's Context section", type: :request do
     expect(preview.at_css("#chat #piece-instructions")).to be_present
     expect(preview.at_css("#compaction-prompt pre").text).to start_with(Compaction::PROMPT.lines.first.chomp)
     expect(preview.at_css("#compaction-context pre").text).to include("<compacted_context>")
+    expect(preview.at_css("#compaction-carry-on pre").text).to start_with(Chat::SENT_BY_OVERBEE).and include("<my_last_message>")
+    expect(preview.at_css("#compaction").text).to include("compacted by itself")
     expect(preview.at_css("#summarization-system pre").text).to eq(ChatTitle::SYSTEM_PROMPT)
     expect(preview.at_css("#summarization-prompt pre").text).to include("<conversation>", "#{project.name}'s")
   end

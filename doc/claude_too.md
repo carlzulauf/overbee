@@ -429,10 +429,10 @@ and `claude_model_server_id`, the account it belongs to.
 - **Leaving Claude**: nothing to do. The records are complete, and
   RubyLLM rebuilds from them. The session is kept on the chat in case it
   comes back to the same account.
-- **Compaction**: Claude Code compacts a long session by itself, so a
-  Claude chat doesn't fail when it outgrows its context, which "Trimming"
-  under Later in `rbbot.md` still means for the others. The records keep
-  everything either way.
+- **Compaction**: Claude Code's own is switched off (`DISABLE_AUTO_COMPACT`
+  and `DISABLE_COMPACT` in `ClaudeCli::REPLY_ENV`), and overbee compacts a
+  Claude chat by itself as it does the others (see Auto-compaction in
+  `rbbot.md`). The records keep everything either way.
 
 ### Approval
 

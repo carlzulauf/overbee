@@ -415,11 +415,18 @@ and a model name.
 
 Gotchas:
 
-- **Ollama's context window.** Ollama's default context is small, and it
-  silently drops the start of a conversation that outgrows it. A tool-heavy
-  chat outgrows it fast. It has to be raised, with `OLLAMA_CONTEXT_LENGTH` on
-  frix's server, a Modelfile, or `options.num_ctx` on the native API (which the
-  OpenAI-compatible endpoint doesn't take).
+- **Ollama's context window.** Ollama's default context is small, and a
+  tool-heavy chat outgrows it fast. It has to be raised, with
+  `OLLAMA_CONTEXT_LENGTH` on frix's server, a Modelfile, or `options.num_ctx`
+  on the native API (which the OpenAI-compatible endpoint doesn't take). A
+  conversation that outgrows it isn't refused on `/v1`, which RubyLLM uses:
+  Ollama silently drops the oldest messages, keeping the system prompt and
+  the last one, and answers with a 200, saying so only in `prompt_tokens`.
+  It's a 400 ("the prompt is longer than the context length…") only when
+  even those don't fit. The native `/api/chat` refuses instead with
+  `"truncate": false`, which `/v1` ignores. overbee compacts before it
+  comes to that, and takes a reply whose prompt came back far short as the
+  context overflowing (see Compaction, under The chat).
 - **Tool calling quality varies.** Large models (DeepSeek, most OpenRouter
   ones) handle it well. Small local models emit malformed calls, call tools in
   prose, or loop. The harness has to tolerate a bad call (tell the model and
@@ -931,6 +938,55 @@ runs as a one-off through the runner. The plan and what was built are in
   summary isn't indexed or shown, but loaded into a popover by its eye
   (`compactions#show`, a lazy Turbo Frame). The API sends a compaction
   with no content, and rbbot-cli draws it as a rule.
+- **Auto-compaction**: overbee compacts a chat by itself before the model's
+  sent more than its threshold (see [auto-compaction.md](auto-compaction.md)
+  for what was checked and decided), and nothing else compacts: Claude Code's
+  own is switched off (`DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT` in
+  `ClaudeCli::REPLY_ENV`), and so is RubyLLM's (`with_compaction(false)`,
+  `with_context_budget(nil)`). A `compact_boundary` that turns up anyway is
+  logged as a warning, and the reply goes on.
+  - **The threshold** is per model (`LlmModel#auto_compact_threshold`): its
+    `auto_compact_at`, or else 80% of its context length, kept 32k (or a
+    quarter of it) short of it, and 400k at most, rounded down (400k for
+    1M, 200k for 256k, 99k for 128k, 24k for 32k). Ollama's models without
+    a length use their maximum.
+    The Models page sets it, or turns it off, in each row's popover, and the
+    row shows it ("1M · compacts at 400k"). Each chat has its own switch,
+    "Auto" on the Compact row of its ⋮ menu (`ChatCompactItemComponent`).
+  - **Due**: on for the chat and its model, and the estimate's at the
+    threshold (`Chat#compaction_due?`). The estimate
+    (`Chat#context_estimate`) is the last reply's context as the provider
+    counted it, plus what's come since, at 3 characters a token.
+  - **Before my message**: a message that makes the chat due is queued, and
+    the chat's compacted first (trigger `before_message`). The queue's sent
+    once the summary's written, whole, after it.
+  - **Between tool calls**: each result's added to the round as it comes
+    back, and once the next request would be over the threshold, the reply
+    stops at the end of the round (RubyLLM's `Tool#halt`, or for Claude an
+    interrupt on its stream-json `control_request`), is compacted
+    (`mid_reply`), and carries on.
+  - **Overflow**: a request the model refuses as too long
+    (`ContextLengthExceededError`, Claude Code's `blocking_limit`, or a bad
+    request within 32k of the length), or one Ollama answered from part of
+    the conversation (`ChatReply#truncated?`), is compacted (`overflow`) and
+    carries on, or with auto-compaction off fails, saying to compact.
+  - **Carrying on**: after `mid_reply` or `overflow`, overbee sends
+    `Compaction::CARRY_ON`, with my last message (cut to 8,000 characters at
+    each end), as a message marked "[Sent by overbee, not typed by me.]". A
+    chat compacted twice in a row with no output between fails instead.
+  - **The summary's written however it fits** (`Compaction.way`): from the
+    whole conversation; or from its records, as text, in a fresh
+    conversation without tools; or in pieces (`Compaction::Pieces`), each
+    summarized with the summary so far. Each falls back to the next if the
+    model overflows. The chat's model writes it, unless the conversation
+    doesn't fit it, as when the chat's been switched to a smaller one: then
+    the model that wrote the last reply does, if it fits
+    (`Chat#compaction_summarizer`, kept as the compaction's
+    `summarizer_model`).
+  - **Shown**: the compaction's line says why ("Compacted mid-reply, at
+    405k"), as rbbot-cli's rule does; the status line's context tooltip adds
+    "compacts at 400k"; the API has `auto_compact`, `auto_compact_at`,
+    `trigger` and `trigger_tokens`.
 - **Concurrency**: `Chat#decide!` and `#resume!` are conditional UPDATEs,
   so a double click or a second tab can't answer a call twice or start two
   replies. A job that finds the chat's reply still registered (the one
@@ -1093,9 +1149,9 @@ here for them:
 - **Approval waits in the reply's thread**, inside the MCP call, where
   RubyLLM's ends and is run again. So a waiting Claude reply holds a job
   thread, which is why the pools grew, and a restart interrupts it.
-- **Compaction**: Claude Code compacts a long session by itself, so a
-  Claude chat doesn't fail when it outgrows its context. Compacting the
-  chat myself (see The chat) leaves the session for a new one.
+- **Compaction**: Claude Code's own is switched off, and overbee compacts a
+  Claude chat as it does any other (see Auto-compaction, under The chat).
+  Compacting leaves the session for a new one.
 
 ### The CLI
 
@@ -1121,10 +1177,6 @@ its own "As built". What changed here for it:
   OpenRouter).
 - A sandbox for scripts, with bubblewrap (see Safety).
 - `allowed-tools` letting a skill's scripts skip approval.
-- Compacting a chat by itself as it nears its model's context, as Claude
-  Code does a Claude chat's session. It's compacted only when I ask (see
-  The chat), so a chat that outgrows its context fails, or is cut short by
-  Ollama, until I do.
 - A shared library of helpers scripts can `require` (see Search). Ruby
   extensions are the start of one, loaded into every script rather than
   required, and written by hand rather than gathered from scripts.

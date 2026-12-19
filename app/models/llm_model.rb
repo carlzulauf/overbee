@@ -181,9 +181,10 @@ class LlmModel < ApplicationRecord
   end
 
   # Takes its name, context length and prices from OpenRouter's catalog. A
-  # pinned model's are its providers': the shortest context and the highest
-  # price. It's missing when OpenRouter, or every pinned provider, no
-  # longer has it.
+  # pinned model's are its providers': the longest context, as OpenRouter's
+  # own for a model is, since it routes a request only to endpoints it fits,
+  # and the highest price. It's missing when OpenRouter, or every pinned
+  # provider, no longer has it.
   def apply_catalog(catalog_model, endpoints)
     return self.missing = true unless catalog_model
     used = self.class.usable_endpoints(catalog_model, endpoints.select { |endpoint| endpoint.model_id == model_id }, zero_retention: zero_retention?)
@@ -192,7 +193,7 @@ class LlmModel < ApplicationRecord
     self.supports_tools = catalog_model.supports_tools
     self.missing = pinned? && used.empty?
     source = pinned? ? used : [catalog_model]
-    self.context_length = source.filter_map(&:context_length).min || context_length
+    self.context_length = source.filter_map(&:context_length).max || context_length
     self.input_price = source.filter_map(&:input_price).max
     self.output_price = source.filter_map(&:output_price).max
   end

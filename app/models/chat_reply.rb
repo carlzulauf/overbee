@@ -139,12 +139,12 @@ class ChatReply
   private
 
   def reply
-    model = chat.usable_model or return fail!(unusable_model)
-    @compaction = pending_compaction
-    build_context(model)
+    @compaction = chat.pending_compaction
+    @model = chat.reply_model or return fail!(unusable_model)
+    build_context(@model)
     return interrupt! if @stopped
     activate_typed_skill unless @compaction
-    @llm = build_client(model)
+    @llm = build_client(@model)
     return interrupt! if @stopped
     finish(@compaction ? compact : converse)
   rescue RubyLLM::CancelledError
@@ -189,13 +189,6 @@ class ChatReply
     @llm.add_message(role: :user, content: Compaction.prompt(@compaction.instructions))
     @llm.complete { |chunk| stream(chunk) }
     "idle"
-  end
-
-  # The compaction this reply's to write, if the chat's last message is one
-  # that's waiting for its summary
-  def pending_compaction
-    last = chat.messages.last
-    last if last&.compacting?
   end
 
   def unusable_model
@@ -369,7 +362,7 @@ class ChatReply
     {
       input_tokens: prompt, output_tokens: output, cached_tokens: tokens.cache_read,
       context_tokens: (prompt + output.to_i if prompt),
-      context_length: chat.llm_model&.effective_context_length,
+      context_length: (@model || chat.llm_model)&.effective_context_length,
       tokens_per_second: (output / streamed if output && streamed && streamed > 0 && chunks > 1)
     }
   end

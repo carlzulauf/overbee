@@ -349,15 +349,50 @@ class Chat < ApplicationRecord
   # (see ChatReply), without tools, and anything I send meanwhile is queued
   # until it's done. Raises CompactionError when the chat can't be
   # compacted now.
-  def compact!(instructions = nil)
+  #
+  # trigger is what started it, which the chat shows: manual, from the ⋮
+  # menu or /compact, or by itself (see #compaction_due?) before_message,
+  # mid_reply or overflow. It keeps the estimate then, and the model that's
+  # to write the summary, when it isn't the chat's (see
+  # #compaction_summarizer).
+  def compact!(instructions = nil, trigger: "manual")
     message = transaction do
       reload
       reason = not_compactable and raise CompactionError, reason
       close_open_tool_calls("The chat was compacted instead.")
       update!(status: "generating", error: nil, last_message_at: Time.current)
-      messages.create!(role: "compaction", llm_model_name: llm_model_name, instructions: instructions.to_s.strip.presence)
+      create_compaction(instructions, trigger)
     end
     started(message)
+  end
+
+  # The model that writes a compaction's summary: the chat's, if the
+  # conversation fits it; or else, as when the chat's been switched to a
+  # smaller model, the one that wrote the last reply, if it can still be
+  # picked and the conversation fits it, on the chat's Claude account if it
+  # has one, or else the largest; or else the chat's, which then writes from
+  # the records (see ChatReply#compact)
+  def compaction_summarizer(estimate = context_estimate)
+    model = usable_model
+    return model if model.nil? || model.fits?(estimate)
+    name = last_reply&.llm_model_name or return model
+    others = LlmModel.pickable.where(model_id: name).where.not(id: model.id).select { it.fits?(estimate) }
+    others.max_by { [(it.model_server_id == claude_model_server_id) ? 1 : 0, it.compaction_length.to_i] } || model
+  end
+
+  # The compaction this chat's reply is to write, if its last message is
+  # one that's waiting for its summary
+  def pending_compaction
+    last = Message.where(chat_id: id).order(:id).last
+    last if last&.compacting?
+  end
+
+  # The model the chat's next reply is from: a pending compaction's
+  # summarizer, if it has one that can still be picked, or else the chat's
+  # own, if it can be used
+  def reply_model
+    summarizer = pending_compaction&.summarizer_model
+    summarizer&.pickable? ? summarizer : usable_model
   end
 
   # Why the chat can't be compacted now, or nil if it can
@@ -538,6 +573,15 @@ class Chat < ApplicationRecord
     self.title ||= content.squish.truncate(TITLE_LENGTH)
     update!(status: "generating", error: nil, last_message_at: Time.current)
     messages.create!(role: "user", content: content)
+  end
+
+  # A compaction, about to be written, in the caller's transaction
+  def create_compaction(instructions, trigger)
+    estimate = context_estimate
+    summarizer = compaction_summarizer(estimate)
+    other = summarizer unless summarizer == usable_model
+    messages.create!(role: "compaction", llm_model_name: other&.label || llm_model_name, instructions: instructions.to_s.strip.presence,
+      trigger: trigger, trigger_tokens: (estimate unless trigger == "manual"), summarizer_model: other)
   end
 
   def started(message)

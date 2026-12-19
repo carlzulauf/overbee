@@ -441,6 +441,49 @@ RSpec.describe ChatReply do
       expect(sent.drop(1).map(&:first)).to eq(%i[user assistant user assistant])
     end
 
+    describe "by itself, before my message" do
+      let(:model) { server.llm_models.create!(model_id: "qwen3:30b", enabled: true, context_length: 32768, auto_compact_at: 1_000) }
+
+      it "queues my message, compacts the chat, and then sends my message, whole, after the summary" do
+        stub_replies "Hello.", "## Summary\nWe said hello.", "Got it."
+        ask("Hi")
+        long = "x" * 3_000
+        expect(chat.ask!(long)).to have_attributes(role: "compaction", trigger: "before_message", trigger_tokens: 1_002)
+        expect(chat.queued_messages.map(&:content)).to eq([long])
+        reply
+        expect(chat.messages.in_context.map(&:role)).to eq(%w[compaction])
+        expect(chat.compaction_due?(adding: long)).to be(false)
+
+        chat.send_queued!
+        reply
+        expect(chat.queued_messages).to be_empty
+        expect(chat.messages.in_context.map { [it.role, it.content] }).to eq([["compaction", "## Summary\nWe said hello."], ["user", long], ["assistant", "Got it."]])
+        expect(sent.drop(1).first(2)).to eq([[:user, Compaction.context("## Summary\nWe said hello.")], [:user, long]])
+      end
+
+      it "sends my message as it is when the chat's switched off, or isn't due" do
+        stub_replies "Hello.", "Again."
+        ask("Hi")
+        chat.update!(auto_compact: false)
+        expect(chat.ask!("x" * 3_000)).to have_attributes(role: "user")
+        reply
+        chat.update!(auto_compact: true)
+        # the last reply counted what it was given
+        expect(chat.reload.ask!("Short")).to have_attributes(role: "user")
+      end
+
+      it "compacts before sending what's queued when that's what makes it due" do
+        stub_replies "Hello.", "Summary.", "Got it."
+        ask("Hi")
+        chat.queued_messages.create!(content: "y" * 3_000)
+        chat.send_queued!
+        expect(chat.messages.last).to have_attributes(role: "compaction", trigger: "before_message")
+        reply
+        chat.send_queued!
+        expect(chat.messages.last).to have_attributes(role: "user", content: "y" * 3_000)
+      end
+    end
+
     describe "a conversation too big for the model whole" do
       # Each message's own words, which the records cut to 8,000 characters
       # at each end

@@ -287,11 +287,21 @@ class Chat < ApplicationRecord
   # Adds my message and starts the model's reply. Tool calls still waiting
   # on an approval are rejected, since I've said something else instead.
   # Any messages queued are sent first, in the same message. /compact
-  # compacts the chat instead.
+  # compacts the chat instead. When the chat's due to be compacted by
+  # itself (see #compaction_due?), my message is queued, and the chat's
+  # compacted first: it's sent, whole, after the summary, once that's
+  # written (see #send_queued!). That's returned then, rather than my message.
   def ask!(content)
     instructions = Compaction.command(content)
     return compact!(instructions) if instructions
-    message = transaction { add_message(content) }
+    message = transaction do
+      if compact_before?(content)
+        queued_messages.create!(content: content)
+        begin_compaction(nil, "before_message", adding: content)
+      else
+        add_message(content)
+      end
+    end
     started(message)
   end
 
@@ -356,13 +366,7 @@ class Chat < ApplicationRecord
   # to write the summary, when it isn't the chat's (see
   # #compaction_summarizer).
   def compact!(instructions = nil, trigger: "manual")
-    message = transaction do
-      reload
-      reason = not_compactable and raise CompactionError, reason
-      close_open_tool_calls("The chat was compacted instead.")
-      update!(status: "generating", error: nil, last_message_at: Time.current)
-      create_compaction(instructions, trigger)
-    end
+    message = transaction { begin_compaction(instructions, trigger) }
     started(message)
   end
 
@@ -464,10 +468,16 @@ class Chat < ApplicationRecord
   # to go with my next message, or be cancelled.
   # Checked and sent in one transaction, which SQLite runs one at a time, so
   # a reply ending as I queue one can't leave it behind, or send it twice.
+  #
+  # When the chat's due to be compacted by itself, with them, it's compacted
+  # instead, and they're sent once that's done, as this is called again at
+  # the end of every reply, the compaction's too.
   def send_queued!
     message = transaction do
       reload
-      add_message if status == "idle" && !draft? && !archived? && usable_model && queued_messages.exists?
+      next unless status == "idle" && !draft? && !archived? && usable_model && queued_messages.exists?
+      queued = queued_messages.map(&:content).join("\n\n")
+      compact_before?(queued) ? begin_compaction(nil, "before_message", adding: queued) : add_message
     end
     started(message) if message
   end
@@ -575,10 +585,26 @@ class Chat < ApplicationRecord
     messages.create!(role: "user", content: content)
   end
 
+  # Whether the chat's to be compacted before my message goes, as it's due,
+  # with it, and can be now
+  def compact_before?(content)
+    compaction_due?(adding: content) && not_compactable.nil?
+  end
+
+  # The compaction's started, in the caller's transaction (see #compact!),
+  # before adding, my message, is sent
+  def begin_compaction(instructions, trigger, adding: nil)
+    reload
+    reason = not_compactable and raise CompactionError, reason
+    close_open_tool_calls("The chat was compacted instead.")
+    update!(status: "generating", error: nil, last_message_at: Time.current)
+    create_compaction(instructions, trigger, adding)
+  end
+
   # A compaction, about to be written, in the caller's transaction
-  def create_compaction(instructions, trigger)
-    estimate = context_estimate
-    summarizer = compaction_summarizer(estimate)
+  def create_compaction(instructions, trigger, adding = nil)
+    summarizer = compaction_summarizer
+    estimate = context_estimate(adding:)
     other = summarizer unless summarizer == usable_model
     messages.create!(role: "compaction", llm_model_name: other&.label || llm_model_name, instructions: instructions.to_s.strip.presence,
       trigger: trigger, trigger_tokens: (estimate unless trigger == "manual"), summarizer_model: other)

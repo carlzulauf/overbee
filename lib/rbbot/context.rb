@@ -23,6 +23,8 @@ module Rbbot
   # (#tool), and a prompt can say what's only for it (see Rbbot::Prompt).
   class Context
     attr_reader :host, :directory, :chat, :model, :timeout, :auto
+    # How the model's scripts are linted: one of LintMode::ALL
+    attr_reader :lint_mode
     attr_accessor :on_output
     # Given a tool call's result, says whether the model's turn is to end
     # once the round's calls are done, as the chat's due to be compacted
@@ -38,8 +40,10 @@ module Rbbot
     # A tool's name as the model's given it, to name it by in a prompt
     def tool(name) = Tools.named(name, claude: claude?)
 
-    def initialize(host:, directory:, chat: nil, model: nil, approver: Approval::AUTO, auto: nil, timeout: Runner::TIMEOUT, on_output: nil)
+    def initialize(host:, directory:, chat: nil, model: nil, approver: Approval::AUTO, auto: nil, timeout: Runner::TIMEOUT, on_output: nil,
+      lint_mode: LintMode::DEFAULT)
       @host = host
+      @lint_mode = lint_mode
       @directory = directory
       @chat = chat
       @model = model
@@ -79,9 +83,10 @@ module Rbbot
     end
 
     # Lints (unless lint: false), asks for approval (unless approve: false),
-    # runs and records source, returning the saved Script. Only a syntax
-    # error rejects a script; the linter's other findings are recorded as
-    # warnings, and it runs as written. A rejected or declined script is
+    # runs and records source, returning the saved Script. A syntax error
+    # rejects a script, and so do the linter's offenses when lint_mode is
+    # blocking; otherwise they're recorded as warnings (or, disabled, not
+    # looked for), and it runs as written. A rejected or declined script is
     # recorded too, without running. rbbot's extensions
     # (see Rbbot::Extensions) are loaded before it when extensions is true,
     # as they are for the model's scripts, the ones that are linted.
@@ -96,7 +101,7 @@ module Rbbot
       return refuse(script, "declined", "Stopped") if stopped?
 
       if lint
-        result = Lint.check(source)
+        result = Lint.check(source, mode: lint_mode)
         script.lint = result.to_h
         return refuse(script, "rejected") unless result.ok?
       end

@@ -34,6 +34,13 @@ class LlmModelRowComponent < ApplicationComponent
     default ? "#{LlmModel.short_tokens(default)} by default" : "tokens"
   end
 
+  # The lint modes, after the default, which is blank: every model's, as
+  # the settings page sets it
+  def lint_mode_options
+    default = Rbbot::LintMode::LABELS[Setting.lint_mode]
+    [["Default (#{default.downcase})", ""], *Rbbot::LintMode::ALL.map { [Rbbot::LintMode::LABELS[it], it] }]
+  end
+
   def length_title
     if @model.context_length_override then "Set by hand"
     elsif @model.context_length then "From the server"

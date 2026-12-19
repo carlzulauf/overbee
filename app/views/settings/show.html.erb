@@ -65,6 +65,16 @@
           <h3 class="font-medium">Tools</h3>
           <%= render ContextItemsComponent.new(kind: "tool", items: @context.tools) %>
         </div>
+
+        <%# How execute_ruby's scripts are linted (Rbbot::LintMode), for every model but one with its own %>
+        <div id="linting" class="flex flex-col gap-2">
+          <h3 class="font-medium">Linting</h3>
+          <p class="text-sm opacity-70">How the model's scripts are checked with standard. A model can have its own, on the Models page.</p>
+          <% current = Setting.lint_mode %>
+          <%= render PickerComponent.new(url: lint_mode_path, label: "Linting", current:,
+                choices: Rbbot::LintMode::ALL.map { [Rbbot::LintMode::LABELS[it], it] }) %>
+          <p class="text-sm opacity-70"><%= Rbbot::LintMode::HINTS[current] %></p>
+        </div>
       </div>
     </section>
 

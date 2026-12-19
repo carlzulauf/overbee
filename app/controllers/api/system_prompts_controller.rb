@@ -13,7 +13,8 @@ module Api
         project = find_project
       end
       model = params[:model].present? ? find_model(params[:model]) : (@chat&.usable_model || LlmModel.default)
-      context = Rbbot::Context.new(host: project.host, directory: project.directory, chat: @chat, model: model&.model_id)
+      context = Rbbot::Context.new(host: project.host, directory: project.directory, chat: @chat, model: model&.model_id,
+        lint_mode: model&.effective_lint_mode || Setting.lint_mode)
       context.environment = @chat.environment if @chat&.environment
       render json: {
         project: {key: project.key, directory: project.directory, machine: project.host.name},

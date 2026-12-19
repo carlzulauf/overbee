@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_100000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -188,6 +188,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_000000) do
     t.boolean "summarizer_model", default: false, null: false
     t.boolean "auto_compact", default: true, null: false
     t.integer "auto_compact_at"
+    t.string "lint_mode"
     t.index ["default_model"], name: "index_llm_models_on_one_default", unique: true, where: "default_model"
     t.index ["model_server_id", "model_id", "providers", "zero_retention"], name: "index_llm_models_uniquely", unique: true
     t.index ["model_server_id"], name: "index_llm_models_on_model_server_id"
@@ -327,6 +328,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_000000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id"], name: "index_sessions_on_user_id"
+  end
+
+  create_table "settings", force: :cascade do |t|
+    t.string "key", null: false
+    t.json "value"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_settings_on_key", unique: true
   end
 
   create_table "tool_calls", force: :cascade do |t|

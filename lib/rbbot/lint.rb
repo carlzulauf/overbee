@@ -4,9 +4,15 @@ require "standard"
 
 module Rbbot
   # Checks a model's script before it runs: Prism for its syntax, which
-  # rejects the script, then standard, whose offenses are only warnings for
-  # the model to learn from. Nothing is autocorrected: the script runs as
-  # written. Metrics cops, which standard turns off, come back as advice.
+  # rejects the script, then standard, as the mode (see LintMode) says:
+  #
+  # - informational: offenses are warnings for the model to learn from,
+  #   and the script runs
+  # - blocking: offenses reject the script, for the model to send again
+  # - disabled: standard isn't run, only Prism
+  #
+  # Nothing is autocorrected: the script runs as written. Metrics cops,
+  # which standard turns off, come back as advice, which never rejects one.
   #
   # Records from before linting was informational have autocorrections
   # (corrected, #diff) and offenses that rejected their script, and are
@@ -20,23 +26,33 @@ module Rbbot
       def to_s = "line #{line}: #{cop}: #{message}"
     end
 
-    Result = Data.define(:source, :corrected, :syntax_errors, :offenses, :advice, :duration) do
+    # A record from before modes is informational
+    Result = Data.define(:source, :corrected, :syntax_errors, :offenses, :advice, :duration, :mode) do
       def self.from_h(hash)
         hash = hash.symbolize_keys
         offenses = ->(list) { Array(list).map { |offense| Offense.from_h(offense) } }
         new(source: hash[:source], corrected: hash[:corrected], syntax_errors: offenses[hash[:syntax_errors]],
-          offenses: offenses[hash[:offenses]], advice: offenses[hash[:advice]], duration: hash[:duration])
+          offenses: offenses[hash[:offenses]], advice: offenses[hash[:advice]], duration: hash[:duration],
+          mode: hash[:mode] || LintMode::INFORMATIONAL)
       end
 
-      def ok? = syntax_errors.empty?
+      def ok? = syntax_errors.empty? && !blocked?
+      def blocking? = mode == LintMode::BLOCKING
+      # Whether the linter's offenses, rather than the syntax, rejected it
+      def blocked? = blocking? && offenses.any?
       def changed? = corrected != source
       def diff = changed? ? Diff.unified(source, corrected, "script.rb") : ""
 
-      # What the model is told when its script is rejected
-      def errors = syntax_errors.map { |error| "line #{error.line}, column #{error.column}: #{error.message}" }
+      # What the model is told when its script is rejected: its syntax
+      # errors, or else, when linting blocks, the offenses
+      def errors
+        return syntax_errors.map { |error| "line #{error.line}, column #{error.column}: #{error.message}" } if syntax_errors.any?
+        blocking? ? offenses.map(&:to_s) : []
+      end
 
-      # Style offenses and advice, neither of which stops a script
-      def warnings = offenses + advice
+      # What's found that doesn't stop a script: advice, and the offenses
+      # too unless linting blocks
+      def warnings = blocking? ? advice : offenses + advice
 
       def to_h = super.merge(syntax_errors: syntax_errors.map(&:to_h), offenses: offenses.map(&:to_h), advice: advice.map(&:to_h))
     end
@@ -64,7 +80,8 @@ module Rbbot
 
     LOCK = Mutex.new
 
-    def self.check(source)
+    def self.check(source, mode: LintMode::DEFAULT)
+      raise ArgumentError, "unknown lint mode #{mode.inspect}" unless LintMode.valid?(mode)
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       # Models seldom end a script with a newline, which isn't worth telling
       # them about every time
@@ -72,8 +89,9 @@ module Rbbot
       syntax_errors = Prism.parse(source).errors.map do |error|
         Offense.new(cop: "Syntax", line: error.location.start_line, column: error.location.start_column + 1, message: error.message)
       end
-      corrected, offenses, advice = syntax_errors.empty? ? standard(source) : [source, [], []]
-      Result.new(source:, corrected:, syntax_errors:, offenses:, advice:,
+      linted = syntax_errors.empty? && mode != LintMode::DISABLED
+      corrected, offenses, advice = linted ? standard(source) : [source, [], []]
+      Result.new(source:, corrected:, syntax_errors:, offenses:, advice:, mode:,
         duration: Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
     end
 

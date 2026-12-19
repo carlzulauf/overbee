@@ -11,6 +11,7 @@
       <% if @model.name.present? && @model.model_id != @model.slug %><span class="truncate">· <%= @model.model_id %></span><% end %>
       <% if @model.missing? %><span class="badge badge-xs badge-warning">missing</span><% end %>
       <% if @model.supports_tools == false %><span class="badge badge-xs">no tools</span><% end %>
+      <% if @model.lint_mode %><span class="badge badge-xs" title="Its own lint mode">lint <%= @model.lint_mode %></span><% end %>
     </div>
   </div>
   <button type="button" popovertarget="<%= menu_id %>" style="anchor-name: --<%= menu_id %>" title="<%= length_title %>"
@@ -45,6 +46,10 @@
           <p class="label whitespace-normal">
             A chat's compacted before the model's sent more than this. Blank works it out from the context length<%= ", which isn't known yet" unless @model.compaction_length %>.
           </p>
+          <label class="fieldset-legend mt-2" for="<%= menu_id %>_lint_mode">Linting</label>
+          <%= form.select :lint_mode, lint_mode_options, {}, id: "#{menu_id}_lint_mode", class: "select w-full",
+                aria: { label: "How #{@model.display_name}'s scripts are linted" } %>
+          <p class="label whitespace-normal">How its scripts are checked with standard. Default follows the settings page.</p>
           <div class="card-actions mt-2">
             <%= form.submit "Save", class: "btn btn-primary btn-sm" %>
             <button type="button" class="btn btn-ghost btn-sm" popovertarget="<%= menu_id %>" popovertargetaction="hide">Cancel</button>

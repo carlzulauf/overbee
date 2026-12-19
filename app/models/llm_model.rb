@@ -46,6 +46,9 @@ class LlmModel < ApplicationRecord
   validates :context_length_override, numericality: {only_integer: true, greater_than: 0, allow_nil: true}
   validates :auto_compact_at, numericality: {only_integer: true, greater_than: 0, allow_nil: true}
   validate :auto_compact_at_within_length
+  validates :lint_mode, inclusion: {in: Rbbot::LintMode::ALL}, allow_nil: true
+
+  normalizes :lint_mode, with: ->(mode) { mode.presence }
 
   before_validation :assign_slug, on: :create
   before_save :undefault_others, if: -> { default_model? && default_model_changed? }
@@ -151,6 +154,12 @@ class LlmModel < ApplicationRecord
   # What's kept free beyond a threshold, for a model of this length
   def compaction_reserve(length = compaction_length)
     [COMPACTION_RESERVE, length / 4].min
+  end
+
+  # How its scripts are linted: its own mode, set on the Models page, or
+  # else every model's (Setting.lint_mode)
+  def effective_lint_mode
+    lint_mode || Setting.lint_mode
   end
 
   # Its name, then its pinned providers': "DeepSeek V3.2 · DeepInfra, Fireworks"

@@ -746,6 +746,51 @@ RSpec.describe ClaudeReply do
       expect(chat.claude_session_id).to eq("00000000-0000-4000-8000-000000000001")
     end
 
+    it "writes from the records, in a new session, when the session's too long for the model, and doesn't record claude's complaint" do
+      ask("What's the capital of France?", :plain)
+      compact(:plain, streams: %w[plain blocking_limit plain])
+
+      expect(chat).to have_attributes(status: "idle", error: nil)
+      expect(claude_runs.size).to eq(3)
+      expect(resumed(claude_runs[1])).to eq("00000000-0000-4000-8000-000000000001")
+      expect(resumed).to be_nil
+      expect(sent).to start_with("The conversation so far, carried over from another model or session:\n\n<previous_conversation>\n")
+        .and end_with("</previous_conversation>\n\n#{Compaction.prompt}")
+      expect(compaction.content).to eq("Paris.")
+      expect(chat.messages.pluck(:content)).not_to include("Prompt is too long")
+    end
+
+    it "writes in pieces, each asked on its own, when even the records are too long for the model" do
+      model.update!(context_length_override: 8_192)
+      ask("What's the capital of France?", :plain)
+      chat.messages.create!(role: "user", content: "x " * 10_000)
+      chat.messages.create!(role: "assistant", content: "y " * 10_000)
+      compact(:plain, answers: ["too_long", "First.", "Second.", "Third.\n<title>🧪 In pieces</title>"])
+
+      expect(chat).to have_attributes(status: "idle", error: nil, title: "🧪 In pieces")
+      expect(compaction.content).to eq("Third.")
+      expect(claude_runs.count { it["argv"].include?("stream-json") }).to eq(1)
+      asks = claude_calls(config_dir).select { |call| call["argv"].first(3) == ["-p", "--output-format", "json"] }
+      expect(asks.size).to eq(4)
+      expect(asks.last["stdin"]).to start_with(Compaction.context("Second.")).and end_with(Compaction.prompt)
+    end
+
+    it "is written by the Claude model that wrote the last reply when the chat's moved to a model it's too long for" do
+      ask("What's the capital of France?", :plain)
+      ollama = ModelServer.new(name: "frix", base_url: "http://frix:11434/v1", kind: "ollama").tap { |server| server.save!(validate: false) }
+      small = ollama.llm_models.create!(model_id: "qwen3:30b", enabled: true, context_length: 4_096)
+      replies.last.update!(context_tokens: 50_000)
+      chat.update!(llm_model: small)
+      claude_replies(config_dir, :resume_other_model)
+      chat.compact!
+      perform_enqueued_jobs(only: ChatReplyJob)
+
+      expect(chat.reload).to have_attributes(status: "idle", error: nil, llm_model: small)
+      expect(compaction).to have_attributes(summarizer_model: model, content: start_with("I'm Claude Opus 5.5"))
+      expect(resumed).to eq("00000000-0000-4000-8000-000000000001")
+      expect(model_flag).to eq("claude-sonnet-5-5")
+    end
+
     it "gives a new session the conversation, without the compaction, when the chat has no session to resume" do
       ask("What's the capital of France?", :plain)
       File.delete(session_file)

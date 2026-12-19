@@ -441,6 +441,66 @@ RSpec.describe ChatReply do
       expect(sent.drop(1).map(&:first)).to eq(%i[user assistant user assistant])
     end
 
+    describe "a conversation too big for the model whole" do
+      # Each message's own words, which the records cut to 8,000 characters
+      # at each end
+      def said(count, size)
+        count.times do |n|
+          chat.messages.create!(role: n.even? ? "user" : "assistant", content: "#{n}:" + "word " * (size / 5))
+        end
+      end
+
+      it "is written from the records, in a fresh conversation without tools" do
+        said(4, 20_000)
+        stub_replies "## Summary\nFrom the records."
+        compact
+
+        expect(chat.status).to eq("idle")
+        expect(compaction.content).to eq("## Summary\nFrom the records.")
+        expect(llms.last.tools).to be_empty
+        expect(sent.drop(1).size).to eq(2)
+        expect(sent.drop(1).first.second).to start_with("The conversation so far, carried over from another model or session:\n\n<previous_conversation>\n")
+          .and include("characters cut").and end_with(Compaction.prompt)
+      end
+
+      it "falls back to the records when the whole conversation overflows the model" do
+        said(2, 100)
+        stub_replies RubyLLM::ContextLengthExceededError.new("the prompt is longer than the context length"), "From the records."
+        compact
+
+        expect(chat.status).to eq("idle")
+        expect(compaction.content).to eq("From the records.")
+        expect(llms.size).to eq(2)
+        expect(sent.drop(1).first.second).to include("<previous_conversation>")
+      end
+
+      it "is written in pieces when even the records don't fit, each with the summary so far, the last one's title kept" do
+        model.update!(context_length: 8_192)
+        said(4, 12_000)
+        stub_replies "First.\n<title>🧪 Not this one</title>", "Second.", "Third.", "Fourth.\n<title>🧪 The whole thing</title>"
+        compact
+
+        expect(chat).to have_attributes(status: "idle", title: "🧪 The whole thing")
+        expect(compaction.content).to eq("Fourth.")
+        # the reply's own client, then one for each piece
+        expect(llms.size).to eq(5)
+        expect(sent(llms[1]).drop(1).first.second).to start_with("The conversation so far").and end_with(Compaction.prompt)
+        expect(sent(llms[2]).drop(1).first.second).to start_with(Compaction.context("First."))
+          .and include("The conversation that came after that summary:\n\n<conversation_continued>\n<message role=\"assistant\">\n1:")
+        expect(sent(llms[4]).drop(1).first.second).to start_with(Compaction.context("Third."))
+      end
+
+      it "fails, compacting nothing, when a piece still overflows at an eighth of the size" do
+        model.update!(context_length: 8_192)
+        said(2, 12_000)
+        stub_replies(*Array.new(4) { RubyLLM::ContextLengthExceededError.new("too long") })
+        compact
+
+        expect(chat).to have_attributes(status: "failed", error: "too long")
+        expect(compaction).to have_attributes(interrupted: true, compacted: true)
+      end
+    end
+
     it "is marked stopped when it's interrupted" do
       stub_replies "Hello."
       ask("Hi")

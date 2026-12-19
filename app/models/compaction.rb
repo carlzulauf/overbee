@@ -25,6 +25,10 @@ module Compaction
     Last, after the summary, give the whole conversation a title, for my list of chats, on a line of its own, as <title>…</title>. Start it with one emoji that suits what the conversation is about, then exactly one space character, then 3 to 8 words, in sentence case, naming the feature, file, bug, tool or topic it's for, with no quotes and no full stop at the end, as in "🐛 Fix the flaky login test". Never put the first word right against the emoji. Chats are listed by project, so don't name the project you're working in.
   TEXT
 
+  # How a summary's written, in order: each falls back to the next (see
+  # .way)
+  WAYS = %i[whole records pieces].freeze
+
   # The title after the summary, as the prompt asks for it
   TITLE = %r{\s*<title>(.*?)</title>\s*\z}m
 
@@ -49,6 +53,24 @@ module Compaction
   def prompt(instructions = nil)
     return PROMPT if instructions.blank?
     "#{PROMPT}\nMy instructions for this summary, which come first:\n\n#{instructions.strip}\n"
+  end
+
+  # The conversation from the records, as one message, for a summarizer it
+  # doesn't fit whole: each long tool result and its arguments, and each
+  # long message, cut to its start and end (see ClaudeHistory)
+  def records(messages)
+    ClaudeHistory.previous_conversation(messages, content_edge: ClaudeHistory::CONTENT_EDGE).to_s
+  end
+
+  # How a summarizer's to be given the conversation, and why, for the log:
+  # whole, as the model has it, when the estimate fits it (see
+  # LlmModel#fits?); or else from the records, when they fit; or else in
+  # pieces (see Pieces). Each falls back to the next on an overflow.
+  def way(model, estimate:, records:)
+    return [:whole, "the conversation, about #{estimate} tokens, fits #{model.label}"] if model.fits?(estimate)
+    tokens = LlmModel.estimate_tokens(records.length + PROMPT.length)
+    return [:records, "the conversation, about #{estimate} tokens, is too big for #{model.label}, but its records, about #{tokens}, fit"] if model.fits?(tokens)
+    [:pieces, "even the conversation's records, about #{tokens} tokens, are too big for #{model.label}"]
   end
 
   # The summary, as the model's given it from then on, in place of what it

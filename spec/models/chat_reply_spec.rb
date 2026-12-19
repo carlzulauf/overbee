@@ -484,6 +484,50 @@ RSpec.describe ChatReply do
       end
     end
 
+    describe "when the context overflows" do
+      # Ollama's answer to a prompt over num_ctx, from /v1/chat/completions
+      def overflow_from_ollama
+        stub_request(:post, "http://frix:11434/v1/chat/completions").to_return(status: 400, headers: {"Content-Type" => "application/json"},
+          body: {error: {message: "the prompt is longer than the context length currently available to the model; " \
+            "reduce the prompt or increase the context length", type: "invalid_request_error", param: nil, code: nil}}.to_json)
+      end
+
+      before do
+        stub_replies "Hello."
+        ask("Hi")
+        # the model's asked for real from here, of WebMock's stubs
+        RubyLLM::TestHelper::Script.clear
+      end
+
+      it "compacts the chat, and carries on once the summary's written" do
+        overflow_from_ollama
+        chat.ask!("Read it all")
+        reply
+
+        expect(chat.status).to eq("generating")
+        expect(compaction).to have_attributes(trigger: "overflow", content: "")
+        expect(chat.messages.where(role: "user").last.content).to eq("Read it all")
+
+        stub_replies "## Summary\nWe said hello.", "Carrying on."
+        reply
+        expect(chat.messages.last).to have_attributes(role: "user", content: include("as it outgrew the model's context", "<my_last_message>\nRead it all\n"))
+        reply
+        expect(chat).to have_attributes(status: "idle", error: nil)
+        expect(chat.messages.in_context.map(&:role)).to eq(%w[compaction user assistant])
+      end
+
+      it "fails, saying how to go on, when the chat doesn't compact by itself" do
+        chat.update!(auto_compact: false)
+        overflow_from_ollama
+        chat.ask!("Read it all")
+        reply
+
+        expect(chat).to have_attributes(status: "failed",
+          error: "The chat's too long for qwen3:30b. Compact it (⋮ or /compact), or turn on auto-compaction.")
+        expect(chat.messages.where(role: "compaction")).to be_empty
+      end
+    end
+
     describe "a conversation too big for the model whole" do
       # Each message's own words, which the records cut to 8,000 characters
       # at each end

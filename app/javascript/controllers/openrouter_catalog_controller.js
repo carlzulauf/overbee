@@ -162,8 +162,8 @@ export default class extends Controller {
 
   // What a model would be with the providers chosen: its endpoints that
   // qualify (as LlmModel.usable_endpoints, and of the providers chosen), the
-  // shortest context of them and their range of prices. Nothing when it
-  // doesn't qualify.
+  // longest context of them (as LlmModel#apply_catalog) and their range of
+  // prices. Nothing when it doesn't qualify.
   offer(model) {
     if (this.toolsOnlyTarget.checked && !model.tools) return null
     let endpoints = model.endpoints
@@ -175,7 +175,7 @@ export default class extends Controller {
     if (!pinned) return { endpoints, context: model.context_length, prices: model.output_price == null ? [] : [model.output_price] }
     const prices = endpoints.map(endpoint => endpoint[OUTPUT]).filter(price => price != null).sort((a, b) => a - b)
     const contexts = endpoints.map(endpoint => endpoint[CONTEXT]).filter(Boolean)
-    return { endpoints, context: contexts.length ? Math.min(...contexts) : model.context_length, prices }
+    return { endpoints, context: contexts.length ? Math.max(...contexts) : model.context_length, prices }
   }
 
   modelRow(model) {

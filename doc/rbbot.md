@@ -338,7 +338,10 @@ and its catalog is fetched in the background.
   rest), filtered by name and minimum context length, and ordered by name or
   output price. Choosing providers narrows it at once to the models at least
   one of them offers (with tools), and its context and price become theirs:
-  the shortest context, and the range of their prices, ordered by the lowest.
+  the longest context, and the range of their prices, ordered by the lowest.
+  The longest, as OpenRouter's own context for a model is, since it routes a
+  request only to the endpoints it fits: one 256k endpoint among 1M ones
+  doesn't make the model 256k.
   The page fetches the catalog as JSON and filters it in a Stimulus
   controller, so choices survive the filters.
 - **Add** configures each chosen model, enabled, with those of the chosen
@@ -725,7 +728,7 @@ started with the extension from before.
   and `zero_retention`, unique per server with its model id; only configured
   ones are kept (the migration deleted an OpenRouter server's disabled ones).
   `ModelServer#add_catalog_models(ids, providers:, zero_retention:)` adds
-  them, and `LlmModel#apply_catalog` takes its name, the shortest context
+  them, and `LlmModel#apply_catalog` takes its name, the longest context
   and the highest prices (`input_price`, `output_price`, dollars per million
   tokens) of its pinned providers, or the model's own unpinned. A refresh
   marks it missing when OpenRouter, or every pinned provider, no longer has
@@ -1209,8 +1212,8 @@ Decisions made along the way, to revisit:
 - **Tool rounds aren't capped**, and I watch for a model that loops. Bad
   calls are capped at 3 in a row, a guess.
 - **A pinned OpenRouter model shows its providers' highest price**, and its
-  shortest context. OpenRouter picks among them by its own routing, so
-  either end may be what's paid. Show the range?
+  longest context. OpenRouter picks among them by its own routing, so
+  either end of the price may be what's paid. Show the range?
 - **Zero retention is chosen as a provider filter**, and also sent with the
   models added then. It could be a checkbox of its own beside Add.
 - **OpenRouter's catalog is replaced whole on each refresh**, about 470

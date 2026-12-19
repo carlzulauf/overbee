@@ -284,6 +284,13 @@ RSpec.describe ModelServer do
       expect(unpinned.reload).to have_attributes(missing: false, context_length: 131072, output_price: 0.03)
     end
 
+    it "gives a model pinned to several providers the longest context of theirs, as OpenRouter routes to whichever fits" do
+      server = catalogued
+      server.catalog_endpoints.where(model_id: "deepseek/deepseek-v3.2", provider_slug: "siliconflow").update_all(context_length: 65536)
+      added = server.add_catalog_models(%w[deepseek/deepseek-v3.2], providers: %w[deepinfra siliconflow])
+      expect(added.first).to have_attributes(providers: %w[deepinfra siliconflow], context_length: 163840)
+    end
+
     it "brings its configured models up to date even when one's invalid otherwise, as by a slug from before they were cut short" do
       server = catalogued
       model = server.add_catalog_models(%w[mistralai/mistral-nemo]).first

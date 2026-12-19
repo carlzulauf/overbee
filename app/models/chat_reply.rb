@@ -111,6 +111,8 @@ class ChatReply
     @live = {}
     @steer_lock = Mutex.new
     @steering = Set.new
+    @round_lock = Mutex.new
+    @round_chars = 0
   end
 
   # Unless the chat's stopped meanwhile. While another reply is still
@@ -259,6 +261,7 @@ class ChatReply
     @context = Rbbot::Context.new(host: chat.project.host, directory: chat.project.directory, chat: chat, model: model.model_id, approver: approver,
       auto: method(:auto_run?), on_output: ->(_stream, text, call_id = nil) { output(text, call_id) })
     @context.activated_skills.merge(chat.activated_skills)
+    @context.compaction_check = method(:compaction_check?) unless @compaction
     if chat.environment
       @context.environment = chat.environment
     else
@@ -270,6 +273,29 @@ class ChatReply
   # auto-run: by RubyLLM's Tool#ask (see Rbbot::RubyLlmTool)
   def approver
     ->(*) { raise "RubyLlmTool asks through the chat" }
+  end
+
+  # Whether the chat's due to be compacted before the model's asked again,
+  # once a tool call's come back with result (see Chat#compaction_due?): the
+  # last request's prompt and output, as the provider counted them, and the
+  # round's results so far, estimated. Calls run at once, on threads of
+  # their own, so the round's added to under a lock. Whether the chat's
+  # switched on is read afresh, as auto-run is. Once it's due, the reply
+  # stops at the end of the round, and the chat's compacted (see #finish).
+  def compaction_check?(result)
+    characters = @round_lock.synchronize { @round_chars += result.length }
+    return true if @compact_due
+    threshold = (@model.auto_compact_threshold if Chat.where(id: chat.id).pick(:auto_compact)) or return false
+    tokens = (@request_tokens || chat.context_estimate) + LlmModel.estimate_tokens(characters)
+    return false if tokens < threshold
+    Rails.logger.info "[rbbot] chat #{chat.id}'s next request would be about #{tokens} tokens, over #{threshold}, so it's compacted first"
+    @compact_due = true
+  end
+
+  # The model's message is in, so a round of its tool calls starts
+  def new_round(message)
+    @request_tokens = message.context_tokens if message.context_tokens
+    @round_lock.synchronize { @round_chars = 0 }
   end
 
   # Whether the chat's on auto-run, read afresh at each call that needs
@@ -303,6 +329,7 @@ class ChatReply
   def rebuild(llm)
     @records = {}
     messages = context_messages.includes(:tool_calls).to_a
+    @request_tokens = messages.rfind(&:assistant?)&.context_tokens
     messages.each do |message|
       next if message.assistant? && message.content.blank? && message.tool_calls.empty?
       calls = message.tool_calls.to_a
@@ -406,6 +433,7 @@ class ChatReply
     message.thinking = llm_message.thinking.text if llm_message.thinking&.text.present?
     message.assign_attributes(token_stats(llm_message.tokens, chunks, message))
     message.save!
+    new_round(message)
     llm_message.tool_calls.each_value do |llm_call|
       @records[llm_call.id] = message.tool_calls.create!(call_id: llm_call.id, name: llm_call.name, arguments: llm_call.arguments || {})
     end
@@ -519,8 +547,20 @@ class ChatReply
 
   def finish(status)
     return finish_compaction if @compaction
+    return compact_mid_reply if @compact_due && status == "idle"
     chat.update!(status: status, error: nil)
     chat.broadcast_status
+  end
+
+  # The reply stopped at the end of a round of tool calls, as the chat's
+  # due to be compacted, which it is now, after which it carries on (see
+  # Chat#carry_on!). A round that waits on me still waits, and is checked
+  # again when it's run again.
+  def compact_mid_reply
+    chat.update!(status: "idle", error: nil)
+    chat.compact!(trigger: "mid_reply")
+  rescue Chat::CompactionError => e
+    fail!(e.message)
   end
 
   # The chat's compacted, once there's a summary to go on from

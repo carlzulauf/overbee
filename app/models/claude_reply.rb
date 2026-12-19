@@ -285,6 +285,16 @@ class ClaudeReply < ChatReply
     end
   end
 
+  # A control request, such as an interrupt, as one stream-json line. Its
+  # control_response isn't needed.
+  def write_control(**request)
+    @stdin_lock.synchronize do
+      raise IOError, "claude's stdin is closed" if @stdin.closed?
+      @stdin.puts({type: "control_request", request_id: "req_#{SecureRandom.hex(6)}", request: request}.to_json)
+      @stdin.flush
+    end
+  end
+
   def close_stdin
     @stdin_lock.synchronize { @stdin.close unless @stdin.closed? }
   end
@@ -297,7 +307,7 @@ class ClaudeReply < ChatReply
   # #superseded?); one claude can't be given stays queued. Says whether it
   # wrote any.
   def steer
-    return false if @compaction || @failure || @stopped || superseded?
+    return false if @compaction || @compact_due || @failure || @stopped || superseded?
     QueuedMessage.where(chat_id: chat.id).order(:id).to_a.count do |queued|
       Chat.find(chat.id).steer!(queued) do |message|
         write_message(with_images(queued.content, queued.content), message.id)
@@ -326,7 +336,7 @@ class ClaudeReply < ChatReply
   # one's been queued since. Otherwise it's done, and the reply closes its
   # stdin, so it exits.
   def another_turn?
-    return false if @failure || @stopped || @superseded || !@session_id
+    return false if @failure || @stopped || @superseded || @compact_due || !@session_id
     return false if @result["is_error"] || @result["terminal_reason"] != "completed"
     awaiting_replay? || steer
   end
@@ -547,12 +557,22 @@ class ClaudeReply < ChatReply
     message.thinking = (@thinkings.any? ? @thinkings.join("\n\n") : @thinking).presence
     message.interrupted = false
     message.assign_attributes(token_stats(tokens(@usage), @chunks, message))
+    return discard(message) if @interrupt_written && message.content.blank? && message.thinking.blank? && message.tool_calls.none?
+    message.interrupted = true if @interrupt_written
     message.save!
+    new_round(message)
     @message_ids << message.id
     chat.update!(last_message_at: Time.current)
     # The MCP server's thread has changed them meanwhile
     message.tool_calls.reset
     message.broadcast_replace
+  end
+
+  # A message of the model's that the interrupt cut off before it said
+  # anything (see #interrupt_for_compaction), which isn't kept
+  def discard(message)
+    message.destroy!
+    message.broadcast_remove_to(chat)
   end
 
   # The API's usage as ChatReply#token_stats takes it
@@ -576,6 +596,21 @@ class ClaudeReply < ChatReply
       next unless call&.open?
       record_result(call, result_text(block["content"]), status: call.pending? ? "done" : "stopped")
     end
+    interrupt_for_compaction if @compact_due
+  end
+
+  # Once the chat's due to be compacted (see ChatReply#compaction_check?),
+  # and the round's results have all been given back, claude's told to stop
+  # the turn there, before the model's next message, which may have started
+  # to stream by then (see #finish_message). Its session's kept, and the
+  # summary's written by resuming it (see #conclude).
+  def interrupt_for_compaction
+    return if @interrupt_written || chat.tool_calls.where(status: ToolCall::OPEN).exists?
+    write_control(subtype: "interrupt")
+    @interrupt_written = true
+    Rails.logger.info "[rbbot] chat #{chat.id}'s claude was interrupted, to compact the chat"
+  rescue Errno::EPIPE, IOError
+    # claude's gone already, which its stream ending says
   end
 
   # A list of text blocks, or a string when it's an error
@@ -604,6 +639,7 @@ class ClaudeReply < ChatReply
     # An image's recorded as its line of text
     record_result(call, result.to_s, status: @stopped ? "stopped" : "done")
     count_bad_call(result.to_s)
+    compaction_check?(result.to_s)
     steer
     result
   rescue
@@ -746,6 +782,8 @@ class ClaudeReply < ChatReply
     return fail!(ended_early) unless @result
     learn(@result)
     return overflowed! if blocking_limit? && !@compaction
+    # interrupted, or done anyway, once the chat was due to be compacted
+    return compact_mid_reply if @compact_due
     return fail!(result_error) if @result["is_error"] || @result["terminal_reason"] != "completed"
     finish("idle")
   end

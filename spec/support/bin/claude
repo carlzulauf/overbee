@@ -40,6 +40,7 @@
 #                               "status", "window" (rateLimitType), and "resets_in" seconds
 #   "lose_session": true        --resume can't find the session, though its file is there
 #   "streams": [...]            each reply's stream in turn, in place of "stream", the last for any after
+#   "interrupt_wait": 2         how long it waits, after a tool's result, for an interrupt or a message
 #
 # Sessions are kept as the real one keeps them: init writes the session's
 # file, <config dir>/projects/<the working directory as a slug>/<id>.jsonl,
@@ -260,7 +261,7 @@ class Turn
     @tools = @mcp.connect
     turn = 1
     loop do
-      events(turn).each { |event| replay(event) }
+      catch(:interrupted) { events(turn).each { |event| replay(event) } }
       line = $stdin.gets or break
       @message = Turn.written(line)
       turn += 1
@@ -345,11 +346,31 @@ class Turn
   end
 
   # Messages written to its stdin by now, which the model has with the
-  # round's results
+  # round's results, waiting fake.json's "interrupt_wait" seconds for the
+  # first. An interrupt there stops the turn.
   def steered
-    while $stdin.wait_readable(0) && (line = $stdin.gets)
+    wait = SCRIPT["interrupt_wait"] || 0
+    while $stdin.wait_readable(wait) && (line = $stdin.gets)
+      wait = 0
+      next interrupted(JSON.parse(line)) if line.include?('"control_request"')
       replay_message(Turn.written(line))
     end
+  end
+
+  # As the real one takes an interrupt that lands as the model's next
+  # message starts: that message is cut off with nothing in it, the request's
+  # answered, and the turn ends, with the session intact
+  def interrupted(request)
+    abort "fake claude: unexpected control request #{request.inspect}" unless request.dig("request", "subtype") == "interrupt"
+    File.open(File.join(CONFIG_DIR, "stdin.jsonl"), "a") { |file| file.puts(request.to_json) }
+    usage = {input_tokens: 2, cache_creation_input_tokens: 0, cache_read_input_tokens: 1200, output_tokens: 1}
+    emit({type: "stream_event", event: {type: "message_start", message: {model: @arguments["--model"], id: "msg_interrupted", usage: usage}}, session_id: @session_id})
+    emit({type: "control_response", response: {subtype: "success", request_id: request["request_id"], response: {still_queued: []}}})
+    emit({type: "stream_event", event: {type: "message_stop"}, session_id: @session_id})
+    emit({type: "user", message: {role: "user", content: [{type: "text", text: "[Request interrupted by user]"}]}, session_id: @session_id})
+    emit({type: "result", subtype: "error_during_execution", is_error: true, terminal_reason: "aborted_streaming", num_turns: 2,
+          session_id: @session_id, total_cost_usd: 0, modelUsage: {}, errors: []})
+    throw :interrupted
   end
 
   def assistant(event)

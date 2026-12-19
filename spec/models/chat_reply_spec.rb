@@ -484,6 +484,39 @@ RSpec.describe ChatReply do
       end
     end
 
+    describe "by itself, between tool calls" do
+      let(:model) { server.llm_models.create!(model_id: "qwen3:30b", enabled: true, context_length: 32768, auto_compact_at: 1_000) }
+
+      before { chat.update!(auto_run: true) }
+
+      it "stops once a round's results take the next request over the threshold, compacts, and carries on" do
+        stub_replies tool_call(:execute_ruby, code: "puts 'x' * 4_000"), "## Summary\nPrinted x's.", "Done."
+        ask("Print lots of x's")
+
+        expect(chat.tool_calls.sole).to have_attributes(status: "done", result: include("x" * 4_000))
+        expect(compaction).to have_attributes(trigger: "mid_reply", trigger_tokens: be > 1_000)
+        expect(chat.status).to eq("generating")
+
+        reply
+        expect(compaction.content).to eq("## Summary\nPrinted x's.")
+        expect(chat.messages.last).to have_attributes(role: "user", content: include("as it neared the model's context", "Print lots of x's"))
+        reply
+        expect(chat).to have_attributes(status: "idle", error: nil)
+        expect(chat.messages.in_context.map(&:role)).to eq(%w[compaction user assistant])
+        expect(last_reply.content).to eq("Done.")
+      end
+
+      it "goes on as it was when the chat's switched off" do
+        chat.update!(auto_compact: false)
+        stub_replies tool_call(:execute_ruby, code: "puts 'x' * 4_000"), "Printed."
+        ask("Print lots of x's")
+
+        expect(chat).to have_attributes(status: "idle", error: nil)
+        expect(last_reply.content).to eq("Printed.")
+        expect(compaction).to be_nil
+      end
+    end
+
     describe "when the context overflows" do
       # Ollama's answer to a prompt over num_ctx, from /v1/chat/completions
       def overflow_from_ollama

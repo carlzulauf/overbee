@@ -284,6 +284,26 @@ RSpec.describe ModelServer do
       expect(unpinned.reload).to have_attributes(missing: false, context_length: 131072, output_price: 0.03)
     end
 
+    it "brings its configured models up to date even when one's invalid otherwise, as by a slug from before they were cut short" do
+      server = catalogued
+      model = server.add_catalog_models(%w[mistralai/mistral-nemo]).first
+      model.update_columns(slug: "x" * 100, context_length: 1)
+
+      expect(server.refresh).to be(true)
+      expect(server.reload).to have_attributes(catalog_progress: nil, catalog_error: nil)
+      expect(model.reload).to have_attributes(context_length: 131072, slug: "x" * 100)
+    end
+
+    it "stops saying it's fetching when saving the catalog fails, keeping the one it had" do
+      server = catalogued
+      allow(CatalogModel).to receive(:insert_all!).and_raise(ActiveRecord::StatementInvalid, "disk full")
+
+      expect { server.refresh }.to raise_error(ActiveRecord::StatementInvalid)
+      expect(server.reload).to have_attributes(catalog_progress: nil, catalog_error: "Couldn't save the catalog: disk full")
+      expect(server).not_to be_catalog_refreshing
+      expect(server.catalog_models.count).to eq(3)
+    end
+
     it "says why the catalog couldn't be fetched" do
       server = openrouter
       stub_request(:get, "https://openrouter.ai/api/v1/models").to_return(status: 503, body: "")

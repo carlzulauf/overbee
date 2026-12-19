@@ -187,7 +187,9 @@ class ModelServer < ApplicationRecord
   # configured models up to date with it: a model OpenRouter no longer has,
   # or none of whose pinned providers still offer it, is marked missing.
   # Returns false, with the reason in errors and catalog_error, when it
-  # can't be had. Says how far it's got as it goes, to the page.
+  # can't be had. Says how far it's got as it goes, to the page. Anything
+  # else going wrong is raised, once the page has been told, rather than
+  # left saying it's fetching; the catalog kept is as it was.
   def refresh_catalog
     catalog = client.catalog { |done, total| catalog_progressed(done, total) }
     transaction do
@@ -200,9 +202,11 @@ class ModelServer < ApplicationRecord
     true
   rescue ModelServerClient::Error => e
     errors.add(:base, e.message)
-    update_columns(catalog_progress: nil, catalog_error: e.message, updated_at: Time.current)
-    broadcast_catalog_status
+    catalog_failed(e.message)
     false
+  rescue => e
+    catalog_failed("Couldn't save the catalog: #{e.message}")
+    raise
   end
 
   # Configures OpenRouter models, enabled, each with those of providers that
@@ -354,8 +358,15 @@ class ModelServer < ApplicationRecord
     endpoints = catalog_endpoints.reload.group_by(&:model_id)
     llm_models.reload.each do |model|
       model.apply_catalog(found[model.model_id], endpoints.fetch(model.model_id, []))
-      model.save!
+      # Only what the catalog says changes, so one that's invalid otherwise,
+      # such as by a slug from before slugs were cut short, mustn't stop it
+      model.save!(validate: false)
     end
+  end
+
+  def catalog_failed(message)
+    update_columns(catalog_progress: nil, catalog_error: message, updated_at: Time.current)
+    broadcast_catalog_status
   end
 
   def broadcast_catalog_status

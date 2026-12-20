@@ -96,6 +96,36 @@ export function markupOf(text) {
   }).join("")
 }
 
+// The editor's lines made these, changing only the ones that differ, and
+// saying whether any did. Typing changes the DOM itself, so the line typed
+// in is already what it should be, and nothing's replaced: the caret stays
+// where the browser put it, and the spelling the browser's marked in each
+// line stays marked, rather than being checked all over again. The lines
+// the same at the start and the end are kept, so a line added or taken
+// away leaves the ones after it alone too.
+export function patch(root, lines) {
+  const old = [...root.childNodes]
+  let head = 0
+  while (head < old.length && head < lines.length && old[head].isEqualNode(lines[head])) head++
+  let tail = 0
+  while (tail < old.length - head && tail < lines.length - head &&
+    old[old.length - 1 - tail].isEqualNode(lines[lines.length - 1 - tail])) tail++
+
+  const stale = old.slice(head, old.length - tail)
+  const fresh = lines.slice(head, lines.length - tail)
+  const after = old[old.length - tail] || null
+  let changed = false
+  for (let index = 0; index < Math.max(stale.length, fresh.length); index++) {
+    const [was, line] = [stale[index], fresh[index]]
+    if (was && line && was.isEqualNode(line)) continue
+    if (was && line) root.replaceChild(line, was)
+    else if (line) root.insertBefore(line, after)
+    else was.remove()
+    changed = true
+  }
+  return changed
+}
+
 function lineMarkup(content, classes = "") {
   return `<div class="composer-line${classes}">${content || "<br>"}</div>`
 }
@@ -114,17 +144,37 @@ function codeLine(text, start, end, codes) {
   let html = ""
   let at = start
   for (const code of codes.filter((part) => part.start >= start && part.end <= end)) {
-    html += escape(text.slice(at, code.start)) + codeMarkup(text, code)
+    html += escape(text.slice(at, code.start)) + codeMarkup(text, code, start)
     at = code.end
   }
   return lineMarkup(html + escape(text.slice(at, end)))
 }
 
-function codeMarkup(text, { start, end, ticks }) {
+// Code's start and end are where it is in its line, not the text, so typing
+// on another line leaves its line the same (patch), and codeSpansIn adds
+// the line's start back in.
+function codeMarkup(text, { start, end, ticks }, lineStart) {
   const tick = (from, to) => `<span class="composer-tick">${escape(text.slice(from, to))}</span>`
-  return `<code class="composer-code" data-start="${start}" data-end="${end}">` +
+  return `<code class="composer-code" data-start="${start - lineStart}" data-end="${end - lineStart}">` +
     tick(start, start + ticks) + escape(text.slice(start + ticks, end - ticks)) + tick(end - ticks, end) +
     "</code>"
+}
+
+// The code in an editor's lines, each with where it starts and ends in the
+// text, as [{ code, start, end }]
+export function codeSpansIn(root) {
+  const spans = []
+  let base = 0
+  for (const line of linesOf(root)) {
+    for (const node of line) {
+      if (node.nodeType !== Node.ELEMENT_NODE) continue
+      for (const code of node.querySelectorAll(".composer-code")) {
+        spans.push({ code, start: base + Number(code.dataset.start), end: base + Number(code.dataset.end) })
+      }
+    }
+    base += lengthOf(line) + 1
+  }
+  return spans
 }
 
 // An editor's lines, as the browser's left them: its <div>s, each a line,

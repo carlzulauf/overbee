@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
-import { markupOf, textOf, offsetOf, pointAt } from "markup"
+import { markupOf, patch, codeSpansIn, textOf, offsetOf, pointAt } from "markup"
 
 // The message input: grows with what's typed, up to its max height, and
 // Enter sends, Shift+Enter being a new line. On a touch screen Enter is a
@@ -11,8 +11,10 @@ import { markupOf, textOf, offsetOf, pointAt } from "markup"
 // it, so they can be changed, and fenced code is a block. The text, which is
 // the message, backticks and all, goes to the form's hidden content field,
 // the input target, as it's typed. Each change draws the editor again from
-// the text, putting the caret back where it was in it, and keeps the text
-// for undo, the browser's own undo knowing nothing of what's drawn.
+// the text, only its lines that differ, putting the caret back where it was
+// in it when any did, and keeps the text for undo, the browser's own undo
+// knowing nothing of what's drawn. Plain typing leaves the lines as the
+// browser has them, so its caret and spell check are left alone.
 //
 // Files dropped or pasted on it, or picked with its paper clip, are
 // uploaded to the project's attachments
@@ -76,7 +78,7 @@ export default class extends Controller {
 
   // The message's text, with the caret at its end
   place(text) {
-    this.change(text, text.length)
+    this.change(text, [text.length, text.length])
     this.editorTarget.focus()
     this.select(text.length)
   }
@@ -113,8 +115,8 @@ export default class extends Controller {
     if (event.isComposing) return
     const editor = this.editorTarget
     const [start, end] = this.selection || [this.text.length, this.text.length]
-    this.change(textOf(editor), end, event.inputType)
-    if (document.activeElement === editor) this.select(start, end)
+    const redrawn = this.change(textOf(editor), [start, end], event.inputType)
+    if (redrawn && document.activeElement === editor) this.select(start, end)
   }
 
   // A line break goes in the text, rather than as the browser's own <div>
@@ -142,14 +144,15 @@ export default class extends Controller {
     const [start, end] = this.selection || [this.text.length, this.text.length]
     const text = this.text.slice(0, start) + inserted + this.text.slice(end)
     const caret = start + inserted.length
-    this.change(text, caret, kind)
+    this.change(text, [caret, caret], kind)
     this.select(caret)
   }
 
   // The text changed to this, for the form and as it's shown, what it was
   // kept for undo: a run of typing is undone together, a pause, or
-  // something else, as deleting or pasting, starting another
-  change(text, caret, kind = "replace") {
+  // something else, as deleting or pasting, starting another. Says whether
+  // any of the editor's lines were drawn again.
+  change(text, [start, caret], kind = "replace") {
     const now = Date.now()
     if (text !== this.text) {
       const run = kind === this.lastKind && now - this.lastChange < UNDO_PAUSE_MS
@@ -158,8 +161,8 @@ export default class extends Controller {
     }
     this.lastKind = kind
     this.lastChange = now
-    this.show(text)
     this.caret = caret
+    return this.show(text, start, caret)
   }
 
   undo() {
@@ -175,19 +178,28 @@ export default class extends Controller {
     if (!state) return
     to.push({ text: this.text, caret: this.caret ?? this.text.length })
     this.lastKind = null
-    this.show(state.text)
     this.caret = state.caret
+    this.show(state.text)
     this.select(state.caret)
   }
 
-  // The text in the form's field, and drawn in the editor
-  show(text) {
+  // The text in the form's field, and drawn in the editor: the code where
+  // the caret is shows its backticks, as it already does in the editor, so
+  // the lines that haven't changed are the same, and only the ones that
+  // have are drawn again. Says whether any were. With no caret, as the page
+  // opens, no code shows its backticks.
+  show(text, start = this.caret ?? -1, end = start) {
     this.inputTarget.value = text
-    this.editorTarget.innerHTML = markupOf(text)
+    const template = document.createElement("template")
+    template.innerHTML = markupOf(text)
+    this.reveal(start, end, template.content)
+    const redrawn = patch(this.editorTarget, [...template.content.childNodes])
     this.editorTarget.classList.toggle("composer-empty", text === "")
+    return redrawn
   }
 
-  // Code the caret's at, or that's selected, shows its backticks
+  // Code the caret's at, or that's selected, shows its backticks, right
+  // away, so the next arrow key steps over them as they're shown
   caretMoved() {
     const selection = this.selection
     if (!selection) return
@@ -195,10 +207,9 @@ export default class extends Controller {
     this.reveal(...selection)
   }
 
-  reveal(start, end) {
-    for (const code of this.editorTarget.querySelectorAll(".composer-code")) {
-      const editing = start <= Number(code.dataset.end) && end >= Number(code.dataset.start)
-      code.classList.toggle("composer-editing", editing)
+  reveal(start, end, root = this.editorTarget) {
+    for (const span of codeSpansIn(root)) {
+      span.code.classList.toggle("composer-editing", start <= span.end && end >= span.start)
     }
   }
 
@@ -295,7 +306,7 @@ export default class extends Controller {
     const lead = before && !before.endsWith("\n") ? "\n" : ""
     const inserted = `${lead}${text}\n`
     const caret = start + inserted.length
-    this.change(`${before}${inserted}${this.text.slice(end)}`, caret, "insertAttachment")
+    this.change(`${before}${inserted}${this.text.slice(end)}`, [caret, caret], "insertAttachment")
     this.editorTarget.focus()
     this.select(caret)
   }

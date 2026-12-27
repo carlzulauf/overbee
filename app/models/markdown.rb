@@ -13,7 +13,8 @@
 # the rest wait for a click. The project's own files, referred to as
 # attachment:ID (see Attachments), are overbee's, so they always load.
 # Bare URLs read without their scheme, and plain http links are marked
-# insecure (see Markdown::Links).
+# insecure (see Markdown::Links). Magnet links can be copied too (see
+# Markdown::Magnets).
 module Markdown
   OPTIONS = {
     parse: {smart: false},
@@ -31,7 +32,7 @@ module Markdown
   ].to_set
   ATTRIBUTES = %w[
     href src alt title width height align valign colspan rowspan span start reversed datetime lang style
-    type checked disabled open controls loop muted playsinline poster data-attachment data-embed
+    type checked disabled open controls loop muted playsinline poster data-attachment data-embed data-magnet
   ].to_set
   # Gone with what's in them, rather than leaving their text behind as the
   # sanitizer would
@@ -58,7 +59,9 @@ module Markdown
     Media.show(fragment, id, trust, attachments)
     Embed.show(fragment, embeds, id, trust)
     Links.show(fragment)
+    Magnets.show(fragment)
     fragment.css("a[href]").each do |link|
+      next if Magnets.magnet?(link["href"])
       link["target"] = "_blank"
       link["rel"] = "noopener noreferrer"
     end
@@ -70,6 +73,7 @@ module Markdown
     fragment = Nokogiri::HTML5.fragment(html)
     embeds = Embed.extract(fragment)
     Media.unwrap(fragment)
+    Magnets.mark(fragment)
     fragment.css(DROPPED.join(", ")).each(&:remove)
     [Nokogiri::HTML5.fragment(SANITIZER.sanitize(fragment.to_html, tags: TAGS, attributes: ATTRIBUTES)), embeds]
   end

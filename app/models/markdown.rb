@@ -13,7 +13,7 @@
 # the rest wait for a click. The project's own files, referred to as
 # attachment:ID (see Attachments), are overbee's, so they always load.
 # Bare URLs read without their scheme, and plain http links are marked
-# insecure (see Markdown::Links). Magnet links can be copied too (see
+# insecure (see Markdown::Links). Magnet links are kept (see
 # Markdown::Magnets).
 module Markdown
   OPTIONS = {

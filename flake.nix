@@ -81,6 +81,10 @@
         # The server, which the desktop app runs (nix/overbee.nix)
         overbee = import ./nix/overbee.nix { inherit pkgs ruby gems editor rbbotRuby tools; };
 
+        # SearXNG on 127.0.0.1, for web_search, which the desktop app starts
+        # alongside its server when none's running (nix/searxng.nix)
+        searxng = import ./nix/searxng.nix { inherit pkgs; };
+
         # The rbbot CLI (rbbot-cli/), built from its own lock alone, by way of
         # the gemset.nix bin/rbbot-cli-lock writes with bundix, so each gem is
         # fetched by its hash, built in the store, and copied to every
@@ -142,7 +146,8 @@
               --add-flags $out/share/overbee-desktop \
               --set CHROME_DESKTOP io.mrks.Overbee.desktop \
               --set-default OVERBEE_DESKTOP_BASH ${pkgs.bash}/bin/bash \
-              --set-default OVERBEE_SERVER ${overbee}/bin/overbee-server
+              --set-default OVERBEE_SERVER ${overbee}/bin/overbee-server \
+              --set-default OVERBEE_SEARXNG ${searxng}/bin/overbee-searxng
             substitute overbee-desktop.desktop $out/share/applications/io.mrks.Overbee.desktop \
               --replace-fail "Exec=overbee-desktop" "Exec=$out/bin/overbee-desktop"
           '';
@@ -157,6 +162,7 @@
         packages.gems = gems;
         packages.rbbot-ruby = rbbotRuby;
         packages.overbee = overbee;
+        packages.searxng = searxng;
         packages.overbee-desktop = desktop;
         packages.desktop = desktop;
         packages.default = desktop;
@@ -197,6 +203,26 @@
             abort "rbbot-ruby: #{result.stderr}" unless result.stdout == "1
 "
           '
+          touch $out
+        '';
+
+        # The packaged SearXNG, from nothing: it makes its secret, answers its
+        # health check, and gives JSON results, as web_search asks for them
+        # (none, with no network in the sandbox)
+        checks.searxng = pkgs.runCommand "overbee-searxng-check" { nativeBuildInputs = [ pkgs.curl ]; } ''
+          export HOME=$TMPDIR XDG_DATA_HOME=$TMPDIR/data OVERBEE_SEARXNG_PORT=8899
+          ${searxng}/bin/overbee-searxng > searxng.log 2>&1 &
+          pid=$!
+          for i in $(seq 300); do
+            curl -fs -o /dev/null http://127.0.0.1:8899/healthz && break
+            kill -0 $pid 2>/dev/null || { cat searxng.log; exit 1; }
+            sleep 0.2
+          done
+          curl -fs http://127.0.0.1:8899/healthz || { cat searxng.log; exit 1; }
+          curl -fs 'http://127.0.0.1:8899/search?q=overbee&format=json' | grep -q '"results"' || { cat searxng.log; exit 1; }
+          test -s $TMPDIR/data/overbee/searxng_secret
+          kill $pid
+          wait $pid || true
           touch $out
         '';
 

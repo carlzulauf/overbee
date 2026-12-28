@@ -64,6 +64,17 @@ RSpec.describe "web search settings", type: :request do
     expect(flash[:notice]).to eq("Brave found 1 result (Overbee).")
   end
 
+  it "says when it's using this machine's SearXNG, the desktop app's" do
+    sign_in
+    Rails.configuration.x.searxng_url = "http://127.0.0.1:8888"
+    stub_request(:get, "http://127.0.0.1:8888/healthz").to_return(body: "OK")
+    expect(section.at_css("[data-built-in-searxng]").text.squish)
+      .to eq("Using this machine's, at http://127.0.0.1:8888, which the desktop app starts, unless you save another.")
+    expect(section.at_css("[data-web-search-status]").text.squish).to eq("web_search searches with SearXNG.")
+  ensure
+    Rails.configuration.x.searxng_url = nil
+  end
+
   it "requires signing in" do
     put "/settings/web-search/brave", params: {api_key: "x"}
     expect(response).to redirect_to(sign_in_url)

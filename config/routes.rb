@@ -193,6 +193,10 @@ Rails.application.routes.draw do
         resources :sends, only: [:index, :create], controller: "chat_sends"
         resources :compactions, only: [:create, :show], constraints: {id: /\d+/}
         resources :queued_messages, only: :destroy, constraints: {id: /\d+/}
+        # The wait the model's set (see ChatWait), woken now or cancelled
+        resources :waits, only: :destroy, controller: "chat_waits", constraints: {id: /\d+/} do
+          post :wake, on: :member
+        end
         resources :tool_calls, only: [], constraints: {id: /\d+/} do
           member do
             post :approve

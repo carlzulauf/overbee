@@ -68,6 +68,8 @@ class Chat < ApplicationRecord
   has_many :tool_calls, through: :messages
   has_many :scripts, -> { order(:id) }, dependent: :nullify
   has_many :queued_messages, -> { order(:id) }, dependent: :delete_all, inverse_of: :chat
+  # The waits the model's set, to be woken by (see ChatWait)
+  has_many :waits, -> { order(:id) }, class_name: "ChatWait", dependent: :delete_all, inverse_of: :chat
   has_many :slug_aliases, class_name: "ChatSlugAlias", dependent: :delete_all, inverse_of: :chat
 
   validates :status, inclusion: {in: STATUSES}
@@ -570,7 +572,17 @@ class Chat < ApplicationRecord
     end
   end
 
-  def archive! = update!(archived_at: Time.current)
+  # Its wait's cancelled too, since nothing's to be woken
+  def archive!
+    transaction do
+      waits.waiting.each(&:cancel!)
+      update!(archived_at: Time.current)
+    end
+  end
+
+  # The wait the model's set that isn't over yet, if there is one
+  def pending_wait = waits.waiting.last
+
   def unarchive! = update!(archived_at: nil)
 
   # Gives every tool call that hasn't finished a result, so the

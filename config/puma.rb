@@ -76,5 +76,8 @@ after_booted do
       Rails.logger.error "[overbee] carrying on the chats the restart cut short failed: #{e.class}: #{e.message}"
     end
     RubyProcess.monitor
+    # Waits the models set wake their chats once they're over, kept in the
+    # database, so one that came due while overbee was down wakes now
+    ChatWait.monitor
   end
 end

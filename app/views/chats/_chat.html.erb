@@ -16,6 +16,7 @@
         <%= button_to "Unarchive", unarchive_host_project_chat_path(project.host, project, chat), class: "btn btn-sm" %>
       </div>
     <% else %>
+      <%= render ChatWaitComponent.new(chat:) %>
       <% if chat.draft? %>
         <%# A draft's messages wait above, unsent, until it's started, or copied to a new chat that's started (see Chat) %>
         <div class="chat-draft flex flex-wrap items-center gap-2 rounded-box border border-dashed border-base-300 bg-base-200 p-3 text-sm">

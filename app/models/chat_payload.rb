@@ -25,6 +25,7 @@ module ChatPayload
       auto_compact_at: chat.usable_model&.auto_compact_threshold,
       archived: chat.archived?,
       draft: chat.draft?,
+      wait: wait(chat.pending_wait),
       project: {key: project.key, directory: project.directory, machine: project.host.name},
       last_message_at: chat.last_message_at&.iso8601,
       created_at: chat.created_at.iso8601,
@@ -64,6 +65,13 @@ module ChatPayload
   # The messages I've queued while the model replies, in order, read afresh
   def queue(chat)
     QueuedMessage.where(chat_id: chat.id).order(:id).map { queued_message(it) }
+  end
+
+  # The wait the model's set, that isn't over yet (see ChatWait), or nil
+  def wait(wait)
+    return unless wait
+    {id: wait.id, note: wait.note, wake_at: wait.wake_at.iso8601, condition: wait.condition, check_every: wait.check_every,
+     checks: wait.checks_count, last_checked_at: wait.last_checked_at&.iso8601, created_at: wait.created_at.iso8601}
   end
 
   def queued_message(queued)

@@ -372,6 +372,43 @@ counts, for a running cost per chat.
 | `list_attachments` | Lists the project's attachments, newest first, with the Markdown that shows each |
 | `read_attachment` | Reads an attachment's text, or its image for the model to look at, or copies it onto the host (`save_to`) |
 | `upload_attachment` | Uploads a file from the host to the project's attachments |
+| `wait` | Ends the model's turn, and wakes it with a message once some minutes have passed, or once a condition it gave is true |
+
+`wait` is how a model waits longer than a script can: for CI, a review, a
+deploy, a build or a process in the background. Models used to sleep in
+scripts, up to the timeout and again (61 scripts in 26 chats, 2.5 hours,
+before it), or ask me to tell them when something was done. Waiting in the
+call itself would hold a job thread and the chat, and a restart would cut
+it short, so instead it saves a `ChatWait`, and the model ends its turn.
+`ChatWait.monitor`, a thread started at boot like `RubyProcess.monitor`,
+wakes the chat once `wake_at` comes, with a message of mine
+(`[Sent by overbee, not typed by me.]`) carrying the note the model left
+itself, which starts its reply, or waits in the queue while one's going.
+The wait's in the database, so a restart loses nothing, and one that came
+due meanwhile wakes at boot.
+
+- **`until`** is Ruby whose last value is truthy once the wait's done
+  (`!%x(gh pr checks 13).include?("pending")`), which wakes the model early.
+  It's linted and approved as a script is (a `:wait`, asked with how long
+  and how often), then run once as part of the call, recorded as a
+  `Script`, so a mistake, or a condition already true, comes back at once.
+  After that it's run every `every` seconds (15 to 3600, 60 by default), on
+  the chat's host, in the project's directory, as a script of its own,
+  never in the chat's Ruby process, which may be gone by then, and as plain
+  Ruby, without rbbot's extensions: a host's own ruby may not have their
+  gems (the chat's process's ruby does), and their warnings would fill every
+  check's output, as the first trial's did. Those checks
+  aren't recorded as scripts, at one a minute: the wait keeps the count, and
+  the last one's time and output, which the message gives. Three failing
+  checks in a row end the wait, with the message saying why.
+- **My messages don't end it.** The PR can be talked over and changed
+  while the model waits, and it still wakes when it's due. A chat has one
+  wait: setting another replaces it, and the model can cancel its own.
+- **The chat page** shows it above the input (`ChatWaitComponent`), with
+  the note, the check and how it's going, and Wake now, which sends the
+  message at once, and Cancel. Archiving a chat cancels its wait. The CLI
+  gets it in the chat's JSON (`wait`).
+- `execute_ruby`'s description points to it, where the chat has it.
 
 The attachment tools work on the chat's project's attachments, the files
 on its page (`Project#uploads`; see [chat-attachments.md](chat-attachments.md)),

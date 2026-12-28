@@ -12,7 +12,7 @@ RSpec.describe Rbbot::Tools do
 
   describe "the registry" do
     it "finds every tool in lib/rbbot/tools" do
-      expect(described_class.all.map(&:name)).to eq(%w[activate_skill edit_file execute_ruby list_attachments read_attachment read_file search_scripts upload_attachment])
+      expect(described_class.all.map(&:name)).to eq(%w[activate_skill edit_file execute_ruby list_attachments read_attachment read_file search_scripts upload_attachment wait])
     end
 
     it "leaves activate_skill out when there are no skills" do
@@ -280,6 +280,80 @@ RSpec.describe Rbbot::Tools do
     it "leaves out overbee's own scripts" do
       call("read_file", {"path" => "nothing-findable"})
       expect(call("search_scripts", {"query" => "findable"})).to eq("No scripts match.")
+    end
+  end
+
+  describe "wait" do
+    let(:project) { hosts(:local).projects.create!(key: "app", directory:) }
+    let(:chat) { project.chats.create! }
+    let(:context) { Rbbot::Context.new(host: hosts(:local), directory:, chat:) }
+
+    it "isn't offered without a chat to wake, and execute_ruby points to it where it is" do
+      no_chat = Rbbot::Context.new(host: hosts(:local), directory:)
+      allow(no_chat).to receive(:skills).and_return(no_skills)
+      expect(described_class.available(no_chat).map(&:name)).not_to include("wait")
+      expect(Rbbot::Tools::ExecuteRuby.new.description(no_chat)).not_to include("wait")
+      expect(Rbbot::Tools::ExecuteRuby.new.description(context)).to include("Don't sleep or poll in a script to wait longer than a minute or so: use wait.")
+    end
+
+    it "sets the chat's wait, and tells the model to end its turn" do
+      result = call("wait", {"minutes" => 90, "note" => "Merge PR 13 if CI's green"})
+      wait = chat.pending_wait
+      expect(wait).to have_attributes(note: "Merge PR 13 if CI's green", condition: nil)
+      expect(wait.wake_at).to be_within(5.seconds).of(90.minutes.from_now)
+      expect(result).to start_with("Waiting until #{wait.clock(wait.wake_at)}, 90 minutes from now.")
+      expect(result).to include("End your turn now")
+    end
+
+    it "replaces the chat's wait, and cancels it" do
+      call("wait", {"minutes" => 10, "note" => "first"})
+      call("wait", {"minutes" => 600, "note" => "second"})
+      expect(chat.waits.pluck(:note, :status)).to eq([%w[first replaced], %w[second waiting]])
+      expect(call("wait", {"cancel" => true})).to include("is cancelled, so it won't wake you")
+      expect(chat.pending_wait).to be_nil
+      expect(call("wait", {"cancel" => true})).to eq("There's no wait to cancel.")
+    end
+
+    it "turns away a wait without a note, or too long or short" do
+      expect(call("wait", {"note" => "x"})).to eq("Error: give minutes, how long to wait at most.")
+      expect(call("wait", {"minutes" => 0, "note" => "x"})).to start_with("Error: minutes must be more than 0, and at most 10080")
+      expect(call("wait", {"minutes" => 20_000, "note" => "x"})).to start_with("Error: minutes must be more than 0")
+      expect(call("wait", {"minutes" => 5, "note" => " "})).to start_with("Error: give a note")
+      expect(chat.waits).to be_empty
+    end
+
+    it "checks until once first, waiting while it's not true, and recording that check" do
+      result = call("wait", {"minutes" => 30, "note" => "Deploy", "until" => %(puts "2 pending"; false), "every" => 30})
+      expect(result).to include("or sooner, once `until` is true (checked every 30s)")
+      expect(chat.pending_wait).to have_attributes(condition: %(puts "2 pending"; false), check_every: 30)
+      expect(Script.last).to have_attributes(tool: "wait", status: "ran", exit_status: ChatWait::NOT_YET, stdout: "2 pending\n")
+    end
+
+    it "checks until as plain Ruby, without rbbot's extensions" do
+      call("wait", {"minutes" => 30, "note" => "x", "until" => "p defined?(greet); false"})
+      expect(Script.last).to have_attributes(tool: "wait", stdout: "nil\n", stderr: "")
+      expect(ChatWait.run_check(hosts(:local), directory, "p defined?(greet); false")).to have_attributes(met: false, error: nil, output: "nil")
+    end
+
+    it "doesn't wait for what's already true, or a check that fails or doesn't parse" do
+      expect(call("wait", {"minutes" => 30, "note" => "x", "until" => %(puts "all green"; true)}))
+        .to eq("`until` is already true, so the wait wasn't set: carry on now.\n\nIts output:\n```\nall green\n```")
+      expect(call("wait", {"minutes" => 30, "note" => "x", "until" => %(raise "gh isn't signed in")}))
+        .to start_with("Error: checking `until` failed (it exited 1), so the wait wasn't set.").and include("gh isn't signed in")
+      expect(call("wait", {"minutes" => 30, "note" => "x", "until" => "def ("})).to start_with("The wait wasn't set, because `until` has errors:\n- line 1")
+      expect(chat.waits).to be_empty
+    end
+
+    it "asks to approve until, saying how long and how often, and doesn't wait when it's declined" do
+      asked = nil
+      context.approver = ->(kind, payload, _context) {
+        asked = [kind, payload]
+        Rbbot::Approval.reject("Not that command")
+      }
+      expect(call("wait", {"minutes" => 120, "note" => "x", "until" => "false"})).to eq("The wait wasn't set: Not that command.")
+      expect(asked).to eq([:wait, {summary: "Wait up to 2 hours, checking this every 60s, and wake the model once it's true", source: "false"}])
+      expect(Rbbot::RubyLlmTool.question(*asked)).to eq("Wait up to 2 hours, checking this every 60s, and wake the model once it's true?\n\n```ruby\nfalse\n```")
+      expect(chat.waits).to be_empty
     end
   end
 end

@@ -1,0 +1,30 @@
+<div id="<%= self.class.target(chat) %>" class="contents">
+  <% if wait %>
+    <div class="chat-wait flex flex-wrap items-start gap-x-3 gap-y-2 rounded-box border border-info/40 bg-info/5 p-3 text-sm" data-wait-id="<%= wait.id %>">
+      <span class="mt-0.5 text-info"><%= icon(:clock, class: "size-5") %></span>
+      <div class="min-w-48 flex-1">
+        <div class="font-medium">
+          Waiting until <%= wake_at %><%= ", or until its check is true" if wait.condition %>
+        </div>
+        <% if checks %><div class="text-xs opacity-70" data-checks><%= checks %></div><% end %>
+        <div class="mt-1 whitespace-pre-wrap break-words opacity-80"><%= wait.note %></div>
+        <% if wait.condition %>
+          <details class="mt-1">
+            <summary class="cursor-pointer text-xs opacity-70">The check</summary>
+            <pre class="tool-output mt-1"><%= wait.condition %></pre>
+            <% if wait.last_output.present? %>
+              <div class="mt-1 text-xs opacity-70">Its last output</div>
+              <pre class="tool-output mt-1"><%= wait.last_output %></pre>
+            <% end %>
+          </details>
+        <% end %>
+      </div>
+      <div class="flex shrink-0 gap-2">
+        <%= button_to "Wake now", wake_path, class: "btn btn-sm", form_class: "inline",
+              title: "End the wait now, and send the model its note" %>
+        <%= button_to "Cancel", cancel_path, method: :delete, class: "btn btn-sm btn-ghost", form_class: "inline",
+              title: "End the wait without waking the model" %>
+      </div>
+    </div>
+  <% end %>
+</div>

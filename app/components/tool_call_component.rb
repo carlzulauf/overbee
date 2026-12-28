@@ -20,7 +20,8 @@ class ToolCallComponent < ApplicationComponent
     "list_attachments" => :paper_clip,
     "read_attachment" => :paper_clip,
     "upload_attachment" => :paper_clip,
-    "activate_skill" => :book_open
+    "activate_skill" => :book_open,
+    "wait" => :clock
   }.freeze
 
   def initialize(tool_call:, live_output: nil)
@@ -49,9 +50,17 @@ class ToolCallComponent < ApplicationComponent
     when "list_attachments" then [arguments["query"], arguments["type"]].compact_blank.join(", ").presence || "all"
     when "read_attachment" then ["attachment #{arguments["id"]}", ("to #{arguments["save_to"]}" if arguments["save_to"].present?)].compact.join(" ")
     when "upload_attachment" then arguments["path"]
+    when "wait" then wait_summary(arguments)
     else arguments.values.first
     end
     text.to_s.truncate(120)
+  end
+
+  # wait's: how long, whether until a condition, and the model's note
+  def wait_summary(arguments)
+    return "cancel" if arguments["cancel"].to_s == "true"
+    [("#{arguments["minutes"]} min" if arguments["minutes"]), ("or until its check" if arguments["until"].present?), arguments["note"]]
+      .compact_blank.join(" · ")
   end
 
   # How it went, as [text, badge class], or nil

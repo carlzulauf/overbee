@@ -1,0 +1,48 @@
+<%# The chat's model, its effort, which only a Claude model uses, so it's shown only for one, and its connectors (see Connector),
+    at the top of the chat's ⋮ menu: a chat's, in a form saved as they change, or a new chat's, sent with it by the form attribute.
+    The menu styles its items' children as buttons, so this one's padding, hover and press are undone. %>
+<% chat = local_assigns[:chat] %>
+<% connectors = Connector.ordered.to_a %>
+<li id="<%= chat ? dom_id(chat, :settings_item) : "new_chat_settings" %>">
+  <div class="flex cursor-default flex-col items-stretch gap-1 px-3 py-1 hover:bg-transparent focus:bg-transparent active:!bg-transparent active:!text-current">
+    <% fields = capture do %>
+      <% scope = chat ? ->(name) { "chat[#{name}]" } : ->(name) { name.to_s } %>
+      <% form = chat ? nil : "new_chat" %>
+      <% id = chat ? dom_id(chat, :settings) : "new_chat_settings" %>
+      <% selected = Array(chat ? chat.connector_ids : project.connector_ids) %>
+      <label class="flex flex-col items-stretch gap-1">
+        <span class="menu-title p-0">Model</span>
+        <%= select_tag scope.(:llm_model_id), grouped_options_for_select(LlmModel.picker_options, chat ? chat.usable_model&.id : LlmModel.default&.id),
+              include_blank: (chat && !chat.usable_model ? "#{chat.llm_model_name || "No model"} (can't be used)" : false),
+              form:, id: "#{id}_model", class: "select select-sm w-full", data: { effort_target: "model" } %>
+      </label>
+      <label class="mt-1 flex flex-col items-stretch gap-1" data-effort-target="effort">
+        <span class="menu-title p-0" title="How hard Claude works on a reply">Effort</span>
+        <%= select_tag scope.(:effort), options_for_select(ClaudeCli::EFFORTS.map { |effort| [ effort.capitalize, effort ] }, (chat || Chat.new).effort),
+              form:, id: "#{id}_effort", class: "select select-sm w-full" %>
+      </label>
+      <%# Only there once a connector's been added %>
+      <% if connectors.any? %>
+        <div class="menu-title mt-1 p-0" title="The MCP servers whose tools the model can use">Connectors</div>
+        <%= hidden_field_tag scope.(:connector_ids) + "[]", "", form:, id: nil %>
+        <% connectors.each do |connector| %>
+          <label class="flex cursor-pointer items-center gap-2 text-sm">
+            <%= check_box_tag scope.(:connector_ids) + "[]", connector.id, selected.include?(connector.id), form:, id: "#{id}_connector_#{connector.id}", class: "checkbox checkbox-xs" %>
+            <span class="min-w-0 flex-1 truncate"><%= connector.name %></span>
+            <span class="text-xs opacity-60" title="Tools on"><%= connector.enabled_tools.size %> tools</span>
+            <% unless connector.connected? %><%= render "connectors/status", connector: connector %><% end %>
+          </label>
+        <% end %>
+        <p class="text-xs opacity-60">Tools and sign-in are set on the <%= link_to "Connectors", connectors_path, class: "link" %> page.</p>
+      <% end %>
+    <% end %>
+    <% if chat %>
+      <%= form_with url: host_project_chat_path(project.host, project, chat), method: :patch, id: dom_id(chat, :settings), class: "contents",
+            data: { controller: "auto-submit effort", action: "change->effort#toggle change->auto-submit#submit" } do %>
+        <%= fields %>
+      <% end %>
+    <% else %>
+      <div class="contents" data-controller="effort" data-action="change->effort#toggle"><%= fields %></div>
+    <% end %>
+  </div>
+</li>

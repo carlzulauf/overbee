@@ -1,14 +1,21 @@
-# The chat's ⋮ menu, in the project page's header: a new chat, its Ruby
-# REPL, Compact and its Auto switch (ChatCompactItemComponent), its title and slug (ChatNamesComponent), Export, Send to
-# another machine's overbee, and Archive. Its buttons submit forms kept
-# outside it, as daisyUI styles a menu's items only as its li's direct
-# children.
+# The chat's ⋮ menu, in the project page's header. At its top, the chat's
+# model, its effort and its connectors (chats/_settings). A chat's goes on
+# with a new chat, its Ruby REPL, Compact and its Auto switch
+# (ChatCompactItemComponent), its title and slug (ChatNamesComponent),
+# Export, Send to another machine's overbee, and Archive. A new chat's,
+# given just the project, has what it starts with, and Save draft. Its
+# buttons submit forms kept outside it, as daisyUI styles a menu's items
+# only as its li's direct children.
 class ChatMenuComponent < ApplicationComponent
-  def initialize(chat:)
+  def initialize(chat: nil, project: chat.project)
     @chat = chat
-    @project = chat.project
+    @project = project
     @host = @project.host
   end
+
+  def new_chat? = @chat.nil?
+
+  def settings? = new_chat? || !@chat.archived?
 
   def chat_path(action) = polymorphic_path([@host, @project, @chat], action:)
 

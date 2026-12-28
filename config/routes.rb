@@ -14,7 +14,6 @@ Rails.application.routes.draw do
   resource :font, only: :update
   resource :theme, only: :update
   resource :theme_colors, only: :update
-  resource :chat_tools, only: :update
   resource :project_action, only: :update
   resource :keybindings, only: :update
   # Skills, extensions and tools turned on or off for rbbot's chats

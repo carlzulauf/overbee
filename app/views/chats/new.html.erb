@@ -6,6 +6,11 @@
   <% page.with_sidebar do %>
     <%= render ChatSidebarComponent.new(project: @project) %>
   <% end %>
+  <% if LlmModel.pickable.exists? %>
+    <% page.with_menu do %>
+      <%= render ChatMenuComponent.new(project: @project) %>
+    <% end %>
+  <% end %>
   <% page.with_chat do %>
     <%= render "chats/new", project: @project, message: @message %>
   <% end %>

@@ -60,10 +60,6 @@ export default class extends Controller {
     if (remembered && details.id) this.disclosures.set(details.id, details.open)
   }
 
-  toggleTools(event) {
-    this.element.dataset.tools = event.target.checked ? "shown" : "hidden"
-  }
-
   // The message or tool call in the URL's fragment, opened and marked
   showTarget() {
     const id = decodeURIComponent(window.location.hash.slice(1))

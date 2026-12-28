@@ -1166,12 +1166,7 @@ runs as a one-off through the runner. The plan and what was built are in
   the file the same way.
 - **Tool calls**: a `<details>` each, open while waiting on me. Broadcasts
   replace a message whole, so `chat_controller.js` puts back the tool calls
-  I opened or closed. Hidden tool calls are CSS
-  (`.chat-panel[data-tools=hidden]`), so broadcasts don't need to know; the
-  choice is the `overbee_chat_tools` cookie, set by `ChatToolsController`,
-  as the theme's is. A reply that only called tools is marked
-  `data-tools-only`, and goes too, thinking and figures with it, unless a
-  call in it waits on me.
+  I opened or closed. They're always shown.
 - **Live output**: `ChatReply` passes `Context#on_output`, and broadcasts the
   running `execute_ruby` call (`ToolCall#broadcast_live_output`) with the
   last 64 KB of its output, every half second. Ruby buffers a pipe, so the

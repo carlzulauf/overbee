@@ -1,5 +1,0 @@
-<%# The enabled models, grouped by server, and the effort, which only a Claude model uses, so it's shown only for one %>
-<%= form.select :llm_model_id, grouped_options_for_select(LlmModel.picker_options, selected), { include_blank: local_assigns.fetch(:blank, false) },
-      class: "select select-xs w-auto max-w-56", aria: { label: "Model" }, title: "Model", data: { effort_target: "model" } %>
-<%= form.select :effort, ClaudeCli::EFFORTS.map { |effort| [ effort.capitalize, effort ] }, {},
-      class: "select select-xs w-auto", aria: { label: "Effort" }, title: "How hard Claude works on a reply", data: { effort_target: "effort" } %>

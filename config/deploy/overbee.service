@@ -11,6 +11,8 @@ Environment=LANG=en_US.UTF-8
 Environment=RAILS_MAX_THREADS=5
 Environment=PATH=%h/.local/bin:/run/wrappers/bin:/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin
 Environment=LOCALE_ARCHIVE=/run/current-system/sw/lib/locale/locale-archive
+# web_search's SearXNG, nax's own (services.searx in dotbox's nax.nix)
+Environment=OVERBEE_SEARXNG_URL=http://127.0.0.1:8888
 ExecStart=%h/projects/overbee/.runtime/bin/overbee-env bin/rails server -b 0.0.0.0 -p 3336
 Restart=always
 RestartSec=2

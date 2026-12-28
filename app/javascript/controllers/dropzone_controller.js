@@ -67,6 +67,8 @@ export default class extends Controller {
         this.busy = false
         clearTimeout(this.hideTimer)
         this.hideTimer = setTimeout(() => { this.statusTarget.hidden = true }, 2000)
+      } else if (request.status === 413) {
+        this.fail("Upload failed: too large (5 GB at most)")
       } else {
         this.fail(`Upload failed (${request.status})`)
       }

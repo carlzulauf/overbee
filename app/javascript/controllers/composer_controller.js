@@ -286,6 +286,7 @@ export default class extends Controller {
           "X-Requested-With": "XMLHttpRequest"
         }
       })
+      if (response.status === 413) throw new Error("Attaching failed: too large (5 GB at most)")
       if (!response.ok) throw new Error(`Attaching failed (${response.status})`)
       const { attachments } = await response.json()
       this.insert(attachments.map((attachment) => attachment.line).join("\n"))

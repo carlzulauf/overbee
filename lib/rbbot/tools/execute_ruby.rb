@@ -28,7 +28,7 @@ module Rbbot
       # add to scripts
       def description(context = nil)
         linting = LintMode::INSTRUCTIONS[context&.lint_mode || LintMode::DEFAULT]
-        text = [super, linting].compact.join(" ")
+        text = [super, waiting(context), linting].compact.join(" ")
         text += "\n\n#{PERSISTENT.chomp}" if context.nil? || context.resident_scripts?
         docs = Extensions.docs
         return text if docs.empty?
@@ -50,6 +50,13 @@ module Rbbot
                "constants" => "constants", "methods" => "methods"}
 
       private
+
+      # Models slept in scripts, up to the timeout and again, to wait for CI
+      # or a deploy: where the chat has wait, they're pointed to it
+      def waiting(context)
+        return unless context && Tools.find("wait", context)
+        "Don't sleep or poll in a script to wait longer than a minute or so: use #{tool(:wait, context)}."
+      end
 
       # The script's last value, from its resident process, as `=> …`
       def value(script)

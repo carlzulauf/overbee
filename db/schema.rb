@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_000000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -90,6 +90,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_100000) do
     t.datetime "updated_at", null: false
     t.index ["chat_id"], name: "index_chat_slug_aliases_on_chat_id"
     t.index ["slug"], name: "index_chat_slug_aliases_on_slug", unique: true
+  end
+
+  create_table "chat_waits", force: :cascade do |t|
+    t.integer "chat_id", null: false
+    t.integer "tool_call_id"
+    t.string "status", default: "waiting", null: false
+    t.text "note", null: false
+    t.datetime "wake_at", null: false
+    t.text "condition"
+    t.integer "check_every"
+    t.datetime "next_check_at"
+    t.integer "checks_count", default: 0, null: false
+    t.integer "failed_checks", default: 0, null: false
+    t.datetime "last_checked_at"
+    t.text "last_output"
+    t.string "woke_because"
+    t.datetime "ended_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["chat_id"], name: "index_chat_waits_on_chat_id"
+    t.index ["status", "wake_at"], name: "index_chat_waits_on_status_and_wake_at"
   end
 
   create_table "chats", force: :cascade do |t|
@@ -395,6 +416,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_100000) do
   add_foreign_key "catalog_models", "model_servers"
   add_foreign_key "catalog_providers", "model_servers"
   add_foreign_key "chat_slug_aliases", "chats"
+  add_foreign_key "chat_waits", "chats", on_delete: :cascade
   add_foreign_key "chats", "llm_models", on_delete: :nullify
   add_foreign_key "chats", "model_servers", column: "claude_model_server_id", on_delete: :nullify
   add_foreign_key "chats", "projects", on_delete: :cascade

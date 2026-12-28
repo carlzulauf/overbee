@@ -56,7 +56,7 @@ module Rbbot
       case kind
       when :edit
         "Edit #{payload[:path]}?\n\n```diff\n#{payload[:diff].chomp}\n```"
-      when :transfer
+      when :transfer, :wait
         "#{payload[:summary]}?\n\n```ruby\n#{payload[:source].chomp}\n```"
       else
         "Run this script?\n\n```ruby\n#{payload[:source].chomp}\n```"

@@ -1,0 +1,48 @@
+<%# Adding a connector, or editing one: its name, URL, and how it signs in %>
+<% editing = connector.persisted? %>
+<% id = editing ? dom_id(connector, :edit) : "new_connector_form" %>
+<% if editing %>
+  <button type="button" popovertarget="<%= id %>" style="anchor-name: --<%= id %>"
+          aria-label="Edit <%= connector.name_in_database %>" title="Edit" class="btn btn-ghost btn-sm btn-circle"><%= icon(:pencil) %></button>
+<% else %>
+  <button type="button" popovertarget="<%= id %>" style="anchor-name: --<%= id %>" class="btn btn-sm btn-secondary btn-outline w-full"><%= icon(:plus) %> Add a connector</button>
+<% end %>
+<%= tag.div popover: "", id: id, style: "position-anchor: --#{id}",
+      class: "dropdown #{editing ? "dropdown-end" : "dropdown-start"} card card-sm mt-1 w-80 max-w-[calc(100vw-2rem)] border border-base-300 bg-base-100 shadow-md",
+      data: ({ controller: "show-popover" } if local_assigns[:open]) do %>
+  <div class="card-body">
+    <%= form_with model: connector, url: editing ? connector_path(connector) : connectors_path, scope: :connector do |form| %>
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend"><%= editing ? "Edit #{connector.name_in_database}" : "Add an MCP server" %></legend>
+
+        <% if local_assigns[:open] && connector.errors.any? %>
+          <p role="alert" class="text-error"><%= connector.errors.full_messages.to_sentence %></p>
+        <% end %>
+
+        <%= form.label :name, "Name", class: "label" %>
+        <%= form.text_field :name, required: true, maxlength: 63, autofocus: !editing, placeholder: "N2",
+              autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input w-full" %>
+        <p class="label whitespace-normal">Its tools are named after it, as <%= editing ? "#{connector.slug}_…" : "n2_run_query" %></p>
+
+        <%= form.label :url, "URL", class: "label" %>
+        <%= form.url_field :url, required: true, maxlength: 255, placeholder: "https://mcp.n2pub.com/mcp",
+              autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input w-full" %>
+        <p class="label whitespace-normal">Its streamable HTTP endpoint<%= ". Changing it signs out." if editing %></p>
+
+        <%= form.label :auth, "Signs in with", class: "label" %>
+        <%= form.select :auth, Connector::AUTHS.map { |value, label| [label, value] }, {}, class: "select w-full" %>
+
+        <%= form.label :header_name, "Header, for a token", class: "label" %>
+        <%= form.text_field :header_name, placeholder: "Authorization", maxlength: 63, autocapitalize: "off", autocorrect: "off", spellcheck: false, class: "input w-full" %>
+        <%= form.password_field :header_value, value: "", autocomplete: "off", class: "input w-full",
+              placeholder: (editing && connector.header_value_in_database.present?) ? "Unchanged" : "Bearer …", aria: { label: "Header value" } %>
+        <p class="label whitespace-normal">Only when it signs in with a header</p>
+
+        <div class="card-actions mt-4">
+          <%= form.submit editing ? "Save" : "Add", class: "btn btn-primary btn-sm" %>
+          <button type="button" class="btn btn-ghost btn-sm" popovertarget="<%= id %>" popovertargetaction="hide">Cancel</button>
+        </div>
+      </fieldset>
+    <% end %>
+  </div>
+<% end %>

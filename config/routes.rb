@@ -118,6 +118,19 @@ Rails.application.routes.draw do
     delete ":id" => "llm_models#destroy", :constraints => {id: /\d+/}
   end
 
+  # MCP servers whose tools rbbot's chats can have (see Connector): signing
+  # in, with the address the browser lands on pasted back, and each tool's
+  # policy
+  resources :connectors, only: [:index, :show, :create, :update, :destroy], constraints: {id: /\d+/} do
+    member do
+      post :refresh
+      post :sign_in
+      post :finish_sign_in
+      delete :sign_out
+      patch :policies
+    end
+  end
+
   # tmux session names can hold anything but : and ., and a project is keyed
   # by its tproj name or its session's
   scope "hosts/:host_name", constraints: {host_name: /[^\/]+/, name: /[^\/]+/, key: /[^\/]+/}, format: false do

@@ -1,0 +1,33 @@
+<% content_for :title, "Connectors · Overbee" %>
+<% content_for :main_class, "max-w-5xl" %>
+
+<h1 class="text-lg font-semibold">Connectors</h1>
+<p class="text-sm opacity-70">MCP servers whose tools rbbot's chats can use. Pick a chat's from the Connectors menu below its composer.</p>
+
+<div class="grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(14rem,1fr)_minmax(0,2fr)]">
+  <section class="rounded-box bg-base-100 p-2 shadow-sm" aria-label="Connectors">
+    <h2 class="menu-title">Servers</h2>
+    <% if @connectors.none? %>
+      <p class="px-4 py-2 text-sm opacity-60">None yet. Add one, like N2's at https://mcp.n2pub.com/mcp.</p>
+    <% else %>
+      <ul class="menu w-full">
+        <% @connectors.each do |connector| %>
+          <li id="<%= dom_id(connector, :item) %>">
+            <%= link_to connector_path(connector), class: ("menu-active" if connector == @connector), aria: { current: ("page" if connector == @connector) } do %>
+              <span class="truncate"><%= connector.name %></span>
+              <span class="mr-auto"><%= render "connectors/status", connector: connector %></span>
+              <span class="text-xs tabular-nums opacity-80" title="<%= connector.enabled_tools.size %> of <%= connector.tool_list.size %> tools on"><%= connector.enabled_tools.size %> / <%= connector.tool_list.size %></span>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+    <div class="p-2">
+      <%= render "connectors/form", connector: (@new_connector || Connector.new), open: @new_connector&.errors&.any? %>
+    </div>
+  </section>
+
+  <% if @connector %>
+    <%= render "connectors/connector", connector: @connector, editing: @editing %>
+  <% end %>
+</div>

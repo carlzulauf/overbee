@@ -40,6 +40,7 @@
           <label class="label gap-1 text-xs" title="Run scripts and edits without asking">
             <%= form.check_box :auto_run, class: "toggle toggle-xs" %> Auto
           </label>
+          <%= render "chats/connectors_menu", id: dom_id(chat), field: "chat[connector_ids][]", selected: chat.connector_ids %>
         <% end %>
       <% end %>
       <%= render "chats/tools_toggle" %>

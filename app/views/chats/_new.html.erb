@@ -33,6 +33,7 @@
         <label class="label gap-1 text-xs" title="Run scripts and edits without asking">
           <%= hidden_field_tag :auto_run, "0", form: "new_chat", id: nil %><%= check_box_tag :auto_run, "1", current_user.auto_run?, form: "new_chat", class: "toggle toggle-xs" %> Auto
         </label>
+        <%= render "chats/connectors_menu", id: "new_chat", field: "connector_ids[]", form: "new_chat", selected: project.connector_ids %>
         <%= render "chats/tools_toggle" %>
         <%# Saves the chat as a draft (see Chat), with the message, if there's one, unsent %>
         <button type="submit" form="new_chat" name="draft" value="1" formnovalidate class="btn btn-ghost btn-xs ml-auto"

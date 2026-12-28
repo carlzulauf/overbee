@@ -1,0 +1,7 @@
+<%# A connector's state, as a small badge %>
+<% case connector.status %>
+<% when "connected" %><span class="badge badge-xs badge-success badge-soft">connected</span>
+<% when "needs_sign_in" %><span class="badge badge-xs badge-warning badge-soft">sign in</span>
+<% when "failed" %><span class="badge badge-xs badge-error badge-soft" title="<%= connector.error %>">failed</span>
+<% else %><span class="badge badge-xs badge-ghost">new</span>
+<% end %>

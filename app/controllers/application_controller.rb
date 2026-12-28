@@ -5,7 +5,7 @@ class ApplicationController < ActionController::Base
   before_action :require_sign_in!
   before_action :recheck_if_due!
 
-  helper_method :current_session, :current_user, :signed_in?, :current_emulator, :current_font, :current_theme, :daisy_theme, :theme_colors?, :chat_tools?, :current_project_action, :desktop?, :desktop_page_info
+  helper_method :current_session, :current_user, :signed_in?, :current_emulator, :current_font, :current_theme, :daisy_theme, :theme_colors?, :current_project_action, :desktop?, :desktop_page_info
 
   # The daisyUI theme for each choice. Without one, the system's light or dark
   # setting picks between them, as application.css sets out.
@@ -128,11 +128,6 @@ class ApplicationController < ActionController::Base
     tools["terminal"] = new_host_project_terminal_path(@host, @project) if @project.terminal?
     tools["editor"] = host_project_editor_path(@host, @project) if Editor.available?
     {host: @host.name, local: @host.local?, key: @project.key, name: @project.short_name, tool:, tools:}
-  end
-
-  # Whether rbbot's chats show their tool calls (see ChatToolsController)
-  def chat_tools?
-    cookies[:overbee_chat_tools] != "hidden"
   end
 
   # Rails' CSRF protection doesn't cover a raw socket, or the editor's own

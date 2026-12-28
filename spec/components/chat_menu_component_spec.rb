@@ -11,6 +11,9 @@ RSpec.describe ChatMenuComponent, type: :component do
     page = menu
     expect(page.css("#chat-menu > li > a, #chat-menu > li > button, #chat-menu > li > div > button").map { it.text.strip })
       .to eq(["New chat", "Ruby REPL", "Compact", "Export to file", "Send to machine…", "Archive"])
+    settings = page.at_css("#chat-menu > li:first-child form#settings_chat_#{chat.id}")
+    expect(settings["action"]).to eq(base)
+    expect(settings.css("select").map { it["name"] }).to eq(["chat[llm_model_id]", "chat[effort]"])
     expect(page.at_css("form#chat-archive")["action"]).to eq("#{base}/archive")
     expect(page.at_css("form#chat-retitle")["action"]).to eq("#{base}/retitle")
     expect(page.at_css("form#chat-compact")["action"]).to eq("#{base}/compactions")
@@ -25,6 +28,17 @@ RSpec.describe ChatMenuComponent, type: :component do
     expect(page.at_css("button[form=chat-archive]").text).to eq("Unarchive")
     expect(page.at_css("form#chat-archive")["action"]).to eq("#{base}/unarchive")
     expect(page.at_css("form#chat-compact, button[form=chat-compact]")).to be_nil
+    expect(page.at_css("#chat-menu form[id^=settings]")).to be_nil
+  end
+
+  it "has a new chat's model, effort and connectors, for its form, and Save draft, without a chat's actions" do
+    connector = Connector.create!(name: "monday", url: "https://mcp.monday.test/mcp", status: "connected")
+    page = render_inline(described_class.new(project:))
+    expect(page.css("#chat-menu select[form=new_chat]").map { it["name"] }).to eq(%w[llm_model_id effort])
+    expect(page.at_css("#chat-menu input[type=checkbox][form=new_chat][name='connector_ids[]']")["value"]).to eq(connector.id.to_s)
+    expect(page.at_css("#chat-menu button[form=new_chat][name=draft]").text.squish).to eq("Save draft")
+    expect(page.css("#chat-menu > li").size).to eq(2)
+    expect(page.at_css("#chat-send, form#chat-archive")).to be_nil
   end
 end
 

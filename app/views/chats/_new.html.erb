@@ -1,11 +1,12 @@
-<%# A new chat, which starts with its first message, on the default model, with the Auto I toggled last %>
+<%# A new chat, which starts with its first message, on the default model, with the Auto I toggled last. Its model, effort and
+    connectors are in the ⋮ menu (see ChatMenuComponent), and Save draft too, all the form's by their form attribute. %>
 <% models = LlmModel.picker_groups %>
 <% if models.empty? %>
   <div class="grid flex-1 place-items-center p-4 text-center opacity-60">
     <p>Enable a model on the <%= link_to "Models", models_path, class: "link" %> page to chat with rbbot.</p>
   </div>
 <% else %>
-  <div class="chat-panel flex min-h-0 flex-1 flex-col" data-controller="chat" data-tools="<%= chat_tools? ? "shown" : "hidden" %>">
+  <div class="chat-panel flex min-h-0 flex-1 flex-col" data-controller="chat">
     <div class="grid flex-1 place-items-center p-4 text-center">
       <div class="flex flex-col items-center gap-2">
         <%= image_tag "rbbot.svg", alt: "", class: "size-12 opacity-80" %>
@@ -24,22 +25,10 @@
     <div class="mx-auto flex w-full max-w-4xl flex-col gap-2 px-3 pb-3 sm:px-4">
       <%= render "chats/composer", url: host_project_chats_path(project.host, project), id: "new_chat", placeholder: "Ask rbbot about #{project.name}…",
             uploads: host_project_uploads_path(project.host, project), content: local_assigns[:message] %>
-      <%# The model, its effort and Auto are the form's, by their form attribute %>
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" data-controller="effort" data-action="change->effort#toggle">
-        <%= select_tag :llm_model_id, grouped_options_for_select(LlmModel.picker_options(models), LlmModel.default&.id),
-              form: "new_chat", class: "select select-xs w-auto max-w-56", aria: { label: "Model" }, title: "Model", data: { effort_target: "model" } %>
-        <%= select_tag :effort, options_for_select(ClaudeCli::EFFORTS.map { |effort| [ effort.capitalize, effort ] }, Chat.new.effort),
-              form: "new_chat", class: "select select-xs w-auto", aria: { label: "Effort" }, title: "How hard Claude works on a reply", data: { effort_target: "effort" } %>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         <label class="label gap-1 text-xs" title="Run scripts and edits without asking">
           <%= hidden_field_tag :auto_run, "0", form: "new_chat", id: nil %><%= check_box_tag :auto_run, "1", current_user.auto_run?, form: "new_chat", class: "toggle toggle-xs" %> Auto
         </label>
-        <%= render "chats/connectors_menu", id: "new_chat", field: "connector_ids[]", form: "new_chat", selected: project.connector_ids %>
-        <%= render "chats/tools_toggle" %>
-        <%# Saves the chat as a draft (see Chat), with the message, if there's one, unsent %>
-        <button type="submit" form="new_chat" name="draft" value="1" formnovalidate class="btn btn-ghost btn-xs ml-auto"
-                title="Save it as a draft, to add messages to and start later, without sending it to the model">
-          <%= icon(:document_text) %> Save draft
-        </button>
       </div>
     </div>
   </div>

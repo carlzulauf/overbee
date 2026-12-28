@@ -56,17 +56,6 @@ RSpec.describe MessageComponent, type: :component do
     expect(bubble.text).to eq("See example.com/a and example.com/binsecure.")
   end
 
-  it "marks a reply that only called tools, which goes when tools are hidden" do
-    message = chat.messages.create!(role: "assistant", thinking: "Hmm", output_tokens: 5)
-    expect(render_inline(described_class.new(message:)).at_css(".message")["data-tools-only"]).to be_nil
-
-    message.tool_calls.create!(call_id: "c1", name: "read_file", arguments: {"path" => "a.rb"}, status: "done")
-    expect(render_inline(described_class.new(message: message.reload)).at_css(".message")).to have_attribute("data-tools-only")
-
-    message.update!(content: "Read it.")
-    expect(render_inline(described_class.new(message:)).at_css(".message")["data-tools-only"]).to be_nil
-  end
-
   it "shows a compaction as a line, with its summary behind an eye once it's written, or as stopped" do
     chat.messages.create!(role: "user", content: "Hi")
     message = chat.messages.create!(role: "compaction", llm_model_name: "qwen3:30b")

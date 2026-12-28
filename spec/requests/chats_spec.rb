@@ -208,19 +208,6 @@ RSpec.describe "rbbot's chats", type: :request do
       expect(stats.at_css(".text-warning").text).to eq("30k / 32k")
     end
 
-    it "shows tool calls, or hides them as I chose" do
-      get "#{base}/chats/#{chat.id}"
-      expect(page.at_css(".chat-panel")["data-tools"]).to eq("shown")
-      patch "/chat_tools", params: {id: "hidden"}, headers: {"Accept" => "text/vnd.turbo-stream.html, text/html"}
-      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
-      get "#{base}/chats/#{chat.id}"
-      expect(page.at_css(".chat-panel")["data-tools"]).to eq("hidden")
-      expect(page.at_css("input[type=checkbox][name=id]")["checked"]).to be_nil
-      patch "/chat_tools", params: {id: "shown"}
-      get "#{base}/chats/#{chat.id}"
-      expect(page.at_css(".chat-panel")["data-tools"]).to eq("shown")
-    end
-
     describe "the sidebar's list" do
       let!(:active) { project.chats.create!(llm_model: model, title: "Tidy the models", last_message_at: 1.hour.ago) }
       let!(:busy) { project.chats.create!(llm_model: model, title: "Count the files", status: "waiting", last_message_at: 1.minute.ago) }

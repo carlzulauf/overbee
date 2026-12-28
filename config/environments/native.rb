@@ -50,6 +50,12 @@ Rails.application.configure do
   # port as the host, and has a token, which no page rebinding a name has
   config.host_authorization = {exclude: ->(request) { request.path.in?(["/up", "/api/chat_imports"]) }}
 
+  # web_search's SearXNG, on this machine, which the desktop app starts beside
+  # this server when none answers there (nix/searxng.nix), unless one's set
+  # up in Settings
+  config.x.searxng_url = ENV["OVERBEE_SEARXNG_URL"].presence ||
+    "http://127.0.0.1:#{ENV.fetch("OVERBEE_SEARXNG_PORT", "8888")}"
+
   # Uploads (config/storage.yml)
   config.active_storage.service = :local
 end

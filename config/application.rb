@@ -103,6 +103,10 @@ module Overbee
     # request's host and protocol aren't what the browser saw behind a proxy.
     config.action_cable.disable_request_forgery_protection = true
 
+    # A SearXNG for web_search that needs no setting up in Settings (see
+    # WebSearch), as the native environment's is, which the desktop app runs
+    config.x.searxng_url = ENV["OVERBEE_SEARXNG_URL"].presence
+
     # Don't generate system test files.
     config.generators.system_tests = nil
   end

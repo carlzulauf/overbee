@@ -67,6 +67,31 @@ RSpec.describe WebSearch do
       expect(a_request(:get, "#{searxng}/healthz")).to have_been_made.once
     end
 
+    context "with a SearXNG built in, as the desktop app's overbee has" do
+      around do |example|
+        Rails.configuration.x.searxng_url = "http://local.test:8888"
+        example.run
+      ensure
+        Rails.configuration.x.searxng_url = nil
+      end
+
+      it "searches with it without setting up, until one's saved in Settings" do
+        stub_request(:get, "http://local.test:8888/healthz").to_return(body: "OK")
+        expect(described_class.providers.map { [it.name, it.base_url] }).to eq([["SearXNG", "http://local.test:8888"]])
+        expect(described_class.status).to eq("web_search searches with SearXNG.")
+
+        add_searxng
+        searxng_answers([])
+        expect(described_class.providers.map(&:base_url)).to eq(["http://searx.test"])
+      end
+
+      it "hides the tool while it isn't running" do
+        stub_request(:get, "http://local.test:8888/healthz").to_raise(Errno::ECONNREFUSED)
+        expect(described_class).not_to be_available
+        expect(described_class.status).to eq("web_search is hidden from chats: SearXNG isn't answering.")
+      end
+    end
+
     it "refuses an unknown default" do
       expect { described_class.default = "google" }.to raise_error(ArgumentError)
     end

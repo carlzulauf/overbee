@@ -13,7 +13,9 @@
 // With no OVERBEE_URL or --url, it opens this machine's own overbee, the
 // native environment on 127.0.0.1:3337, starting it if it isn't running: the
 // package's overbee-server (OVERBEE_SERVER), or a checkout's bin/native when
-// OVERBEE_ROOT names one. The server it started stops when it quits.
+// OVERBEE_ROOT names one. The server it started stops when it quits. So does
+// the SearXNG it starts beside it, for web_search, the package's
+// (OVERBEE_SEARXNG), when nothing answers on SearXNG's port already.
 //
 //     overbee-desktop [--url URL]
 
@@ -34,6 +36,9 @@ const STATE_DIR = path.join(xdg("XDG_STATE_HOME", ".local/state"), "overbee-desk
 const STATE = path.join(STATE_DIR, "tabs.json")
 const SERVER_LOG = path.join(STATE_DIR, "server.log")
 const NATIVE_PORT = parseInt(process.env.OVERBEE_NATIVE_PORT || "3337", 10)
+// SearXNG's, where the native overbee looks for it (config/environments/native.rb)
+const SEARXNG_PORT = parseInt(process.env.OVERBEE_SEARXNG_PORT || "8888", 10)
+const SEARXNG_LOG = path.join(STATE_DIR, "searxng.log")
 const STRIP_HEIGHT = 40
 
 // Until the first page sends my bindings (Keybindings' desktop defaults)
@@ -894,11 +899,11 @@ function freePath(dir, name) {
 
 // The server
 
-// Whether an overbee answers at base
-function answering(base) {
+// Whether an overbee answers at base, or SearXNG, at its health check
+function answering(base, check = "/up") {
   return new Promise((resolve) => {
     let url
-    try { url = new URL("/up", base) } catch { return resolve(false) }
+    try { url = new URL(check, base) } catch { return resolve(false) }
     const request = (url.protocol === "https:" ? https : http).get(url, { timeout: 400 }, (response) => {
       response.resume()
       resolve(response.statusCode === 200)
@@ -934,6 +939,22 @@ function serverCommand() {
   return null
 }
 
+// SearXNG, for web_search, which the native overbee looks for on its port
+// (OVERBEE_SEARXNG_PORT, 8888): the package's overbee-searxng
+// (OVERBEE_SEARXNG), started beside the server when nothing answers there,
+// and stopped with it. One that was running already is left as it is.
+// [command, args, cwd], or null.
+function searxngCommand() {
+  const searxng = process.env.OVERBEE_SEARXNG
+  if (!searxng) return null
+  try {
+    fs.accessSync(searxng, fs.constants.X_OK)
+    return [searxng, [], os.homedir()]
+  } catch {
+    return null
+  }
+}
+
 // Runs a command with only stdin, stdout and stderr: a child of Chromium's
 // would otherwise inherit every descriptor it holds open, its sockets, GPU
 // device and data files, and pass them on to the tmux sessions it starts,
@@ -945,75 +966,89 @@ function spawnClean(command, args, options) {
 }
 
 // The server, in a process group of its own, which the app stops when it
-// quits (stopServer). tmux sessions it started outlive it, in their own
+// quits (stopStarted). tmux sessions it started outlive it, in their own
 // systemd scopes. Its output goes to SERVER_LOG.
-function startNative([command, args, cwd]) {
+function startNative(found) {
+  return startDetached(found, { log: SERVER_LOG, what: "the server", env: { PORT: String(NATIVE_PORT) } })
+}
+
+// SearXNG, as the server is, with its output in SEARXNG_LOG
+function startSearxng(found) {
+  return startDetached(found, { log: SEARXNG_LOG, what: "SearXNG" })
+}
+
+// A command in a process group of its own, with its output in log, which
+// the app stops when it quits (stopStarted). what names it in the log.
+function startDetached([command, args, cwd], { log: logPath, what, env: extra = {} }) {
   fs.mkdirSync(STATE_DIR, { recursive: true })
-  const log = fs.openSync(SERVER_LOG, "a")
-  const env = { ...process.env, PORT: String(NATIVE_PORT) }
+  const log = fs.openSync(logPath, "a")
+  const env = { ...process.env, ...extra }
   // the wrapper's, for this app alone
   for (const name of ["CHROME_DESKTOP", "OVERBEE_DESKTOP_BASH", "ELECTRON_FORCE_IS_PACKAGED", "ELECTRON_RUN_AS_NODE"]) delete env[name]
-  const server = spawnClean(command, args, { cwd, env, detached: true, stdio: ["ignore", log, log] })
+  const child = spawnClean(command, args, { cwd, env, detached: true, stdio: ["ignore", log, log] })
   fs.closeSync(log)
-  server.on("error", () => {})
+  child.on("error", () => {})
   // A watchdog with the read end of a pipe only this process holds the
-  // other end of, which stops the server's whole group when the app quits
-  // or dies, however it dies, as the pipe closes. It gives the server 10
+  // other end of, which stops the child's whole group when the app quits
+  // or dies, however it dies, as the pipe closes. It gives the child 10
   // seconds, then kills it, and says in the log which it was.
-  const watchdogLog = fs.openSync(SERVER_LOG, "a")
-  const watchdog = spawnClean("sh", ["-c", watchdogScript(server.pid)],
+  const watchdogLog = fs.openSync(logPath, "a")
+  const watchdog = spawnClean("sh", ["-c", watchdogScript(child.pid, what)],
     { env, detached: true, stdio: ["pipe", watchdogLog, watchdogLog] })
   fs.closeSync(watchdogLog)
   watchdog.on("error", () => {})
   watchdog.unref()
-  server.watchdog = watchdog
-  return server
+  child.watchdog = watchdog
+  child.logPath = logPath
+  child.what = what
+  return child
 }
 
-// The watchdog's script, for the server's process group: once its stdin
+// The watchdog's script, for a child's process group: once its stdin
 // closes, SIGTERM, up to 10 seconds to go, then SIGKILL
-function watchdogScript(pid) {
+function watchdogScript(pid, what) {
   return `read _
 kill -TERM -${pid} 2>/dev/null || exit 0
 i=0
 while kill -0 -${pid} 2>/dev/null; do
   if [ $i -ge 100 ]; then
     kill -KILL -${pid} 2>/dev/null
-    echo "overbee-desktop: the server didn't stop within 10s of the app quitting, so it was killed"
+    echo "overbee-desktop: ${what} didn't stop within 10s of the app quitting, so it was killed"
     exit 0
   fi
   sleep 0.1
   i=$((i + 1))
 done
-echo "overbee-desktop: the server stopped $((i / 10)).$((i % 10))s after the app quit"`
+echo "overbee-desktop: ${what} stopped $((i / 10)).$((i % 10))s after the app quit"`
 }
 
-function running(server) {
-  return server && server.exitCode === null && server.signalCode === null
+function running(child) {
+  return child && child.exitCode === null && child.signalCode === null
 }
 
-// The native server this started goes with it; one it found running stays.
-// Resolves once it has exited, or after 10 seconds, when it's killed. It
-// waits on the event loop, which is what collects the server's exit status:
-// a loop polling `kill -0` here blocked it, so the server stayed a zombie,
-// which kill -0 still finds, until it was killed after 10 seconds, and GNOME
-// offered to force quit the app meanwhile.
-function stopServer(server) {
-  if (!running(server)) return Promise.resolve()
+// The native server, or SearXNG, this started goes with it; one it found
+// running stays. Resolves once it has exited, or after 10 seconds, when
+// it's killed. It waits on the event loop, which is what collects the
+// child's exit status: a loop polling `kill -0` here blocked it, so the
+// server stayed a zombie, which kill -0 still finds, until it was killed
+// after 10 seconds, and GNOME offered to force quit the app meanwhile.
+function stopStarted(child) {
+  if (!running(child)) return Promise.resolve()
   const started = Date.now()
+  const log = (message) => logTo(child.logPath, `${child.what} ${message}`)
   return new Promise((resolve) => {
     const killer = setTimeout(() => {
-      try { process.kill(-server.pid, "SIGKILL") } catch { /* gone */ }
-      logServer("the server didn't stop within 10s of the app quitting, so it was killed")
+      try { process.kill(-child.pid, "SIGKILL") } catch { /* gone */ }
+      log("didn't stop within 10s of the app quitting, so it was killed")
       resolve()
     }, 10_000)
-    server.once("exit", () => {
+    child.once("exit", () => {
       clearTimeout(killer)
-      logServer(`the server stopped ${((Date.now() - started) / 1000).toFixed(1)}s after the app quit`)
+      log(`stopped ${((Date.now() - started) / 1000).toFixed(1)}s after the app quit`)
       resolve()
     })
     try {
-      process.kill(-server.pid, "SIGTERM")
+      process.kill(-child.pid, "SIGTERM")
     } catch {
       clearTimeout(killer)
       resolve()
@@ -1021,8 +1056,8 @@ function stopServer(server) {
   })
 }
 
-function logServer(message) {
-  try { fs.appendFileSync(SERVER_LOG, `overbee-desktop: ${message}\n`) } catch { /* no log, then */ }
+function logTo(logPath, message) {
+  try { fs.appendFileSync(logPath, `overbee-desktop: ${message}\n`) } catch { /* no log, then */ }
 }
 
 // A window that waits for the server, then gives way to the real one
@@ -1159,6 +1194,7 @@ function main() {
   installDesktopEntry()
 
   let server = null
+  let searxng = null
   let failure = null
 
   // the window last used, or the one waiting for the server
@@ -1207,9 +1243,9 @@ function main() {
   let stopping = null
   let serverStopped = false
   app.on("will-quit", (event) => {
-    if (serverStopped || !running(server)) return
+    if (serverStopped || (!running(server) && !running(searxng))) return
     event.preventDefault()
-    stopping ||= stopServer(server).then(() => {
+    stopping ||= Promise.all([stopStarted(server), stopStarted(searxng)]).then(() => {
       serverStopped = true
       app.quit()
     })
@@ -1230,7 +1266,14 @@ function main() {
     }
     saveDownloads(session.defaultSession)
 
-    // Only the primary instance gets here, so only it starts a server
+    // Only the primary instance gets here, so only it starts a server, and
+    // SearXNG beside it, when one's packaged and none answers on its port
+    if (native) {
+      answering(`http://127.0.0.1:${SEARXNG_PORT}`, "/healthz").then((found) => {
+        const command = !found && !quitting && searxngCommand()
+        if (command) searxng = startSearxng(command)
+      })
+    }
     if (native && !(await answering(base))) {
       const found = serverCommand()
       if (found) server = startNative(found)

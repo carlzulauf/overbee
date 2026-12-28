@@ -4,7 +4,9 @@ require "cgi/escape"
 # Settings (see SearchProvider), for every chat. The default, chosen there,
 # searches first: SearXNG unless Brave's chosen and has its key. The other,
 # when it's set up too, is tried when the default fails or finds nothing.
-# With neither ready, there's no searching, and the tool isn't offered.
+# With neither ready, there's no searching, and the tool isn't offered. The
+# desktop app's overbee has a SearXNG of its own, without setting up (see
+# built_in_searxng_url), which a URL saved in Settings takes the place of.
 module WebSearch
   DEFAULTS = %w[searxng brave]
 
@@ -23,11 +25,19 @@ module WebSearch
     Setting.set(:web_search_default, kind)
   end
 
+  # SearXNG's URL when none's saved in Settings: the desktop app's, which
+  # the native environment looks for on this machine, or OVERBEE_SEARXNG_URL
+  def self.built_in_searxng_url = Rails.configuration.x.searxng_url.presence
+
   # The clients set up, the default's first
   def self.configured
     providers = SearchProvider.where(kind: DEFAULTS).index_by(&:kind)
+    clients = {
+      "searxng" => providers["searxng"]&.client || (Searxng.new(built_in_searxng_url) if built_in_searxng_url),
+      "brave" => providers["brave"]&.client
+    }
     order = (default == "brave") ? %w[brave searxng] : %w[searxng brave]
-    order.filter_map { providers[it]&.client }
+    order.filter_map { clients[it] }
   end
 
   # Those set up that are ready to search: Brave with its key, and

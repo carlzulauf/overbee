@@ -1,5 +1,6 @@
 <%# The web_search tool's providers and which searches first (WebSearch, SearchProvider) %>
 <% searxng, brave = SearchProvider.searxng, SearchProvider.brave %>
+<% built_in = WebSearch.built_in_searxng_url %>
 <section id="web-search" class="card card-sm scroll-mt-16 bg-base-100 shadow-sm" data-section-nav-target="section">
   <div class="card-body gap-4">
     <div>
@@ -28,8 +29,13 @@
         A SearXNG instance's URL, best one of your own, with <code>json</code> among <code>search.formats</code> in its
         <code>settings.yml</code>. It needs no API key.
       </p>
+      <% if built_in && !searxng %>
+        <p class="text-sm" data-built-in-searxng>
+          Using this machine's, at <code><%= built_in %></code>, which the desktop app starts, unless you save another.
+        </p>
+      <% end %>
       <%= form_with url: search_provider_path("searxng"), method: :put, class: "join w-full max-w-md", data: { turbo: false } do |form| %>
-        <%= form.url_field :base_url, value: searxng&.base_url, required: true, placeholder: "http://127.0.0.1:8888",
+        <%= form.url_field :base_url, value: searxng&.base_url, required: true, placeholder: built_in || "http://127.0.0.1:8888",
               autocomplete: "off", spellcheck: false, aria: { label: "SearXNG URL" }, class: "input input-sm join-item flex-1" %>
         <%= form.submit "Save", class: "btn btn-sm btn-primary join-item" %>
       <% end %>
@@ -60,7 +66,7 @@
       <% end %>
     </div>
 
-    <% if searxng || brave %>
+    <% if searxng || brave || built_in %>
       <%= button_to "Try a search", web_search_test_path, class: "btn btn-sm btn-outline self-start", data: { turbo: false } %>
     <% end %>
   </div>

@@ -484,6 +484,21 @@ a flake, on this machine or a remote one:
   the server when the app is killed, and does within a second. The server
   starts through bash, which closes the descriptors it would inherit from
   Chromium, as Python's `close_fds` did.
+- **SearXNG, for `web_search`:** the wrapper sets `OVERBEE_SEARXNG` to
+  `nix/searxng.nix`'s `overbee-searxng`. In native mode (no `--url`), the
+  app checks `127.0.0.1:8888/healthz` (`OVERBEE_SEARXNG_PORT`), and when
+  nothing answers, starts it beside the server, the same way (its own
+  process group, the pipe watchdog, `searxng.log` beside `server.log`), and
+  stops it when it quits. One that was already answering is used and left
+  running. The launcher binds 127.0.0.1, turns JSON results on and the
+  limiter off, and keeps a secret it makes the first time in overbee's data
+  directory (`searxng_secret`). The native environment looks for SearXNG
+  there without any setting up (`config.x.searxng_url`), so `web_search`
+  works out of the box. A URL saved in Settings takes its place.
+  `checks.searxng` starts the package from nothing and asks it for JSON.
+  It adds about 133 MB, mostly Python, to the app's closure. Tested: it
+  starts beside the server and stops with it, and an existing SearXNG on
+  the port is used and outlives the app.
 
 ## 8. Checks
 

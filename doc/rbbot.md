@@ -423,6 +423,12 @@ DuckDuckGo's HTML in scripts, which it blocks.
 - **The default** is picked in Settings, SearXNG unless I pick Brave, and
   Brave is only the default once it's picked and has its key. The other,
   when it's set up too, is tried when the default fails or finds nothing.
+- **The desktop app's overbee needs no setting up:** the native
+  environment looks for SearXNG at `127.0.0.1:8888` (`config.x.searxng_url`;
+  `OVERBEE_SEARXNG_URL` sets one anywhere), and the desktop app starts the
+  package's (`nix/searxng.nix`) when nothing answers there (see
+  [self-contained-desktop.md](self-contained-desktop.md)). A URL saved in
+  Settings takes its place.
 - **Hidden without one.** With neither ready (SearXNG answering its
   `/healthz`, checked at most once a minute, or Brave with its key), the tool
   isn't offered at all. Settings says which applies.

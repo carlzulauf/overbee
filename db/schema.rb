@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_28_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_200000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -360,6 +360,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_100000) do
     t.index ["chat_id"], name: "index_scripts_on_chat_id"
     t.index ["ruby_process_id"], name: "index_scripts_on_ruby_process_id"
     t.index ["tool_call_id"], name: "index_scripts_on_tool_call_id"
+  end
+
+  create_table "search_providers", force: :cascade do |t|
+    t.string "kind", null: false
+    t.string "base_url"
+    t.text "api_key"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["kind"], name: "index_search_providers_on_kind", unique: true
   end
 
   create_table "sessions", force: :cascade do |t|

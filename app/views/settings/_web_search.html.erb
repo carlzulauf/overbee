@@ -1,0 +1,67 @@
+<%# The web_search tool's providers and which searches first (WebSearch, SearchProvider) %>
+<% searxng, brave = SearchProvider.searxng, SearchProvider.brave %>
+<section id="web-search" class="card card-sm scroll-mt-16 bg-base-100 shadow-sm" data-section-nav-target="section">
+  <div class="card-body gap-4">
+    <div>
+      <h2 class="card-title text-base">Web search</h2>
+      <p class="text-sm opacity-70">
+        What the <code>web_search</code> tool searches with, in every chat. A chat sees a change from its next reply.
+        The default searches first, and the other, when it's set up, when the default fails or finds nothing.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <h3 class="font-medium">Default</h3>
+      <%= render PickerComponent.new(url: web_search_default_path, label: "Default web search", current: WebSearch.default,
+            choices: WebSearch::DEFAULTS.map { [SearchProvider::NAMES.fetch(it), it] }) %>
+      <p class="text-sm opacity-70" data-web-search-status>
+        <%= WebSearch.status %>
+        <% unless ContextToggle.enabled?(:tool, "web_search") %>
+          It's turned off under Context, in Tools.
+        <% end %>
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <h3 class="font-medium">SearXNG</h3>
+      <p class="text-sm opacity-70">
+        A SearXNG instance's URL, best one of your own, with <code>json</code> among <code>search.formats</code> in its
+        <code>settings.yml</code>. It needs no API key.
+      </p>
+      <%= form_with url: search_provider_path("searxng"), method: :put, class: "join w-full max-w-md", data: { turbo: false } do |form| %>
+        <%= form.url_field :base_url, value: searxng&.base_url, required: true, placeholder: "http://127.0.0.1:8888",
+              autocomplete: "off", spellcheck: false, aria: { label: "SearXNG URL" }, class: "input input-sm join-item flex-1" %>
+        <%= form.submit "Save", class: "btn btn-sm btn-primary join-item" %>
+      <% end %>
+      <% if searxng %>
+        <%= button_to "Remove", search_provider_path("searxng"), method: :delete, class: "btn btn-ghost btn-xs",
+              form_class: "self-start", aria: { label: "Remove SearXNG" } %>
+      <% end %>
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <h3 class="font-medium">Brave Search</h3>
+      <p class="text-sm opacity-70">
+        An API key from <a class="link" href="https://brave.com/search/api/" target="_blank" rel="noopener">brave.com/search/api</a>,
+        checked with Brave as it's saved. It's kept encrypted, and only its end is shown again.
+      </p>
+      <%= form_with url: search_provider_path("brave"), method: :put, class: "join w-full max-w-md", data: { turbo: false } do |form| %>
+        <%= form.password_field :api_key, value: "", required: true, autocomplete: "off",
+              placeholder: brave ? "Replace the key ending #{brave.key_hint}" : "Brave Search API key",
+              aria: { label: "Brave Search API key" }, class: "input input-sm join-item flex-1" %>
+        <%= form.submit "Save", class: "btn btn-sm btn-primary join-item" %>
+      <% end %>
+      <% if brave %>
+        <div class="flex items-center gap-2 text-sm">
+          <span class="opacity-70">Saved: the key ending <span class="font-mono"><%= brave.key_hint %></span></span>
+          <%= button_to "Remove", search_provider_path("brave"), method: :delete, class: "btn btn-ghost btn-xs",
+                aria: { label: "Remove Brave's API key" }, form: { data: { turbo_confirm: "Remove Brave's API key?" } } %>
+        </div>
+      <% end %>
+    </div>
+
+    <% if searxng || brave %>
+      <%= button_to "Try a search", web_search_test_path, class: "btn btn-sm btn-outline self-start", data: { turbo: false } %>
+    <% end %>
+  </div>
+</section>

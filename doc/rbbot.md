@@ -373,6 +373,7 @@ counts, for a running cost per chat.
 | `read_attachment` | Reads an attachment's text, or its image for the model to look at, or copies it onto the host (`save_to`) |
 | `upload_attachment` | Uploads a file from the host to the project's attachments |
 | `wait` | Ends the model's turn, and wakes it with a message once some minutes have passed, or once a condition it gave is true |
+| `web_search` | Searches the web with SearXNG or Brave, as Settings sets up, and is only offered when one is |
 
 `wait` is how a model waits longer than a script can: for CI, a review, a
 deploy, a build or a process in the background. Models used to sleep in
@@ -409,6 +410,30 @@ due meanwhile wakes at boot.
   message at once, and Cancel. Archiving a chat cancels its wait. The CLI
   gets it in the chat's JSON (`wait`).
 - `execute_ruby`'s description points to it, where the chat has it.
+
+`web_search` searches the web, with what Settings → Web search sets up for
+every chat (`WebSearch`, `SearchProvider`). Claude chats run with Claude
+Code's own tools off, its WebSearch with them, and models had been scraping
+DuckDuckGo's HTML in scripts, which it blocks.
+
+- **Providers.** SearXNG, at a URL (best an instance of my own, with `json`
+  among its `search.formats`), which needs no key, and Brave's Search API,
+  with a key that's checked with Brave as it's saved, kept encrypted, and
+  shown again only by its last four characters.
+- **The default** is picked in Settings, SearXNG unless I pick Brave, and
+  Brave is only the default once it's picked and has its key. The other,
+  when it's set up too, is tried when the default fails or finds nothing.
+- **Hidden without one.** With neither ready (SearXNG answering its
+  `/healthz`, checked at most once a minute, or Brave with its key), the tool
+  isn't offered at all. Settings says which applies.
+- It runs in overbee, not on the host, so the key stays there. It only
+  reads, so it isn't approved, and a turn's searches run at once. Each is
+  kept ten minutes (`Rails.cache`), and Brave's calls are spaced a second
+  apart, its lowest plan's rate.
+- What it returns is a numbered list (title, URL, age, snippet), and its
+  description tells the model to read a result with the `fetch_text`
+  extension, which gets a page as Markdown, without its scripts, styles,
+  menus and footers, with Ruby's standard library alone.
 
 The attachment tools work on the chat's project's attachments, the files
 on its page (`Project#uploads`; see [chat-attachments.md](chat-attachments.md)),

@@ -35,7 +35,13 @@ class WidgetCardComponent < ApplicationComponent
 
   def host = project.host
 
-  def span = SPANS.fetch(widget.width, SPANS[1])
+  # A column wide beside one two wide, it keeps to the left column from lg
+  # up, so the narrow ones stack there and the wide ones take the rest.
+  # Only the grid's placement changes, so a narrow screen keeps their order.
+  def span
+    pinned = widget.width == 1 && siblings.any? { it.widget.width == 2 }
+    [SPANS.fetch(widget.width, SPANS[1]), ("lg:col-start-1" if pinned)].compact.join(" ")
+  end
 
   def lazy_kind? = widget.class.lazy
 

@@ -6,8 +6,11 @@ elicitation and sampling. That means Ollama's, OpenRouter's, and Claude's
 through `claude -p` (see `claude_too.md`), which gets them from rbbot's own
 MCP server, `Rbbot::McpServer`, like any other rbbot tool.
 
-Status: a plan. Nothing here is built yet. It replaces `mcp_connectors.md`,
-which planned tools alone, for Atlassian.
+Status: a first cut is built, enough for N2's server: connectors over
+streamable HTTP, signing in with OAuth (the pasted loopback callback) or a
+header, tools with policies, approval, and a chat's connectors. See As
+built, at the end, for what's in and what isn't yet. It replaces
+`mcp_connectors.md`, which planned tools alone, for Atlassian.
 
 ## Scope
 
@@ -536,3 +539,65 @@ elicitation and sampling each need `ClaudeReply`'s side done with
   a cheap one? Answer: Default to chat's model, but allow an override per connector.
 - **Elicitation over stdio.** The gem doesn't do it. Worth adding upstream
   when stdio connectors come? Answer: We'll see how well our solution works and then decide.
+
+## As built
+
+The first cut, for N2's server (`https://mcp.n2pub.com/mcp`), which has
+five read-only tools and signs in with OAuth, taking only loopback
+redirects. Phases 1 and 2, less what N2 doesn't need yet.
+
+- **`mcp` 1.15**, the gem: `MCP::Client` over `MCP::Client::HTTP`, its
+  OAuth `Provider` and `Flow`. The handshake is the legacy `initialize`,
+  as Claude Code's is.
+- **`Connector`**: name, slug, URL, `auth` (`oauth`, `header` or `none`),
+  the header's name and value, and the OAuth client, tokens and pending
+  authorizations, all encrypted, `status`, `server_info`,
+  `instructions`, `tools` and `tool_policies`. Changing the URL forgets
+  the sign-in. New tools are off; a tool the server stops listing is kept,
+  marked missing, with its policy.
+- **`Connector::OauthStorage`** (Zeitwerk's spelling) is the gem's
+  storage, on the record, read afresh and written under its lock, and
+  starts and finishes the flow. Only the loopback redirect,
+  `http://127.0.0.1:53682/mcp/oauth/callback`, is built: Sign in opens the
+  server's authorization page in a tab, and the address it lands on is
+  pasted into the connector's page. overbee's own HTTPS callback and the
+  Client ID Metadata Document are left for a server that takes them.
+- **`ConnectorClient`** connects on first use, a minute a request, one
+  request at a time, and maps everything that goes wrong to an `Error`
+  for people, or `SignInNeeded`. Refresh tokens are the gem's to use; one
+  that's refused leaves the connector `needs_sign_in`.
+- **`Rbbot::ConnectorTool`**: named `<slug>_<tool>`, cut to 52 with a
+  hash; the server's `inputSchema` without `$schema`, `$id` and
+  `$comment`; `concurrent?` from `readOnlyHint`. Its policy is read afresh
+  at each call. Results are the text blocks joined, `structuredContent` as
+  JSON when there's no text, a note of images, audio and resources,
+  `Error: ` before an `isError` result, and cut at 64 KB.
+- **`Rbbot::Context`** builds the chat's connector tools once a reply,
+  keeps one `ConnectorClient` per connector, cancels them on Stop and
+  closes them when the reply ends (`ChatReply#run`). `:connector` is in
+  `ASKED_ON_AUTO`.
+- **A chat's connectors** (`chats.connector_ids`) are chosen from a
+  Connectors menu beside Auto, on the new chat page and a chat's own. A
+  project's (`projects.connector_ids`) are the ones its last new chat was
+  given, which a new chat starts with, however it's made.
+- **The Connectors page**, `/connectors`, from the account menu: the
+  connectors and Add on the left; the chosen one's sign-in box, its
+  server's instructions, and its tools on the right, each with Off, Ask
+  and Allow, a filter, Reads to Ask and Reads to Allow, and roughly what
+  each schema costs in tokens.
+- **The prompt**: a Connectors section from `Rbbot::SystemPrompt`, after
+  rbbot's instructions, with each connector's tools and its server's
+  instructions.
+
+Not yet: resources and prompts (phases 3 to 5), elicitation and sampling
+(6 and 7), images shown to the model, stdio, `Message#to_llm` writing
+calls of tools a chat no longer has as text, `ToolCallComponent` naming
+the connector, search over connector results, a per-connector timeout,
+and overbee's HTTPS callback.
+
+Tried by hand against N2's real server, from a Claude chat (Haiku, through
+`claude -p`) and an Ollama one (qwen3.6, through RubyLLM): listing, a
+`run_query` on Ask that waited for Run with Auto on, its result, and an
+error result. Signing in reached N2's own consent page with overbee's
+registration; the Google step needs a person, so the code exchange and
+refresh are covered by specs against stubbed endpoints.

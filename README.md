@@ -139,6 +139,12 @@ which pulls, then builds and restarts the `overbee` user service
 overbee that started it; `journalctl --user -u 'overbee-deploy-*'` on nax has its
 output.
 
+`https://overbee.mrks.io` is dokku's nginx on blyt, proxying over the tailnet to
+`nax:3336`. Its request bodies are limited to 5 GB, the most a file uploaded
+to a project or attached in a chat can be; nginx answers a bigger one with a
+413 before overbee sees it. `dokku nginx:set overbee client-max-body-size 5g`,
+then `dokku proxy:build-config overbee`, on blyt, set it.
+
 `bin/deploy` pushes to origin, then runs `bin/deploy_latest` on nax the same way,
 as `overbee-deploy-<time>`, so it runs to the end even if the SSH session drops,
 and follows its output. Only one deploy runs at a time: another waits for it,

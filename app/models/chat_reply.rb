@@ -122,7 +122,11 @@ class ChatReply
   # this is, so a chat has one reply however its model's asked.
   def run
     return unless chat.status == "generating"
-    started = ChatReply.register(self) { reply if chat.reload.status == "generating" }
+    started = ChatReply.register(self) do
+      reply if chat.reload.status == "generating"
+    ensure
+      @context&.close_connectors
+    end
     return if started
     Rails.logger.info "[rbbot] chat #{chat.id} already has a reply running; trying again in #{RETRY}s"
     ChatReplyJob.set(wait: RETRY).perform_later(chat.id)

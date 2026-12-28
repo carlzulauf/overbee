@@ -2,15 +2,17 @@ module Rbbot
   # My decision on a script or an edit, before it runs.
   #
   # Whatever asks for it is an approver: a callable taking (kind, payload,
-  # context) and returning an Approval. kind is :script, :edit, :transfer or
-  # :wait.
+  # context) and returning an Approval. kind is :script, :edit, :transfer,
+  # :wait or :connector.
   # A script's payload has :source (as it will run) and :original (as the
   # model wrote it), which are the same now that nothing is autocorrected; an
   # edit's has :path and :diff; and a transfer's, a file copied onto or off
   # the host (see Context#transfer), has :summary, a sentence saying what's
   # copied where, and :source, the Ruby that does it on the host; and a
   # wait's (see Rbbot::Tools::Wait), :summary, how long and how often, and
-  # :source, its condition, run on the host till it's true.
+  # :source, its condition, run on the host till it's true; and a
+  # connector's call (see Rbbot::ConnectorTool), :connector, :tool and
+  # :arguments, which is asked even on auto-run.
   #
   # An approver may block until I decide. A reply runs in an Active Job
   # thread, not a request, so it can wait on the GUI: the approver records

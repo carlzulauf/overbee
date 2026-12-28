@@ -79,6 +79,7 @@ class Chat < ApplicationRecord
     format: {with: Slug::FORMAT, message: "uses lowercase letters, digits, . and -"}, if: :slug_changed?
 
   before_save :name_model, if: :llm_model_id_changed?
+  before_create :start_with_project_connectors
   after_save :assign_slug, if: -> { slug.nil? && title.present? }
   after_save :record_slug_alias, if: :saved_change_to_slug?
   after_update_commit :broadcast_item
@@ -88,6 +89,14 @@ class Chat < ApplicationRecord
   after_update_commit :broadcast_status_json, if: -> { saved_change_to_llm_model_id? || saved_change_to_effort? || saved_change_to_auto_run? || saved_change_to_auto_compact? || saved_change_to_archived_at? || saved_change_to_title? || saved_change_to_slug? }
   # ...and its auto-compaction, in its ⋮ menu, as it changes from another tab
   after_update_commit :broadcast_compact_item, if: -> { saved_change_to_auto_compact? || saved_change_to_llm_model_id? }
+
+  # The connectors whose tools its model's offered (see Connector), chosen
+  # from the Connectors menu below the composer. A new chat starts with its
+  # project's, which are the ones its last new chat was given.
+  def connectors
+    ids = Array(connector_ids)
+    ids.empty? ? Connector.none : Connector.where(id: ids).ordered
+  end
 
   scope :active, -> { where(archived_at: nil) }
   scope :archived, -> { where.not(archived_at: nil) }
@@ -353,7 +362,7 @@ class Chat < ApplicationRecord
   def start_copy!
     reason = not_startable and raise DraftError, reason
     content = queued_messages.map(&:content).join("\n\n")
-    copy = project.chats.create!(llm_model: llm_model, effort: effort, auto_run: auto_run)
+    copy = project.chats.create!(llm_model: llm_model, effort: effort, auto_run: auto_run, connector_ids: connector_ids)
     copy.ask!(content)
     copy
   end
@@ -694,6 +703,11 @@ class Chat < ApplicationRecord
 
   def name_model
     self.llm_model_name = llm_model&.label if llm_model
+  end
+
+  # Unless it's given its own
+  def start_with_project_connectors
+    self.connector_ids = Array(project.connector_ids) if Array(connector_ids).empty?
   end
 
   # Another chat may take the same one meanwhile, which the index turns away

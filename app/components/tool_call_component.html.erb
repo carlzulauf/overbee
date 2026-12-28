@@ -61,7 +61,7 @@
     <% elsif tool_call.name == "edit_file" && edit_diff %>
       <%= highlight(edit_diff, "diff") %>
     <% else %>
-      <% if tool_call.arguments.size > 1 %>
+      <% if tool_call.arguments.size > 1 || (tool_call.arguments.any? && !TOOL_ICONS.key?(tool_call.name)) %>
         <%= highlight(JSON.pretty_generate(tool_call.arguments), "json") %>
       <% end %>
       <% if tool_call.result.present? %>

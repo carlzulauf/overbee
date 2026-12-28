@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_28_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_100000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -138,6 +138,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_000000) do
     t.datetime "resumed_after_restart_at"
     t.boolean "draft", default: false, null: false
     t.boolean "auto_compact", default: true, null: false
+    t.json "connector_ids", default: [], null: false
     t.index ["claude_model_server_id"], name: "index_chats_on_claude_model_server_id"
     t.index ["llm_model_id"], name: "index_chats_on_llm_model_id"
     t.index ["project_id", "archived_at", "last_message_at"], name: "index_chats_on_project_id_and_archived_at_and_last_message_at"
@@ -168,6 +169,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_000000) do
     t.datetime "updated_at", null: false
     t.index ["token_digest"], name: "index_cli_tokens_on_token_digest", unique: true
     t.index ["user_id"], name: "index_cli_tokens_on_user_id"
+  end
+
+  create_table "connectors", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "slug", null: false
+    t.string "url", null: false
+    t.string "auth", default: "oauth", null: false
+    t.string "header_name"
+    t.text "header_value"
+    t.text "oauth_client"
+    t.text "oauth_tokens"
+    t.text "oauth_pending"
+    t.string "status", default: "new", null: false
+    t.text "error"
+    t.json "server_info"
+    t.text "instructions"
+    t.json "tools", default: [], null: false
+    t.json "tool_policies", default: {}, null: false
+    t.datetime "refreshed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["slug"], name: "index_connectors_on_slug", unique: true
   end
 
   create_table "context_toggles", force: :cascade do |t|
@@ -279,6 +302,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_000000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.datetime "widgets_set_up_at"
+    t.json "connector_ids", default: [], null: false
     t.index ["host_id", "directory"], name: "index_projects_on_host_id_and_directory"
     t.index ["host_id", "key"], name: "index_projects_on_host_id_and_key", unique: true
   end

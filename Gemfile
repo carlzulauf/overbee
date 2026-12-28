@@ -33,6 +33,8 @@ gem "ruby_llm"
 gem "standard", require: false
 gem "commonmarker"
 gem "rouge"
+# rbbot's connectors: a client of MCP servers, with their OAuth sign-in
+gem "mcp", "~> 1.15"
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem "tzinfo-data", platforms: %i[windows jruby]

@@ -28,6 +28,15 @@ RSpec.describe "widgets' components", type: :component do
       expect(form.at_css("textarea")["name"]).to eq("settings[body]")
     end
 
+    it "keeps a column wide one to the left column beside one two wide" do
+      narrow = widget(:about)
+      expect(card(narrow)["class"]).not_to include("lg:col-start-1")
+      wide = widget(:files, width: 2)
+      project.widgets.reset
+      expect(card(narrow)["class"]).to include("lg:col-start-1")
+      expect(card(wide)["class"]).not_to include("lg:col-start-1")
+    end
+
     it "can't move the first up or the last down" do
       first = widget(:about)
       last = widget(:notes)

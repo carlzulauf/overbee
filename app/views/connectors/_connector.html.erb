@@ -1,0 +1,38 @@
+<%# The chosen connector: where it is, signing in, what its server says of itself, and its tools %>
+<section class="flex min-w-0 flex-col gap-3 rounded-box bg-base-100 pb-2 shadow-sm" aria-labelledby="connector-name">
+  <div class="flex items-center gap-1 p-4 pb-0">
+    <div class="mr-auto min-w-0">
+      <h2 id="connector-name" class="flex items-center gap-2 truncate font-semibold"><%= connector.name_in_database %> <%= render "connectors/status", connector: connector %></h2>
+      <p class="truncate text-xs opacity-60" title="<%= "Listed #{time_ago_in_words(connector.refreshed_at)} ago" if connector.refreshed_at %>">
+        <%= connector.url_in_database %> · <%= connector.auth_name %><%= " · #{connector.server_label}" if connector.server_label %>
+      </p>
+    </div>
+    <%= button_to refresh_connector_path(connector), aria: { label: "Refresh #{connector.name_in_database}" }, title: "Connect and list its tools again",
+          class: "btn btn-ghost btn-sm", form: { data: { turbo_submits_with: "Refreshing…" } } do %>
+      ↻ Refresh
+    <% end %>
+    <%= render "connectors/form", connector: connector, open: local_assigns[:editing] %>
+    <%= button_to connector_path(connector), method: :delete, aria: { label: "Delete #{connector.name_in_database}" }, title: "Delete",
+          class: "btn btn-ghost btn-sm btn-circle",
+          form: { data: { turbo_confirm: "Delete #{connector.name_in_database}? Chats keep their history." } } do %>
+      <%= icon(:trash) %>
+    <% end %>
+  </div>
+
+  <% if connector.error.present? && (connector.failed? || (connector.needs_sign_in? && !connector.oauth?)) %>
+    <p role="alert" class="mx-4 rounded-box bg-base-200 p-3 text-sm"><%= connector.error %></p>
+  <% end %>
+
+  <% if connector.oauth? %>
+    <%= render "connectors/sign_in", connector: connector %>
+  <% end %>
+
+  <% if connector.instructions.present? %>
+    <details class="mx-4 text-sm">
+      <summary class="cursor-pointer opacity-70">What the server says to models</summary>
+      <p class="mt-1 whitespace-pre-line opacity-80"><%= connector.instructions %></p>
+    </details>
+  <% end %>
+
+  <%= render "connectors/tools", connector: connector %>
+</section>

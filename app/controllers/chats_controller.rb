@@ -57,6 +57,8 @@ class ChatsController < ApplicationController
     effort = params[:effort].presence_in(ClaudeCli::EFFORTS) || Chat.new.effort
     auto_run = params.key?(:auto_run) ? params[:auto_run] == "1" : current_user.auto_run?
     current_user.update!(auto_run:)
+    # The connectors picked are the project's next new chat's too
+    @project.update!(connector_ids: chosen_connector_ids(params[:connector_ids])) if params.key?(:connector_ids)
     @chat = @project.chats.create!(llm_model: model, effort:, auto_run:, draft:)
     if draft
       @chat.add_to_draft!(content) if content.present?
@@ -86,9 +88,11 @@ class ChatsController < ApplicationController
   end
 
   # The model, which must be one that can be picked, its effort,
-  # auto-run, which new chats then start with, and auto-compaction
+  # auto-run, which new chats then start with, auto-compaction, and its
+  # connectors
   def update
-    attributes = params.expect(chat: [:llm_model_id, :effort, :auto_run, :auto_compact])
+    attributes = params.expect(chat: [:llm_model_id, :effort, :auto_run, :auto_compact, connector_ids: []])
+    attributes[:connector_ids] = chosen_connector_ids(attributes[:connector_ids]) if attributes.key?(:connector_ids)
     if attributes.key?(:llm_model_id) && !LlmModel.pickable.exists?(id: attributes[:llm_model_id])
       return redirect_to_chat(alert: "That model can't be picked")
     end
@@ -151,6 +155,11 @@ class ChatsController < ApplicationController
   end
 
   private
+
+  # The ids of connectors that exist, from a form's checkboxes
+  def chosen_connector_ids(ids)
+    Connector.where(id: Array(ids).compact_blank).order(:id).ids
+  end
 
   # Overbee's name on the left goes home, but in the desktop app, which has
   # its own way home, it reloads rbbot's page, as rbbot's logo does

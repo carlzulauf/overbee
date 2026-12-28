@@ -1,0 +1,58 @@
+<%# A connector's tools, each with its policy, which saves as soon as it's picked: Off isn't offered to chats, Ask asks before each call (even on Auto), Allow calls it without asking %>
+<div id="<%= dom_id(connector, :tools) %>" class="flex flex-col gap-2" data-controller="model-list">
+  <% if connector.tool_list.any? %>
+    <div class="flex flex-wrap items-center gap-2 px-4">
+      <label class="input input-sm min-w-40 flex-1">
+        <%= icon(:magnifying_glass, class: "size-4 opacity-50") %>
+        <input type="search" placeholder="Filter" aria-label="Filter tools" autocapitalize="off" autocorrect="off" spellcheck="false"
+               data-model-list-target="filter" data-action="input->model-list#filter">
+      </label>
+      <% if connector.tool_list.any? { connector.read_only?(it) } %>
+        <%= button_to "Reads to Ask", policies_connector_path(connector), method: :patch, params: { reads: "ask" }, class: "btn btn-ghost btn-xs", title: "Set every read-only tool to Ask" %>
+        <%= button_to "Reads to Allow", policies_connector_path(connector), method: :patch, params: { reads: "allow" }, class: "btn btn-ghost btn-xs", title: "Set every read-only tool to Allow" %>
+      <% end %>
+    </div>
+    <p class="px-4 text-xs opacity-60">
+      <%= connector.enabled_tools.size %> of <%= pluralize(connector.tool_list.size, "tool") %> on, adding about <%= number_with_delimiter(connector.enabled_tokens) %> tokens to every request.
+      Ask asks before each call, even on Auto.
+    </p>
+    <ul class="list">
+      <% connector.tool_list.each do |tool| %>
+        <% policy = connector.policy(tool["name"]) %>
+        <%= tag.li class: ["list-row items-start py-2", ("opacity-60" if tool["missing"])],
+              data: { model_list_target: "row", search: [tool["name"], tool["title"], tool["description"]].compact.join(" ").downcase } do %>
+          <div class="list-col-grow min-w-0">
+            <div class="flex flex-wrap items-center gap-1">
+              <span class="font-mono text-sm font-medium"><%= tool["name"] %></span>
+              <% if tool["title"].present? && tool["title"] != tool["name"] %><span class="text-xs opacity-70"><%= tool["title"] %></span><% end %>
+              <% if connector.read_only?(tool) %><span class="badge badge-xs">read-only</span><% end %>
+              <% if tool.dig("annotations", "destructiveHint") %><span class="badge badge-xs badge-warning">destructive</span><% end %>
+              <% if tool["missing"] %><span class="badge badge-xs badge-warning">missing</span><% end %>
+              <span class="text-xs tabular-nums opacity-50" title="Roughly what its schema adds to every request">~<%= number_with_delimiter(connector.tool_tokens(tool)) %> tokens</span>
+            </div>
+            <% if tool["description"].present? %>
+              <details class="text-xs opacity-70">
+                <summary class="cursor-pointer truncate"><%= tool["description"].lines.first.to_s.strip.truncate(140) %></summary>
+                <p class="mt-1 whitespace-pre-line"><%= tool["description"] %></p>
+              </details>
+            <% end %>
+          </div>
+          <%= form_with url: policies_connector_path(connector), method: :patch, class: "contents" do |form| %>
+            <div class="join" role="radiogroup" aria-label="<%= tool["name"] %>'s policy">
+              <% Connector::POLICIES.each do |choice| %>
+                <%= radio_button_tag "policies[#{tool["name"]}]", choice, policy == choice, id: "#{dom_id(connector)}_#{tool["name"].parameterize}_#{choice}",
+                      class: "join-item btn btn-xs",
+                      aria: { label: choice.capitalize }, data: { action: "model-list#submit" } %>
+              <% end %>
+            </div>
+          <% end %>
+        <% end %>
+      <% end %>
+    </ul>
+    <p class="hidden p-4 opacity-60" data-model-list-target="empty">No tools match.</p>
+  <% elsif connector.connected? %>
+    <p class="px-4 opacity-60">The server lists no tools.</p>
+  <% else %>
+    <p class="px-4 opacity-60">Its tools are listed once it's connected<%= " and signed in" if connector.oauth? %>.</p>
+  <% end %>
+</div>

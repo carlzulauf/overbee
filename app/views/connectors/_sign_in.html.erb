@@ -1,0 +1,24 @@
+<%# Signing in with OAuth. The server sends the browser to a loopback address once I've signed in, where nothing answers, so I paste that address here. %>
+<div class="mx-4 flex flex-col gap-2 rounded-box border border-base-300 p-3 text-sm">
+  <div class="flex flex-wrap items-center gap-2">
+    <% if connector.signed_in? %>
+      <span class="mr-auto">Signed in.</span>
+      <%= button_to "Sign in again", sign_in_connector_path(connector), class: "btn btn-sm", form: { data: { turbo: false }, target: "_blank" } %>
+      <%= button_to "Sign out", sign_out_connector_path(connector), method: :delete, class: "btn btn-ghost btn-sm" %>
+    <% else %>
+      <span class="mr-auto">Not signed in.</span>
+      <%= button_to "Sign in", sign_in_connector_path(connector), class: "btn btn-sm btn-primary", form: { data: { turbo: false }, target: "_blank" } %>
+    <% end %>
+  </div>
+  <%= form_with url: finish_sign_in_connector_path(connector), method: :post, class: "flex flex-col gap-1" do |form| %>
+    <label class="opacity-70" for="<%= dom_id(connector, :callback_url) %>">
+      Sign in opens a tab. Once you've signed in there, it goes to <code><%= Connector::LOOPBACK_REDIRECT %>?…</code>, which won't load:
+      paste that address here.
+    </label>
+    <div class="join w-full">
+      <%= form.url_field :callback_url, id: dom_id(connector, :callback_url), required: true, placeholder: "#{Connector::LOOPBACK_REDIRECT}?code=…",
+            autocapitalize: "off", autocorrect: "off", spellcheck: false, autocomplete: "off", class: "input input-sm join-item w-full" %>
+      <%= form.submit "Finish", class: "btn btn-sm join-item", data: { turbo_submits_with: "Signing in…" } %>
+    </div>
+  <% end %>
+</div>

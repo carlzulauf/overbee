@@ -531,8 +531,8 @@ elicitation and sampling each need `ClaudeReply`'s side done with
 ## Open questions
 
 - **Searching results.** Search covers messages and scripts, so what a
-  connector returned isn't searchable. Index tool calls' results too?
+  connector returned isn't searchable. Index tool calls' results too? Answer: yes, index results.
 - **Sampling's model.** The chat's model, or one set per connector, such as
-  a cheap one?
+  a cheap one? Answer: Default to chat's model, but allow an override per connector.
 - **Elicitation over stdio.** The gem doesn't do it. Worth adding upstream
-  when stdio connectors come?
+  when stdio connectors come? Answer: We'll see how well our solution works and then decide.

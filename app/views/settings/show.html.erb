@@ -3,7 +3,7 @@
 <% content_for :footer, true %>
 
 <% sections = { "terminal-emulator" => "Terminal emulator", "projects-open-in" => "Projects open in",
-                "context" => "Context", "trusted-media" => "Trusted media", "cli-sign-ins" => "CLI sign-ins", "shortcuts" => "Keyboard shortcuts" } %>
+                "context" => "Context", "web-search" => "Web search", "trusted-media" => "Trusted media", "cli-sign-ins" => "CLI sign-ins", "shortcuts" => "Keyboard shortcuts" } %>
 
 <h1 class="text-lg font-semibold">Settings</h1>
 
@@ -77,6 +77,8 @@
         </div>
       </div>
     </section>
+
+    <%= render "settings/web_search" %>
 
     <%# The domains whose media rbbot's chats load by themselves (TrustedMediaHost) %>
     <section id="trusted-media" class="card card-sm scroll-mt-16 bg-base-100 shadow-sm" data-section-nav-target="section">

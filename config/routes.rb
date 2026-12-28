@@ -31,6 +31,12 @@ Rails.application.routes.draw do
   get "settings/context" => "context_previews#show", :as => :context_preview
   # The domains whose media the chat loads without asking
   resources :trusted_media_hosts, path: "settings/trusted-media", only: [:create, :destroy], constraints: {id: /\d+/}
+  # The web_search tool's providers, SearXNG's URL and Brave's key, saved,
+  # removed and tried, and which searches first (see WebSearch)
+  patch "settings/web-search/default" => "web_search_settings#default", :as => :web_search_default
+  post "settings/web-search/test" => "web_search_settings#test", :as => :web_search_test
+  put "settings/web-search/:kind" => "web_search_settings#update", :as => :search_provider, :constraints => {kind: /searxng|brave/}
+  delete "settings/web-search/:kind" => "web_search_settings#destroy", :constraints => {kind: /searxng|brave/}
   # How overbee works, for developers
   get "architecture" => "architecture#show"
   # Galleries of daisyUI styles, for picking from, and toasts to try out,

@@ -1198,6 +1198,21 @@ here for them:
   Claude chat as it does any other (see Auto-compaction, under The chat).
   Compacting leaves the session for a new one.
 
+### Connectors
+
+MCP servers' tools in rbbot's chats, configured once on the Connectors
+page, are in [mcp.md](mcp.md), with its own "As built". What changed here
+for them:
+
+- **`Rbbot::Tools.available`** adds the chat's connectors' tools
+  (`Rbbot::ConnectorTool`, one class, many instances, so `Tool#name` and
+  `#concurrent?` come from the instance) to rbbot's own, so RubyLLM's
+  chats and Claude's both get them.
+- **`:connector` approvals** are asked even on auto-run
+  (`Rbbot::Context::ASKED_ON_AUTO`), unless the tool's on Allow.
+- **The system prompt** gets a Connectors section, naming each
+  connector's tools and what its server says to models.
+
 ### The CLI
 
 The terminal interface, `rbbot`, is in [rbbot-cli.md](rbbot-cli.md), with

@@ -39,14 +39,17 @@ module Rbbot
       def concurrent? = !!@concurrent
     end
 
+    # From the instance, so one class can be many tools, as a connector's
+    # are (see Rbbot::ConnectorTool)
     def name = self.class.tool_name
     def description(_context = nil) = self.class.description
     def parameters(_context = nil) = self.class.parameters
     def available?(_context) = true
+    def concurrent? = self.class.concurrent?
 
     # Another tool's name, for a description to name it by, as the model's
     # given it (see Context#tool)
-    def tool(name, context) = Tools.named(name, claude: context&.claude?)
+    def tool(name, context) = Tools.named(name, claude: context&.claude?, context:)
 
     def call(arguments, context)
       raise NotImplementedError
@@ -61,7 +64,7 @@ module Rbbot
     # Rbbot::McpServer)
     def to_mcp(context = nil)
       tool = {name:, description: description(context), inputSchema: parameters(context)}
-      self.class.concurrent? ? tool.merge(annotations: {readOnlyHint: true}) : tool
+      concurrent? ? tool.merge(annotations: {readOnlyHint: true}) : tool
     end
 
     # The required arguments missing from a call, which a weaker model will

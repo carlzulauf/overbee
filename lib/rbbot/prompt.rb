@@ -23,6 +23,6 @@ module Rbbot
       erb.result(binding)
     end
 
-    def tool(name) = Tools.named(name, claude: context&.claude?)
+    def tool(name) = Tools.named(name, claude: context&.claude?, context:)
   end
 end

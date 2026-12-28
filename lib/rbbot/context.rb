@@ -22,6 +22,10 @@ module Rbbot
   # tools as MCP's (mcp__rbbot__read_file), so the prompt names them so too
   # (#tool), and a prompt can say what's only for it (see Rbbot::Prompt).
   class Context
+    # What's asked about even on auto-run, which is for scripts and edits on
+    # my own machines: a connector's call reaches someone else's service
+    ASKED_ON_AUTO = %i[connector]
+
     attr_reader :host, :directory, :chat, :model, :timeout, :auto
     # How the model's scripts are linted: one of LintMode::ALL
     attr_reader :lint_mode
@@ -38,7 +42,7 @@ module Rbbot
     def claude? = !!@claude
 
     # A tool's name as the model's given it, to name it by in a prompt
-    def tool(name) = Tools.named(name, claude: claude?)
+    def tool(name) = Tools.named(name, claude: claude?, context: self)
 
     def initialize(host:, directory:, chat: nil, model: nil, approver: Approval::AUTO, auto: nil, timeout: Runner::TIMEOUT, on_output: nil,
       lint_mode: LintMode::DEFAULT)
@@ -141,17 +145,40 @@ module Rbbot
     end
 
     # Asks the approver, unless the chat has been stopped, or is on auto-run
-    # right now, which approves
+    # right now, which approves, but for the kinds ASKED_ON_AUTO
     def request_approval(kind, payload)
       return Approval.reject("Stopped") if stopped?
-      return Approval.approve if auto&.call
+      return Approval.approve if !ASKED_ON_AUTO.include?(kind) && auto&.call
       approver.call(kind, payload, self)
+    end
+
+    # The tools of the chat's connectors that aren't off (see
+    # Rbbot::ConnectorTool), built once, from what the connectors last
+    # listed, so they're the same throughout a reply
+    def connector_tools
+      @connector_tools ||= chat.respond_to?(:connectors) ? ConnectorTool.for(chat.connectors.to_a) : []
+    end
+
+    # The reply's connection to a connector's server, made on first use, and
+    # kept until #close_connectors
+    def connector_client(connector)
+      @lock.synchronize do
+        raise ConnectorClient::Error, "Stopped" if stopped?
+        (@connector_clients ||= {})[connector.id] ||= ConnectorClient.new(connector)
+      end
+    end
+
+    # Closes the reply's connections, once it's over
+    def close_connectors
+      clients = @lock.synchronize { (@connector_clients || {}).values.tap { @connector_clients = {} } }
+      clients.each(&:close)
     end
 
     def stop
       @lock.synchronize do
         @stopped = true
         @runs.each(&:stop)
+        (@connector_clients || {}).each_value(&:cancel)
       end
     end
 

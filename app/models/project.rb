@@ -32,6 +32,13 @@ class Project < ApplicationRecord
 
   def name = key
 
+  # The connectors a new chat here starts with: those its last new chat was
+  # given (see Chat#connectors)
+  def connectors
+    ids = Array(connector_ids)
+    ids.empty? ? Connector.none : Connector.where(id: ids).ordered
+  end
+
   # What page titles and the desktop app's tabs call it: tproj's abbreviation,
   # such as ovb for overbee, when it has one
   def short_name = tproj&.launch_name || name

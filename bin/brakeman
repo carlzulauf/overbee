@@ -1,0 +1,8 @@
+#!/usr/bin/env ruby
+# Static analysis of the app for security vulnerabilities. Warnings that
+# don't apply are in config/brakeman.ignore, each with a note saying why:
+# review them with `bin/brakeman -I`.
+require "rubygems"
+require "bundler/setup"
+
+load Gem.bin_path("brakeman", "brakeman")

@@ -1,0 +1,20 @@
+#!/usr/bin/env ruby
+# Checks each of the project's lockfiles for gems with known vulnerabilities,
+# after updating ruby-advisory-db. Advisories that don't apply go in
+# config/bundler-audit.yml's ignore list. Given arguments, runs bundle-audit
+# with them instead.
+require "rubygems"
+require "bundler/setup"
+
+LOCKFILES = %w[Gemfile.lock rbbot-cli/Gemfile.lock nix/rbbot-ruby/Gemfile.lock]
+BUNDLE_AUDIT = [RbConfig.ruby, "-rbundler/setup", Gem.bin_path("bundler-audit", "bundle-audit")]
+
+exec(*BUNDLE_AUDIT, *ARGV) if ARGV.any?
+
+Dir.chdir(File.expand_path("..", __dir__))
+system(*BUNDLE_AUDIT, "update", "--quiet") or abort "Couldn't update ruby-advisory-db"
+failed = LOCKFILES.reject do |lockfile|
+  puts "#{lockfile}:"
+  system(*BUNDLE_AUDIT, "check", "--gemfile-lock", lockfile, "--config", "config/bundler-audit.yml")
+end
+abort "Vulnerable gems in #{failed.join(", ")}" if failed.any?

@@ -48,6 +48,10 @@ group :development, :test do
   gem "rspec-rails"
   # The REPL in rbbot's Ruby processes (lib/rbbot/ext/pry.rb), as it loads in overbee's own
   gem "pry", "~> 0.16", require: false
+  # Static analysis for security vulnerabilities [https://brakemanscanner.org/] (bin/brakeman)
+  gem "brakeman", require: false
+  # Audits gems for known security defects (bin/bundler-audit)
+  gem "bundler-audit", require: false
 end
 
 group :development do

@@ -16,6 +16,7 @@ class ToolCallComponent < ApplicationComponent
     "execute_ruby" => :command_line,
     "read_file" => :document_text,
     "edit_file" => :pencil,
+    "search_history" => :magnifying_glass,
     "search_scripts" => :magnifying_glass,
     "list_attachments" => :paper_clip,
     "read_attachment" => :paper_clip,
@@ -45,6 +46,7 @@ class ToolCallComponent < ApplicationComponent
     text = case tool_call.name
     when "execute_ruby" then arguments["code"].to_s.lines.map(&:strip).find(&:present?)
     when "read_file", "edit_file" then arguments["path"]
+    when "search_history" then history_summary(arguments)
     when "search_scripts" then arguments["id"] ? "script #{arguments["id"]}" : arguments["query"]
     when "activate_skill" then arguments["name"]
     when "list_attachments" then [arguments["query"], arguments["type"]].compact_blank.join(", ").presence || "all"
@@ -54,6 +56,15 @@ class ToolCallComponent < ApplicationComponent
     else arguments.values.first
     end
     text.to_s.truncate(120)
+  end
+
+  # search_history's: the entry it reads, the chat it pages through, or
+  # the query, with any chats or projects it's narrowed to
+  def history_summary(arguments)
+    return arguments["id"] if arguments["id"].present?
+    return "chat #{arguments["chat"]}#{" from #{arguments["offset"]}" if arguments["offset"].to_i > 1}" if arguments["chat"].present?
+    scope = [*arguments["chats"], *arguments["projects"]].compact_blank
+    [arguments["query"], ("in #{scope.join(", ")}" if scope.any?)].compact_blank.join(" ")
   end
 
   # wait's: how long, whether until a condition, and the model's note

@@ -12,7 +12,7 @@ RSpec.describe Rbbot::Tools do
 
   describe "the registry" do
     it "finds every tool in lib/rbbot/tools" do
-      expect(described_class.all.map(&:name)).to eq(%w[activate_skill edit_file execute_ruby list_attachments read_attachment read_file search_scripts upload_attachment wait web_search])
+      expect(described_class.all.map(&:name)).to eq(%w[activate_skill edit_file execute_ruby list_attachments read_attachment read_file search_history upload_attachment wait web_search])
     end
 
     it "leaves activate_skill out when there are no skills" do
@@ -268,18 +268,83 @@ RSpec.describe Rbbot::Tools do
     end
   end
 
-  describe "search_scripts" do
-    it "finds earlier scripts, and shows one whole" do
-      call("execute_ruby", {"code" => %(puts "searchable needle")})
-      result = call("search_scripts", {"query" => "needle"})
-      expect(result).to match(/\AScript \d+, on local in #{directory}, .*, exit 0:\n.*\*\*needle\*\*/)
-      id = result[/\AScript (\d+)/, 1]
-      expect(call("search_scripts", {"id" => id.to_i})).to include(%(```ruby\nputs "searchable needle"\n```))
+  describe "search_history" do
+    let(:project) { hosts(:local).projects.create!(key: "app", directory:) }
+    let(:other) { hosts(:local).projects.create!(key: "other", directory: "/src/other") }
+    let(:chat) { project.chats.create!(title: "Fix the widget", slug: "fix-the-widget", environment: {"time" => "2026-12-29T13:00:00-06:00"}) }
+    let(:context) { Rbbot::Context.new(host: hosts(:local), directory:, chat:) }
+
+    def say(chat, content, role: "user", **attributes) = chat.messages.create!(role:, content:, **attributes)
+
+    it "searches this project's chats by default, other projects' or every one's when asked, and named chats anywhere" do
+      mine = say(chat, "the frobnicator is broken", created_at: Time.utc(2026, 12, 29, 18, 30))
+      theirs = say(other.chats.create!(slug: "elsewhere"), "a frobnicator elsewhere")
+
+      result = call("search_history", {"query" => "frob"})
+      expect(result).to eq("[message:#{mine.id}] user message, chat #{chat.id} (fix-the-widget), 2026-12-29 12:30 -06:00:\nthe **frobnicator** is broken")
+      expect(call("search_history", {"query" => "frob", "projects" => ["other"]})).to start_with("[message:#{theirs.id}] user message, chat #{theirs.chat_id} (elsewhere), project other,")
+      expect(call("search_history", {"query" => "frob", "projects" => ["all"]}).scan(/^\[message:(\d+)\]/).flatten.map(&:to_i)).to contain_exactly(mine.id, theirs.id)
+      expect(call("search_history", {"query" => "frob", "chats" => ["elsewhere"]})).to start_with("[message:#{theirs.id}]")
+      expect(call("search_history", {"query" => "frob", "chats" => ["current"]})).to start_with("[message:#{mine.id}]")
+      expect(call("search_history", {"query" => "nothing"})).to eq(%(Nothing matches in this project's chats; projects: ["all"] searches every project's.))
     end
 
-    it "leaves out overbee's own scripts" do
-      call("read_file", {"path" => "nothing-findable"})
-      expect(call("search_scripts", {"query" => "findable"})).to eq("No scripts match.")
+    it "narrows by kinds and by dates, at the chat's offset" do
+      said = say(chat, "the gizmo", role: "assistant", thinking: "a gizmo?", created_at: Time.utc(2026, 12, 29, 3))
+      say(chat, "the gizmo again", created_at: Time.utc(2026, 12, 30, 3))
+      expect(call("search_history", {"query" => "gizmo", "kinds" => ["thinking"]})).to start_with("[thinking:#{said.id}] the model's thinking,")
+      # 03:00 UTC on the 29th is the evening of the 28th at -06:00
+      expect(call("search_history", {"query" => "gizmo", "kinds" => ["message"], "until" => "2026-12-28"})).to start_with("[message:#{said.id}]")
+      expect(call("search_history", {"query" => "gizmo", "kinds" => ["message"], "since" => "2026-12-29T00:00"})).not_to include("message:#{said.id}")
+    end
+
+    it "reads an entry whole by its id" do
+      message = say(chat, "Run it", role: "assistant")
+      call = message.tool_calls.create!(call_id: "c1", name: "web_search", arguments: {"query" => "zebras"}, result: "Zebras are striped")
+      script = Script.create!(tool: "execute_ruby", status: "ran", source: %(puts "hi"), stdout: "hi\n", exit_status: 0, host_name: "local", directory:, chat:)
+
+      expect(call("search_history", {"id" => "script:#{script.id}"})).to eq(<<~TEXT.chomp)
+        [script:#{script.id}] script on local in #{directory}, exit 0, chat #{chat.id} (fix-the-widget), #{script.created_at.getlocal("-06:00").strftime("%Y-%m-%d %H:%M")} -06:00:
+        ```ruby
+        puts "hi"
+        ```
+        Output:
+        ```
+        hi
+        ```
+      TEXT
+      expect(call("search_history", {"id" => "tool:#{call.id}"})).to include("web_search call", %("query": "zebras"), "Result:\n```\nZebras are striped\n```")
+      expect(call("search_history", {"id" => "message:#{message.id}"})).to end_with(":\nRun it")
+      expect(call("search_history", {"id" => "thinking:#{message.id}"})).to start_with("Error: there's no thinking:#{message.id}.")
+      expect(call("search_history", {"id" => "812"})).to start_with("Error: there's no 812.")
+    end
+
+    it "pages through a chat in order, from offset" do
+      stub_const("Rbbot::Tools::SearchHistory::PAGE", 150)
+      first = say(chat, "First question", thinking: nil)
+      answer = say(chat, "First answer", role: "assistant", thinking: "Let me think")
+      run = answer.tool_calls.create!(call_id: "c1", name: "execute_ruby", arguments: {"code" => "puts 1"})
+      script = Script.create!(tool: "execute_ruby", status: "ran", source: "puts 1", stdout: "1\n", exit_status: 0, host_name: "local", directory:, chat:, tool_call: run)
+      say(chat, "Second question")
+
+      page = call("search_history", {"chat" => "fix-the-widget"})
+      expect(page).to start_with(%(Chat #{chat.id} (fix-the-widget), "Fix the widget", in project app: entries 1–2 of 5.))
+      expect(page).to include("1. [message:#{first.id}] user message, ", "2. [thinking:#{answer.id}] the model's thinking, ")
+      expect(page).to end_with("Entries 3–5 are next: offset 3.")
+
+      rest = call("search_history", {"chat" => chat.id.to_s, "offset" => 4})
+      expect(rest).to include("4. [script:#{script.id}] script on local", "```ruby\nputs 1\n```")
+      expect(call("search_history", {"chat" => "current", "offset" => 5})).to end_with("That's the end of the chat.")
+      expect(call("search_history", {"chat" => "current", "kinds" => ["thinking"]})).to include("entries 1–1 of 1.")
+      expect(call("search_history", {"chat" => "current", "offset" => 9})).to eq("Error: chat #{chat.id} has 5 entries, so there's none at offset 9.")
+    end
+
+    it "says what's wrong with a call" do
+      expect(call("search_history", {})).to eq("Error: give a query, an entry's id, or a chat to read.")
+      expect(call("search_history", {"query" => "x", "kinds" => ["nope"]})).to start_with(%(Error: there's no kind "nope"))
+      expect(call("search_history", {"query" => "x", "since" => "yesterday"})).to start_with("Error: since isn't a date or time")
+      expect(call("search_history", {"query" => "x", "chats" => ["nope"]})).to eq(%(Error: there's no chat "nope".))
+      expect(call("search_history", {"query" => "x", "projects" => ["nope"]})).to eq(%(Error: there's no project named "nope".))
     end
   end
 

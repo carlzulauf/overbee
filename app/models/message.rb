@@ -15,13 +15,11 @@
 # model's given in place of those messages, compacted, from then on. I see
 # where it happened in the chat, but its summary only when I ask.
 #
-# messages_search, an FTS5 table, indexes content by row id, kept in step
-# by callbacks as Script's is. A compaction's summary isn't indexed: only
-# what was said is searched, compacted or not.
+# Its content and thinking are searched with the rest of chats' history
+# (see HistorySearch). A compaction's summary isn't: only what was said is
+# searched, compacted or not.
 class Message < ApplicationRecord
   ROLES = %w[user assistant compaction]
-  # Snippet markers, as Markdown bold, which the chat renders
-  MARK = ["**", "**"]
   # Past this share of the model's length, the context is a warning
   CONTEXT_WARNING = 0.8
 
@@ -32,8 +30,8 @@ class Message < ApplicationRecord
 
   validates :role, inclusion: {in: ROLES}
 
-  after_save :index_search, if: -> { saved_change_to_content? && !compaction? }
-  after_destroy :unindex_search
+  after_save :index_history, if: -> { saved_change_to_content? || saved_change_to_thinking? }
+  after_destroy :unindex_history
 
   # What the model's given: what hasn't been compacted, from the last
   # compaction on
@@ -106,18 +104,14 @@ class Message < ApplicationRecord
 
   private
 
-  # In the save's own connection, with_connection rather than connection,
-  # which would keep it leased to the thread after the save: a reply's
-  # threads save messages, and would hold connections for as long as they
-  # live, a reply waiting on me for hours included
-  def index_search
-    self.class.with_connection do |connection|
-      connection.exec_delete("DELETE FROM messages_search WHERE rowid = ?", "Message Unindex", [id])
-      connection.exec_insert("INSERT INTO messages_search (rowid, content) VALUES (?, ?)", "Message Index", [id, content])
-    end
+  # Each only when it's changed, as a reply's draft is saved many times
+  def index_history
+    HistorySearch.index("message", id, (content unless compaction?), chat_id:, created_at:) if saved_change_to_content?
+    HistorySearch.index("thinking", id, thinking, chat_id:, created_at:) if saved_change_to_thinking?
   end
 
-  def unindex_search
-    self.class.with_connection { |connection| connection.exec_delete("DELETE FROM messages_search WHERE rowid = ?", "Message Unindex", [id]) }
+  def unindex_history
+    HistorySearch.unindex("message", id)
+    HistorySearch.unindex("thinking", id)
   end
 end

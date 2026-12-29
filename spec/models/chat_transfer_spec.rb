@@ -42,7 +42,7 @@ RSpec.describe ChatTransfer do
     call = imported.tool_calls.sole
     expect(call).to have_attributes(call_id: "call-1", arguments: {"code" => "Dir['**/*'].size"}, result: "42")
     expect(imported.scripts.sole).to have_attributes(tool_call: call, stdout: "42", source: "Dir['**/*'].size")
-    expect(Script.search("size").map(&:chat)).to include(imported)
+    expect(HistorySearch.new("size", kinds: %w[script]).hits(limit: 10).map(&:chat)).to include(imported)
   end
 
   it "maps the project's directory from one home to another's" do

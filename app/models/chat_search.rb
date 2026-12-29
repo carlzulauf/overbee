@@ -1,12 +1,14 @@
 # What the sidebar's search finds in a project's chats, archived ones
-# included: messages (Chat.search) and the scripts the chats ran
-# (Script.search), together, best first, each opening its chat at the
-# message or tool call it was in.
+# included: messages, the scripts the chats ran, and their other tool calls
+# (see HistorySearch), best first, each opening its chat at the message or
+# tool call it was in. The model's thinking is left out, as the chat shows
+# it folded away.
 class ChatSearch
   # Snippet markers that can't be in a message, so the snippet can be
   # escaped and then marked
   MARK = ["\u0002", "\u0003"]
   LIMIT = 30
+  KINDS = %w[message script tool]
 
   Result = Data.define(:kind, :chat, :anchor, :snippet, :rank) do
     def snippet_html
@@ -22,21 +24,16 @@ class ChatSearch
   end
 
   def results
-    return [] unless project.persisted? && Script.fts_query(query)
-    (messages + scripts).sort_by(&:rank).first(LIMIT)
+    return [] unless project.persisted?
+    HistorySearch.new(query, kinds: KINDS, chats: project.chats, mark: MARK).hits(limit: LIMIT).map do |hit|
+      Result.new(kind: (hit.kind == "message") ? :message : :script, chat: hit.chat, anchor: anchor(hit), snippet: hit.snippet, rank: hit.rank)
+    end
   end
 
   private
 
-  def messages
-    Chat.search(project, query, mark: MARK).limit(LIMIT).map do |message|
-      Result.new(kind: :message, chat: message.chat, anchor: ActionView::RecordIdentifier.dom_id(message), snippet: message.snippet, rank: message.rank)
-    end
-  end
-
-  def scripts
-    Script.search(query, mark: MARK).where(chat_id: project.chats.select(:id)).includes(:chat).limit(LIMIT).map do |script|
-      Result.new(kind: :script, chat: script.chat, anchor: ("tool_call_#{script.tool_call_id}" if script.tool_call_id), snippet: script.snippet, rank: script.rank)
-    end
+  def anchor(hit)
+    return ActionView::RecordIdentifier.dom_id(hit.record) unless hit.kind == "script"
+    "tool_call_#{hit.record.tool_call_id}" if hit.record.tool_call_id
   end
 end

@@ -117,4 +117,11 @@ RSpec.describe ToolCallComponent, type: :component do
     expect(page.at_css("pre.tool-output").text).to eq("3: x")
     expect(page.text).to include("Rejected: Not that one")
   end
+
+  it "sums up search_history's search, the entry it read, or the chat it paged through" do
+    summary = ->(arguments) { render_call(call("search_history", arguments)).at_css("summary").text.squish }
+    expect(summary.({"query" => "deploy nax", "projects" => ["all"]})).to eq("search_history deploy nax in all")
+    expect(summary.({"id" => "script:812"})).to eq("search_history script:812")
+    expect(summary.({"chat" => "fix-it", "offset" => 21})).to eq("search_history chat fix-it from 21")
+  end
 end

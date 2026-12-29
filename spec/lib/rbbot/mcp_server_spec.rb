@@ -41,7 +41,7 @@ RSpec.describe Rbbot::McpServer do
     tools = request("tools/list")["result"]["tools"]
     expect(tools.map { |tool| tool["name"] }).to eq(Rbbot::Tools.available(context).map(&:name))
     concurrent = tools.select { |tool| tool.dig("annotations", "readOnlyHint") }.map { |tool| tool["name"] }
-    expect(concurrent).to eq(%w[execute_ruby read_file search_scripts])
+    expect(concurrent).to eq(%w[execute_ruby read_file search_history])
     expect(tools.find { |tool| tool["name"] == "execute_ruby" }).to include(
       "description" => a_string_including("standardrb"),
       "inputSchema" => {"type" => "object", "properties" => {"code" => {"type" => "string", "description" => "The Ruby script"}}, "required" => ["code"]}

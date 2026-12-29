@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_28_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_000000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -471,6 +471,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_200000) do
 
   # Virtual tables defined in this database.
   # Note that virtual tables may not work with other database engines. Be careful if changing database.
-  create_virtual_table "messages_search", "fts5", ["content", "tokenize = 'porter unicode61'"]
-  create_virtual_table "scripts_search", "fts5", ["source", "output", "tokenize = 'porter unicode61'"]
+  create_virtual_table "history_search", "fts5", ["body", "kind UNINDEXED", "record_id UNINDEXED", "chat_id UNINDEXED", "created_at UNINDEXED", "tokenize = 'porter unicode61'"]
 end

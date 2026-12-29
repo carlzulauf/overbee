@@ -67,7 +67,7 @@ class ModelServer < ApplicationRecord
   validates :base_url, presence: true, length: {maximum: 255},
     format: {with: %r{\Ahttps?://[^\s/]+(/\S*)?\z}, message: "is an http:// or https:// URL"}, unless: :claude?
   validates :config_dir, presence: true, length: {maximum: 255},
-    format: {with: %r{\A(/|~/|~\z)}, message: "is a path from / or ~", allow_blank: true}, if: :claude?
+    format: {with: %r{\A(?:/.*|~/.*|~)\z}, message: "is a path from / or ~", allow_blank: true}, if: :claude?
   validates :kind, inclusion: {in: KINDS.keys}, allow_nil: true
   # A new server, or one whose URL, key or kind changed, has to answer with its models
   validate :fetch_models, if: -> { !claude? && errors.none? && (new_record? || will_save_change_to_base_url? || will_save_change_to_api_key? || will_save_change_to_kind?) }

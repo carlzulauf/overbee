@@ -181,5 +181,12 @@ RSpec.describe WebSearch do
       expect(provider).not_to be_valid
       expect(provider.errors[:base_url]).to eq(["must be an http(s) URL"])
     end
+
+    it "needs all of SearXNG's URL to be one, not only its start" do
+      expect(SearchProvider.new(kind: "searxng", base_url: "https://searx.local/search")).to be_valid
+      provider = SearchProvider.new(kind: "searxng", base_url: "https://searx.local/a b")
+      expect(provider).not_to be_valid
+      expect(provider.errors[:base_url]).to eq(["must be an http(s) URL"])
+    end
   end
 end

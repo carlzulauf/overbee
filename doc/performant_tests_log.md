@@ -9,6 +9,38 @@ patches to them). Newest entries first.
 Measured on frix (32 cores, NixOS) unless noted, with `bundle exec rspec`
 in the dev shell. "Wall" is RSpec's "Finished in".
 
+## 2026-12-29: in parallel, and bench:specs
+
+`bin/ci` runs `bundle exec parallel_rspec spec` now: a process for each
+core, each with its own database (`storage/test$TEST_ENV_NUMBER.sqlite3`),
+which also gives each its own resident Ruby directory, as that's named
+for the database. Fresh databases load the schema themselves
+(`maintain_test_schema!`). `.rspec_parallel` writes
+`tmp/parallel_runtime_rspec.log`, which balances the next run by each
+file's time.
+
+The run is bounded by its slowest file, so `claude_reply_spec` (27s) is
+split in three around a shared context
+(`spec/support/claude_reply_context.rb`): its core, tools and failures;
+`claude_reply/approval_spec.rb`; and `claude_reply/sessions_spec.rb`.
+
+`bin/rails bench:specs` times the suite as `bin/ci` runs it, and lists the
+slowest files from the runtime log (`BENCH_SERIAL=1` adds a one-process
+run).
+
+| run | wall |
+|---|---:|
+| rspec, one process | 90.6s |
+| parallel_rspec -n 16, unbalanced | 29s (claude_reply_spec, one file) |
+| parallel_rspec -n 16, claude_reply split | 19s |
+| parallel_rspec -n 16, balanced by runtime | **15s** (3 runs) |
+| bench:specs, 32 processes | 16.7s median |
+
+The floor is now `resident_spec` (~14.5s alone, ~15s under load), then
+`claude_reply_spec` and `chat_reply_spec` (~12s each under load). Those
+three run real processes end to end; getting under 10s means making
+some of their examples unit specs, or splitting `resident_spec`.
+
 ## 2026-12-29: resident's idle timeout, checked sooner
 
 `resident_spec`'s idle example slept 7s, as the resident process checked

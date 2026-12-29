@@ -5,6 +5,7 @@
 #     bin/rails bench:server           # `rails server` to its first /up, native
 #     bin/rails bench:requests         # pages, inside the app
 #     bin/rails bench:rbbot            # Markdown, lint, a script's round trip
+#     bin/rails bench:specs            # the test suite, as bin/ci runs it
 #     bin/rails 'bench:compare[a.json,b.json]'
 #
 # Boot and the server run with bootsnap warm, cold and off. Settings:
@@ -13,7 +14,8 @@
 #     BENCH_ENV=env      the environment requests and rbbot run in (native)
 #     BENCH_JSON=path    saves the run, for bench:compare
 #     BENCH_KEEP=1       keeps the run's directory: its database and logs
-groups = %w[boot server requests rbbot]
+#     BENCH_SERIAL=1     bench:specs times one-process rspec too (minutes)
+groups = %w[boot server requests rbbot specs]
 
 desc "Run every benchmark (#{groups.join(", ")})"
 task :bench do
@@ -26,7 +28,8 @@ namespace :bench do
     "boot" => "Time booting, in development and native, with bootsnap warm, cold and off",
     "server" => "Time from starting a native server to its first /up, with bootsnap warm, cold and off",
     "requests" => "Time the pages, inside the app (BENCH_ENV, or native)",
-    "rbbot" => "Time rbbot's Markdown, lint and a script's round trip, inside the app"
+    "rbbot" => "Time rbbot's Markdown, lint and a script's round trip, inside the app",
+    "specs" => "Time the test suite, in parallel as bin/ci runs it (BENCH_SERIAL=1: in one process too)"
   }.each do |group, description|
     desc description
     task group do

@@ -49,7 +49,8 @@ module Bench
     "boot" => -> { Boot.run },
     "server" => -> { Boot.server },
     "requests" => -> { in_app("requests") },
-    "rbbot" => -> { in_app("rbbot") }
+    "rbbot" => -> { in_app("rbbot") },
+    "specs" => -> { Specs.run }
   }
 
   # What a child shouldn't inherit from the rake process, which set some of
@@ -216,3 +217,4 @@ module Bench
 end
 
 require_relative "boot"
+require_relative "specs"

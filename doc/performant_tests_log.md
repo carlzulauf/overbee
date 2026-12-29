@@ -9,6 +9,15 @@ patches to them). Newest entries first.
 Measured on frix (32 cores, NixOS) unless noted, with `bundle exec rspec`
 in the dev shell. "Wall" is RSpec's "Finished in".
 
+## 2026-12-29: resident's idle timeout, checked sooner
+
+`resident_spec`'s idle example slept 7s, as the resident process checked
+its idle limit every 5s whatever the limit. It checks every quarter of
+the limit now, up to 5s (unchanged for the real 1 hour), and the spec
+polls for the process to end rather than sleeping.
+
+`spec/lib/rbbot/resident_spec.rb`: **20.3s → 14.5s** (3 runs: 14.5, 14.4, 14.7s).
+
 ## 2026-12-29: no real SSH in specs
 
 Baseline, on 09648e9: **107.2s wall, 1290 examples**, one process.

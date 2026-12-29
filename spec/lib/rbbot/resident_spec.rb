@@ -146,8 +146,15 @@ RSpec.describe Rbbot::Resident do
     expect(run("Execute.preserved?").value).to eq("false")
     expect(described_class.start(host, directory, "Execute.preserve!", name: "chat-9002", run: {id: "keep"}).wait.value)
       .to include("won't end itself")
-    sleep 7 # the process checks every 5 seconds
-    expect(described_class.processes(host).pluck("name")).to eq(["chat-9002"])
+    # A 1s limit is checked every quarter second
+    names = Timeout.timeout(10) do
+      loop do
+        names = described_class.processes(host).pluck("name")
+        break names if names == ["chat-9002"]
+        sleep 0.1
+      end
+    end
+    expect(names).to eq(["chat-9002"])
   end
 
   it "lists the processes, and ends one" do

@@ -1246,12 +1246,14 @@ module Execute
     end
 
     # Every few seconds: closing the pipes of runs that have settled, and
-    # ending the process once it's been idle too long
+    # ending the process once it's been idle too long. A short idle limit
+    # (a spec's) is checked more often, so it's noticed soon after.
     def housekeep
       Thread.current.name = "execute-housekeeping"
       idle_limit = (@config["idle_timeout"] || 3600).to_f
+      interval = [5, idle_limit / 4].min
       loop do
-        sleep 5
+        sleep interval
         runs.each { |run| run.close_pipes if run.pipes_open? && run.settled? }
         busy = runs.any?(&:running?) || repl_attached?
         touch if busy

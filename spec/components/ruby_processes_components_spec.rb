@@ -69,4 +69,34 @@ RSpec.describe ChatItemComponent, type: :component do
     chat.update!(status: "failed")
     expect(item.at_css(".status-error")).to be_present
   end
+
+  it "shows a clock before the title while the model waits to be woken, and not once it's over" do
+    expect(item.at_css("[aria-label=Waiting]")).to be_nil
+    wait = ChatWait.start!(chat:, note: "Check CI", minutes: 10)
+    marker = item.at_css("a > [aria-label=Waiting]")
+    expect(marker.at_css("svg")).to be_present
+    expect(marker.next_element.text).to eq("Counting")
+    wait.cancel!
+    expect(item.at_css("[aria-label=Waiting]")).to be_nil
+  end
+
+  it "is replaced in the sidebar as its wait starts and ends" do
+    stream = "#{chat.project.to_gid_param}:chats"
+    expect { ChatWait.start!(chat:, note: "Check CI", minutes: 10) }
+      .to have_broadcasted_to(stream).with(a_string_including(%(target="#{described_class.target(chat)}"), "Waiting to be woken"))
+    expect { chat.pending_wait.cancel! }
+      .to have_broadcasted_to(stream).with(a_string_including(%(target="#{described_class.target(chat)}")).and(satisfy { !it.include?("Waiting to be woken") }))
+  end
+end
+
+RSpec.describe ChatListComponent, type: :component do
+  let(:project) { hosts(:local).projects.create!(key: "app", directory: "/src/app") }
+
+  it "marks each active chat that's waiting, preloading their waits" do
+    waiting, other = project.chats.create!(title: "Waiting one"), project.chats.create!(title: "Other one")
+    ChatWait.start!(chat: waiting, note: "Check CI", minutes: 10)
+    page = render_inline(described_class.new(project:))
+    expect(page.at_css("##{ChatItemComponent.target(waiting)} [aria-label=Waiting]")).to be_present
+    expect(page.at_css("##{ChatItemComponent.target(other)} [aria-label=Waiting]")).to be_nil
+  end
 end

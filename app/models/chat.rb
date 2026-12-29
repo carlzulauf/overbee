@@ -70,6 +70,8 @@ class Chat < ApplicationRecord
   has_many :queued_messages, -> { order(:id) }, dependent: :delete_all, inverse_of: :chat
   # The waits the model's set, to be woken by (see ChatWait)
   has_many :waits, -> { order(:id) }, class_name: "ChatWait", dependent: :delete_all, inverse_of: :chat
+  # Those that aren't over yet (one at most), to preload for the sidebar
+  has_many :pending_waits, -> { waiting }, class_name: "ChatWait", inverse_of: false
   has_many :slug_aliases, class_name: "ChatSlugAlias", dependent: :delete_all, inverse_of: :chat
 
   validates :status, inclusion: {in: STATUSES}
@@ -578,6 +580,10 @@ class Chat < ApplicationRecord
   # The wait the model's set that isn't over yet, if there is one
   def pending_wait = waits.waiting.last
 
+  # Whether the model's waiting to be woken, from pending_waits if they're
+  # preloaded (the sidebar's list)
+  def waiting_on_wait? = pending_waits.loaded? ? pending_waits.any? : pending_waits.exists?
+
   def unarchive! = update!(archived_at: nil)
 
   # Gives every tool call that hasn't finished a result, so the
@@ -601,6 +607,12 @@ class Chat < ApplicationRecord
   # ...and to the CLI, as JSON (ChatChannel)
   def broadcast_status_json
     ChatChannel.broadcast_to(self, ChatPayload.status_event(fresh))
+  end
+
+  # Its entry in the project page's sidebar, as it's saved now: for its
+  # state, or as its wait starts or ends (ChatWait#broadcast)
+  def replace_item
+    broadcast_replace_to [project, :chats], target: ChatItemComponent.target(self), renderable: ChatItemComponent.new(chat: fresh)
   end
 
   private
@@ -676,10 +688,6 @@ class Chat < ApplicationRecord
     elsif saved_change_to_status? || saved_change_to_title?
       replace_item
     end
-  end
-
-  def replace_item
-    broadcast_replace_to [project, :chats], target: ChatItemComponent.target(self), renderable: ChatItemComponent.new(chat: fresh)
   end
 
   # The chat as it's saved now, or this copy if it's gone

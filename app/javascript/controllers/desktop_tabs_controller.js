@@ -2,6 +2,8 @@ import { Controller } from "@hotwired/stimulus"
 import { sendToShell } from "desktop"
 
 const TOOLS = [["home", "Project"], ["rbbot", "rbbot"], ["terminal", "Terminal"], ["editor", "Editor"]]
+// How wide the fade is, in pixels, at an edge with tabs beyond it
+const FADE = 24
 
 // The desktop app's tab strip. The shell calls window.overbeeTabStrip.update
 // with its tabs, grouped by project, and each click asks the shell to switch,
@@ -12,10 +14,14 @@ const TOOLS = [["home", "Project"], ["rbbot", "rbbot"], ["terminal", "Terminal"]
 // Window), and the × closes the strip's window, when the shell has windows;
 // an older one has one window, which the × quits.
 //
+// Tabs that don't fit scroll sideways, under a fade on each side with more
+// beyond it, by the narrow arrows either side, a mouse wheel or a trackpad.
+// Scrolling only moves the strip: the tab shown stays as it was.
+//
 // state: { groups: [{ id, number, title, subtitle, local, home, active, tools: { tool => url },
 //          tabs: [{ id, title, tool, active }] }], windows: bool }
 export default class extends Controller {
-  static targets = ["groups", "icon"]
+  static targets = ["groups", "icon", "scroller", "scrollLeft", "scrollRight"]
   // signed out, the strip is the title bar alone, and the shell holds its
   // tabs back until it's ready, once signed in (desktop/signed_out)
   static values = { signedOut: Boolean }
@@ -23,11 +29,61 @@ export default class extends Controller {
   connect() {
     if (this.signedOutValue) return
     window.overbeeTabStrip = { update: (state) => this.render(state) }
+    this.onWheel = (event) => this.wheel(event)
+    this.element.addEventListener("wheel", this.onWheel, { passive: false })
+    this.resizeObserver = new ResizeObserver(() => this.updateOverflow())
+    this.resizeObserver.observe(this.scrollerTarget)
+    this.resizeObserver.observe(this.groupsTarget)
     sendToShell({ type: "strip-ready" })
   }
 
   disconnect() {
     delete window.overbeeTabStrip
+    this.element.removeEventListener("wheel", this.onWheel)
+    this.resizeObserver?.disconnect()
+  }
+
+  scrollTabsLeft() {
+    this.scrollerTarget.scrollBy({ left: -this.scrollStep(), behavior: "smooth" })
+  }
+
+  scrollTabsRight() {
+    this.scrollerTarget.scrollBy({ left: this.scrollStep(), behavior: "smooth" })
+  }
+
+  // Most of what shows, so a tab cut off at the edge comes fully into view
+  scrollStep() {
+    return Math.max(80, this.scrollerTarget.clientWidth * 0.75)
+  }
+
+  // A wheel's up and down scrolls the strip sideways, as a trackpad's
+  // sideways swipe does already
+  wheel(event) {
+    if (event.ctrlKey) return // pinch to zoom
+    const scroller = this.scrollerTarget
+    if (scroller.scrollWidth <= scroller.clientWidth) return
+    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
+    if (!delta) return
+    event.preventDefault()
+    // lines or pages, from some mice, rather than pixels
+    const scale = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+      : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? scroller.clientWidth : 1
+    scroller.scrollLeft += delta * scale
+  }
+
+  // Shows the arrows, and fades the edges, only where there's more to scroll to
+  updateOverflow() {
+    const scroller = this.scrollerTarget
+    const max = scroller.scrollWidth - scroller.clientWidth
+    const overflowing = max > 1
+    const atStart = scroller.scrollLeft <= 1
+    const atEnd = scroller.scrollLeft >= max - 1
+    this.scrollLeftTarget.hidden = !overflowing
+    this.scrollRightTarget.hidden = !overflowing
+    this.scrollLeftTarget.disabled = atStart
+    this.scrollRightTarget.disabled = atEnd
+    scroller.style.setProperty("--fade-left", overflowing && !atStart ? `${FADE}px` : "0px")
+    scroller.style.setProperty("--fade-right", overflowing && !atEnd ? `${FADE}px` : "0px")
   }
 
   newTab() {
@@ -74,8 +130,26 @@ export default class extends Controller {
       close.title = this.windows ? "Close window" : "Quit"
       close.setAttribute("aria-label", close.title)
     }
+    // Drawn again, the strip stays where it was scrolled to, unless another
+    // tab's been shown, which it brings into view
+    const scrollLeft = this.scrollerTarget.scrollLeft
     this.groupsTarget.replaceChildren(...state.groups.map((group) => this.group(group)))
-    this.groupsTarget.querySelector("[data-active]")?.scrollIntoView({ inline: "nearest", block: "nearest" })
+    this.scrollerTarget.scrollLeft = scrollLeft
+    const activeTab = state.groups.flatMap((group) => group.tabs).find((tab) => tab.active)?.id
+    if (activeTab !== this.activeTab) this.revealActive()
+    this.activeTab = activeTab
+    this.updateOverflow()
+  }
+
+  // Scrolls the shown tab's group into view, clear of the fades
+  revealActive() {
+    const active = this.groupsTarget.querySelector("[data-active]")
+    if (!active) return
+    const scroller = this.scrollerTarget
+    const view = scroller.getBoundingClientRect()
+    const rect = active.getBoundingClientRect()
+    if (rect.left < view.left + FADE) scroller.scrollLeft -= view.left + FADE - rect.left
+    else if (rect.right > view.right - FADE) scroller.scrollLeft += rect.right - (view.right - FADE)
   }
 
   group(group) {

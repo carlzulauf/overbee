@@ -9,6 +9,20 @@ patches to them). Newest entries first.
 Measured on frix (32 cores, NixOS) unless noted, with `bundle exec rspec`
 in the dev shell. "Wall" is RSpec's "Finished in".
 
+## 2026-12-29: OmniAuth into Rails' log
+
+OmniAuth logged a DEBUG line to STDOUT for every sign-in, burying the
+specs' progress and failures. `OmniAuth.config.logger = Rails.logger`
+sends them to `log/<env>.log`. Suite unchanged: 10s, 1290 examples.
+
+On scaling: nothing about the parallel run is fixed to frix. The process
+count is `Parallel.physical_processor_count` wherever it runs: 16 here,
+8 on an 8-core/16-thread machine, the runner's cores on GitHub (CI's
+spec step went 2m46s → 1m44s with #27). With fewer cores the total work
+(~90s of CPU) matters more than the slowest file, so the next wins are
+the expensive end-to-end examples themselves, which helps everywhere.
+Worth measuring `bench:specs` on an 8-core machine next round.
+
 ## 2026-12-29: the slowest files split, a process per physical core
 
 With the suite in parallel, the slowest files set the wall time. Split

@@ -29,6 +29,9 @@ end
 OmniAuth.config.full_host = ->(env) { Overbee.origin_for(Rack::Request.new(env)) }
 # failures go to /auth/failure rather than raising, as they would in development
 OmniAuth.config.failure_raise_out_environments = []
+# Into Rails' log, rather than its own on STDOUT, which filled the specs'
+# output with a line for every sign-in
+OmniAuth.config.logger = Rails.logger
 
 # A browser on a machine's dotless name signs in to underbee on that name too,
 # as a localhost underbee shares overbee's machine, so its cookies stay on the

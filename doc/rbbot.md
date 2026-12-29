@@ -47,7 +47,7 @@ and the open questions.
 - RubyLLM as the client, with a hand-written client as the fallback.
 - Plain standard, plus Metrics cops as advice that doesn't reject a script.
 - Approval of each script is the default, switchable to auto-run per chat.
-- Tools: `execute_ruby`, `read_file`, `edit_file`, `search_scripts` and
+- Tools: `execute_ruby`, `read_file`, `edit_file`, `search_history` and
   `activate_skill`, plus any extensions.
 - Chats are their own page in overbee, opened apart from the terminal and
   editor, and start in a project's directory on its host (see Interface).
@@ -148,8 +148,8 @@ The machine's menu keeps New session.
 - **The sidebar**, on the left, has, top to bottom:
   - **Search** over chat histories, this project's, archived ones included.
     Results show the chat and a snippet, and open the chat at that message.
-    It's FTS5 over messages, and over scripts and their output, so it
-    overlaps with `search_scripts`.
+    It's the index `search_history` uses (`HistorySearch`), over messages,
+    scripts and their output, and other tool calls.
   - **Active chats**, most recently active first, each titled by its first
     message, cut short. A chat waiting on an approval, or still generating,
     is marked, as the dashboard marks agent states.
@@ -367,7 +367,7 @@ counts, for a running cost per chat.
 | `execute_ruby` | Lints, then runs a script (see the pipeline below) |
 | `read_file` | Returns a file's lines, numbered, with an optional range, or an image for the model to look at |
 | `edit_file` | Replaces an exact string, which must occur once, or creates a file |
-| `search_scripts` | Full-text search over every script models have run |
+| `search_history` | Full-text search over this project's chats (messages, thinking, scripts and their output, tool calls), or others' when asked; reads an entry whole, or a chat a page at a time |
 | `activate_skill` | Loads a skill's instructions (see Skills) |
 | `list_attachments` | Lists the project's attachments, newest first, with the Markdown that shows each |
 | `read_attachment` | Reads an attachment's text, or its image for the model to look at, or copies it onto the host (`save_to`) |
@@ -601,10 +601,15 @@ the network (drop `--share-net` to cut it). Each SSH host needs its own
 
 ### Search
 
-Scripts live in the database, with an FTS5 index over their source (and maybe
-their output). The GUI searches across all chats. A `search_scripts` tool lets
-a model find how a similar task was done before and reuse it, which could later
-grow into a shared library of helpers that scripts can `require`.
+Scripts live in the database, and one FTS5 index, `history_search`, covers
+them with everything else in chats: messages, the model's thinking, and its
+other tool calls. The GUI searches a project's chats, or every project's. The
+`search_history` tool lets a model find how a similar task was done before and
+reuse it, what another chat decided, or what its own chat said before it was
+compacted. It searches the chat's project unless told other projects, or all
+of them, and takes chats by id or slug, kinds and a date range. It reads an
+entry whole by its ref (`script:812`), or a chat from the start, a page at a
+time (`chat`, `offset`), with times at the chat's host's offset.
 
 ### Environment discovery
 
@@ -850,11 +855,8 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
   `tool_call_id` columns for the chat's records to associate. `tool` says
   which tool ran it: `execute_ruby`, or overbee's own Ruby for `read_file`,
   `edit_file`, `activate_skill` and the probe, which aren't linted.
-  `Script.search(query)` is FTS5 over source and output, ranked by bm25,
-  with a snippet. Each word is matched as a prefix, quoted so FTS5's syntax
-  can't trip on a query. Rails 8.1's schema.rb keeps virtual tables, so
-  there's no `structure.sql`; the index is kept in step by callbacks, since
-  schema.rb can't keep triggers.
+  `execute_ruby`'s scripts are indexed by `HistorySearch` (see Search under
+  the chat's implementation).
 - **`Rbbot::Context`**: host, directory, chat, model, timeout, an approver,
   and an output callback. `run_ruby(source, tool:, lint:, approve:)` lints,
   asks for approval, runs and records, returning the `Script`.
@@ -898,7 +900,8 @@ What the chat is built on, all in `lib/rbbot/` but the `Script` model:
   for approval with the diff, and writes it only if the file hasn't changed
   since (by its SHA-256). Under RubyLLM's ask, a tool runs again from the
   top once answered, so the read is recorded twice.
-- `search_scripts` also takes a script's `id`, to read one whole.
+- `search_scripts` also took a script's `id`, to read one whole. It's since
+  become `search_history`, whose `id` is a ref such as `script:812`.
 - `Host#command` (the argv, local or over SSH) is public, for the runner.
 
 ### Persistent Ruby processes
@@ -954,9 +957,18 @@ runs as a one-off through the runner. The plan and what was built are in
   or reject with a `reason`, and `result`). A tool's result is kept on its
   tool call, not as a message of its own, and the rebuilt conversation gets
   it from there. Scripts belong to their chat and tool call.
-- **Search**: `Chat.search(project, query)` is FTS5 over message content,
-  archived chats' included, returning messages with a `snippet`, as
-  `Script.search` does. The UI can show both.
+- **Search**: `HistorySearch` is one FTS5 table, `history_search`, over
+  messages, their thinking, `execute_ruby`'s scripts (source and output) and
+  other tool calls (name, arguments and result), but compactions' summaries,
+  overbee's own scripts, and `search_history`'s own calls. A row's id is
+  the record's id × 8 plus its kind's code, so callbacks replace a record's
+  row without a scan, as a streaming message's is many times; kind, record,
+  chat and time (epoch seconds) are `UNINDEXED` columns to filter by. Each
+  word is matched as a prefix, quoted so FTS5's syntax can't trip on a
+  query, and the kinds are ranked together by one bm25. Rails 8.1's
+  schema.rb keeps virtual tables, so there's no `structure.sql`, and since
+  it can't keep triggers, `update_all` and `delete_all` miss the index. The
+  `search_history` tool, `ChatSearch` and `GlobalSearch` all query it.
 - **The client**: `ChatReply.client(llm_model)` makes a chat in a
   `RubyLLM.context` of its own, so servers don't share configuration across
   threads: Ollama through RubyLLM's Ollama provider (Chat Completions at the
@@ -1114,8 +1126,8 @@ runs as a one-off through the runner. The plan and what was built are in
   `ChatsController#index`. Its entries (`chats/_item`) are kept up to date
   by broadcasts to `[project, :chats]` from `Chat#broadcast_item`: moved to
   the top on a new message, replaced on a new status or title, removed when
-  archived. `ChatSearch` merges `Chat.search` and `Script.search` (scoped
-  to the project's chats) by bm25, and each result opens its chat at
+  archived. `ChatSearch` asks `HistorySearch` for the project's messages,
+  scripts and tool calls, ranked together by bm25, and each result opens its chat at
   `#message_N` or `#tool_call_N`, which `chat_controller.js` scrolls to,
   opens and outlines.
 - **Messages**: `MessageComponent` and `ToolCallComponent`, which the
@@ -1275,10 +1287,6 @@ Decisions made along the way, to revisit:
 - **The probe's environment is kept for the life of a chat**, so its date,
   git branch and status are from the first reply. Re-probe each reply, or
   just put the time in the prompt?
-- **`search_scripts` searches every project's scripts**, not just the
-  chat's, so a model can reuse what worked elsewhere. That also shows a chat
-  scripts, and their output, from other projects and hosts. Scope it to the
-  project, or the host?
 - **Auto is per chat and takes effect at once**, with no confirmation. It
   could ask, or show more than a toggle when it's on.
 - **Changing a server's URL keeps its key**, which then goes to the new URL.

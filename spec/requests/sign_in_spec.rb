@@ -56,6 +56,14 @@ RSpec.describe "signing in", type: :request do
       get "/desktop/signed_out"
       expect(response).to redirect_to(desktop_tabs_url)
     end
+
+    it "scrolls its tabs, by the arrows either side, when they don't fit" do
+      sign_in
+      get "/desktop/tabs"
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('data-desktop-tabs-target="scroller"',
+        'data-action="desktop-tabs#scrollTabsLeft"', 'data-action="desktop-tabs#scrollTabsRight"')
+    end
   end
 
   it "lets global admins in" do

@@ -124,6 +124,17 @@ RSpec.describe ModelServer do
       expect(server.login_command).to eq("CLAUDE_CONFIG_DIR=#{dir} claude auth login")
     end
 
+    it "needs the whole directory to be one path, on one line" do
+      %w[~ ~/.claude-work /srv/claude].each do |dir|
+        server = ModelServer.new(name: "Claude", kind: "claude", config_dir: dir)
+        server.validate
+        expect(server.errors[:config_dir]).to be_empty
+      end
+      server = ModelServer.new(name: "Claude", kind: "claude", config_dir: "/tmp/claude\ntouch /tmp/x")
+      expect(server).not_to be_valid
+      expect(server.errors[:config_dir]).to eq(["is a path from / or ~"])
+    end
+
     it "needs a directory from / or ~, and asks claude nothing without one" do
       server = ModelServer.new(name: "Claude", kind: "claude", config_dir: "claude-personal")
       expect(server).not_to be_valid

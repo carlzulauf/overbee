@@ -12,7 +12,7 @@ class SearchProvider < ApplicationRecord
   normalizes :base_url, with: ->(url) { url.strip.chomp("/").presence }
 
   validates :kind, inclusion: {in: KINDS}, uniqueness: true
-  validates :base_url, presence: true, format: {with: %r{\Ahttps?://[^\s/]+}, message: "must be an http(s) URL", allow_blank: true}, if: :searxng?
+  validates :base_url, presence: true, format: {with: %r{\Ahttps?://[^\s/]+(/\S*)?\z}, message: "must be an http(s) URL", allow_blank: true}, if: :searxng?
   validates :api_key, presence: true, if: :brave?
   validate :check_key, if: -> { brave? && api_key.present? && will_save_change_to_api_key? }
 

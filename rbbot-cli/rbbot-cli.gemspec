@@ -18,5 +18,5 @@ Gem::Specification.new do |spec|
   spec.add_dependency "kramdown-parser-gfm", "~> 1.1"
   spec.add_dependency "rouge", "~> 5.1"
   spec.add_dependency "unicode-display_width", "~> 3.1"
-  spec.add_dependency "websocket-driver", "~> 0.8"
+  spec.add_dependency "websocket-driver", "~> 0.9", ">= 0.9.2"
 end

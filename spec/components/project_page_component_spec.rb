@@ -14,6 +14,13 @@ RSpec.describe ProjectPageComponent, type: :component do
     expect(render_inline(described_class.new(project:)).at_css("header h1").text.squish).to eq("overbee")
   end
 
+  it "has a saved chat's ID after the host, set apart by a space" do
+    page = render_inline(described_class.new(project:, chat_id: 75))
+    expect(page.at_css("header h1").text.squish).to eq("overbee@local #75")
+    expect(page.at_css("header h1 span[title='Chat ID']").text).to eq("#75")
+    expect(render_inline(described_class.new(project:)).at_css("header h1 span[title='Chat ID']")).to be_nil
+  end
+
   it "links the project's name to its landing page" do
     project.save!
     link = render_inline(described_class.new(project:)).at_css("header h1 a")

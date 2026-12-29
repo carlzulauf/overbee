@@ -21,7 +21,11 @@ RSpec.describe "the global search", type: :request do
 
   def titles = page.css("[aria-label='Search results'] li a.font-medium").map(&:text)
 
-  before { sign_in }
+  before do
+    sign_in
+    # Results show their project's directory under its host's home
+    allow_any_instance_of(Host).to receive(:home) { "/home/carl" }
+  end
 
   it "lists recent attachments and chats across projects before a search" do
     attach(overbee, "old.png", at: 2.days.ago)

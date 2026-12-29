@@ -1,7 +1,7 @@
 # A staging overbee, in a container (config/environments/staging.rb), as on
 # an abridge/dokku staging VM. Production isn't built from this: it runs as
 # nax's user service, from the nix flake (bin/deploy_on_server).
-FROM ruby:4.0.9
+FROM ruby:4.0.10
 
 # tmux, git and diff, which overbee runs on its own machine
 RUN apt-get update -qq \

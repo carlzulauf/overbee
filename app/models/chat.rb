@@ -102,20 +102,6 @@ class Chat < ApplicationRecord
   scope :archived, -> { where.not(archived_at: nil) }
   scope :recent, -> { order(Arel.sql("coalesce(chats.last_message_at, chats.created_at) DESC"), id: :desc) }
 
-  # Messages of a project's chats matching query, archived chats' included,
-  # best first, each with a snippet of where it matched, as Script.search
-  # matches: every word as a prefix, quoted past FTS5's own syntax.
-  def self.search(project, query, mark: Message::MARK, words: 16)
-    match = Script.fts_query(query) or return Message.none
-    snippet = sanitize_sql_array(["snippet(messages_search, 0, ?, ?, '…', ?)", *mark, words])
-    Message.select("messages.*", "#{snippet} AS snippet", "bm25(messages_search) AS rank")
-      .joins("JOIN messages_search ON messages_search.rowid = messages.id")
-      .joins(:chat).where(chats: {project_id: project.id})
-      .where("messages_search MATCH ?", match)
-      .includes(:chat)
-      .reorder(Arel.sql("bm25(messages_search)"))
-  end
-
   # A model's replies stop with overbee. On boot, a reply that was going is
   # marked interrupted, and so are its message and any script it was running.
   # A Claude chat waiting on me is too, since its reply waited in a thread

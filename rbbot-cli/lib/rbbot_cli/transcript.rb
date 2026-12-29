@@ -211,6 +211,7 @@ module RbbotCli
       text = case call["name"]
       when "execute_ruby" then arguments["code"].to_s.lines.map(&:strip).find { !it.empty? }
       when "read_file", "edit_file" then arguments["path"]
+      when "search_history" then arguments["id"] || (arguments["chat"] && "chat #{arguments["chat"]}") || arguments["query"]
       when "search_scripts" then arguments["id"] ? "script #{arguments["id"]}" : arguments["query"]
       when "activate_skill" then arguments["name"]
       else arguments.values.first

@@ -55,7 +55,6 @@ RSpec.describe Rbbot::Context do
     script = context.run_ruby(%(puts "kept"\nputs "bul" + "ky"), tool: "probe", lint: false, approve: false, record_stdout: ->(stdout) { stdout.lines.first })
     expect(script.full_stdout).to eq("kept\nbulky\n")
     expect(script.reload.stdout).to eq("kept\n")
-    expect(Script.search("bulky")).to be_empty
   end
 
   it "skips approval and linting for overbee's own scripts" do

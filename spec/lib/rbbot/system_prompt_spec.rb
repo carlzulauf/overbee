@@ -20,9 +20,9 @@ RSpec.describe Rbbot::SystemPrompt do
     context.claude = true
     expect(prompt.instructions).to include("- Do things with the mcp__rbbot__execute_ruby tool", "Use mcp__rbbot__read_file to read a file",
       "Load one with mcp__rbbot__activate_skill")
-    expect(prompt.instructions.scan(/(?<!mcp__rbbot__)\b(?:read_file|edit_file|execute_ruby|search_scripts)\b/)).to be_empty
+    expect(prompt.instructions.scan(/(?<!mcp__rbbot__)\b(?:read_file|edit_file|execute_ruby|search_history)\b/)).to be_empty
     tools = prompt.tools.index_by { it[:name] }
-    expect(tools["search_scripts"][:description]).to include("run with mcp__rbbot__execute_ruby")
+    expect(tools["search_history"][:description]).to include("run with mcp__rbbot__execute_ruby")
     expect(tools["read_file"][:name]).to eq("read_file")
   end
 

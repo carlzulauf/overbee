@@ -8,10 +8,10 @@ RSpec.describe ContextToggle do
   after { FileUtils.rm_rf(directory) }
 
   it "keeps a tool from the chat" do
-    expect(Rbbot::Tools.available(context).map(&:name)).to include("search_scripts")
-    described_class.set(:tool, "search_scripts", false)
-    expect(Rbbot::Tools.available(context).map(&:name)).not_to include("search_scripts")
-    expect(Rbbot::Tools.call("search_scripts", {"query" => "x"}, context)).to start_with("Error: there's no tool named")
+    expect(Rbbot::Tools.available(context).map(&:name)).to include("search_history")
+    described_class.set(:tool, "search_history", false)
+    expect(Rbbot::Tools.available(context).map(&:name)).not_to include("search_history")
+    expect(Rbbot::Tools.call("search_history", {"query" => "x"}, context)).to start_with("Error: there's no tool named")
   end
 
   it "keeps an extension from the prelude and execute_ruby's description" do

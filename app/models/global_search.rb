@@ -1,7 +1,7 @@
 # The search across every project, on the machines page and its own page
 # (SearchesController): attachments whose filename has each word of the
 # query, and chats whose title does, or one of whose messages matches it
-# (as Chat.search matches), newest first. A chat comes up once, with a
+# (as HistorySearch matches), newest first. A chat comes up once, with a
 # snippet of its newest matching message. Only enabled machines' projects
 # are searched, since their pages are the only ones that open.
 #
@@ -81,17 +81,11 @@ class GlobalSearch
   end
 
   def message_matches
-    match = Script.fts_query(query) or return {}
-    snippet = ActiveRecord::Base.sanitize_sql_array(["snippet(messages_search, 0, ?, ?, '…', ?)", *MARK, 16])
-    messages = Message.select("messages.*", "#{snippet} AS snippet")
-      .joins("JOIN messages_search ON messages_search.rowid = messages.id")
-      .joins(chat: {project: :host}).where(hosts: {enabled: true})
-      .where("messages_search MATCH ?", match)
-      .includes(chat: {project: :host})
-      .reorder(id: :desc).limit(MESSAGE_LIMIT)
-    messages.each_with_object({}) do |message, found|
-      found[message.chat_id] ||= Result.chat(message.chat, at: message.created_at,
-        anchor: ActionView::RecordIdentifier.dom_id(message), snippet: message.snippet)
+    chats = Chat.joins(project: :host).where(hosts: {enabled: true})
+    hits = HistorySearch.new(query, kinds: %w[message], chats:, order: :newest, mark: MARK).hits(limit: MESSAGE_LIMIT)
+    hits.each_with_object({}) do |hit, found|
+      found[hit.chat.id] ||= Result.chat(hit.chat, at: hit.created_at,
+        anchor: ActionView::RecordIdentifier.dom_id(hit.record), snippet: hit.snippet)
     end
   end
 

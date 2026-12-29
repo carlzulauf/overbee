@@ -19,7 +19,7 @@ RSpec.describe Rbbot::RubyLlmTool do
     tool = chat.tools[:execute_ruby]
     expect(tool.description).to include("standardrb")
     expect(tool.parameters_schema["required"]).to eq(["code"])
-    expect(chat.tools.keys).to eq(%i[edit_file execute_ruby read_file search_scripts])
+    expect(chat.tools.keys).to eq(%i[edit_file execute_ruby read_file search_history])
   end
 
   it "pauses for approval, and runs the script once it's given" do

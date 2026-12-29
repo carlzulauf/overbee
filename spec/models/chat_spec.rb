@@ -159,8 +159,8 @@ RSpec.describe Chat do
       expect(chat.reload).to have_attributes(status: "idle", activated_skills: [], claude_session_id: nil, claude_session_message_id: nil,
         claude_session_cost_usd: nil)
       expect(chat.messages.in_context).to eq([compaction])
-      expect(Chat.search(project, "frobnicator").map(&:id)).to eq([said.id])
-      expect(Chat.search(project, "widget")).to be_empty
+      expect(HistorySearch.new("frobnicator").hits(limit: 10).map(&:record)).to eq([said])
+      expect(HistorySearch.new("widget").hits(limit: 10)).to be_empty
     end
   end
 
@@ -606,37 +606,6 @@ RSpec.describe Chat do
         expect(Chat.find_by_token_for(:wake, token)).to be_nil
       end
       expect(Chat.find_by_token_for(:wake, "nonsense")).to be_nil
-    end
-  end
-
-  describe ".search" do
-    it "finds a project's messages, archived chats' too, best first, with a snippet" do
-      chat = new_chat
-      archived = new_chat(archived_at: Time.current)
-      other = hosts(:local).projects.create!(key: "other", directory: "/src/other").chats.create!
-
-      hit = chat.messages.create!(role: "assistant", content: "The frobnicator lives in lib/frob.rb")
-      chat.messages.create!(role: "user", content: "Nothing here")
-      both = archived.messages.create!(role: "user", content: "frobnicator frobnicator, where?")
-      other.messages.create!(role: "user", content: "frobnicator elsewhere")
-
-      results = Chat.search(project, "frob")
-      expect(results.map(&:id)).to eq([both.id, hit.id])
-      expect(results.last.snippet).to include("**frobnicator**")
-      expect(results.last.chat).to eq(chat)
-    end
-
-    it "keeps up with edits and deletions, and takes any query" do
-      chat = new_chat
-      message = chat.messages.create!(role: "assistant", content: "first draft")
-      message.update!(content: "final answer")
-      expect(Chat.search(project, "draft")).to be_empty
-      expect(Chat.search(project, "final").map(&:id)).to eq([message.id])
-
-      message.destroy
-      expect(Chat.search(project, "final")).to be_empty
-      expect { Chat.search(project, '"unbalanced NEAR(').to_a }.not_to raise_error
-      expect(Chat.search(project, " ")).to be_empty
     end
   end
 

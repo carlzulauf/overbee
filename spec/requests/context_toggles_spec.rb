@@ -32,17 +32,17 @@ RSpec.describe "the settings page's Context section", type: :request do
 
   it "turns one off and on again" do
     sign_in
-    switch("tool", "search_scripts", false)
+    switch("tool", "search_history", false)
     expect(response).to have_http_status(:ok)
-    expect(ContextToggle.disabled(:tool)).to eq(Set["search_scripts"])
-    expect(toggle("tool", "search_scripts")["checked"]).to be_nil
+    expect(ContextToggle.disabled(:tool)).to eq(Set["search_history"])
+    expect(toggle("tool", "search_history")["checked"]).to be_nil
 
-    switch("tool", "search_scripts", false)
+    switch("tool", "search_history", false)
     expect(ContextToggle.count).to eq(1)
 
-    switch("tool", "search_scripts", true)
+    switch("tool", "search_history", true)
     expect(ContextToggle.count).to eq(0)
-    expect(toggle("tool", "search_scripts")["checked"]).to be_present
+    expect(toggle("tool", "search_history")["checked"]).to be_present
   end
 
   it "refuses a kind it doesn't know" do
@@ -53,7 +53,7 @@ RSpec.describe "the settings page's Context section", type: :request do
   end
 
   it "requires signing in" do
-    switch("tool", "search_scripts", false)
+    switch("tool", "search_history", false)
     expect(response).to redirect_to(sign_in_url)
   end
 
@@ -91,13 +91,13 @@ RSpec.describe "the settings page's Context section", type: :request do
     sign_in
     expect(page.at_css("#context a[href='/settings/context']").text).to include("Preview Context")
     project = hosts(:local).projects.create!(key: "app", directory: Dir.tmpdir, accessed_at: Time.current)
-    ContextToggle.set(:tool, "search_scripts", false)
+    ContextToggle.set(:tool, "search_history", false)
 
     get "/settings/context"
     preview = Nokogiri::HTML(response.body)
     expect(preview.at_css("select#project option[selected]")["value"]).to eq(project.id.to_s)
     expect(preview.css("summary .font-mono").map(&:text)).to include("instructions", "environment", "tool execute_ruby")
-    expect(preview.css("summary .font-mono").map(&:text)).not_to include("tool search_scripts")
+    expect(preview.css("summary .font-mono").map(&:text)).not_to include("tool search_history")
     tool = preview.at_css("#piece-tool-read_file pre").text
     expect(tool).to start_with(%({\n  "name": "read_file",))
     raw = Rbbot::SystemPrompt.new(Rbbot::Context.new(host: hosts(:local), directory: Dir.tmpdir)).tools.find { it[:name] == "read_file" }

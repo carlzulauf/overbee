@@ -9,6 +9,41 @@ patches to them). Newest entries first.
 Measured on frix (32 cores, NixOS) unless noted, with `bundle exec rspec`
 in the dev shell. "Wall" is RSpec's "Finished in".
 
+## 2026-12-29: the slowest files split, a process per physical core
+
+With the suite in parallel, the slowest files set the wall time. Split
+them around shared contexts, each half ~7s alone:
+
+- `resident_spec` → scripts, and `resident/processes_spec.rb` (lives
+  and REPLs), sharing `spec/support/resident_context.rb`
+- `chat_reply_spec` → the reply, and
+  `chat_reply/failing_and_compacting_spec.rb`, sharing
+  `spec/support/chat_reply_context.rb`
+- `claude_reply_spec`'s tools → `claude_reply/tools_spec.rb`
+
+Still 1290 examples, the same ones (checked by description), with no line
+of the originals lost except their header comments, which moved to the
+contexts.
+
+frix has 16 cores and 32 threads. Processes vs wall (`Took`, rounded):
+
+| processes | wall |
+|---:|---:|
+| 12 | 10–11s |
+| 16 | 10s |
+| 24 | 11s |
+| 32 | 11–13s, and one run in ~6 had 91 failures (contention) |
+
+So `bin/ci` and `bench:specs` run a process per physical core
+(`Parallel.physical_processor_count`), not per thread. A plain
+`bundle exec parallel_rspec` still uses every thread unless
+`PARALLEL_TEST_PROCESSORS` is set.
+
+`bench:specs`, 16 processes: **11.0s median** (5 runs, p90 11.2s), from
+16.7s. Each file runs ~1.5× slower under load than alone, and each
+process boots for ~1.2s. The floor is the ~7.5s files: `resident_spec`,
+`claude_reply/tools_spec`, `chat_reply_spec`.
+
 ## 2026-12-29: in parallel, and bench:specs
 
 `bin/ci` runs `bundle exec parallel_rspec spec` now: a process for each

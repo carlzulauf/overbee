@@ -1,9 +1,9 @@
 # The test suite, timed end to end as `bin/ci` runs it: parallel_rspec,
-# across a process for each core, balanced by tmp/parallel_runtime_rspec.log
+# across a process for each physical core, balanced by tmp/parallel_runtime_rspec.log
 # once a run has written it. BENCH_SERIAL=1 times plain `rspec` in one
 # process too, which takes minutes. Each run's slowest files are reported
 # after it, from the runtime log, as what bounds the parallel run.
-require "etc"
+require "parallel"
 
 module Bench
   module Specs
@@ -24,7 +24,7 @@ module Bench
       results
     end
 
-    def processes = Integer(ENV.fetch("PARALLEL_TEST_PROCESSORS", Etc.nprocessors))
+    def processes = Integer(ENV.fetch("PARALLEL_TEST_PROCESSORS", Parallel.physical_processor_count))
 
     # The test environment's own databases, not the suite's (child_env's
     # DATABASE_URL), one for each process

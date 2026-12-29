@@ -11,7 +11,7 @@
 # own (not in the chat's Ruby process, which may be gone by then), and is
 # over once its last value is truthy. Its last output goes in the message.
 # A condition that fails ERROR_LIMIT checks in a row ends the wait too, so
-# a typo doesn't wait a week.
+# a typo doesn't wait a year.
 #
 # It's kept in the database, so a restart loses nothing, and checked on
 # by ChatWait.monitor, a thread from boot. My messages meanwhile don't end
@@ -27,7 +27,7 @@
 class ChatWait < ApplicationRecord
   STATUSES = %w[waiting woke cancelled replaced].freeze
   # The longest a wait can be
-  LONGEST = 7.days
+  LONGEST = 365.days
   # Seconds between checks of a condition: at least, by default and at most
   EVERY = (15..3600)
   DEFAULT_EVERY = 60
@@ -210,10 +210,14 @@ class ChatWait < ApplicationRecord
   end
 
   # A time as the model and I read it: the machine's own time, with the
-  # date too when it's not today
+  # date too when it's not today, and the year when it's not this year
   def clock(time)
     local = time.localtime
-    (local.to_date == Time.current.localtime.to_date) ? local.strftime("%H:%M %Z") : local.strftime("%b %-d %H:%M %Z")
+    today = Time.current.localtime.to_date
+    if local.to_date == today then local.strftime("%H:%M %Z")
+    elsif local.year == today.year then local.strftime("%b %-d %H:%M %Z")
+    else local.strftime("%b %-d %Y %H:%M %Z")
+    end
   end
 
   def checks_in_words = "#{checks_count} #{"check".pluralize(checks_count)}"

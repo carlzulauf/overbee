@@ -10,11 +10,11 @@ module Rbbot
     # approved as a script is, and then run once, as part of the call, and
     # recorded as a Script (later checks aren't, at one a minute), so a
     # mistake in it, or a condition that's already true, comes back now
-    # rather than in a week. Nothing's saved before that: RubyLLM runs a call
+    # rather than in a month. Nothing's saved before that: RubyLLM runs a call
     # that waited on my approval again from the top.
     class Wait < Tool
       parameters properties: {
-        minutes: {type: "number", description: "How long to wait at most, in minutes, up to #{ChatWait::LONGEST.in_minutes.to_i} (a week)"},
+        minutes: {type: "number", description: "How long to wait at most, in minutes, up to #{ChatWait::LONGEST.in_minutes.to_i} (a year)"},
         note: {type: "string", description: "A note to yourself for when you wake: what you were waiting for, and what to do next. It's given back to you then."},
         until: {type: "string", description: <<~TEXT.squish},
           Optional: Ruby whose last value is truthy once what you're waiting for is done, which wakes you early, such as
@@ -64,7 +64,7 @@ module Rbbot
         minutes = Float(value.to_s, exception: false)
         return [nil, "Error: give minutes, how long to wait at most."] if minutes.nil?
         longest = ChatWait::LONGEST.in_minutes.to_i
-        return [nil, "Error: minutes must be more than 0, and at most #{longest} (a week)."] unless minutes.positive? && minutes <= longest
+        return [nil, "Error: minutes must be more than 0, and at most #{longest} (a year)."] unless minutes.positive? && minutes <= longest
         [minutes, nil]
       end
 
@@ -102,12 +102,7 @@ module Rbbot
         "The wait you set at #{wait.clock(wait.created_at)} is cancelled, so it won't wake you."
       end
 
-      def duration(minutes)
-        minutes = minutes.round
-        return "#{minutes} #{"minute".pluralize(minutes)}" if minutes < 120
-        hours = (minutes / 60.0).round(1)
-        "#{(hours % 1).zero? ? hours.to_i : hours} hours"
-      end
+      def duration(minutes) = ActionController::Base.helpers.distance_of_time_in_words(minutes.to_f.minutes)
     end
   end
 end

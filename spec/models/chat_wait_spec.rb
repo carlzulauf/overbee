@@ -125,11 +125,12 @@ RSpec.describe ChatWait do
     expect(chat.messages).to be_empty
   end
 
-  it "says a time with its date when it's not today" do
+  it "says a time with its date when it's not today, and its year when it's not this year" do
     wait = wait_on
     travel_to(Time.zone.parse("2026-12-28 18:00")) do
       expect(wait.clock(Time.zone.parse("2026-12-28 18:30"))).to eq(Time.zone.parse("2026-12-28 18:30").localtime.strftime("%H:%M %Z"))
-      expect(wait.clock(Time.zone.parse("2026-12-31 09:00"))).to eq(Time.zone.parse("2026-12-31 09:00").localtime.strftime("%b %-d %H:%M %Z"))
+      expect(wait.clock(Time.zone.parse("2026-12-30 09:00"))).to eq(Time.zone.parse("2026-12-30 09:00").localtime.strftime("%b %-d %H:%M %Z"))
+      expect(wait.clock(Time.zone.parse("2027-06-01 09:00"))).to eq(Time.zone.parse("2027-06-01 09:00").localtime.strftime("%b %-d 2027 %H:%M %Z"))
     end
   end
 

@@ -366,8 +366,13 @@ RSpec.describe Rbbot::Tools do
       wait = chat.pending_wait
       expect(wait).to have_attributes(note: "Merge PR 13 if CI's green", condition: nil)
       expect(wait.wake_at).to be_within(5.seconds).of(90.minutes.from_now)
-      expect(result).to start_with("Waiting until #{wait.clock(wait.wake_at)}, 90 minutes from now.")
+      expect(result).to start_with("Waiting until #{wait.clock(wait.wake_at)}, about 2 hours from now.")
       expect(result).to include("End your turn now")
+    end
+
+    it "waits up to a year" do
+      expect(call("wait", {"minutes" => 525_600, "note" => "Renew the certificate"})).to include(", about 1 year from now.")
+      expect(chat.pending_wait.wake_at).to be_within(5.seconds).of(365.days.from_now)
     end
 
     it "replaces the chat's wait, and cancels it" do
@@ -381,8 +386,8 @@ RSpec.describe Rbbot::Tools do
 
     it "turns away a wait without a note, or too long or short" do
       expect(call("wait", {"note" => "x"})).to eq("Error: give minutes, how long to wait at most.")
-      expect(call("wait", {"minutes" => 0, "note" => "x"})).to start_with("Error: minutes must be more than 0, and at most 10080")
-      expect(call("wait", {"minutes" => 20_000, "note" => "x"})).to start_with("Error: minutes must be more than 0")
+      expect(call("wait", {"minutes" => 0, "note" => "x"})).to start_with("Error: minutes must be more than 0, and at most 525600 (a year)")
+      expect(call("wait", {"minutes" => 525_601, "note" => "x"})).to start_with("Error: minutes must be more than 0")
       expect(call("wait", {"minutes" => 5, "note" => " "})).to start_with("Error: give a note")
       expect(chat.waits).to be_empty
     end
@@ -416,8 +421,8 @@ RSpec.describe Rbbot::Tools do
         Rbbot::Approval.reject("Not that command")
       }
       expect(call("wait", {"minutes" => 120, "note" => "x", "until" => "false"})).to eq("The wait wasn't set: Not that command.")
-      expect(asked).to eq([:wait, {summary: "Wait up to 2 hours, checking this every 60s, and wake the model once it's true", source: "false"}])
-      expect(Rbbot::RubyLlmTool.question(*asked)).to eq("Wait up to 2 hours, checking this every 60s, and wake the model once it's true?\n\n```ruby\nfalse\n```")
+      expect(asked).to eq([:wait, {summary: "Wait up to about 2 hours, checking this every 60s, and wake the model once it's true", source: "false"}])
+      expect(Rbbot::RubyLlmTool.question(*asked)).to eq("Wait up to about 2 hours, checking this every 60s, and wake the model once it's true?\n\n```ruby\nfalse\n```")
       expect(chat.waits).to be_empty
     end
   end

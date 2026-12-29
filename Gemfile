@@ -58,4 +58,6 @@ end
 group :test do
   # Blocks real HTTP, so underbee can be stubbed
   gem "webmock", require: false
+  # Runs the specs across processes (bin/rspec-parallel)
+  gem "parallel_tests"
 end

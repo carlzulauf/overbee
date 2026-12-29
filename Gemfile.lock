@@ -228,6 +228,8 @@ GEM
       validate_url
       webfinger (~> 2.0)
     parallel (2.3.0)
+    parallel_tests (5.11.0)
+      parallel
     parser (3.3.13.0)
       ast (~> 2.4.1)
       racc
@@ -465,6 +467,7 @@ DEPENDENCIES
   omniauth
   omniauth-rails_csrf_protection
   omniauth_openid_connect
+  parallel_tests
   propshaft
   pry (~> 0.16)
   puma (>= 5.0)
@@ -572,6 +575,7 @@ CHECKSUMS
   omniauth_openid_connect (0.8.0) sha256=1f2f3890386e2a742221cee0d2e903b78d874e6fab9ea3bfa31c1462f4793d25
   openid_connect (2.5.0) sha256=659aff8edce0907798e3f6837e5f27ae2937ae8735216f3e900ab8daa29e39c4
   parallel (2.3.0) sha256=f75a3e904101ce6a1ccb6b8dc800cbafd42166d83330192438dcf29395167a6f
+  parallel_tests (5.11.0) sha256=a62dcf410b2c527b26b8548a737c394dbc28610b7ef8952e428205aa12836bfc
   parser (3.3.13.0) sha256=e02f9b63c2fe05b0c68f692ba4df89b3cb113b663964f75d988fbebfd6c3deca
   pp (0.6.4) sha256=dfcb0fce700c41456265922884f9fe195d7fbb0674a3578e6c0f69588e82b570
   prettyprint (0.2.1) sha256=d555d57ea6d7cf001d4774b693546a6bd88bec1e778ddffb5c60b68ceec4b7d4

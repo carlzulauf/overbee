@@ -33,7 +33,8 @@ native:
 # Do not set this db to the same as development or production.
 test:
   <<: *default
-  database: storage/test.sqlite3
+  # One for each of parallel_tests' processes (TEST_ENV_NUMBER), "" for the first
+  database: storage/test<%= ENV["TEST_ENV_NUMBER"] %>.sqlite3
 
 # SQLite3 write its data on the local filesystem, as such it requires
 # persistent disks. If you are deploying to a managed service, you should

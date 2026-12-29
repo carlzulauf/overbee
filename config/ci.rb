@@ -9,7 +9,8 @@ CI.run do
 
   step "Build: Tailwind CSS", "bin/rails tailwindcss:build"
 
-  step "Tests: RSpec", "bundle exec rspec"
+  # A process for each core, each with its own database (config/database.yml)
+  step "Tests: RSpec", "bundle exec parallel_rspec spec"
 
   # With its own bundle, outside the one bin/ci runs in
   Bundler.with_unbundled_env do

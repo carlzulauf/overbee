@@ -1,0 +1,3 @@
+# bin/bundler-audit's settings. List an advisory that doesn't apply to
+# overbee under ignore, by its CVE or GHSA id, with a comment saying why.
+ignore: []

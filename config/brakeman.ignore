@@ -1,0 +1,400 @@
+{
+  "ignored_warnings": [
+    {
+      "warning_type": "Denial of Service",
+      "warning_code": 76,
+      "fingerprint": "cefb365ec9c1f8c179c7e15ba88236d0ac3583384a3d1678b9278d9c21b0d04e",
+      "check_name": "RegexDoS",
+      "message": "Model attribute used in regular expression",
+      "file": "app/components/message_component.rb",
+      "line": 14,
+      "link": "https://brakemanscanner.org/docs/warning_types/denial_of_service/",
+      "code": "/#{Attachments::ATTACHED.source}\\n?/",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "MessageComponent",
+        "method": null
+      },
+      "user_input": "Attachments::ATTACHED.source",
+      "confidence": "Weak",
+      "cwe_id": [
+        20,
+        185
+      ],
+      "note": "Interpolates a constant's source (Attachments::ATTACHED), not user input."
+    },
+    {
+      "warning_type": "Redirect",
+      "warning_code": 18,
+      "fingerprint": "8cbd477f2650a8b5041b62cb7435a1c09c76f250d1ba98a79418313485e7ca75",
+      "check_name": "Redirect",
+      "message": "Possible unprotected redirect",
+      "file": "app/controllers/connectors_controller.rb",
+      "line": 60,
+      "link": "https://brakemanscanner.org/docs/warning_types/redirect/",
+      "code": "redirect_to(Connector.find_by(:id => params[:id]).sign_in_url, :allow_other_host => true, :status => :see_other)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "ConnectorsController",
+        "method": "sign_in"
+      },
+      "user_input": "Connector.find_by(:id => params[:id]).sign_in_url",
+      "confidence": "Weak",
+      "cwe_id": [
+        601
+      ],
+      "note": "Sign-in has to send the browser to the connector's OAuth authorization server, another host by design; the URL comes from the connector's OAuth metadata, not from params."
+    },
+    {
+      "warning_type": "Mass Assignment",
+      "warning_code": 70,
+      "fingerprint": "798bff1a3c382b847d440e343896eb9041f9fc08c9f494aad4d2928e9974b660",
+      "check_name": "MassAssignment",
+      "message": "Specify exact keys allowed for mass assignment instead of using `permit!` which allows any keys",
+      "file": "app/controllers/connectors_controller.rb",
+      "line": 89,
+      "link": "https://brakemanscanner.org/docs/warning_types/mass_assignment/",
+      "code": "params.fetch(:policies, {}).permit!",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "ConnectorsController",
+        "method": "policies"
+      },
+      "user_input": null,
+      "confidence": "Medium",
+      "cwe_id": [
+        915
+      ],
+      "note": "Not mass assignment to a model: Connector#set_policies! keeps only names of the connector's own tools with a value in Connector::POLICIES."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "f4af33a75d96edfeb99813ae36d3cb9ddd18a6f82ad0ebf0a489b0d24aeeb29f",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/controllers/terminals_controller.rb",
+      "line": 10,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "Host.enabled.find_by(:name => params[:host_name]).tmux.exists?(params[:name])",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "TerminalsController",
+        "method": "show"
+      },
+      "user_input": "params[:name]",
+      "confidence": "High",
+      "cwe_id": [
+        89
+      ],
+      "note": "Not SQL: Tmux#exists? runs `tmux has-session -t =NAME` as an argv array (Shellwords-joined for ssh), and the Host lookup is find_by with a hash."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "9b7797b2c80265e7b74aa5c6a19f9e780ea446bc9123de1247564569057370dc",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/controllers/terminals_controller.rb",
+      "line": 48,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "Host.enabled.find_by(:name => params[:host_name]).tmux.exists?(params[:session_name].to_s.strip)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "TerminalsController",
+        "method": "create"
+      },
+      "user_input": "params[:session_name].to_s.strip",
+      "confidence": "High",
+      "cwe_id": [
+        89
+      ],
+      "note": "Not SQL: Tmux#exists? runs `tmux has-session -t =NAME` as an argv array (Shellwords-joined for ssh), and the Host lookup is find_by with a hash."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "31fdd31950c4d22950fa6bef1eb68aa2a2aaf9fe5fc5d3049f0504be52ea00d0",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/controllers/terminals_controller.rb",
+      "line": 100,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "Host.enabled.find_by(:name => params[:host_name]).tmux.exists?(params[:name])",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "TerminalsController",
+        "method": "socket_command"
+      },
+      "user_input": "params[:name]",
+      "confidence": "High",
+      "cwe_id": [
+        89
+      ],
+      "note": "Not SQL: Tmux#exists? runs `tmux has-session -t =NAME` as an argv array (Shellwords-joined for ssh), and the Host lookup is find_by with a hash."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "31fdd31950c4d22950fa6bef1eb68aa2a2aaf9fe5fc5d3049f0504be52ea00d0",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/controllers/terminals_controller.rb",
+      "line": 103,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "Host.enabled.find_by(:name => params[:host_name]).tmux.exists?(params[:name])",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "TerminalsController",
+        "method": "socket_command"
+      },
+      "user_input": "params[:name]",
+      "confidence": "High",
+      "cwe_id": [
+        89
+      ],
+      "note": "Not SQL: Tmux#exists? runs `tmux has-session -t =NAME` as an argv array (Shellwords-joined for ssh), and the Host lookup is find_by with a hash."
+    },
+    {
+      "warning_type": "Command Injection",
+      "warning_code": 14,
+      "fingerprint": "50a766d7c779dbb9c55ebfba40c5a82141c05514a741ca2f65fbdf0e5086f11d",
+      "check_name": "Execute",
+      "message": "Possible command injection",
+      "file": "app/models/chat_destination.rb",
+      "line": 135,
+      "link": "https://brakemanscanner.org/docs/warning_types/command_injection/",
+      "code": "Process.spawn(Host.child_env, *[\"ssh\", *[\"-N\", \"-o\", \"BatchMode=yes\", \"-o\", \"ConnectTimeout=5\", \"-o\", \"ControlMaster=no\", \"-o\", \"ControlPath=none\", \"-o\", \"ExitOnForwardFailure=yes\"], \"-L\", \"127.0.0.1:#{TCPServer.open(\"127.0.0.1\", 0) do\n it.addr[1]\n end}:127.0.0.1:#{port}\", host.ssh], :unsetenv_others => true, :in => (File::NULL), :out => (File::NULL), :err => (File::NULL))",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "ChatDestination",
+        "method": "tunnel"
+      },
+      "user_input": "Host.child_env",
+      "confidence": "High",
+      "cwe_id": [
+        77
+      ],
+      "note": "An argv array, so no shell, run with Host.child_env and unsetenv_others. What reaches a remote host over ssh is Shellwords-joined (Host#command), and Host#ssh is validated by Host::SSH, so it can't start with '-'. Starting processes is what overbee and rbbot are for."
+    },
+    {
+      "warning_type": "Command Injection",
+      "warning_code": 14,
+      "fingerprint": "7846eaaaa74dc5f2c1d0c752b3d5c30f534d575fef22c0a2ee102eed3d902514",
+      "check_name": "Execute",
+      "message": "Possible command injection",
+      "file": "app/models/chat_destination.rb",
+      "line": 189,
+      "link": "https://brakemanscanner.org/docs/warning_types/command_injection/",
+      "code": "Open3.popen2e(Host.child_env, *argv, :unsetenv_others => true, :pgroup => true)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "ChatDestination",
+        "method": "capture"
+      },
+      "user_input": "Host.child_env",
+      "confidence": "High",
+      "cwe_id": [
+        77
+      ],
+      "note": "An argv array, so no shell, run with Host.child_env and unsetenv_others. What reaches a remote host over ssh is Shellwords-joined (Host#command), and Host#ssh is validated by Host::SSH, so it can't start with '-'. Starting processes is what overbee and rbbot are for."
+    },
+    {
+      "warning_type": "Command Injection",
+      "warning_code": 14,
+      "fingerprint": "477cc1accdbf3d9a0166d4f5571a3b8c4028cd0930f64267d76f07de91506bf5",
+      "check_name": "Execute",
+      "message": "Possible command injection",
+      "file": "app/models/editor.rb",
+      "line": 265,
+      "link": "https://brakemanscanner.org/docs/warning_types/command_injection/",
+      "code": "Process.spawn(Host.child_env, *argv, :unsetenv_others => true, :pgroup => true, :in => (File::NULL), :out => ([log, \"a\"]), :err => ([:child, :out]))",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Editor",
+        "method": "spawn"
+      },
+      "user_input": "Host.child_env",
+      "confidence": "High",
+      "cwe_id": [
+        77
+      ],
+      "note": "An argv array, so no shell, run with Host.child_env and unsetenv_others. What reaches a remote host over ssh is Shellwords-joined (Host#command), and Host#ssh is validated by Host::SSH, so it can't start with '-'. Starting processes is what overbee and rbbot are for."
+    },
+    {
+      "warning_type": "Command Injection",
+      "warning_code": 14,
+      "fingerprint": "c1897fa9341e150e17f96670c216dd912bc3a2050c248945b26a8aecc8633031",
+      "check_name": "Execute",
+      "message": "Possible command injection",
+      "file": "lib/rbbot/resident/run.rb",
+      "line": 41,
+      "link": "https://brakemanscanner.org/docs/warning_types/command_injection/",
+      "code": "Process.spawn(Host.child_env, *Resident.command(host, header.merge(:sizes => payload.transform_values(&:bytesize))), :in => child_stdin, :out => out_writer, :err => err_writer, :pgroup => true, :unsetenv_others => true)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Rbbot::Resident::Run",
+        "method": "start"
+      },
+      "user_input": "Host.child_env",
+      "confidence": "High",
+      "cwe_id": [
+        77
+      ],
+      "note": "An argv array, so no shell, run with Host.child_env and unsetenv_others. What reaches a remote host over ssh is Shellwords-joined (Host#command), and Host#ssh is validated by Host::SSH, so it can't start with '-'. Starting processes is what overbee and rbbot are for."
+    },
+    {
+      "warning_type": "Dangerous Eval",
+      "warning_code": 13,
+      "fingerprint": "b93fea47115af4d0f3c6ce3d3292121b10e80a6dba5567c04d824183fbd631d6",
+      "check_name": "Evaluation",
+      "message": "Dynamic string evaluated as code",
+      "file": "lib/rbbot/resident/server.rb",
+      "line": 232,
+      "link": "https://brakemanscanner.org/docs/warning_types/dangerous_eval/",
+      "code": "TOPLEVEL_BINDING.eval(\"#{name.to_s} = nil\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Execute",
+        "method": "self.forget"
+      },
+      "user_input": null,
+      "confidence": "Weak",
+      "cwe_id": [
+        913,
+        95
+      ],
+      "note": "rbbot's resident Ruby process exists to run the signed-in user's scripts (execute_ruby) and its own prelude; forget only evals a name already in global_variables."
+    },
+    {
+      "warning_type": "Dangerous Eval",
+      "warning_code": 13,
+      "fingerprint": "e6226423e1bf0e0de6474ada2e189cda41fb6622708a630b0b8d57b453dd3efb",
+      "check_name": "Evaluation",
+      "message": "Dynamic code evaluation",
+      "file": "lib/rbbot/resident/server.rb",
+      "line": 676,
+      "link": "https://brakemanscanner.org/docs/warning_types/dangerous_eval/",
+      "code": "TOPLEVEL_BINDING.eval(message[\"source\"].to_s, File.join(server.scripts_dir, \"#{(message[\"id\"] or server.next_id).to_s.gsub(/[^\\w.-]/, \"_\")}.rb\"), 1)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Execute::Run",
+        "method": "evaluate"
+      },
+      "user_input": null,
+      "confidence": "Weak",
+      "cwe_id": [
+        913,
+        95
+      ],
+      "note": "rbbot's resident Ruby process exists to run the signed-in user's scripts (execute_ruby) and its own prelude; forget only evals a name already in global_variables."
+    },
+    {
+      "warning_type": "Dangerous Eval",
+      "warning_code": 13,
+      "fingerprint": "fbe99d12d86eaf80305cd6e0b99970491f6bafc823d6e11e50579e99fa215227",
+      "check_name": "Evaluation",
+      "message": "Dynamic code evaluation",
+      "file": "lib/rbbot/resident/server.rb",
+      "line": 1298,
+      "link": "https://brakemanscanner.org/docs/warning_types/dangerous_eval/",
+      "code": "TOPLEVEL_BINDING.eval(File.read(File.join(server.dir, \"prelude.rb\")), File.join(server.dir, \"prelude.rb\"), 1)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Execute::Boot",
+        "method": "prelude"
+      },
+      "user_input": null,
+      "confidence": "Weak",
+      "cwe_id": [
+        913,
+        95
+      ],
+      "note": "rbbot's resident Ruby process exists to run the signed-in user's scripts (execute_ruby) and its own prelude; forget only evals a name already in global_variables."
+    },
+    {
+      "warning_type": "Command Injection",
+      "warning_code": 14,
+      "fingerprint": "89c17832ef93316f9c5f654ed96514f7c90d02cec1a13aa262352f0da2f9f9b9",
+      "check_name": "Execute",
+      "message": "Possible command injection",
+      "file": "lib/rbbot/runner.rb",
+      "line": 163,
+      "link": "https://brakemanscanner.org/docs/warning_types/command_injection/",
+      "code": "Process.spawn(Host.child_env, *argv, :in => child_stdin, :out => IO.pipe[1], :err => IO.pipe[1], :pgroup => true, :unsetenv_others => true)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Rbbot::Rbbot::Runner::Run",
+        "method": "start"
+      },
+      "user_input": "Host.child_env",
+      "confidence": "High",
+      "cwe_id": [
+        77
+      ],
+      "note": "An argv array, so no shell, run with Host.child_env and unsetenv_others. What reaches a remote host over ssh is Shellwords-joined (Host#command), and Host#ssh is validated by Host::SSH, so it can't start with '-'. Starting processes is what overbee and rbbot are for."
+    },
+    {
+      "warning_type": "File Access",
+      "warning_code": 16,
+      "fingerprint": "15674fbfb0cc629a15c6a5c26bf488bbf786c7b8895e1137bbcebc44063bd479",
+      "check_name": "FileAccess",
+      "message": "Model attribute used in file name",
+      "file": "lib/rbbot/tools/read_attachment.rb",
+      "line": 85,
+      "link": "https://brakemanscanner.org/docs/warning_types/file_access/",
+      "code": "File.open(Attachments.file(upload), \"rb\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Rbbot::Tools::ReadAttachment",
+        "method": "save"
+      },
+      "user_input": "Attachments.file(upload)",
+      "confidence": "Medium",
+      "cwe_id": [
+        22
+      ],
+      "note": "The path is ActiveStorage's own, from the blob's key (Blob.service.path_for), not from user input."
+    },
+    {
+      "warning_type": "Command Injection",
+      "warning_code": 14,
+      "fingerprint": "5a75927fdd1f159cc217f43ee8cade0c8f60fb0d3da3429a73919438fe02241d",
+      "check_name": "Execute",
+      "message": "Possible command injection",
+      "file": "lib/rbbot/transfer.rb",
+      "line": 169,
+      "link": "https://brakemanscanner.org/docs/warning_types/command_injection/",
+      "code": "Process.spawn(Host.child_env, *command(source), :in => child_stdin, :out => child_stdout, :err => child_stderr, :pgroup => true, :unsetenv_others => true)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Rbbot::Transfer",
+        "method": "run"
+      },
+      "user_input": "Host.child_env",
+      "confidence": "High",
+      "cwe_id": [
+        77
+      ],
+      "note": "An argv array, so no shell, run with Host.child_env and unsetenv_others. What reaches a remote host over ssh is Shellwords-joined (Host#command), and Host#ssh is validated by Host::SSH, so it can't start with '-'. Starting processes is what overbee and rbbot are for."
+    }
+  ],
+  "brakeman_version": "8.1.1"
+}

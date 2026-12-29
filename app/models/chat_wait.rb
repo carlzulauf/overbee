@@ -222,10 +222,12 @@ class ChatWait < ApplicationRecord
 
   def checks_in_words = "#{checks_count} #{"check".pluralize(checks_count)}"
 
-  # On the chat's page, and to the CLI, in the chat's JSON
+  # On the chat's page, to the CLI, in the chat's JSON, and in the sidebar,
+  # whose item shows a chat that's waiting
   def broadcast
     broadcast_replace_to chat, target: ChatWaitComponent.target(chat), renderable: ChatWaitComponent.new(chat:)
     chat.broadcast_status_json
+    chat.replace_item
   end
 
   private

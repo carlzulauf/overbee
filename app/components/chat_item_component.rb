@@ -1,4 +1,5 @@
 # A chat in the sidebar, marked while the model works on it or waits on me,
+# with a clock before its title while it waits to be woken (ChatWait),
 # and the current one active. Prepended, replaced and removed as the chat
 # changes (Chat#broadcast_item), which knows nothing of which is current:
 # the sidebar's controller marks that (data-sidebar-current-value).
@@ -12,6 +13,12 @@ class ChatItemComponent < ApplicationComponent
   end
 
   def path = host_project_chat_path(@chat.project.host, @chat.project, @chat)
+
+  # Before its title, while the model's waiting to be woken (ChatWait)
+  def wait_marker
+    return unless @chat.waiting_on_wait?
+    tag.span(icon(:clock, class: "size-3.5"), class: "shrink-0 text-info", title: "Waiting to be woken", aria: {label: "Waiting"})
+  end
 
   def marker
     return tag.span("Draft", class: "badge badge-xs badge-ghost shrink-0", title: "A draft, not sent to a model yet") if @chat.draft?

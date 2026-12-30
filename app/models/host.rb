@@ -185,14 +185,20 @@ class Host < ApplicationRecord
   end
 
   # The home directory on this host, asked of the remote one over SSH, and
-  # kept a day, so pages showing its paths don't ask on every request
+  # kept a day, so pages showing its paths don't ask on every request. An
+  # offline host isn't asked, and one that doesn't answer is marked offline,
+  # so a page listing many of its paths, such as a search's results, waits
+  # for its timeout once at most, rather than once for each.
   def home
     return @home if defined?(@home)
     @home = if local?
       Dir.home
+    elsif offline?
+      Rails.cache.read([self, "home"])
     else
       Rails.cache.fetch([self, "home"], expires_in: 1.day, skip_nil: true) do
         result = run("printenv", "HOME")
+        mark_offline! unless result.success?
         result.output.strip.presence if result.success?
       end
     end

@@ -63,6 +63,18 @@ RSpec.describe Host do
       2.times { expect(remote.expand_path("projects")).to eq("/home/carl/projects") }
     end
 
+    it "asks a remote host that doesn't answer once, marking it offline, until it's back" do
+      Host.offline_until.delete("down")
+      first, second = Array.new(2) { Host.new(name: "down", ssh: "carl@down") }
+      expect(first).to receive(:run).with("printenv", "HOME").once.and_return(Host::Result.new("", false))
+      expect(second).not_to receive(:run)
+      expect(first.expand_path("projects")).to eq("projects")
+      expect(first).to be_offline
+      expect(second.expand_path("projects")).to eq("projects")
+    ensure
+      Host.offline_until.delete("down")
+    end
+
     it "uses this machine's home directory locally" do
       expect(Host.new(name: "local").home).to eq(Dir.home)
     end

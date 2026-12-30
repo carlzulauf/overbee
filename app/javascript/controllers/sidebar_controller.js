@@ -67,5 +67,30 @@ export default class extends Controller {
   itemTargetConnected(item) {
     const current = this.panelTarget.dataset.sidebarCurrentValue
     item.querySelector("a")?.classList.toggle("menu-active", current !== "" && item.dataset.chatId === current)
+    this.place(item)
   }
+
+  // An item, as it's broadcast, moved to its place among the active chats
+  // (Chat.sidebar_order): busy chats first, the one that started last on
+  // top, so they don't jump about with each message; then the rest by their
+  // last message.
+  place(item) {
+    const list = item.parentElement
+    if (!list?.hasAttribute("data-sidebar-sorted")) return
+
+    const items = [...list.children].filter(other => other !== item && other.dataset.chatId)
+    const before = items.find(other => compareItems(item, other) < 0)
+    const next = before ?? items.at(-1)?.nextElementSibling ?? null
+    if (item.nextElementSibling !== next && item !== next) list.insertBefore(item, next)
+  }
+}
+
+// Negative when a goes above b
+function compareItems(a, b) {
+  const activeA = Number(a.dataset.activeSince) || 0
+  const activeB = Number(b.dataset.activeSince) || 0
+  if ((activeA > 0) !== (activeB > 0)) return activeA > 0 ? -1 : 1
+  return (activeB - activeA) ||
+    (Number(b.dataset.lastAt) - Number(a.dataset.lastAt)) ||
+    (Number(b.dataset.chatId) - Number(a.dataset.chatId))
 }

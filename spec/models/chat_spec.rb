@@ -633,10 +633,49 @@ RSpec.describe Chat do
       chat = new_chat(title: "Hi", status: "generating")
       Chat.find(chat.id).update!(title: "🧹 Fix the pipeline")
       expect { chat.update!(status: "idle") }.to have_broadcasted_to(stream)
-        .with(a_string_including(%(target="item_chat_#{chat.id}"), "🧹 Fix the pipeline"))
+        .with(a_string_including(%(id="item_chat_#{chat.id}"), "🧹 Fix the pipeline"))
       expect { chat.update!(last_message_at: Time.current) }.to have_broadcasted_to(stream)
         .with(a_string_including(%(action="prepend"), "🧹 Fix the pipeline"))
     end
+  end
+
+  describe "#active_since" do
+    it "is when it got busy, kept while it's generating or waiting on me, and cleared after" do
+      chat = new_chat
+      expect(chat.active_since).to be_nil
+
+      started = Time.current.change(usec: 0)
+      travel_to(started) { chat.ask!("Hi") }
+      expect(chat.reload.active_since).to eq(started)
+
+      travel(5.minutes) do
+        chat.update!(status: "waiting", last_message_at: Time.current)
+        chat.update!(status: "generating")
+      end
+      expect(chat.reload.active_since).to eq(started)
+
+      chat.update!(status: "idle")
+      expect(chat.reload.active_since).to be_nil
+    end
+
+    it "puts it back where it goes in the sidebar as it gets busy" do
+      chat = new_chat(title: "Hi")
+      started = Time.current.change(usec: 0)
+      expect { travel_to(started) { chat.update!(status: "generating") } }.to have_broadcasted_to("#{project.to_gid_param}:chats")
+        .with(a_string_including(%(action="prepend"), %(data-active-since="#{started.to_i * 1000}")))
+    end
+  end
+
+  it "orders the sidebar with busy chats first, the one that started last on top, then the rest by their last message" do
+    older_busy = new_chat(title: "older busy")
+    newer_busy = new_chat(title: "newer busy")
+    new_chat(title: "idle", last_message_at: 1.minute.ago)
+    new_chat(title: "stale", last_message_at: 1.day.ago)
+    travel_to(10.minutes.ago) { older_busy.update!(status: "generating") }
+    travel_to(5.minutes.ago) { newer_busy.update!(status: "waiting") }
+    older_busy.update!(last_message_at: Time.current)
+
+    expect(project.chats.sidebar_order.map(&:title)).to eq(["newer busy", "older busy", "idle", "stale"])
   end
 
   it "says which projects have a chat working, or waiting on me, which wins" do

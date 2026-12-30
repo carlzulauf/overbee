@@ -38,6 +38,8 @@
 # that's been started is never a draft again.
 class Chat < ApplicationRecord
   STATUSES = %w[idle generating waiting interrupted failed]
+  # The model's working on these, or waiting on me to go on (see active_since)
+  BUSY_STATUSES = %w[generating waiting]
   TITLE_LENGTH = 80
   # A chat cut short by a restart again within this of being carried on
   # after one is left interrupted, as it may well be what's restarting
@@ -81,6 +83,7 @@ class Chat < ApplicationRecord
     format: {with: Slug::FORMAT, message: "uses lowercase letters, digits, . and -"}, if: :slug_changed?
 
   before_save :name_model, if: :llm_model_id_changed?
+  before_save :track_active_since, if: :status_changed?
   before_create :start_with_project_connectors
   after_save :assign_slug, if: -> { slug.nil? && title.present? }
   after_save :record_slug_alias, if: :saved_change_to_slug?
@@ -105,6 +108,13 @@ class Chat < ApplicationRecord
   scope :active, -> { where(archived_at: nil) }
   scope :archived, -> { where.not(archived_at: nil) }
   scope :recent, -> { order(Arel.sql("coalesce(chats.last_message_at, chats.created_at) DESC"), id: :desc) }
+  # The sidebar's order: busy chats first, the one that started last on top,
+  # so they keep their places however their messages come in, then the rest
+  # by their last message. The sidebar's controller keeps to it as items are
+  # broadcast (data-active-since, data-last-at).
+  scope :sidebar_order, -> {
+    order(Arel.sql("chats.active_since IS NULL, chats.active_since DESC, coalesce(chats.last_message_at, chats.created_at) DESC"), id: :desc)
+  }
 
   # A model's replies stop with overbee. On boot, a reply that was going is
   # marked interrupted, and so are its message and any script it was running.
@@ -175,14 +185,14 @@ class Chat < ApplicationRecord
   end
 
   def archived? = archived_at.present?
-  def busy? = status.in?(%w[generating waiting])
+  def busy? = status.in?(BUSY_STATUSES)
   # Replied to through claude (see ClaudeReply)
   def claude? = !!llm_model&.model_server&.claude?
 
   # Each of these projects' chats' state, for the dashboard's markers:
   # waiting if one waits on me, or else generating, by project id
   def self.busy_by_project(project_ids)
-    active.where(project_id: project_ids, status: %w[generating waiting]).distinct.pluck(:project_id, :status)
+    active.where(project_id: project_ids, status: BUSY_STATUSES).distinct.pluck(:project_id, :status)
       .group_by(&:first).transform_values { |pairs| pairs.map(&:last).include?("waiting") ? "waiting" : "generating" }
   end
 
@@ -675,8 +685,9 @@ class Chat < ApplicationRecord
     true
   end
 
-  # Its entry in the project page's sidebar: moved to the top of the active
-  # chats when it's started or had a message, taken out when it's archived,
+  # Its entry in the project page's sidebar: put in the active chats when
+  # it's started or had a message, and moved to its place there by the
+  # sidebar's controller (see sidebar_order), taken out when it's archived,
   # and otherwise replaced, for its title and state. It's rendered as it's
   # saved, since the reply loop's copy of the chat doesn't know the title a
   # job wrote meanwhile, and would put the old one back.
@@ -685,7 +696,7 @@ class Chat < ApplicationRecord
     item = ChatItemComponent.target(self)
     if saved_change_to_archived_at? && archived?
       broadcast_remove_to stream, target: item
-    elsif saved_change_to_archived_at? || saved_change_to_last_message_at?
+    elsif saved_change_to_archived_at? || saved_change_to_last_message_at? || saved_change_to_active_since?
       broadcast_prepend_to stream, target: ActionView::RecordIdentifier.dom_id(project, :active_chats), renderable: ChatItemComponent.new(chat: fresh)
     elsif saved_change_to_status? || saved_change_to_title?
       replace_item
@@ -695,6 +706,16 @@ class Chat < ApplicationRecord
   # The chat as it's saved now, or this copy if it's gone
   def fresh
     Chat.find_by(id: id) || self
+  end
+
+  # When it became busy, kept while it's generating or waiting on me, and
+  # cleared once it's not
+  def track_active_since
+    if busy?
+      self.active_since ||= Time.current
+    else
+      self.active_since = nil
+    end
   end
 
   def name_model

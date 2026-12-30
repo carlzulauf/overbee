@@ -1,4 +1,4 @@
-<li id="<%= self.class.target(@chat) %>" data-sidebar-target="item" data-chat-id="<%= @chat.id %>" data-status="<%= @chat.status %>" data-version="<%= @chat.broadcast_version %>">
+<li id="<%= self.class.target(@chat) %>" data-sidebar-target="item" data-chat-id="<%= @chat.id %>" data-status="<%= @chat.status %>" data-active-since="<%= epoch_ms(@chat.active_since) %>" data-last-at="<%= epoch_ms(@chat.last_message_at || @chat.created_at) %>" data-version="<%= @chat.broadcast_version %>">
   <%= link_to path, data: { turbo_frame: "_top" }, title: @chat.title_or_default, class: ("menu-active" if @chat == @current) do %>
     <%= wait_marker %>
     <span class="min-w-0 flex-1 truncate"><%= @chat.title_or_default.truncate(60) %></span>

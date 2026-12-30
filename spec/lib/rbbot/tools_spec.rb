@@ -12,7 +12,7 @@ RSpec.describe Rbbot::Tools do
 
   describe "the registry" do
     it "finds every tool in lib/rbbot/tools" do
-      expect(described_class.all.map(&:name)).to eq(%w[activate_skill edit_file execute_ruby list_attachments read_attachment read_file search_history share_attachment upload_attachment wait web_search])
+      expect(described_class.all.map(&:name)).to eq(%w[activate_skill edit_file execute_ruby list_agents list_attachments list_models message_agent message_parent read_attachment read_file search_history share_attachment spawn_agent upload_attachment wait web_search])
     end
 
     it "leaves activate_skill out when there are no skills" do

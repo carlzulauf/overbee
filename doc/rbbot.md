@@ -375,6 +375,15 @@ counts, for a running cost per chat.
 | `share_attachment` | Shares an attachment publicly, or stops, giving its links at the public URL Settings sets, and the Markdown that shows it in a GitHub PR |
 | `wait` | Ends the model's turn, and wakes it with a message once some minutes have passed, or once a condition it gave is true |
 | `web_search` | Searches the web with SearXNG or Brave, as Settings sets up, and is only offered when one is |
+| `spawn_agent` | Starts an agent: a child chat in the project, nested under this one, on a model and effort it picks, or its own; its report wakes the model when it's done |
+| `message_agent` | Sends one of the chat's agents a message, or stops it |
+| `list_agents` | Lists the chat's agents, with what each is doing |
+| `list_models` | Lists the models an agent can be started on, with the options each takes |
+| `message_parent` | An agent's message to the chat that started it: a question, which ends its turn, or something to pass on |
+
+The agent tools are planned and described in
+[sub-agents/index.html](sub-agents/index.html): a chat's own four, and
+`message_parent`, which only an agent has. Agents can't start agents.
 
 `wait` is how a model waits longer than a script can: for CI, a review, a
 deploy, a build or a process in the background. Models used to sleep in

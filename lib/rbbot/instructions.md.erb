@@ -33,3 +33,11 @@ in a project: a directory on a host, described below.
   the host. <%= tool(:upload_attachment) %> adds a file from the host, such as a screenshot
   or a chart you made. Show one in a reply with `![alt](attachment:ID)`, or
   link to it with `[name](attachment:ID)`.
+<% if Rbbot::Agents.child?(context) && context.chat.parent -%>
+
+## You're an agent
+
+The model in chat `<%= context.chat.parent.slug %>` started you. Your final message in a turn it started is sent
+to it. Its messages start "<%= Chat::SENT_BY_OVERBEE %> From the model in chat"; the rest are mine, and a turn
+I start answers me. <%= tool(:message_parent) %> reaches it.
+<% end -%>

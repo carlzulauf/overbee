@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_000000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -141,8 +141,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_120000) do
     t.json "connector_ids", default: [], null: false
     t.boolean "notify_when_done", default: false, null: false
     t.datetime "active_since"
+    t.integer "parent_id"
+    t.integer "spawned_by_tool_call_id"
+    t.string "turn_origin"
+    t.boolean "awaiting_parent", default: false, null: false
+    t.integer "last_reported_message_id"
     t.index ["claude_model_server_id"], name: "index_chats_on_claude_model_server_id"
     t.index ["llm_model_id"], name: "index_chats_on_llm_model_id"
+    t.index ["parent_id"], name: "index_chats_on_parent_id"
     t.index ["project_id", "archived_at", "last_message_at"], name: "index_chats_on_project_id_and_archived_at_and_last_message_at"
     t.index ["project_id"], name: "index_chats_on_project_id"
     t.index ["slug"], name: "index_chats_on_slug", unique: true
@@ -265,6 +271,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_120000) do
     t.string "trigger"
     t.integer "trigger_tokens"
     t.integer "summarizer_model_id"
+    t.string "origin"
     t.index ["chat_id"], name: "index_messages_on_chat_id"
     t.index ["summarizer_model_id"], name: "index_messages_on_summarizer_model_id"
   end
@@ -314,6 +321,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_120000) do
     t.text "content", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "origin"
     t.index ["chat_id"], name: "index_queued_messages_on_chat_id"
   end
 
@@ -452,6 +460,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_120000) do
   add_foreign_key "catalog_providers", "model_servers"
   add_foreign_key "chat_slug_aliases", "chats"
   add_foreign_key "chat_waits", "chats", on_delete: :cascade
+  add_foreign_key "chats", "chats", column: "parent_id", on_delete: :nullify
   add_foreign_key "chats", "llm_models", on_delete: :nullify
   add_foreign_key "chats", "model_servers", column: "claude_model_server_id", on_delete: :nullify
   add_foreign_key "chats", "projects", on_delete: :cascade

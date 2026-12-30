@@ -14,6 +14,21 @@ class Setting < ApplicationRecord
     retry
   end
 
+  # How many agents (child chats) a chat's model can have working at once,
+  # from the settings page's Context section (see Rbbot::Tools::SpawnAgent)
+  AGENT_LIMITS = [1, 2, 3, 4, 6, 8].freeze
+  DEFAULT_AGENT_LIMIT = 4
+
+  def self.agent_limit
+    limit = get(:agent_limit).to_i
+    AGENT_LIMITS.include?(limit) ? limit : DEFAULT_AGENT_LIMIT
+  end
+
+  def self.agent_limit=(limit)
+    raise ArgumentError, "unknown agent limit #{limit.inspect}" unless AGENT_LIMITS.include?(limit.to_i)
+    set(:agent_limit, limit.to_i)
+  end
+
   # How every model's scripts are linted, but for a model with its own
   # (see LlmModel#effective_lint_mode)
   def self.lint_mode = Rbbot::LintMode.pick(get(:lint_mode))

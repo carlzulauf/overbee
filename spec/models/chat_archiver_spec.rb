@@ -95,4 +95,28 @@ RSpec.describe ChatArchiver do
       expect(stale.reload).to be_archived
     end
   end
+
+  describe "agents" do
+    it "archives a parent with its children, and never a child on its own" do
+      fill_kept(ago: 7.days)
+      parent = chat_at(9.days.ago)
+      child = chat_at(9.days.ago, parent:)
+
+      expect(described_class.stale(project)).to contain_exactly(parent)
+      described_class.archive_stale!(project)
+      expect(child.reload).to be_archived
+    end
+
+    it "keeps a parent while any of its children is in use" do
+      fill_kept(ago: 7.days)
+      parent = chat_at(9.days.ago)
+      child = chat_at(1.day.ago, parent:)
+      expect(described_class.stale(project)).to be_empty
+
+      child.update!(last_message_at: 9.days.ago, status: "generating")
+      expect(described_class.stale(project)).to be_empty
+      child.update!(status: "idle")
+      expect(described_class.stale(project)).to contain_exactly(parent)
+    end
+  end
 end

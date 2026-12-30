@@ -27,13 +27,19 @@ class ChatArchiver
     end
   end
 
-  # The project's chats that can be archived, past its KEEP most recent
+  # The project's chats that can be archived, past its KEEP most recent. A
+  # parent's children go with it (Chat#archive!), so a child isn't archived
+  # on its own, and a parent isn't while any of its children is in use.
   def self.stale(project, now: Time.current)
-    chats = project.chats.active
+    chats = project.chats.active.top_level
     kept = chats.recent.limit(KEEP).select(:id)
+    in_use = project.chats.active.where.not(parent_id: nil)
+      .where("chats.status IN (?) OR chats.id IN (?) OR coalesce(chats.last_message_at, chats.created_at) > ?",
+        BUSY, ChatWait.waiting.select(:chat_id), now - STALE_AFTER)
     chats.where.not(id: kept)
       .where.not(status: BUSY)
       .where.not(id: ChatWait.waiting.select(:chat_id))
+      .where.not(id: in_use.select(:parent_id))
       .where("coalesce(chats.last_message_at, chats.created_at) <= ?", now - STALE_AFTER)
   end
 

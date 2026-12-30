@@ -75,6 +75,12 @@ class Chat < ApplicationRecord
   # Those that aren't over yet (one at most), to preload for the sidebar
   has_many :pending_waits, -> { waiting }, class_name: "ChatWait", inverse_of: false
   has_many :slug_aliases, class_name: "ChatSlugAlias", dependent: :delete_all, inverse_of: :chat
+  # A child chat's parent, whose model started it with spawn_agent, and a
+  # parent's children (see AgentReport, and doc/sub-agents/index.html)
+  belongs_to :parent, class_name: "Chat", optional: true, inverse_of: :children
+  has_many :children, -> { order(:id) }, class_name: "Chat", foreign_key: :parent_id, dependent: :nullify, inverse_of: :parent
+  # Those not archived, to preload for the sidebar, which nests them
+  has_many :active_children, -> { active.order(:id) }, class_name: "Chat", foreign_key: :parent_id, inverse_of: false
 
   validates :status, inclusion: {in: STATUSES}
   validates :effort, inclusion: {in: ClaudeCli::EFFORTS}
@@ -105,6 +111,9 @@ class Chat < ApplicationRecord
     ids.empty? ? Connector.none : Connector.where(id: ids).ordered
   end
 
+  # The sidebar's chats, each with its children nested in it: those without
+  # a parent, and children whose parent's archived without them
+  scope :top_level, -> { where(parent_id: nil).or(where(parent_id: Chat.archived.select(:id))) }
   scope :active, -> { where(archived_at: nil) }
   scope :archived, -> { where.not(archived_at: nil) }
   scope :recent, -> { order(Arel.sql("coalesce(chats.last_message_at, chats.created_at) DESC"), id: :desc) }
@@ -183,6 +192,41 @@ class Chat < ApplicationRecord
   def self.last_model
     where.not(llm_model_id: nil).order(updated_at: :desc).first&.usable_model
   end
+
+  # Who a message of mine came from (Message#origin), and so who the turn it
+  # starts is for (turn_origin): me, typed; the chat's parent's model
+  # (message_agent, and the brief spawn_agent starts it with); both, when
+  # messages from each went together; or overbee, sent for me, as a wait's
+  # and a restart's are, which carry on the turn that was going.
+  ORIGINS = %w[me parent both overbee].freeze
+
+  # A message's origin, when it's not given: overbee's, if overbee sent it
+  def self.origin_of(content) = content.to_s.start_with?(SENT_BY_OVERBEE) ? "overbee" : "me"
+
+  # The origin of messages sent together
+  def self.combined_origin(origins)
+    origins = origins.compact.flat_map { (it == "both") ? %w[me parent] : it }
+    if origins.include?("parent") then origins.include?("me") ? "both" : "parent"
+    elsif origins.include?("me") then "me"
+    else "overbee"
+    end
+  end
+
+  def child? = parent_id.present?
+
+  # Its model's name as people read it, or the name it kept, once its model's gone
+  def model_display_name = llm_model&.display_name || llm_model_name
+
+  # Shown in the sidebar within its parent's entry, as a child is while its
+  # parent's not archived (see ChatItemComponent)
+  def nested? = child? && parent.present? && !parent.archived?
+
+  # Started by its parent's model, as its turn is, so its reply's reported
+  # to it (see AgentReport)
+  def turn_for_parent? = turn_origin.in?(%w[parent both])
+
+  # Its children the model's replying to, or waiting on my approval
+  def busy_children = children.active.where(status: BUSY_STATUSES)
 
   def archived? = archived_at.present?
   def busy? = status.in?(BUSY_STATUSES)
@@ -306,15 +350,17 @@ class Chat < ApplicationRecord
   # itself (see #compaction_due?), my message is queued, and the chat's
   # compacted first: it's sent, whole, after the summary, once that's
   # written (see #send_queued!). That's returned then, rather than my message.
-  def ask!(content)
+  # origin is who it's from (see ORIGINS), or else found from its content.
+  def ask!(content, origin: nil)
     instructions = Compaction.command(content)
     return compact!(instructions) if instructions
+    origin ||= Chat.origin_of(content)
     message = transaction do
       if compact_before?(content)
-        queued_messages.create!(content: content)
+        queued_messages.create!(content:, origin:)
         begin_compaction(nil, "before_message", adding: content)
       else
-        add_message(content)
+        add_message(content, origin)
       end
     end
     started(message)
@@ -455,7 +501,17 @@ class Chat < ApplicationRecord
       return broadcast_status
     end
     return if archived? || !usable_model
-    ask!(Compaction.carry_on(my_last_message&.content, compaction.trigger))
+    ask!([Compaction.carry_on(my_last_message&.content, compaction.trigger), agents_note].compact.join("\n\n"))
+  end
+
+  # What the summary may have left out: its agents that aren't done, which
+  # it's waiting on
+  def agents_note
+    working = busy_children.pluck(:slug)
+    asking = children.active.where(awaiting_parent: true).pluck(:slug)
+    notes = [("still working: #{working.map { "`#{it}`" }.join(", ")}" if working.any?),
+      ("waiting for your answer: #{asking.map { "`#{it}`" }.join(", ")}" if asking.any?)].compact
+    "Your agents #{notes.join("; ")}." if notes.any?
   end
 
   # The last message I typed, rather than overbee sent for me
@@ -475,9 +531,20 @@ class Chat < ApplicationRecord
   # Keeps a message I've sent while the model replies, which the reply
   # gives the model as soon as it can take it (see #steer!), or that's sent
   # once the reply's done, unless it's done already
-  def queue!(content)
-    queued = queued_messages.create!(content: content)
+  def queue!(content, origin: nil)
+    queued = queued_messages.create!(content:, origin: origin || Chat.origin_of(content))
     send_queued!
+    queued
+  end
+
+  # A message from another chat's model, its parent's or its agent's:
+  # queued, and sent as #queue! does, but at once too when the model's last
+  # reply failed or was stopped, as my message would be. Queuing it first
+  # and sending in send_queued!'s transaction means two at once, as two
+  # agents' reports, can't start two replies.
+  def deliver!(content, origin: nil)
+    queued = queued_messages.create!(content:, origin: origin || Chat.origin_of(content))
+    send_queued!(statuses: STATUSES - BUSY_STATUSES)
     queued
   end
 
@@ -491,8 +558,9 @@ class Chat < ApplicationRecord
   def steer!(queued)
     message = transaction do
       next unless queued.take!
-      update!(last_message_at: Time.current)
-      Message.create!(chat: self, role: "user", content: queued.content).tap { yield it if block_given? }
+      origin = queued.origin || Chat.origin_of(queued.content)
+      update!(last_message_at: Time.current, **turn_attributes(origin, joining: turn_origin))
+      Message.create!(chat: self, role: "user", content: queued.content, origin:).tap { yield it if block_given? }
     end
     message&.broadcast_append
     message
@@ -508,10 +576,10 @@ class Chat < ApplicationRecord
   # When the chat's due to be compacted by itself, with them, it's compacted
   # instead, and they're sent once that's done, as this is called again at
   # the end of every reply, the compaction's too.
-  def send_queued!
+  def send_queued!(statuses: %w[idle])
     message = transaction do
       reload
-      next unless status == "idle" && !draft? && !archived? && usable_model && queued_messages.exists?
+      next unless status.in?(statuses) && !draft? && !archived? && usable_model && queued_messages.exists?
       queued = queued_messages.map(&:content).join("\n\n")
       compact_before?(queued) ? begin_compaction(nil, "before_message", adding: queued) : add_message
     end
@@ -565,6 +633,7 @@ class Chat < ApplicationRecord
     end
     messages.last&.broadcast_replace
     broadcast_status
+    AgentReport.deliver_if_due(self)
   end
 
   # The reply stopped part way: its last message was cut short, unless it
@@ -581,11 +650,13 @@ class Chat < ApplicationRecord
     end
   end
 
-  # Its wait's cancelled too, since nothing's to be woken
+  # Its wait's cancelled too, since nothing's to be woken, and its children
+  # are archived with it
   def archive!
     transaction do
       waits.waiting.each(&:cancel!)
       update!(archived_at: Time.current)
+      children.active.each(&:archive!)
     end
   end
 
@@ -596,7 +667,13 @@ class Chat < ApplicationRecord
   # preloaded (the sidebar's list)
   def waiting_on_wait? = pending_waits.loaded? ? pending_waits.any? : pending_waits.exists?
 
-  def unarchive! = update!(archived_at: nil)
+  # ...and its children with it
+  def unarchive!
+    transaction do
+      update!(archived_at: nil)
+      children.archived.each(&:unarchive!)
+    end
+  end
 
   # Gives every tool call that hasn't finished a result, so the
   # conversation can go on. Their messages are broadcast again once that's
@@ -630,15 +707,24 @@ class Chat < ApplicationRecord
   private
 
   # My message, after what's queued, in the caller's transaction
-  def add_message(content = nil)
-    queued = queued_messages.reload.map(&:content)
-    content = [*queued, content].compact_blank.join("\n\n")
+  def add_message(content = nil, origin = nil)
+    queued = queued_messages.reload.to_a
+    origin = Chat.combined_origin([*queued.map { it.origin || Chat.origin_of(it.content) }, (origin || Chat.origin_of(content) if content)])
+    content = [*queued.map(&:content), content].compact_blank.join("\n\n")
     queued_messages.destroy_all
     close_open_tool_calls("I sent a message instead of answering.")
     summarize_first_message if title.nil?
     self.title ||= content.squish.truncate(TITLE_LENGTH)
-    update!(status: "generating", error: nil, last_message_at: Time.current)
-    messages.create!(role: "user", content: content)
+    update!(status: "generating", error: nil, last_message_at: Time.current, **turn_attributes(origin))
+    messages.create!(role: "user", content:, origin:)
+  end
+
+  # Who the turn's for, as a message from origin starts it, or joins it, the
+  # turn that's going (see ORIGINS): overbee's carries the turn on, as it
+  # was. Mine or the parent's answers a question the chat asked its parent.
+  def turn_attributes(origin, joining: nil)
+    return {} if origin == "overbee"
+    {turn_origin: joining ? Chat.combined_origin([joining, origin]) : origin, awaiting_parent: false}
   end
 
   # Whether the chat's to be compacted before my message goes, as it's due,
@@ -692,6 +778,7 @@ class Chat < ApplicationRecord
   # saved, since the reply loop's copy of the chat doesn't know the title a
   # job wrote meanwhile, and would put the old one back.
   def broadcast_item
+    return broadcast_family_item if nested?
     stream = [project, :chats]
     item = ChatItemComponent.target(self)
     if saved_change_to_archived_at? && archived?
@@ -701,6 +788,16 @@ class Chat < ApplicationRecord
     elsif saved_change_to_status? || saved_change_to_title?
       replace_item
     end
+  end
+
+  # A child's entry is nested in its parent's, which is replaced whole, for
+  # its children's markers, as is the parent's spawn_agent call, which shows
+  # the child's state
+  def broadcast_family_item
+    return unless saved_change_to_archived_at? || saved_change_to_last_message_at? || saved_change_to_active_since? ||
+      saved_change_to_status? || saved_change_to_title? || saved_change_to_awaiting_parent?
+    parent.replace_item
+    ToolCall.find_by(id: spawned_by_tool_call_id)&.message&.broadcast_replace
   end
 
   # The chat as it's saved now, or this copy if it's gone
@@ -722,9 +819,10 @@ class Chat < ApplicationRecord
     self.llm_model_name = llm_model&.label if llm_model
   end
 
-  # Unless it's given its own
+  # Unless it's given its own. A child has its parent's, or some of them,
+  # however few that is (see Rbbot::Tools::SpawnAgent).
   def start_with_project_connectors
-    self.connector_ids = Array(project.connector_ids) if Array(connector_ids).empty?
+    self.connector_ids = Array(project.connector_ids) if Array(connector_ids).empty? && !child?
   end
 
   # Another chat may take the same one meanwhile, which the index turns away

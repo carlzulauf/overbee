@@ -72,4 +72,11 @@ RSpec.describe ChatNotification do
       expect(Turbo::StreamsChannel).to have_received(:broadcast_action_to).with(:notifications, any_args).once
     end
   end
+
+  it "isn't due while any of the chat's agents is working, whose report will wake it" do
+    child = project.chats.create!(title: "Route audit", parent: chat, status: "generating")
+    expect(notification).not_to be_due
+    child.update!(status: "idle")
+    expect(notification).to be_due
+  end
 end

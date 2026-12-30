@@ -1,7 +1,8 @@
 # A notification that a chat's model is done, for a chat that has Notify
 # when done on, in its ⋮ menu: its turn is over, nothing's queued after it,
 # and it hasn't set a wait to be woken by, so it'll do nothing more until I
-# send it something. Or its reply failed, which needs me too. Not one that
+# send it something, and none of its agents (child chats) are working, as
+# their reports will wake it. Or its reply failed, which needs me too. Not one that
 # was interrupted, by Stop, which I pressed, or a restart, which carries on.
 # It's shown even while I'm looking at the chat.
 #
@@ -35,7 +36,7 @@ class ChatNotification
 
   def due?
     return false unless @chat.notify_when_done? && !@chat.archived?
-    failed? || (@chat.status == "idle" && @chat.pending_wait.nil? && !@chat.queued_messages.exists?)
+    failed? || (@chat.status == "idle" && @chat.pending_wait.nil? && !@chat.queued_messages.exists? && !@chat.busy_children.exists?)
   end
 
   def failed? = @chat.status == "failed"

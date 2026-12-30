@@ -63,7 +63,7 @@ const PANEL_MARGIN = 8
 const FALLBACK_BINDINGS = {
   new_tab: "Ctrl+T", new_window: "Ctrl+Shift+N", close_tab: "Ctrl+W", next_tab: "Ctrl+Tab", prev_tab: "Ctrl+Shift+Tab",
   next_project: "Ctrl+PageDown", prev_project: "Ctrl+PageUp", fullscreen: "F11", reload: "F5",
-  reload_alt: "Ctrl+R",
+  reload_alt: "Ctrl+R", back: "Alt+ArrowLeft", forward: "Alt+ArrowRight",
   zoom_in: "Ctrl+=", zoom_out: "Ctrl+-", zoom_reset: "Ctrl+0", quit: "Ctrl+Q",
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`project_${n}`, `Alt+${n}`])),
 }
@@ -921,6 +921,10 @@ class Window {
       setZoom(action)
     } else if ((action === "reload" || action === "reload_alt") && current) {
       current.view.webContents.reload()
+    } else if (action === "back" && current?.view.webContents.navigationHistory.canGoBack()) {
+      current.view.webContents.navigationHistory.goBack()
+    } else if (action === "forward" && current?.view.webContents.navigationHistory.canGoForward()) {
+      current.view.webContents.navigationHistory.goForward()
     } else if (action === "dashboard") {
       this.navigate(`${this.base}/`)
     } else if (action === "settings") {
@@ -965,6 +969,8 @@ class Window {
     if (action === "quit" && view?.focused === "terminal") return
     // a focused editor's, which closes its own tab
     if (action === "close_tab" && view?.focused === "editor") return
+    // a focused terminal's or editor's, which move by word with them
+    if ((action === "back" || action === "forward") && view?.focused) return
     event.preventDefault()
     this.run(action)
   }

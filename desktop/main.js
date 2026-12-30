@@ -23,7 +23,7 @@
 //     overbee-desktop [--url URL] [--native-port PORT] [--searxng-port PORT]
 //                     [--root DIR] [--server PATH] [--searxng PATH]
 
-const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, clipboard, ipcMain, nativeImage, session, shell } = require("electron")
+const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, Notification, clipboard, ipcMain, nativeImage, session, shell } = require("electron")
 const { spawn } = require("node:child_process")
 const fs = require("node:fs")
 const http = require("node:http")
@@ -600,6 +600,10 @@ class Window {
     try { message = JSON.parse(raw) } catch { message = {} }
     if (!message || typeof message !== "object") return
     const kind = message.type
+    if (kind === "notify") {
+      notify(this, message)
+      return
+    }
     if (contents === this.strip.webContents) {
       if (kind === "strip-ready") {
         this.stripReady = true
@@ -876,6 +880,33 @@ function setZoom(action) {
     for (const tab of window.tabs) tab.view.webContents.setZoomFactor(shared.zoom)
   }
   saveState()
+}
+
+// Notifications, as a chat's model is done (app/javascript/notifications.js),
+// which each window's strip passes on, so each is shown once, even while I'm
+// looking at its chat. A click opens the chat, in the window last used.
+const NOTIFIED_MS = 60_000
+const notified = new Set()
+// each kept until it's closed, as one that's garbage collected loses its clicks
+const notifications = new Set()
+
+function notify(from, message) {
+  const text = (value, max) => (typeof value === "string" ? value.slice(0, max) : "")
+  const id = text(message.id, 100)
+  const url = text(message.url, 2000)
+  if (!id || notified.has(id) || !url.startsWith("/") || !Notification.isSupported()) return
+  notified.add(id)
+  setTimeout(() => notified.delete(id), NOTIFIED_MS)
+
+  const notification = new Notification({ title: text(message.title, 200), body: text(message.body, 500), icon: from.icon })
+  notifications.add(notification)
+  notification.on("click", () => {
+    const target = lastFocused && !lastFocused.closed ? lastFocused : from
+    target.focus()
+    target.navigate(target.base + url)
+  })
+  notification.on("close", () => notifications.delete(notification))
+  notification.show()
 }
 
 // Which page tab (PAGE_TAB) a URI is, or null

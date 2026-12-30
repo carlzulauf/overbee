@@ -3,6 +3,8 @@
 <%# Tabs that don't fit scroll, under a fade at each edge with more beyond it, by the narrow arrows either side,
     a mouse wheel or a trackpad. The tabs take mouse events, not the window manager, so the wheel reaches them;
     the space after them, a little at least, is always left to move the window by. %>
+<%# Notifications, as a chat's model is done (ChatNotification), which it hands to the shell, as the window's pages don't take them %>
+<%= turbo_stream_from ChatNotification::STREAM %>
 <div class="flex h-screen items-center gap-2 overflow-hidden bg-base-300 px-2 select-none"
      data-controller="desktop-tabs" data-action="mousedown->desktop-tabs#drag dblclick->desktop-tabs#maximize">
   <div class="flex min-w-0 items-center">

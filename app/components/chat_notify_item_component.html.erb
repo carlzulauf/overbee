@@ -1,0 +1,12 @@
+<li id="<%= self.class.target(@chat) %>">
+  <%= form_with model: @chat, url: chat_path, method: :patch, id: dom_id(@chat, :notify_when_done), class: "flex flex-col items-stretch gap-0.5",
+        data: { controller: "auto-submit notify-toggle", action: "change->notify-toggle#ask change->auto-submit#submit" } do |form| %>
+    <label class="flex cursor-pointer items-center gap-2" title="Show a notification once the model's done and waiting on me">
+      <span class="flex-1">Notify when done</span>
+      <%= form.check_box :notify_when_done, class: "toggle toggle-xs", data: { notify_toggle_target: "toggle" },
+            aria: { label: "Notify when done" } %>
+    </label>
+    <%# Why a browser can't show them, while it's on %>
+    <p class="text-xs opacity-60" data-notify-toggle-target="hint" hidden></p>
+  <% end %>
+</li>

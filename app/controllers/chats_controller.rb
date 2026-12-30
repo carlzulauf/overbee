@@ -94,7 +94,7 @@ class ChatsController < ApplicationController
   # auto-run, which new chats then start with, auto-compaction, and its
   # connectors
   def update
-    attributes = params.expect(chat: [:llm_model_id, :effort, :auto_run, :auto_compact, connector_ids: []])
+    attributes = params.expect(chat: [:llm_model_id, :effort, :auto_run, :auto_compact, :notify_when_done, connector_ids: []])
     attributes[:connector_ids] = chosen_connector_ids(attributes[:connector_ids]) if attributes.key?(:connector_ids)
     if attributes.key?(:llm_model_id) && !LlmModel.pickable.exists?(id: attributes[:llm_model_id])
       return redirect_to_chat(alert: "That model can't be picked")

@@ -2,6 +2,7 @@
 import "@hotwired/turbo-rails"
 import "controllers"
 import "shortcuts"
+import "notifications"
 
 // Action Cable's async adapter can deliver broadcasts out of order, so one
 // carrying an older data-version than the element it would replace is

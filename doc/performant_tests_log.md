@@ -9,6 +9,43 @@ patches to them). Newest entries first.
 Measured on frix (32 cores, NixOS) unless noted, with `bundle exec rspec`
 in the dev shell. "Wall" is RSpec's "Finished in".
 
+## 2026-12-30: flaky specs, and bench:flaky
+
+Flaky specs now get checked every round: they cost a whole re-run each,
+plus the time spent investigating a false failure. Sources: repeated
+suite runs (`bin/rails bench:flaky`, new: the suite `BENCH_RUNS` times,
+with each failing example's count, and its runs' output kept in
+`tmp/bench_flaky/`), and recent PRs mentioning flakes.
+
+Baseline, on 46ce4ad: 1318 examples, **10–12s** (16 processes, 6 runs),
+with 1 failure in 6 runs.
+
+**`resident/processes_spec.rb:68`, IRB on the REPL's terminal.** Reported
+as flaky under parallel load in #38, #40 and #42; it passed alone. Not a
+spec timing problem but a real bug in the resident server. IRB's input
+method opens IOs of its own on STDIN's and STDOUT's descriptors, and
+`STDOUT` there is a `Stream`, which hands on `to_i` to the REPL's
+terminal. The server swapped in the terminal, orphaning those IOs, and
+whenever they were garbage collected they closed the terminal's
+descriptor under IRB. On a busy machine that happened mid-session, so the
+typed line went unread and the REPL ended. Otherwise it happened as the
+REPL detached, which logged `Errno::EBADF` in every IRB session (51 in
+one stress run). The orphans no longer close what they don't own
+(`autoclose = false`). The example now runs `GC.start` in the process
+while the REPL is attached. That fails 4/4 without the fix and passes
+4/4 with it, where before it failed about 1 run in 30 under load. The
+`repl` helper also waits for the prompt to settle and for a fresh prompt
+after the typed line, as a busy machine can draw IRB's first prompt
+twice.
+
+**`project_launch_spec.rb:30`**, seen in this round's runs (1 in 6):
+removing the throwaway home hit `ENOTEMPTY`, because `tmux kill-server`
+returns before the server and its shells stop writing there. Now it
+waits for the server's socket to go, then retries the removal for up to
+5s.
+
+After: 8 suite runs in a row, **0 failures**, 10–11s.
+
 ## 2026-12-29: OmniAuth into Rails' log
 
 OmniAuth logged a DEBUG line to STDOUT for every sign-in, burying the

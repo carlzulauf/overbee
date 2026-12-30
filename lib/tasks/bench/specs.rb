@@ -32,6 +32,40 @@ module Bench
       Bench.child_env("RAILS_ENV" => "test").except("DATABASE_URL", "BENCH_DIR")
     end
 
+    FLAKY_LOGS = File.join(ROOT, "tmp/bench_flaky")
+
+    # bench:flaky: the suite, as bin/ci runs it, BENCH_RUNS times (5), with
+    # the examples that failed in any run, and how often. A flaky example
+    # fails some runs and not others; one that fails every run is broken.
+    # Each run's output is kept in tmp/bench_flaky/, for the failures' detail.
+    def flaky
+      runs = Bench.runs(5)
+      FileUtils.rm_rf(FLAKY_LOGS)
+      FileUtils.mkdir_p(FLAKY_LOGS)
+      failures = Hash.new(0)
+      runs.times do |index|
+        log = File.join(FLAKY_LOGS, "run-#{index + 1}.log")
+        started = Bench.clock
+        system(env, "bundle", "exec", "parallel_rspec", "-n", processes.to_s, "spec", chdir: ROOT, unsetenv_others: true,
+          in: File::NULL, out: log, err: [:child, :out])
+        failed = File.read(log).scan(/^rspec (\.\/spec\/\S+ # .*)$/).flatten.uniq
+        failed.each { failures[it] += 1 }
+        Bench.progress format("flaky: run %d of %d, %.1fs, %d failed", index + 1, runs, Bench.clock - started, failed.size)
+      end
+      report_flaky(failures, runs)
+    end
+
+    def report_flaky(failures, runs)
+      if failures.empty?
+        puts "No example failed in #{runs} runs."
+        return
+      end
+      puts "Failed in #{runs} runs (details in #{FLAKY_LOGS}):"
+      failures.sort_by { -it[1] }.each do |example, count|
+        puts format("  %d/%d %s  rspec %s", count, runs, (count == runs) ? "broken" : "flaky ", example)
+      end
+    end
+
     def report_slowest_files(count = 8)
       return unless File.exist?(RUNTIME_LOG)
       times = File.readlines(RUNTIME_LOG).filter_map do |line|

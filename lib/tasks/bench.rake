@@ -6,6 +6,7 @@
 #     bin/rails bench:requests         # pages, inside the app
 #     bin/rails bench:rbbot            # Markdown, lint, a script's round trip
 #     bin/rails bench:specs            # the test suite, as bin/ci runs it
+#     bin/rails bench:flaky            # the suite BENCH_RUNS times (5), tallying failures
 #     bin/rails 'bench:compare[a.json,b.json]'
 #
 # Boot and the server run with bootsnap warm, cold and off. Settings:
@@ -36,6 +37,12 @@ namespace :bench do
       require_relative "bench/suite"
       Bench.suite([group])
     end
+  end
+
+  desc "Run the suite BENCH_RUNS times (5), as bin/ci does, and list the examples that failed in any run"
+  task :flaky do
+    require_relative "bench/suite"
+    Bench::Specs.flaky
   end
 
   desc "Compare two runs saved with BENCH_JSON"

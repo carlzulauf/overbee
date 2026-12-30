@@ -29,8 +29,10 @@
       <div class="card-body">
         <h2 class="card-title text-base">Terminal emulator</h2>
         <p class="text-sm opacity-70">Used by this device's terminals. Also in each terminal's menu.</p>
-        <%= render PickerComponent.new(url: emulator_path, label: "Terminal emulator",
-              choices: Emulator.choices, current: current_emulator.id, pill: true) %>
+        <div class="flex justify-center">
+          <%= render PickerComponent.new(url: emulator_path, label: "Terminal emulator",
+                choices: Emulator.choices, current: current_emulator.id, pill: true) %>
+        </div>
       </div>
     </section>
 
@@ -38,8 +40,10 @@
       <div class="card-body">
         <h2 class="card-title text-base">Projects open in</h2>
         <p class="text-sm opacity-70">What clicking a project on the dashboard opens.</p>
-        <%= render ToolPickerComponent.new(url: project_action_path, label: "Projects open in",
-              choices: ProjectAction.choices, current: current_project_action) %>
+        <div class="flex justify-center">
+          <%= render ToolPickerComponent.new(url: project_action_path, label: "Projects open in",
+                choices: ProjectAction.choices, current: current_project_action) %>
+        </div>
       </div>
     </section>
 

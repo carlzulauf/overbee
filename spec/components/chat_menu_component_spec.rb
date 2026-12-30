@@ -22,6 +22,17 @@ RSpec.describe ChatMenuComponent, type: :component do
     expect(page.at_css("#chat-menu > li##{ChatCompactItemComponent.target(chat)}")).to be_present
   end
 
+  it "has Notify when done, off for a new chat, saved to the chat as it's switched" do
+    item = menu.at_css("#chat-menu > li##{ChatNotifyItemComponent.target(chat)}")
+    expect(item.text.squish).to eq("Notify when done")
+    expect(item.at_css("form")["action"]).to eq(base)
+    toggle = item.at_css("input[type=checkbox][name='chat[notify_when_done]']")
+    expect(toggle["checked"]).to be_nil
+
+    chat.update!(notify_when_done: true)
+    expect(menu.at_css("input[type=checkbox][name='chat[notify_when_done]']")["checked"]).to eq("checked")
+  end
+
   it "has an archived chat unarchived, and not compacted" do
     chat.update!(archived_at: Time.current)
     page = menu

@@ -26,3 +26,15 @@
     </div>
   </div>
 </div>
+
+<div class="card bg-base-100 shadow-sm">
+  <div class="card-body gap-4">
+    <h2 class="card-title text-base">System notification</h2>
+    <p class="text-sm opacity-70">What a chat with Notify when done on (its ⋮ menu) shows once its model's done: the system's own, from the desktop app, or from the browser once it's allowed. Sent 5 seconds after the click, so there's time to look away. Clicking it opens the previews.</p>
+    <div class="flex flex-wrap gap-2">
+      <%= button_to "Notify in 5 seconds", notifications_previews_path, params: {kind: "system"}, class: "btn btn-primary" %>
+      <button type="button" class="btn btn-outline" data-controller="notify-permission" data-action="notify-permission#request"
+              data-notify-permission-target="button">Allow in this browser</button>
+    </div>
+  </div>
+</div>

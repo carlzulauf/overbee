@@ -22,6 +22,8 @@
         <%= render FlashComponent.new(alert: alert, notice: notice) %>
       </div>
     </div>
+    <%# Notifications, as a chat's model is done (ChatNotification); in the desktop app, its tab strip takes them %>
+    <% if signed_in? && !desktop? %><%= turbo_stream_from ChatNotification::STREAM %><% end %>
     <main class="<%= content_for?(:wide) ? "flex w-full flex-1 flex-col gap-4 p-4" : "mx-auto flex w-full flex-1 #{content_for(:main_class) || "max-w-3xl"} flex-col gap-6 p-4" %>">
       <%= yield %>
     </main>

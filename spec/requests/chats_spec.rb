@@ -505,6 +505,15 @@ RSpec.describe "rbbot's chats", type: :request do
       expect(chat.reload.auto_compact).to be(true)
     end
 
+    it "switches Notify when done, from its ⋮ menu, without leaving the chat" do
+      expect(chat.notify_when_done).to be(false)
+      patch "#{base}/chats/#{chat.id}", params: {chat: {notify_when_done: "1"}}, as: :turbo_stream
+      expect(response).to have_http_status(:ok)
+      expect(chat.reload.notify_when_done).to be(true)
+      patch "#{base}/chats/#{chat.id}", params: {chat: {notify_when_done: "0"}}
+      expect(chat.reload.notify_when_done).to be(false)
+    end
+
     it "changes the chat's effort, to one claude takes" do
       patch "#{base}/chats/#{chat.id}", params: {chat: {effort: "max"}}
       expect(chat.reload.effort).to eq("max")

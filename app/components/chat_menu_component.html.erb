@@ -20,6 +20,7 @@
     <li><%= link_to "Ruby REPL", ruby_process_path, data: { turbo: false }, title: "Pry, in the chat's Ruby process, where its scripts run" %></li>
     <% unless @chat.archived? || @chat.draft? %>
       <%= render ChatCompactItemComponent.new(chat: @chat) %>
+      <%= render ChatNotifyItemComponent.new(chat: @chat) %>
     <% end %>
     <%= render ChatNamesComponent.new(chat: @chat) %>
     <li><%= link_to "Export to file", chat_path(:export), data: { turbo: false }, title: "Download the chat, to import on another overbee's new chat page" %></li>

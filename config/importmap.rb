@@ -3,6 +3,7 @@
 pin "application"
 pin "shortcuts"
 pin "desktop"
+pin "notifications"
 pin "markup"
 pin "@hotwired/turbo-rails", to: "turbo.min.js"
 pin "@hotwired/stimulus", to: "stimulus.min.js"

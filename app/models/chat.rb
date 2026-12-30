@@ -91,6 +91,8 @@ class Chat < ApplicationRecord
   after_update_commit :broadcast_status_json, if: -> { saved_change_to_llm_model_id? || saved_change_to_effort? || saved_change_to_auto_run? || saved_change_to_auto_compact? || saved_change_to_archived_at? || saved_change_to_title? || saved_change_to_slug? }
   # ...and its auto-compaction, in its ⋮ menu, as it changes from another tab
   after_update_commit :broadcast_compact_item, if: -> { saved_change_to_auto_compact? || saved_change_to_llm_model_id? }
+  # ...and Notify when done
+  after_update_commit :broadcast_notify_item, if: :saved_change_to_notify_when_done?
 
   # The connectors whose tools its model's offered (see Connector), chosen
   # from the Connectors menu below the composer. A new chat starts with its
@@ -734,6 +736,10 @@ class Chat < ApplicationRecord
 
   def broadcast_compact_item
     broadcast_replace_to self, target: ChatCompactItemComponent.target(self), renderable: ChatCompactItemComponent.new(chat: self)
+  end
+
+  def broadcast_notify_item
+    broadcast_replace_to self, target: ChatNotifyItemComponent.target(self), renderable: ChatNotifyItemComponent.new(chat: self)
   end
 
   # Its title and slug in its ⋮ menu, as a job writes them

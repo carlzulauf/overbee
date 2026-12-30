@@ -10,5 +10,6 @@ class ChatReplyJob < ApplicationJob
     claude = model ? model.model_server.claude? : chat.claude?
     (claude ? ClaudeReply : ChatReply).new(chat).run
     chat.send_queued!
+    ChatNotification.deliver_if_due(chat)
   end
 end

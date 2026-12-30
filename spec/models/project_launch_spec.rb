@@ -7,17 +7,32 @@ require "pty"
 RSpec.describe "launching a tproj project" do
   around do |example|
     next skip("there's no rbbot-ruby (OVERBEE_RBBOT_RUBY)") unless RbbotRuby.package
-    Dir.mktmpdir("overbee-home") do |home|
-      previous = ENV.to_h.slice("HOME", "TMUX_TMPDIR")
-      FileUtils.mkdir_p(["#{home}/.config", "#{home}/work", "#{home}/tmux"])
-      File.write("#{home}/.config/tproj.yml", {"sample" => {"abbr" => "smp", "dir" => "#{home}/work", "windows" => 2}}.to_yaml)
-      ENV.update("HOME" => home, "TMUX_TMPDIR" => "#{home}/tmux")
-      begin
-        example.run
-      ensure
-        Host.new(name: "local").run("tmux", "kill-server")
-        ENV.update(previous)
-      end
+    home = Dir.mktmpdir("overbee-home")
+    previous = ENV.to_h.slice("HOME", "TMUX_TMPDIR")
+    FileUtils.mkdir_p(["#{home}/.config", "#{home}/work", "#{home}/tmux"])
+    File.write("#{home}/.config/tproj.yml", {"sample" => {"abbr" => "smp", "dir" => "#{home}/work", "windows" => 2}}.to_yaml)
+    ENV.update("HOME" => home, "TMUX_TMPDIR" => "#{home}/tmux")
+    begin
+      example.run
+    ensure
+      Host.new(name: "local").run("tmux", "kill-server")
+      ENV.update(previous)
+      remove_home(home)
+    end
+  end
+
+  # kill-server returns before the server and its windows' shells have gone,
+  # and they write into the home (the server's socket, shells' history) as
+  # they go, which once made removing it fail with ENOTEMPTY
+  def remove_home(home)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 5
+    sleep 0.05 while Dir.glob("#{home}/tmux/*/*").any? && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+    begin
+      FileUtils.remove_entry(home)
+    rescue Errno::ENOTEMPTY
+      raise if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      sleep 0.05
+      retry
     end
   end
 

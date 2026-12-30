@@ -60,6 +60,13 @@ RSpec.describe ChatItemComponent, type: :component do
     expect(item(current: chat).at_css("a")["class"]).to eq("menu-active")
   end
 
+  it "carries what the sidebar orders it by, in milliseconds" do
+    chat.update!(last_message_at: Time.zone.at(1_700_000_000.25))
+    expect(item.to_h).to include("data-active-since" => "", "data-last-at" => "1700000000250")
+    chat.update!(status: "generating", active_since: Time.zone.at(1_700_000_100))
+    expect(item["data-active-since"]).to eq("1700000100000")
+  end
+
   it "is marked while the model works on it, waits on me, or failed" do
     expect(item.at_css("a > span").next_element).to be_nil
     chat.update!(status: "generating")

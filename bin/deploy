@@ -13,9 +13,9 @@
 # from nax's journal, and its exit status is this one's. From a chat, run
 # bin/deploy_from_chat instead, which wakes the chat once it's done.
 #
-# The push to main has GitHub tell overbee, which starts a deploy of its own
-# (GithubWebhooksController). Only one deploy runs at a time, so this one
-# waits for that one, and then finds what it deployed is deployed already.
+# The push to main has GitHub tell overbee, which only notes it's behind
+# main (DeployStatus) until this deploy's restarted it. Only one deploy runs
+# at a time, so this one waits for one started by overbee's Deploy button.
 set -euo pipefail
 
 host="${OVERBEE_HOST:-nax}"

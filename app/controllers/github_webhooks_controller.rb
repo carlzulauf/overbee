@@ -1,8 +1,10 @@
 # GitHub's webhook for this repo, which tells overbee of every push: one to
-# main, made by hand or by a pull request merging, deploys production
-# (GithubDeploy). It's let in by the webhook's secret, which GitHub signs
-# the body with, and nothing else, so there's no session, cookie or CSRF
-# token.
+# main, made by hand or by a pull request merging, has overbee note main's
+# moved (DeployStatus) and fetch it (DeployStatusJob), so the settings page
+# and the account menu say how far behind it overbee is. It doesn't deploy:
+# their Deploy button does. It's let in by the webhook's secret, which
+# GitHub signs the body with, and nothing else, so there's no session,
+# cookie or CSRF token.
 #
 # GitHub sends a ping as the webhook's made, which is answered, and any
 # other event, or a push to another branch, is let be.
@@ -25,16 +27,14 @@ class GithubWebhooksController < ActionController::API
 
   def push
     payload = JSON.parse(request.raw_post)
-    return head(:no_content) unless GithubDeploy.deploys?(payload)
+    return head(:no_content) unless GithubDeploy.main_moved?(payload)
 
-    unit = GithubDeploy.new(sha: payload["after"]).start!
-    Rails.logger.info "[overbee] github push to main (#{payload["after"]}, delivery #{request.headers["X-GitHub-Delivery"]}) deploying as #{unit}"
-    render json: {deploying: unit}, status: :accepted
+    DeployStatus.main_moved!(payload["after"])
+    DeployStatusJob.perform_later
+    Rails.logger.info "[overbee] github push to main (#{payload["after"]}, delivery #{request.headers["X-GitHub-Delivery"]}): it's ready to deploy"
+    render json: {main: payload["after"]}, status: :accepted
   rescue JSON::ParserError
     render json: {error: "The body isn't JSON. Send it as application/json."}, status: :bad_request
-  rescue GithubDeploy::Error => e
-    Rails.logger.error "[overbee] github push to main didn't deploy: #{e.message}"
-    render json: {error: e.message}, status: :internal_server_error
   end
 
   def require_enabled!

@@ -1,0 +1,13 @@
+<div id="<%= ID %>" class="<%= "hidden" if @status.up_to_date? %>">
+  <% unless @status.up_to_date? %>
+    <div class="flex items-center gap-2 text-sm">
+      <%= icon(:exclamation_triangle, class: "size-4 shrink-0 text-warning") %>
+      <%= link_to behind, @status.commit_url(@status.latest), class: "flex-1 truncate hover:underline", target: "_blank", rel: "noopener", title: "The latest on main is #{@status.short(@status.latest)}" %>
+      <% if @status.deploying? %>
+        <button type="button" class="btn btn-primary btn-xs" disabled><span class="loading loading-spinner loading-xs"></span>Deploying</button>
+      <% elsif @status.deployable? %>
+        <%= button_to "Deploy", deploy_path, class: "btn btn-primary btn-xs" %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

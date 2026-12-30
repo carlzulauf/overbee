@@ -137,12 +137,14 @@ Models from Claude subscriptions, OpenRouter, or anything OpenAI-compatible:
 
 ## Production
 
-A push to `main` on GitHub deploys production: by hand, by `bin/deploy`, or by a
-pull request merging. GitHub's webhook for the repo posts each push to
-`https://overbee.mrks.io/webhooks/github`, signed with the credentials'
-`github_webhook_secret`, and one to `main` starts `bin/deploy_latest` on nax,
-which pulls, then builds and restarts the `overbee` user service
-(`bin/deploy_on_server`). It runs as a transient user unit,
+A push to `main` on GitHub doesn't deploy production by itself. GitHub's webhook
+for the repo posts each push to `https://overbee.mrks.io/webhooks/github`, signed
+with the credentials' `github_webhook_secret`. When the push is to `main`, overbee
+fetches it and shows that it's out of date: at the top of the settings page, with
+how many commits behind `main` it is, and below Sign out in the account menu.
+Either one's Deploy button starts `bin/deploy_latest` on nax, which pulls, then
+builds and restarts the `overbee` user service (`bin/deploy_on_server`). So does
+`bin/deploy`. It runs as a transient user unit,
 `overbee-deploy-<time>-<sha>`, so it runs to the end whatever happens to the
 overbee that started it; `journalctl --user -u 'overbee-deploy-*'` on nax has its
 output.
@@ -156,8 +158,8 @@ then `dokku proxy:build-config overbee`, on blyt, set it.
 `bin/deploy` pushes to origin, then runs `bin/deploy_latest` on nax the same way,
 as `overbee-deploy-<time>`, so it runs to the end even if the SSH session drops,
 and follows its output. Only one deploy runs at a time: another waits for it,
-then pulls, and stops there if that's deployed already. So `bin/deploy` waits for
-the deploy its own push started, and says how it went. `bin/deploy --force`
+then pulls, and stops there if that's deployed already. `bin/deploy` says how its
+deploy went. `bin/deploy --force`
 deploys again what's deployed already.
 
 A chat's model deploys with `bin/deploy_from_chat` (see the `deploy-overbee`

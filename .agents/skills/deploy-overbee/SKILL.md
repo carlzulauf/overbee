@@ -11,7 +11,7 @@ Deploying restarts production overbee, and your reply runs inside it. If you run
 
 ## Steps
 
-Pushing `main` to GitHub deploys production by itself: GitHub's webhook tells overbee, which starts `bin/deploy_latest` on nax. So does a pull request merging into `main`. From a chat, don't push `main` any other way than with `bin/deploy_from_chat`, which waits for that deploy and wakes the chat once it's done; a plain `git push origin main` restarts overbee under your reply, and nothing wakes it.
+Pushing `main` to GitHub, or merging a pull request into it, doesn't deploy. GitHub's webhook tells overbee, which then shows it's behind `main`, with a Deploy button on the settings page and in the account menu. Pressing that button restarts overbee too, so from a chat, deploy only with `bin/deploy_from_chat`. It waits for the deploy and wakes the chat once it's done.
 
 1. Get everything ready first. `bin/deploy` pushes `main` to origin and deploys what's on origin/main, so the work must already be merged into local `main`. Tests and linters should pass.
 2. Run it from the checkout on `main`, in an `execute_ruby` script:

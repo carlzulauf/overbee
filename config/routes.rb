@@ -27,6 +27,8 @@ Rails.application.routes.draw do
   # Every project's attachments and chats, searched at once
   get "search" => "searches#show"
   get "settings" => "settings#show"
+  # Deploys main's latest (DeploysController)
+  resource :deploy, only: :create
   # What a new chat's model is given, as rbbot --system-prompt shows it
   get "settings/context" => "context_previews#show", :as => :context_preview
   # The domains whose media the chat loads without asking
@@ -61,7 +63,7 @@ Rails.application.routes.draw do
     get "download", action: :download, as: :download_shared_attachment
   end
 
-  # GitHub's webhook: a push to main deploys production (GithubDeploy)
+  # GitHub's webhook: a push to main has overbee say it's behind (DeployStatus)
   post "webhooks/github" => "github_webhooks#create", :as => :github_webhook
 
   # the host comes from the form, whose CSRF token is tied to this one path

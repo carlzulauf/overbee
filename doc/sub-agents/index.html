@@ -28,7 +28,7 @@
 <body>
 
 <h1>Sub-agents</h1>
-<p class="sub">A plan for chats that start other chats. Status: proposed, not built. Written 2026-12-30.</p>
+<p class="sub">A plan for chats that start other chats. Status: built, phase 1 and most of phase 2 (see <a href="#as-built">As built</a>). Written 2026-12-30.</p>
 
 <nav>
 <ol>
@@ -44,6 +44,7 @@
   <li><a href="#edges">Edge cases</a></li>
   <li><a href="#phases">Phases</a></li>
   <li><a href="#open">Open questions</a></li>
+  <li><a href="#as-built">As built</a></li>
 </ol>
 </nav>
 
@@ -346,6 +347,7 @@ is T3's bug #5518.</p>
 
 <pre>add_reference :chats, :parent, foreign_key: {to_table: :chats}, index: true   # null for a top-level chat
 add_column    :chats, :spawned_by_tool_call_id, :integer                     # the parent's spawn_agent call
+add_column    :chats, :turn_origin, :string                                  # who started the turn it's on (§5)
 add_column    :chats, :awaiting_parent, :boolean, default: false, null: false  # asked a question, not answered yet
 add_column    :chats, :last_reported_message_id, :integer                    # so a report is never sent twice
 add_column    :messages, :origin, :string                                    # me | parent | overbee, on user-role messages
@@ -488,6 +490,43 @@ DeepSeek, or Qwen on Ollama to Sonnet).</p>
   <li>When a parent is archived while its children are still working, should they be stopped, or left to finish and archived
     when they're done?</li>
 </ol>
+
+<h2 id="as-built">13. As built</h2>
+
+<p>Built on the <code>sub-agents</code> branch. Where it differs from the plan above, or goes further:</p>
+
+<ul>
+  <li><strong><code>chats.turn_origin</code></strong> records who the turn a chat is on is for. Without it, a message I
+    steer into a turn the parent started would make the turn mine, and lose the parent's report. A message from
+    overbee (a wait, a restart) carries the turn on as it was, and messages from the parent and me together make it
+    <code>both</code>, which reports, noting my message. <code>messages.origin</code> and
+    <code>queued_messages.origin</code> are as planned, and an origin that isn't given is found from the content:
+    overbee's if it starts <code>[Sent by overbee…]</code>, otherwise mine.</li>
+  <li><strong><code>Chat#deliver!</code></strong> is how reports, questions and the parent's messages arrive: queued,
+    then sent in <code>send_queued!</code>'s transaction from any status that isn't busy. So two agents reporting at
+    the same moment can't start two replies in their parent, and a message to an agent that failed or was stopped
+    starts its next turn instead of waiting in its queue.</li>
+  <li><strong>Connectors:</strong> a new chat takes its project's connectors when it's given none. A child is
+    exempt, so a parent without connectors can't start an agent that has some.</li>
+  <li><strong>Effort</strong> is the parent's only when both are Claude chats. Otherwise the parent has no effort to give,
+    and the child gets the default (medium). Giving an effort for a model that takes none is an error.</li>
+  <li><strong>The cap</strong> is a setting, <em>Agents</em> in Settings → Context: 1, 2, 3, 4 (the default), 6 or 8 agents
+    working at once, per parent. "Working" means generating or waiting on my approval.</li>
+  <li><strong>A child whose parent's archived without it</strong> (one I unarchived on its own) is listed at the top
+    level of the sidebar, saying whose agent it is, as it is in the archive.</li>
+  <li><strong>After a compaction</strong>, the carry-on message lists the agents still working, and those waiting for an
+    answer.</li>
+  <li><strong>Reports</strong> are cut at 16,000 characters, saying where to read the rest.</li>
+</ul>
+
+<p>Not built yet, from phase 2:</p>
+<ul>
+  <li>Collapsing an agent list in the sidebar: agents are always shown under their parent.</li>
+  <li>Rendering a report as a block of its own: it shows as one of overbee's messages.</li>
+  <li>Adding the children's cost to the parent's status bar.</li>
+  <li>Asking whether to stop a parent's agents when it's stopped.</li>
+  <li>Keeping the deploy skill out of agents.</li>
+</ul>
 
 </body>
 </html>

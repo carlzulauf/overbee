@@ -2,7 +2,7 @@
   <%= render RubyProcessesSidebarComponent.new(project: @project) %>
   <h2 class="px-2 text-xs font-semibold opacity-60">Active chats</h2>
   <ul id="<%= dom_id(@project, :active_chats) %>" data-sidebar-sorted class="menu menu-sm w-full flex-1 flex-nowrap overflow-y-auto p-0">
-    <%= render ChatItemComponent.with_collection(chats.active.sidebar_order.includes(:pending_waits), current: @current) %>
+    <%= render ChatItemComponent.with_collection(chats.active.top_level.sidebar_order.includes(:pending_waits, :parent, active_children: :pending_waits), current: @current) %>
     <%= empty_item("No chats yet") %>
   </ul>
   <%= link_to host_project_chats_path(@project.host, @project, archived: 1), class: "btn btn-sm btn-ghost justify-start" do %>
@@ -13,7 +13,7 @@
 <% elsif @view == :archived %>
   <%= render "chats/back", project: @project, title: "Archive" %>
   <ul class="menu menu-sm w-full flex-1 flex-nowrap overflow-y-auto p-0">
-    <%= render ChatItemComponent.with_collection(chats.archived.order(archived_at: :desc)) %>
+    <%= render ChatItemComponent.with_collection(chats.archived.order(archived_at: :desc).includes(:parent)) %>
     <%= empty_item("Nothing's archived") %>
   </ul>
 <% else %>

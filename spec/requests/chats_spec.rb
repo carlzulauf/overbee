@@ -40,6 +40,18 @@ RSpec.describe "rbbot's chats", type: :request do
   context "signed in" do
     before { sign_in }
 
+    it "shows an agent whose it is, linking to the call that started it, and nests it under its parent in the sidebar" do
+      parent = project.chats.create!(llm_model: model, title: "Migrate billing")
+      call = parent.messages.create!(role: "assistant").tool_calls.create!(call_id: "c1", name: "spawn_agent", arguments: {"task" => "Audit"}, status: "done")
+      agent = project.chats.create!(llm_model: model, parent:, title: "Route audit", spawned_by_tool_call_id: call.id)
+
+      get "#{base}/chats/#{agent.id}"
+      link = page.at_css(".chat-parent a")
+      expect(link.text).to eq("Migrate billing")
+      expect(link["href"]).to eq("#{base}/chats/#{parent.id}#tool_call_#{call.id}")
+      expect(page.css("##{ChatItemComponent.target(parent)} ul[data-agents] > li").map { it["id"] }).to eq([ChatItemComponent.target(agent)])
+    end
+
     describe "the ⋮ menu's title and slug" do
       let(:chat) { project.chats.create!(llm_model: model).tap { it.ask!("Lint the pipelines") }.reload }
       let(:chat_path) { "#{base}/chats/#{chat.id}" }

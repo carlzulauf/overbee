@@ -23,7 +23,12 @@ class ToolCallComponent < ApplicationComponent
     "upload_attachment" => :paper_clip,
     "share_attachment" => :share,
     "activate_skill" => :book_open,
-    "wait" => :clock
+    "wait" => :clock,
+    "spawn_agent" => :plus,
+    "message_agent" => :envelope,
+    "list_agents" => :bars_3,
+    "list_models" => :cube,
+    "message_parent" => :envelope
   }.freeze
 
   def initialize(tool_call:, live_output: nil)
@@ -54,6 +59,8 @@ class ToolCallComponent < ApplicationComponent
     when "read_attachment" then ["attachment #{arguments["id"]}", ("to #{arguments["save_to"]}" if arguments["save_to"].present?)].compact.join(" ")
     when "upload_attachment" then arguments["path"]
     when "wait" then wait_summary(arguments)
+    when "spawn_agent" then arguments["title"].presence || arguments["task"]
+    when "message_agent" then [arguments["agent"], (arguments["stop"].to_s == "true") ? "stop" : arguments["message"]].compact_blank.join(": ")
     else arguments.values.first
     end
     text.to_s.truncate(120)
@@ -144,6 +151,29 @@ class ToolCallComponent < ApplicationComponent
 
   def highlight(source, language)
     Markdown.highlight(source, language)
+  end
+
+  # The agent a spawn_agent call started, which the call links to, with
+  # its state, as the agent broadcasts the call's message again as it
+  # changes (Chat#broadcast_family_item)
+  def agent
+    return unless tool_call.name == "spawn_agent"
+    return @agent if defined?(@agent)
+    @agent = Chat.find_by(spawned_by_tool_call_id: tool_call.id)
+  end
+
+  def agent_path = host_project_chat_path(agent.project.host, agent.project, agent)
+
+  # The agent's state, as [text, badge class]
+  def agent_state
+    return ["asking", "badge-info"] if agent.awaiting_parent?
+    case agent.status
+    when "generating" then ["working", "badge-info"]
+    when "waiting" then ["needs approval", "badge-warning"]
+    when "failed" then ["failed", "badge-error"]
+    when "interrupted" then ["stopped", "badge-ghost"]
+    else ["idle", "badge-ghost"]
+    end
   end
 
   def call_icon = icon(TOOL_ICONS.fetch(tool_call.name, :wrench_screwdriver), class: "size-4 shrink-0 opacity-70")

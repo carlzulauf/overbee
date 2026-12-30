@@ -73,6 +73,20 @@ RSpec.describe "the settings page's Context section", type: :request do
     expect(Setting.lint_mode).to eq("blocking")
   end
 
+  it "sets how many agents a chat's model can have working at once, 4 by default" do
+    sign_in
+    expect(page.at_css("#agents button[aria-pressed=true]")["value"]).to eq("4")
+
+    patch "/agent_limit", params: {id: "2"}
+    expect(response).to redirect_to("/settings#agents")
+    expect(Setting.agent_limit).to eq(2)
+    expect(page.at_css("#agents button[aria-pressed=true]")["value"]).to eq("2")
+
+    patch "/agent_limit", params: {id: "50"}
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(Setting.agent_limit).to eq(2)
+  end
+
   it "previews what the default model's lint mode tells it" do
     sign_in
     hosts(:local).projects.create!(key: "app", directory: Dir.tmpdir, accessed_at: Time.current)

@@ -25,6 +25,7 @@ module ChatPayload
       auto_compact_at: chat.usable_model&.auto_compact_threshold,
       archived: chat.archived?,
       draft: chat.draft?,
+      parent: chat.parent&.slug,
       wait: wait(chat.pending_wait),
       project: {key: project.key, directory: project.directory, machine: project.host.name},
       last_message_at: chat.last_message_at&.iso8601,

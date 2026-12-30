@@ -8,7 +8,7 @@ module Api
 
     def index
       limit = params[:limit].present? ? params[:limit].to_i.clamp(1, 500) : LIMIT
-      chats = Chat.active.recent.includes(:llm_model, project: :host).limit(limit)
+      chats = Chat.active.recent.includes(:llm_model, :parent, project: :host).limit(limit)
       if params[:all].present?
         render json: {chats: chats.map { ChatPayload.chat(it) }}
       else

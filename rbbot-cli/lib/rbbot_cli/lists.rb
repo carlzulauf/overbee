@@ -4,7 +4,7 @@ module RbbotCli
     module_function
 
     def chats(response, terminal, all:)
-      chats = response["chats"]
+      chats = nest(response["chats"])
       project = response["project"]
       if chats.empty?
         where = project ? "#{project["key"]} @#{project["machine"]} (#{project["directory"]})" : "any project"
@@ -13,11 +13,21 @@ module RbbotCli
       headers = ["SLUG", "TITLE", *("PROJECT" if all), "MODEL", "LAST", ""]
       rows = chats.map do |chat|
         place = "#{chat.dig("project", "key")} @#{chat.dig("project", "machine")}"
-        [chat["slug"], chat["title"], *(place if all), chat["model"] || chat["model_name"], ago(chat["last_message_at"] || chat["created_at"]),
+        [chat["nested"] ? "↳ #{chat["slug"]}" : chat["slug"], chat["title"], *(place if all), chat["model"] || chat["model_name"], ago(chat["last_message_at"] || chat["created_at"]),
           terminal.tty? ? mark(chat["status"]) : chat["status"]]
       end
       table = Table.new(headers, rows, flex: all ? [1, 2, 3] : [1, 2]).render(terminal)
       (terminal.tty? && project) ? "#{terminal.paint("#{project["key"]} @#{project["machine"]}", :dim)}\n#{table}" : table
+    end
+
+    # Each agent (a chat another chat's model started) after the chat that
+    # started it, when that's listed too, marked as nested
+    def nest(chats)
+      slugs = chats.map { it["slug"] }
+      nested, roots = chats.partition { slugs.include?(it["parent"]) }
+      roots.flat_map do |chat|
+        [chat, *nested.select { it["parent"] == chat["slug"] }.map { it.merge("nested" => true) }]
+      end
     end
 
     def models(response, terminal)

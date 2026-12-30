@@ -1,7 +1,16 @@
-<li id="<%= self.class.target(@chat) %>" data-sidebar-target="item" data-chat-id="<%= @chat.id %>" data-status="<%= @chat.status %>" data-active-since="<%= epoch_ms(@chat.active_since) %>" data-last-at="<%= epoch_ms(@chat.last_message_at || @chat.created_at) %>" data-version="<%= @chat.broadcast_version %>">
-  <%= link_to path, data: { turbo_frame: "_top" }, title: @chat.title_or_default, class: ("menu-active" if @chat == @current) do %>
+<li id="<%= self.class.target(@chat) %>" data-sidebar-target="item" data-chat-id="<%= @chat.id %>" data-status="<%= @chat.status %>" data-active-since="<%= epoch_ms(@chat.active_since) %>" data-last-at="<%= epoch_ms(@chat.last_message_at || @chat.created_at) %>" data-version="<%= version %>">
+  <%= link_to path, data: { turbo_frame: "_top" }, title: @chat.title_or_default, class: [("flex-wrap" if parent_line), ("menu-active" if @chat == @current)].compact.join(" ").presence do %>
     <%= wait_marker %>
+    <%= asking_marker %>
     <span class="min-w-0 flex-1 truncate"><%= @chat.title_or_default.truncate(60) %></span>
+    <%= model_name %>
+    <%= children_marker %>
     <%= marker %>
+    <% if parent_line %><span class="flex w-full min-w-0"><%= parent_line %></span><% end %>
+  <% end %>
+  <% if children.any? %>
+    <ul data-agents>
+      <%= render ChatItemComponent.with_collection(children, current: @current) %>
+    </ul>
   <% end %>
 </li>

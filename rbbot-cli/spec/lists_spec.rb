@@ -25,6 +25,14 @@ RSpec.describe RbbotCli::Lists do
     expect(output.lines.first.chomp.split("\t")).to eq(["lint-the-pipelines", "Lint the pipeline's errors", "overbee @nax", "qwen3.6-35b", "3m ago", "generating"])
   end
 
+  it "lists an agent after the chat that started it, marked, when that's listed too" do
+    agent = {"slug" => "audit-routes", "title" => "Audit the routes", "model" => "sonnet", "status" => "generating", "parent" => "fix-the-flaky-host",
+             "last_message_at" => (now - 60).utc.iso8601, "project" => {"key" => "underbee", "machine" => "nax"}}
+    orphan = agent.merge("slug" => "orphan", "parent" => "archived-chat")
+    output = described_class.chats({"chats" => [agent, *chats, orphan]}, terminal(tty: false), all: false)
+    expect(output.lines.map { it.split("\t").first }).to eq(["lint-the-pipelines", "fix-the-flaky-host", "↳ audit-routes", "orphan"])
+  end
+
   it "says when there are none, suggesting --all" do
     response = {"chats" => [], "project" => {"key" => "app", "machine" => "frix", "directory" => "/src/app"}}
     expect(described_class.chats(response, terminal, all: false)).to eq("No chats in app @frix (/src/app) yet. rbbot --list --all lists every project's.")

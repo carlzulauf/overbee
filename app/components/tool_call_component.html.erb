@@ -6,7 +6,10 @@
     <span class="min-w-0 flex-1 truncate font-mono text-xs opacity-70" title="<%= summary %>"><%= summary %></span>
     <% if tool_call.running? %><span class="loading loading-spinner loading-xs opacity-60" aria-label="Running"></span><% end %>
     <% if duration %><span class="shrink-0 text-xs opacity-60"><%= duration %></span><% end %>
-    <% if outcome %><span class="badge badge-sm shrink-0 <%= outcome_class %>"><%= outcome.first %></span><% end %>
+    <% if agent %>
+      <%= link_to agent.slug, agent_path, class: "link shrink-0 font-mono text-xs", data: { turbo_frame: "_top" }, title: "Open the agent's chat" %>
+      <span class="badge badge-sm badge-soft shrink-0 <%= agent_state.last %>" data-agent-state><%= agent_state.first %></span>
+    <% elsif outcome %><span class="badge badge-sm shrink-0 <%= outcome_class %>"><%= outcome.first %></span><% end %>
   </summary>
 
   <div class="flex flex-col gap-3 border-t border-base-300 p-3 text-sm">

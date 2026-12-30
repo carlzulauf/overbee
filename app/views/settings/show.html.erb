@@ -86,6 +86,14 @@
                 choices: Rbbot::LintMode::ALL.map { [Rbbot::LintMode::LABELS[it], it] }) %>
           <p class="text-sm opacity-70"><%= Rbbot::LintMode::HINTS[current] %></p>
         </div>
+
+        <%# How many agents (child chats, from spawn_agent) a chat's model can have working at once (Setting.agent_limit) %>
+        <div id="agents" class="flex flex-col gap-2">
+          <h3 class="font-medium">Agents</h3>
+          <p class="text-sm opacity-70">How many agents a chat's model can have working at once.</p>
+          <%= render PickerComponent.new(url: agent_limit_path, label: "Agents at once", current: Setting.agent_limit,
+                choices: Setting::AGENT_LIMITS.map { [it.to_s, it] }) %>
+        </div>
       </div>
     </section>
 

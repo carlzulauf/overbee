@@ -21,6 +21,7 @@ Rails.application.routes.draw do
   resource :lint_mode, only: :update
   # The address public share links start with (Setting.public_url)
   resource :public_url, only: :update
+  resource :agent_limit, only: :update
   # The desktop app's tab strip (desktop/)
   get "desktop/tabs" => "desktop#tabs", :as => :desktop_tabs
   get "desktop/signed_out" => "desktop#signed_out", :as => :desktop_signed_out

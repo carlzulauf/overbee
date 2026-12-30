@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sub-agents: plan</title>
+<style>
+  :root { color-scheme: light dark; --muted: #8a8f98; --line: #8884; --accent: #3b82f6; --warn: #d97706; }
+  body { font: 16px/1.55 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1.25rem; }
+  h1 { margin-bottom: .2rem; }
+  h2 { margin-top: 2.5rem; border-bottom: 1px solid var(--line); padding-bottom: .3rem; }
+  h3 { margin-top: 1.8rem; }
+  .sub { color: var(--muted); margin-top: 0; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88em; }
+  pre { background: #8881; border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .93em; }
+  th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+  th { background: #8881; }
+  .callout { border-left: 4px solid var(--accent); background: #3b82f612; padding: .6rem 1rem; margin: 1rem 0; border-radius: 0 6px 6px 0; }
+  .push { border-left-color: var(--warn); background: #d9770612; }
+  .callout > :first-child { margin-top: 0; } .callout > :last-child { margin-bottom: 0; }
+  nav ol { columns: 2; }
+  .sidebar { font-family: ui-monospace, monospace; font-size: .88em; border: 1px solid var(--line); border-radius: 6px; padding: .6rem 1rem; width: 22rem; line-height: 1.8; }
+  .sidebar .child { padding-left: 1.4rem; color: var(--muted); }
+  .sidebar .cur { background: #3b82f622; border-radius: 4px; padding: 0 .3rem; }
+</style>
+</head>
+<body>
+
+<h1>Sub-agents</h1>
+<p class="sub">A plan for chats that start other chats. Status: proposed, not built. Written 2026-12-30.</p>
+
+<nav>
+<ol>
+  <li><a href="#summary">Summary</a></li>
+  <li><a href="#prior-art">How others do it</a></li>
+  <li><a href="#pushback">Suggestions and pushback</a></li>
+  <li><a href="#tools">The tools</a></li>
+  <li><a href="#reporting">Reporting back</a></li>
+  <li><a href="#settings">The child's settings</a></li>
+  <li><a href="#data">Data model</a></li>
+  <li><a href="#ui">Interface</a></li>
+  <li><a href="#prompt">What each model is told</a></li>
+  <li><a href="#edges">Edge cases</a></li>
+  <li><a href="#phases">Phases</a></li>
+  <li><a href="#open">Open questions</a></li>
+</ol>
+</nav>
+
+<h2 id="summary">1. Summary</h2>
+
+<p>A chat's model can start a <strong>child chat</strong>: an ordinary <code>Chat</code> in the same project, with
+<code>parent_id</code> set, running whichever model and settings the parent picks. The child shows up nested under its
+parent in the sidebar, so I can open it, read it, approve its scripts, message it and stop it, as I can with any chat.
+When the child finishes a turn, overbee sends its final reply to the parent as a message, which wakes the parent the
+way a finished <code>wait</code> does.</p>
+
+<p>Most of this is already built. A child is just a chat, so its reply loop, Ruby process, approvals, compaction,
+restart recovery, history search and CLI support come with it. What's new:</p>
+
+<ul>
+  <li><code>chats.parent_id</code>, and a few columns to track the relationship.</li>
+  <li>For a parent, four tools: <code>spawn_agent</code>, <code>message_agent</code>, <code>list_agents</code> and
+    <code>list_models</code>. For a child, one: <code>message_parent</code>, to ask a question in the middle of a task, or to pass
+    on something I told it.</li>
+  <li>The child reports to its parent when a turn the parent started ends, using the same queue-or-ask path that
+    <code>ChatWait#wake!</code> uses. A turn I started myself answers me, and goes to the parent only if the child
+    decides to send it.</li>
+  <li>The sidebar nests children under their parents, and the chat page links parents and children both ways.</li>
+</ul>
+
+<h2 id="prior-art">2. How others do it</h2>
+
+<table>
+  <tr><th>Harness</th><th>Tools</th><th>Shape</th></tr>
+  <tr>
+    <td><strong>Codex CLI</strong></td>
+    <td><code>spawn_agent</code>, <code>send_input</code>, <code>wait_agent</code>, <code>resume_agent</code>,
+      <code>close_agent</code></td>
+    <td>Asynchronous. The parent spawns, gets a handle back, and later blocks in <code>wait_agent</code> for the result.
+      Agent roles (model, effort) are defined in <code>.codex/agents/</code>. Children take up slots, which
+      <code>close_agent</code> frees.</td>
+  </tr>
+  <tr>
+    <td><strong>Claude Code</strong></td>
+    <td><code>Agent</code> (formerly <code>Task</code>), <code>SendMessage</code>, <code>ListAgents</code></td>
+    <td>Synchronous by default: the tool call returns the child's final report. <code>run_in_background</code> makes it
+      asynchronous. <code>subagent_type</code> picks a predefined agent (a prompt, tools and a model), and
+      <code>model</code> can override it. <code>SendMessage</code> continues a child (it replaced a <code>resume</code>
+      parameter). The child's transcript stays out of the parent's context.</td>
+  </tr>
+  <tr>
+    <td><strong>T3 Code</strong></td>
+    <td>It wraps each provider's own subagent tool (Claude's <code>Agent</code>, Codex's
+      <code>spawn_agent</code>, and so on)</td>
+    <td>"Subagents are threads too": a child appears under its parent with its own model and transcript, and the
+      parent can delegate across providers (Claude to Codex). Its known pain points are useful here: a parent that
+      <em>doesn't wake when its children finish</em> (issue #6998), and completion notifications that fire while the
+      parent is still waiting on children (#5518).</td>
+  </tr>
+  <tr>
+    <td><strong>OpenCode</strong></td>
+    <td><code>task</code></td>
+    <td>A child is a session with a parent session id, and the TUI can move between parent and child sessions.</td>
+  </tr>
+  <tr>
+    <td><strong>StrongDM's agent loop spec</strong></td>
+    <td><code>spawn_agent(task, working_dir, model, max_turns)</code>, <code>send_input</code>, <code>wait</code>,
+      <code>close_agent</code></td>
+    <td>Children share the filesystem and can't spawn children of their own (maximum depth 1).</td>
+  </tr>
+</table>
+
+<p>What they have in common: <strong>spawn</strong> takes a task in plain language and, optionally, a model;
+<strong>send</strong> continues or steers a child; the child's transcript stays out of the parent's context and only
+its final report comes back; and depth is limited to 1.</p>
+
+<p>T3 Code's model, with subagents as threads nested in the sidebar, is the closest to what you described. The difference is
+that T3 has to reverse-engineer each provider's built-in subagent events. overbee owns the tool, so the parent-child
+link and the wake-up are first-class instead of inferred, which is exactly where T3 has bugs.</p>
+
+<h2 id="pushback">3. Suggestions and pushback</h2>
+
+<div class="callout">
+<p><strong>Decided (2026-12-30), after the first draft:</strong></p>
+<ul>
+  <li>Effort is <strong>copied from the parent</strong> unless the parent gives one, so it's predictable.</li>
+  <li>Models are listed by a <strong>separate <code>list_models</code> tool</strong>, so the prompt doesn't grow with
+    the number of models.</li>
+  <li>The running-children cap is <strong>per parent</strong>.</li>
+  <li>A child <strong>can ask its parent a question</strong> in the middle of a task (<code>message_parent</code>).</li>
+  <li>When <strong>I message a child directly</strong>, its reply comes to me, and the child can choose to send something to the
+    parent too. Turns the parent started always report to the parent.</li>
+</ul>
+<p>The sections below have been updated to match. The callouts keep the original reasoning where it still applies.</p>
+</div>
+
+<div class="callout">
+<p><strong>Name it <code>spawn_agent</code>, not <code>spawn_child</code>.</strong> It's Codex's name and the spec's, so
+GPT-family models already know it, and Claude models understand "agent" from their own <code>Agent</code> tool. "Child"
+is a good word for the data model and the UI (parent and child chats), but not for the tool. To go with it,
+<code>message_agent</code> is clearer than Codex's <code>send_input</code>, and <code>list_agents</code> matches
+Claude's <code>ListAgents</code>.</p>
+</div>
+
+<div class="callout">
+<p><strong>A separate <code>list_models</code> tool</strong> (decided). Its description is a single fixed line, so the prompt
+stays the same size however many models are enabled. The list itself only enters the context when the model calls the
+tool, which it only needs to do when it wants a model other than its own (<code>spawn_agent</code> defaults to the
+parent's model). It lists each pickable model with the options it takes (see <a href="#tools">§4</a>). If
+<code>spawn_agent</code> is given a slug it doesn't know, its error points to <code>list_models</code> instead of
+repeating the list.</p>
+</div>
+
+<div class="callout push">
+<p><strong>Make it asynchronous only, with no tool that blocks while it waits for a child.</strong> Claude Code's default is
+synchronous, and Codex has <code>wait_agent</code>. Both hold the parent's tool call open for minutes. In overbee that
+call would be held by a reply thread that a deploy kills, and for Claude chats by an MCP request that times out. The
+whole point of <code>wait</code> and <code>ChatWait</code> was to stop doing that. So <code>spawn_agent</code> returns
+right away, the parent ends its turn, and the child's report wakes it. That's restart-proof, it puts every child's report
+in the parent's transcript where I can see it, and it lets the parent spawn several children and be woken once per
+report.</p>
+</div>
+
+<div class="callout push">
+<p><strong>A child shouldn't get more permission than its parent.</strong> If the tool lets the parent set
+<code>auto_run</code> on a child, a parent that's waiting on my approval for each script could get around that by
+spawning a child that runs on auto. So <code>auto_run</code> can only be <em>tightened</em>: a child of an auto-run
+parent can be put on approval, but not the other way around. The same goes for connectors: a child can have some or
+all of its parent's, but none the parent lacks.</p>
+</div>
+
+<div class="callout">
+<p><strong>Limit depth to 1, and cap how many children run at once.</strong> Every harness above limits depth. A child
+doesn't get <code>spawn_agent</code> at all, which also keeps the sidebar to two levels. Cap running children per
+parent (decided) at 4 for a start, configurable on the settings page. Ollama on frix serves one or two models at a time,
+and several Opus children use up a subscription quickly.</p>
+<p>Effort is copied from the parent unless the parent sets one (decided), so it's predictable. Theo's complaint about
+T3, a parent on <code>max</code> spawning children on <code>max</code>, is a small risk when most chats run on medium or
+high. The only safeguard is feedback: <code>spawn_agent</code>'s result states the effort the child got, so a parent
+can notice and correct it. There's no guidance in the description.</p>
+</div>
+
+<div class="callout">
+<p><strong>Pick a model, not a predefined agent, for now.</strong> Claude Code's <code>subagent_type</code> (named
+agents, each with a prompt and a model) is useful, but overbee already has skills for reusable instructions. A
+child can be told "activate the n2-good-review skill" in its task. Named agent profiles (for example
+<code>.overbee/agents/*.md</code> with a model, effort and prompt, like Codex's role files) can come later if the same
+setups keep recurring.</p>
+</div>
+
+<div class="callout">
+<p><strong>Share the project's directory for now, and add worktrees later.</strong> Children run in the parent's
+project, with the same host and directory, but each has its own Ruby process (state isn't shared). Two children editing
+the same files would collide, which the model can be trusted to avoid. An <code>isolation: "worktree"</code> option, like Claude Code's, can come in a later phase.</p>
+</div>
+
+<h2 id="tools">4. The tools</h2>
+
+<p>The parent's four tools are available only in a chat that isn't a child (<code>available?</code> checks
+<code>context.chat&amp;.parent_id.nil?</code>), so children never see them. <code>message_parent</code> is the
+opposite: it's available only in a child.</p>
+
+<h3><code>spawn_agent</code></h3>
+
+<pre>spawn_agent(
+  task:     String  (required)  # the child's first message: a self-contained brief
+  title:    String              # its sidebar title; otherwise the summarizer writes one from the task
+  model:    String              # a model's slug, from list_models; default: the parent's model
+  effort:   String              # one of the model's efforts (list_models); default: the parent's effort
+  auto_run: Boolean             # can only tighten: false always works, true only if the parent is on auto-run
+  connectors: [String]          # a subset of the parent's; default: all of the parent's
+)
+→ "Started `fix-flaky-spec` on Sonnet 5.5, effort max (yours). Its report will arrive as a message."</pre>
+
+<p>What the tool does:</p>
+<ol>
+  <li>Checks the depth and the running-children cap, and checks that the model is one that
+    <code>LlmModel.pickable</code> includes.</li>
+  <li>Creates <code>project.chats.create!(parent: chat, spawned_by_tool_call_id:, llm_model:, effort:, auto_run:,
+    connector_ids:, title:)</code> and calls <code>child.ask!(brief)</code>. The brief is the task with a short
+    header saying who sent it (see <a href="#prompt">§9</a>).</li>
+  <li>Returns the child's slug, which is how every other tool refers to it. <code>search_history</code>,
+    <code>message_agent</code> and the CLI all accept slugs already.</li>
+</ol>
+
+<p>It doesn't ask for my approval. Starting a chat isn't dangerous in itself: the child's scripts still go through its own
+approval, and auto-run can't be escalated. If spending turns out to be a concern, an "ask before spawning" setting can
+be added later.</p>
+
+<h3><code>message_agent</code></h3>
+
+<pre>message_agent(agent: String (required), message: String, stop: Boolean)</pre>
+
+<p>This sends a follow-up to one of this chat's children, or steers it. If the child is busy, the message is queued
+(<code>queue!</code>), which goes in after the child's current step, just as when I type while a chat works. If the child
+is idle, it starts a new turn (<code>ask!</code>). <code>stop: true</code> calls <code>child.stop!</code>. The tool only
+accepts the parent's own children.</p>
+
+<h3><code>list_models</code></h3>
+
+<pre>list_models()   # description: "Lists the models spawn_agent can start an agent on, with their options."</pre>
+
+<p>Returns the pickable models (<code>LlmModel.pickable</code>), grouped by server, each with:</p>
+<ul>
+  <li>its slug, which is what <code>spawn_agent</code>'s <code>model</code> takes, and its name</li>
+  <li>context length, and the price per million tokens where known (OpenRouter)</li>
+  <li>the options it takes: <code>effort</code> and its values (<code>ClaudeCli::EFFORTS</code>) for a Claude model,
+    and nothing for others. If more options are added later, such as OpenRouter's reasoning effort, they go here and
+    <code>spawn_agent</code> starts accepting them.</li>
+  <li>markers: "you" for the parent's own model, and "default" for the Models page's default</li>
+</ul>
+<p>It's read-only, so it's marked <code>concurrent!</code>. Its result is plain text, a line per model, so even a long
+list costs only a few hundred tokens, and only in the turns that call it.</p>
+
+<h3><code>list_agents</code></h3>
+
+<p>Lists the chat's children with slug, model, status (working, waiting for approval, waiting on a <code>wait</code>,
+idle, failed), when each last reported, and a single line of its last report. The parent needs this after a compaction,
+or when it's lost track. It's cheap and read-only, so it's marked <code>concurrent!</code>.</p>
+
+<h3><code>message_parent</code> (children only)</h3>
+
+<pre>message_parent(message: String (required), question: Boolean)</pre>
+
+<p>This sends a message to the parent's model, using the same queue-or-ask path as a report. It has two uses:</p>
+<ul>
+  <li><strong>A question in the middle of a task</strong> (<code>question: true</code>). The result tells the child to end
+    its turn, saying it's waiting for an answer. The chat is marked <code>awaiting_parent</code>, which shows in the
+    sidebar as a marker (for example ⇡), and the report at the end of the turn is skipped, since the question was the
+    report. The parent answers with <code>message_agent</code>, which clears the mark and starts the child's next
+    turn. That turn was started by the parent, so it reports as normal.</li>
+  <li><strong>Passing on something from a turn I started</strong> (<code>question</code> left out). The child carries on,
+    and the message reaches the parent as "Your agent `x` says:". This is how a child gets something I told it to the
+    parent (see <a href="#reporting">§5</a>).</li>
+</ul>
+<p>A parent's message says which kind it is, so the parent knows whether an answer is expected. Questions from several
+children while the parent is busy are queued and combined into a single message, the same as reports.</p>
+
+<p>There is no <code>close_agent</code>. Codex needs one to free slots, but here an idle child costs nothing (its Ruby
+process times out after an hour of idleness), and children are archived along with their parent.</p>
+
+<h2 id="reporting">5. Reporting back</h2>
+
+<p>This is the part T3 gets wrong, so it gets the most care.</p>
+
+<p><strong>Who started the turn decides where it goes.</strong> Each user-role message records where it came from
+(<code>messages.origin</code>): <code>parent</code> for the brief, <code>message_agent</code> and answers to questions,
+<code>me</code> for what I type, and <code>overbee</code> for wakes and restart notes. A turn goes to the origin of
+the message that started it. A woken or resumed turn goes to whoever the turn before it was for.</p>
+<ul>
+  <li><strong>Started by the parent:</strong> its final reply is reported to the parent automatically, as described below.</li>
+  <li><strong>Started by me:</strong> its reply answers me in the child's chat, and nothing reaches the parent unless the
+    child calls <code>message_parent</code>. The child's system prompt tells it this. If I say "tell the parent to
+    use the v2 API", it does, and if I just ask it something, it answers only me.</li>
+  <li><strong>Both</strong>, when my message and the parent's are queued while the child is working and joined into a single turn:
+    it counts as the parent's, so it reports, and the report notes "(with a message from Carl)".</li>
+</ul>
+
+<p><strong>When:</strong> a parent's turn reports each time a reply ends with the child <code>idle</code> or
+<code>failed</code>, no pending <code>wait</code> (if it's waiting on CI, it isn't done), and not
+<code>awaiting_parent</code> (if it asked a question, the question was its report). An <code>interrupted</code> child reports only when I
+pressed Stop. A restart resumes it (<code>resume_after_restart!</code>), so reporting then would be premature. Hook it
+into wherever <code>ChatReply</code> ends a reply and calls <code>send_queued!</code>. Report only after
+<code>send_queued!</code> has found nothing queued, so a child that's about to take my steering message doesn't report
+halfway through.</p>
+
+<p><strong>What:</strong> the child's last assistant message, truncated to a few KB, in a message to the parent:</p>
+
+<pre>[Sent by overbee, not typed by me.] Your agent `fix-flaky-spec` (Sonnet 5.5) finished its turn.
+Its report:
+
+&lt;agent_report agent="fix-flaky-spec" status="idle"&gt;
+…its final reply…
+&lt;/agent_report&gt;
+
+2 of your agents are still working: `audit-routes`, `bump-gems`.</pre>
+
+<p><strong>How:</strong> the same as <code>ChatWait#wake!</code>. If the parent is busy or its model can't be used, the
+report is queued with <code>queue!</code>. Otherwise it starts a reply with <code>ask!</code>. If three children finish
+while the parent is working, their reports are combined into a single message, because queued messages are joined. If
+the parent is archived, nothing is sent.</p>
+
+<p><strong>Notifications:</strong> <code>notify_when_done</code> on a parent should fire when the parent is idle
+<em>and</em> none of its children are busy. Otherwise it notifies while the parent is only waiting for children, which
+is T3's bug #5518.</p>
+
+<h2 id="settings">6. The child's settings</h2>
+
+<table>
+  <tr><th>Setting</th><th>Default</th><th>Can the parent set it?</th></tr>
+  <tr><td>Project (host, directory)</td><td>Parent's</td><td>No (later: a worktree)</td></tr>
+  <tr><td>Model</td><td>Parent's</td><td>Yes, any pickable model</td></tr>
+  <tr><td>Effort</td><td>Parent's</td><td>Yes, any effort the model takes (<code>list_models</code>). If the
+    parent's effort doesn't apply to the child's model, the model's default is used.</td></tr>
+  <tr><td>Auto-run</td><td>Parent's</td><td>Only to tighten it</td></tr>
+  <tr><td>Connectors</td><td>Parent's</td><td>Only a subset of the parent's</td></tr>
+  <tr><td>Auto-compact</td><td>Model's default</td><td>No</td></tr>
+  <tr><td>Notify when done</td><td>Off</td><td>No. The parent notifies, not the children</td></tr>
+  <tr><td>Activated skills</td><td>None</td><td>No. The brief can ask the child to activate one</td></tr>
+</table>
+
+<p>I can change any of them from the child's page afterwards, as with any chat.</p>
+
+<h2 id="data">7. Data model</h2>
+
+<pre>add_reference :chats, :parent, foreign_key: {to_table: :chats}, index: true   # null for a top-level chat
+add_column    :chats, :spawned_by_tool_call_id, :integer                     # the parent's spawn_agent call
+add_column    :chats, :awaiting_parent, :boolean, default: false, null: false  # asked a question, not answered yet
+add_column    :chats, :last_reported_message_id, :integer                    # so a report is never sent twice
+add_column    :messages, :origin, :string                                    # me | parent | overbee, on user-role messages
+add_column    :queued_messages, :origin, :string                             # kept while queued, to decide the turn's</pre>
+
+<pre>class Chat
+  belongs_to :parent, class_name: "Chat", optional: true, inverse_of: :children
+  has_many   :children, -&gt; { order(:id) }, class_name: "Chat", foreign_key: :parent_id,
+             dependent: :nullify, inverse_of: :parent
+  scope :top_level, -&gt; { where(parent_id: nil) }
+
+  def child? = parent_id.present?
+  def busy_children = children.active.where(status: BUSY_STATUSES)
+end</pre>
+
+<p>Reporting is a small model (<code>ChatReport</code>, or a method on <code>Chat</code>) that's called when a reply
+ends. It claims the report with a single <code>UPDATE</code> on <code>last_reported_message_id</code>, so two threads
+can't send it twice. This is the same pattern as <code>wake!</code> and <code>change_status!</code>.</p>
+
+<p>Archiving a parent archives its children, and unarchiving a parent unarchives them. <code>ChatArchiver</code>'s
+"unused for a week" rule looks at the whole family: a parent stays active while any of its children was used recently.
+Deleting a parent leaves its children as top-level chats (<code>nullify</code>).</p>
+
+<h2 id="ui">8. Interface</h2>
+
+<h3>Sidebar</h3>
+
+<div class="sidebar">
+  <div>● Migrate the billing service</div>
+  <div class="child">↳ ● Audit the routes <small>· Sonnet</small></div>
+  <div class="child">↳ <span class="cur">? Bump the gems</span> <small>· Haiku</small></div>
+  <div class="child">↳ ✓ Write the changelog <small>· DeepSeek</small></div>
+  <div>Fix the flaky launch spec</div>
+</div>
+
+<ul>
+  <li>The list's queries use <code>top_level.sidebar_order</code>, and each parent's <code>ChatItemComponent</code>
+    renders a nested <code>&lt;ul&gt;</code> of its children in the order they were created. The children are indented,
+    show their model's short name, and have the same markers (working, <code>?</code>, failed, waiting), plus ⇡ while
+    one is <code>awaiting_parent</code>.</li>
+  <li>The parent's item also shows a summary of its children: "2 working", and a <code>?</code> if any child is waiting
+    for my approval. Otherwise a child's approval request is easy to miss when the child is collapsed or scrolled out of view.</li>
+  <li>Children can be collapsed under their parent, and the state is kept in <code>localStorage</code>. They're expanded
+    by default while any of them is busy.</li>
+  <li><code>broadcast_item</code> prepends a child into its parent's nested list instead of
+    <code>active_chats</code>, and a child's status change re-renders the parent's item too, for the summary.
+    <code>sidebar_controller.js</code> must sort only the top-level items, and leave each nested list in its own
+    order.</li>
+  <li>The archive and search views show a child with a "↳ parent title" line instead of nesting it.</li>
+</ul>
+
+<h3>Chat page</h3>
+
+<ul>
+  <li>A child's header has a breadcrumb: <em>↳ Spawned by "Migrate the billing service"</em>, which links to the parent
+    and its <code>spawn_agent</code> call.</li>
+  <li>In the parent, a <code>spawn_agent</code> tool call renders as a card instead of raw JSON: the child's title,
+    model, live status, and buttons to open it and to stop it. A report message renders as a collapsible block with
+    the agent's name, not as one of my messages.</li>
+  <li>Stop on a parent asks whether to stop its children too.</li>
+</ul>
+
+<h3>CLI</h3>
+
+<p><code>rbbot-cli</code>'s chat list indents children. Everything else (resuming a chat by slug, sending a message,
+approving) already works on a child, since it's a chat.</p>
+
+<h2 id="prompt">9. What each model is told</h2>
+
+<p>Models are assumed to know how to use agents: when to delegate, how to write a brief, and how to report. Context is
+precious, so prompts and descriptions only state how overbee behaves where it differs from what a model would assume,
+and give no advice.</p>
+
+<p><strong>The parent:</strong> each tool's description says what the tool does, in a sentence or two. The one thing
+overbee does that a model wouldn't expect is that spawning is asynchronous and reports arrive as messages, so
+<code>spawn_agent</code>'s description says so. Its result repeats it, with the model and effort the child got.</p>
+
+<p><strong>The child</strong>, in a few lines of the system prompt, included when <code>parent_id</code> is set (through
+<code>Rbbot::SystemPrompt</code>): it was started by the model in another chat. Its final message in a turn the parent
+started is sent to the parent. A turn Carl started answers Carl, and <code>message_parent</code> reaches the parent.
+Each message says who it's from.</p>
+
+<p>The brief, as the child's first message:</p>
+
+<pre>[Sent by overbee, not typed by me.] From the model in chat `migrate-billing` (Opus 5.5):
+
+&lt;task&gt;
+…
+&lt;/task&gt;</pre>
+
+<p>Claude chats already run with <code>--tools ""</code>, so Claude's own <code>Agent</code> tool is off. overbee's
+<code>spawn_agent</code> is the only way to spawn, from any model to any model, including across providers (Opus to
+DeepSeek, or Qwen on Ollama to Sonnet).</p>
+
+<h2 id="edges">10. Edge cases</h2>
+
+<ul>
+  <li><strong>Restart:</strong> nothing is held in a thread. Interrupted children resume like any other chat, and a
+    report that was due but not yet sent is sent when <code>resume_after_restart!</code> lets the child finish. A
+    deploy started from a child restarts overbee under every chat, so the deploy skill should probably refuse to
+    run in a child.</li>
+  <li><strong>The parent compacts</strong> while its children work: the compaction summary must mention the children
+    that are still running (by slug), or the parent will forget them. <code>list_agents</code> is the fallback.</li>
+  <li><strong>The parent's model can't be used</strong> (for example, it was deleted): reports are queued, and they're sent once a model
+    is picked, the same as a wait's message.</li>
+  <li><strong>A child fails:</strong> it reports with <code>status="failed"</code> and the error, so the parent can
+    retry with another model.</li>
+  <li><strong>A child waiting on my approval</strong> doesn't report. The parent stays asleep, and the <code>?</code>
+    shows on the parent's sidebar item.</li>
+  <li><strong>Cost:</strong> the parent's status bar adds its children's tokens and cost to its own (for example,
+    "children: 412k tokens, $1.20").</li>
+  <li><strong>Drafts:</strong> a draft can't spawn, because its model isn't running.</li>
+  <li><strong>A question that's never answered:</strong> the child stays <code>awaiting_parent</code>, with ⇡ in the
+    sidebar, and <code>list_agents</code> lists it as "asked you: …" so a parent that compacted or lost track sees it.
+    If I message the child myself, the mark is cleared, and I've answered in the parent's place.</li>
+</ul>
+
+<h2 id="phases">11. Phases</h2>
+
+<ol>
+  <li><strong>The core:</strong> the migration, <code>spawn_agent</code>, <code>list_models</code>,
+    <code>message_agent</code>, <code>list_agents</code>, <code>message_parent</code>, message origins and reporting by
+    origin, the child's system prompt section, depth 1, the per-parent cap,
+    the auto-run and connector rules, and archiving the family together. In the UI: nested sidebar items with the parent's
+    summary, and the breadcrumb. Specs for reporting exactly once, queueing while the parent is busy, and the
+    permission rules.</li>
+  <li><strong>Polish:</strong> the <code>spawn_agent</code> card, report blocks, collapsing in the sidebar, notifications
+    that account for children, adding up cost, the CLI tree, and the ⇡ marker for a question.</li>
+  <li><strong>Later, if needed:</strong> worktree isolation, named agent profiles (<code>.overbee/agents/</code>), and
+    depth 2.</li>
+</ol>
+
+<h2 id="open">12. Open questions</h2>
+
+<ol>
+  <li>Should the parent be told when I message one of its children directly (a single line, without the content), so
+    it knows the child is busy with me? As proposed, it only finds out if the child sends something on.</li>
+  <li>Should a child get the parent's activated skills? I lean towards no: the brief can name the skills it needs, and
+    each skill it doesn't use adds to its prompt.</li>
+  <li>When a parent is archived while its children are still working, should they be stopped, or left to finish and archived
+    when they're done?</li>
+</ol>
+
+</body>
+</html>

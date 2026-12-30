@@ -219,7 +219,8 @@
         '';
 
         # The desktop app's settings (desktop/settings.js): its flags, their
-        # environment variables and desktop.yml, with node's test runner
+        # environment variables and desktop.yml, and its downloads
+        # (desktop/downloads.js), with node's test runner
         checks.desktop = pkgs.runCommand "overbee-desktop-check" { } ''
           cp -r ${./desktop} desktop && chmod -R u+w desktop
           rm -rf desktop/node_modules

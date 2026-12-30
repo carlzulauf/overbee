@@ -23,13 +23,14 @@
 //     overbee-desktop [--url URL] [--native-port PORT] [--searxng-port PORT]
 //                     [--root DIR] [--server PATH] [--searxng PATH]
 
-const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, Notification, clipboard, ipcMain, nativeImage, session, shell } = require("electron")
+const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, Notification, clipboard, dialog, ipcMain, nativeImage, session, shell } = require("electron")
 const { spawn } = require("node:child_process")
 const fs = require("node:fs")
 const http = require("node:http")
 const https = require("node:https")
 const os = require("node:os")
 const path = require("node:path")
+const { Downloads, freePath } = require("./downloads")
 const settings = require("./settings")
 
 // Electron's argv has Chromium's switches and the app's directory too
@@ -51,7 +52,12 @@ const NATIVE_PORT = SETTINGS.nativePort
 // SearXNG's, where the native overbee looks for it (config/environments/native.rb)
 const SEARXNG_PORT = SETTINGS.searxngPort
 const SEARXNG_LOG = path.join(STATE_DIR, "searxng.log")
+const DOWNLOADS = path.join(STATE_DIR, "downloads.json")
 const STRIP_HEIGHT = 40
+// The downloads list under the strip's button: its view's width, and the
+// clear margin round its card, for its shadow (/desktop/downloads)
+const PANEL_WIDTH = 400
+const PANEL_MARGIN = 8
 
 // Until the first page sends my bindings (Keybindings' desktop defaults)
 const FALLBACK_BINDINGS = {
@@ -195,6 +201,12 @@ class Window {
     this.restored = false
     this.closed = false
     this.visible = null
+    // the downloads list, a view of its own over the tabs, made as it's first opened
+    this.panel = null
+    this.panelOpen = false
+    this.panelClosedAt = 0
+    this.panelRight = 0 // its button's right edge, from the window's
+    this.panelHeight = 160 // what its page asks for, till it says
     windows.push(this)
     lastFocused = this
 
@@ -252,9 +264,14 @@ class Window {
     this.win.show()
   }
 
-  // Whether a page's contents are this window's: its strip, or a tab's
+  // Whether a page's contents are this window's: its strip, its downloads
+  // list, or a tab's
   owns(contents) {
-    return contents === this.strip.webContents || !!this.tabFor(contents)
+    return contents === this.strip.webContents || this.isPanel(contents) || !!this.tabFor(contents)
+  }
+
+  isPanel(contents) {
+    return !!this.panel && contents === this.panel.webContents
   }
 
   // As it's closed: kept out of STATE, unless the app is quitting, and its
@@ -264,7 +281,7 @@ class Window {
     windows.splice(windows.indexOf(this), 1)
     if (lastFocused === this) lastFocused = windows.at(-1) || null
     if (quitting) return
-    for (const view of [this.strip, ...this.tabs.map((t) => t.view)]) {
+    for (const view of [this.strip, this.panel, ...this.tabs.map((t) => t.view)].filter(Boolean)) {
       try { view.webContents.close() } catch { /* gone already */ }
     }
     if (windows.length) saveState()
@@ -304,6 +321,7 @@ class Window {
   // The view's background as its page's, so a resize shows it, not white,
   // where the page hasn't drawn yet
   matchBackground(view) {
+    if (view === this.panel) return // see-through, round its card
     view.webContents.executeJavaScript(
       `(() => { const s = getComputedStyle(document.body || document.documentElement);
          const c = s.backgroundColor; return c === "rgba(0, 0, 0, 0)" ? getComputedStyle(document.documentElement).backgroundColor : c })()`,
@@ -329,7 +347,7 @@ class Window {
   contextMenu(view, params) {
     const contents = view.webContents
     const items = []
-    // an image, as a video's own ⋮ menu has Download: saved to ~/Downloads (saveDownloads)
+    // an image, as a video's own ⋮ menu has Download: saved as any download is (trackDownloads)
     if (params.mediaType === "image" && /^(https?|data|blob):/.test(params.srcURL)) {
       items.push(
         { label: "Save Image", click: () => contents.downloadURL(params.srcURL) },
@@ -369,6 +387,7 @@ class Window {
     // Only the tab that shows is laid out; the others when they're shown, so
     // a resize doesn't relayout every page
     if (this.visible) this.visible.view.setBounds({ x: 0, y: STRIP_HEIGHT, width, height: Math.max(0, height - STRIP_HEIGHT) })
+    if (this.panelOpen) this.layoutPanel()
   }
 
   // Whether uri is overbee's sign-in page, where being signed out sends a tab
@@ -413,6 +432,8 @@ class Window {
     tab.view.setVisible(false)
     this.tabs.splice(index, 0, tab)
     this.win.contentView.addChildView(tab.view)
+    // the downloads list stays on top
+    if (this.panelOpen) this.win.contentView.addChildView(this.panel)
   }
 
   // Takes a tab out of this window, as it is, for another
@@ -604,12 +625,17 @@ class Window {
       notify(this, message)
       return
     }
+    if (kind === "downloads") {
+      this.onDownloads(contents, message)
+      return
+    }
     if (contents === this.strip.webContents) {
       if (kind === "strip-ready") {
         this.stripReady = true
         this.signedOut = false
         if (!this.restored) this.restoreAfterSignIn()
         this.changed()
+        this.showDownloads()
       } else if (kind === "bindings") {
         shared.bindings = pageBindings(message.bindings)
       } else if (kind === "action") {
@@ -633,7 +659,133 @@ class Window {
 
   viewFor(contents) {
     if (contents === this.strip.webContents) return this.strip
+    if (this.isPanel(contents)) return this.panel
     return this.tabFor(contents)?.view || null
+  }
+
+  // Downloads: the strip's button, and the list it opens under it, a page of
+  // its own (/desktop/downloads) in a view over the tabs, as the strip's
+  // view is only the strip's height. Clicking anywhere else closes it.
+
+  onDownloads(contents, message) {
+    const action = message.action
+    if (contents === this.strip.webContents) {
+      if (action === "toggle") this.togglePanel(message.rect)
+      return
+    }
+    if (!this.isPanel(contents)) return
+    const item = typeof message.id === "string" ? downloads.find(message.id) : null
+    if (action === "ready") {
+      this.showDownloads()
+    } else if (action === "size") {
+      const height = parseInt(message.height, 10)
+      if (height > 0) this.panelHeight = height
+      if (this.panelOpen) this.layoutPanel()
+    } else if (action === "close") {
+      this.closePanel({ refocus: true })
+    } else if (action === "open" && item?.state === "completed") {
+      shell.openPath(item.path)
+    } else if (action === "show" && item?.state === "completed") {
+      shell.showItemInFolder(item.path)
+    } else if (action === "cancel" && item) {
+      // gone from the list as it stops, along with the part it had
+      liveDownloads.get(item.id)?.cancel()
+      downloads.dismiss(item.id)
+    } else if (action === "dismiss" && item) {
+      downloads.dismiss(item.id)
+    } else if (action === "dismiss_all") {
+      downloads.dismissAll()
+    } else if (action === "always" && downloads.lastFolder) {
+      downloads.setFolder(downloads.lastFolder)
+    } else if (action === "ask") {
+      downloads.setFolder(null)
+    } else if (action === "choose") {
+      this.chooseDownloadsFolder()
+    }
+  }
+
+  // The click on the button that closed it, as the list lost focus to the
+  // strip, doesn't open it again
+  togglePanel(rect) {
+    if (this.panelOpen) {
+      this.closePanel({ refocus: true })
+      return
+    }
+    if (Date.now() - this.panelClosedAt < 300 || !downloads.items.length) return
+    const { width } = this.win.getContentBounds()
+    if (rect && Number.isFinite(rect.x) && Number.isFinite(rect.width)) this.panelRight = Math.max(0, width - (rect.x + rect.width))
+    this.openPanel()
+  }
+
+  openPanel() {
+    if (!this.panel) this.makePanel()
+    this.panelOpen = true
+    this.win.contentView.addChildView(this.panel) // on top of the tabs
+    this.layoutPanel()
+    this.panel.webContents.focus()
+    downloads.seen()
+    this.showDownloads()
+  }
+
+  closePanel({ refocus = false } = {}) {
+    if (!this.panelOpen) return
+    this.panelOpen = false
+    this.panelClosedAt = Date.now()
+    this.win.contentView.removeChildView(this.panel)
+    if (refocus) this.current?.view.webContents.focus()
+  }
+
+  // Under its button, its right edge at the button's, as high as its page
+  // asks for, up to the window's bottom
+  layoutPanel() {
+    const { width, height } = this.win.getContentBounds()
+    const panelWidth = Math.min(PANEL_WIDTH, width)
+    const right = width - this.panelRight + PANEL_MARGIN
+    const x = Math.max(0, Math.min(right - panelWidth, width - panelWidth))
+    const panelHeight = Math.max(0, Math.min(this.panelHeight, height - STRIP_HEIGHT))
+    this.panel.setBounds({ x, y: STRIP_HEIGHT, width: panelWidth, height: panelHeight })
+  }
+
+  makePanel() {
+    this.panel = this.makeView(stripSession())
+    const contents = this.panel.webContents
+    this.panel.setBackgroundColor("#00000000")
+    contents.on("dom-ready", () => {
+      contents.insertCSS("html, body { background: transparent !important; }").catch(() => {})
+    })
+    contents.on("blur", () => this.closePanel())
+    contents.on("will-navigate", (event) => event.preventDefault())
+    contents.setWindowOpenHandler(() => ({ action: "deny" }))
+    contents.loadURL(`${this.base}/desktop/downloads`)
+  }
+
+  // The strip's button, and the list, as they are now. Older strips have
+  // no downloads, and don't hear of them.
+  showDownloads(summary = downloads.summary(), view = null) {
+    if (this.stripReady) {
+      const script = `window.overbeeTabStrip && window.overbeeTabStrip.downloads && window.overbeeTabStrip.downloads(${JSON.stringify(summary)})`
+      this.strip.webContents.executeJavaScript(script).catch(() => {})
+    }
+    if (!this.panelOpen) return
+    if (!summary.count) {
+      this.closePanel({ refocus: true })
+      return
+    }
+    const script = `window.overbeeDownloads && window.overbeeDownloads.update(${JSON.stringify(view || downloads.view())})`
+    this.panel.webContents.executeJavaScript(script).catch(() => {})
+  }
+
+  // A folder to save every download to, without asking, from the list's
+  // Choose…, which opens again once it's picked
+  async chooseDownloadsFolder() {
+    const reopen = this.panelOpen
+    const { canceled, filePaths } = await dialog.showOpenDialog(this.win, {
+      title: "Save downloads to", buttonLabel: "Save here",
+      defaultPath: downloads.folder || downloads.lastFolder || app.getPath("downloads"),
+      properties: ["openDirectory", "createDirectory"],
+    })
+    if (!canceled && filePaths[0]) downloads.setFolder(filePaths[0])
+    if (reopen && !this.closed && downloads.items.length) this.openPanel()
   }
 
   // Moves a tab beside the rest of its project's, as it says what it is
@@ -919,25 +1071,61 @@ function safePath(uri) {
   try { return new URL(uri).pathname } catch { return "" }
 }
 
-// Downloads, an image saved from its right-click menu or a video's from its
-// ⋮ menu, go straight to ~/Downloads without asking where, as a browser's
-// do, each under a name of its own: "cat.png", then "cat (1).png"
-function saveDownloads(ses) {
-  ses.on("will-download", (_event, item) => {
-    const dir = app.getPath("downloads")
-    try { fs.mkdirSync(dir, { recursive: true }) } catch { /* setSavePath's error, then */ }
-    item.setSavePath(freePath(dir, item.getFilename() || "download"))
-  })
+// Downloads: an attachment's, a chat's, an image saved from its right-click
+// menu, a video's from its ⋮ menu. Each asks where to save it, in the system's
+// Save dialog, until the downloads list sets a folder to save them all to,
+// each under a name of its own there: "cat.png", then "cat (1).png". Every
+// window's strip shows them (downloads.js), the last 20, kept for next time.
+let downloads = null // made as the app's ready
+const liveDownloads = new Map() // id => Electron's DownloadItem, while it's going
+let downloadsShown = null // the next showing of them, a tenth of a second on
+
+// Every window's button and list, a tenth of a second on: bytes come in far
+// more often than that
+function downloadsChanged() {
+  downloadsShown ||= setTimeout(() => {
+    downloadsShown = null
+    const summary = downloads.summary()
+    const view = windows.some((w) => w.panelOpen) ? downloads.view() : null
+    for (const window of windows) window.showDownloads(summary, view)
+  }, 100)
 }
 
-// A path in dir for name that no file has yet
-function freePath(dir, name) {
-  name = path.basename(name).replace(/^\.+/, "") || "download"
-  const ext = path.extname(name)
-  const stem = name.slice(0, name.length - ext.length)
-  let candidate = path.join(dir, name)
-  for (let n = 1; fs.existsSync(candidate); n++) candidate = path.join(dir, `${stem} (${n})${ext}`)
-  return candidate
+// Whether a window has the list open, where a download's seen as it comes
+const downloadsSeen = () => windows.some((w) => w.panelOpen)
+
+function trackDownloads(ses) {
+  ses.on("will-download", (_event, item) => {
+    const name = item.getFilename() || "download"
+    let id = null
+    // In the list once its file's chosen: at once, saved to the folder set,
+    // or once it's picked in the Save dialog, which Electron shows itself
+    // when there's no path. A dialog cancelled, and it's never listed.
+    const start = (picked) => {
+      id = downloads.add({
+        name: path.basename(item.getSavePath()), file: item.getSavePath(), total: item.getTotalBytes(), received: item.getReceivedBytes(), picked, seen: downloadsSeen(),
+      }).id
+      liveDownloads.set(id, item)
+    }
+    const folder = downloads.defaultFolder()
+    if (folder) {
+      item.setSavePath(freePath(folder, name))
+      start(false)
+    } else {
+      const dir = [downloads.lastFolder, app.getPath("downloads")].find((d) => d && fs.existsSync(d)) || os.homedir()
+      item.setSaveDialogOptions({ title: "Save Download", defaultPath: path.join(dir, path.basename(name)) })
+    }
+    item.on("updated", () => {
+      if (!id && item.getSavePath()) start(true)
+      if (id) downloads.progress(id, { received: item.getReceivedBytes(), total: item.getTotalBytes() })
+    })
+    item.once("done", (_e, state) => {
+      if (!id && item.getSavePath() && state === "completed") start(true)
+      if (!id) return
+      liveDownloads.delete(id)
+      downloads.finish(id, state, { received: item.getReceivedBytes(), total: item.getTotalBytes(), seen: downloadsSeen() })
+    })
+  })
 }
 
 // The server
@@ -1295,7 +1483,8 @@ function main() {
       ses.setPermissionRequestHandler((_contents, _permission, callback, details) => callback(trusted(details.requestingUrl)))
       ses.setPermissionCheckHandler((_contents, _permission, requestingOrigin) => trusted(requestingOrigin))
     }
-    saveDownloads(session.defaultSession)
+    downloads = new Downloads({ file: DOWNLOADS, onChange: downloadsChanged })
+    trackDownloads(session.defaultSession)
 
     // Only the primary instance gets here, so only it starts a server, and
     // SearXNG beside it, when one's packaged and none answers on its port

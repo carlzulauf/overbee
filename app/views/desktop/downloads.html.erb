@@ -1,0 +1,24 @@
+<%# The desktop app's downloads, the list under its strip's downloads button, in a see-through view of its own over the
+    tabs, which the app sizes to the card, as high as it asks for, and fills in with them (desktop_downloads_controller.js).
+    The clear margin round the card is for its shadow; the card's right edge is the button's. %>
+<div class="flex h-screen flex-col px-2 pt-1 pb-2 select-none" data-controller="desktop-downloads"
+     data-action="keydown.esc@window->desktop-downloads#close">
+  <section class="flex max-h-full min-h-0 flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-lg"
+           aria-label="Downloads">
+    <header class="shrink-0 border-b border-base-300 px-3 py-2" data-desktop-downloads-target="header">
+      <div class="flex items-center gap-2">
+        <h2 class="flex-1 text-sm font-semibold">Downloads</h2>
+        <button type="button" class="btn btn-ghost btn-xs" data-action="desktop-downloads#dismissAll"
+                data-desktop-downloads-target="dismissAll">Dismiss all</button>
+      </div>
+      <%# Where they're saved: asked each time, or a folder set, and the buttons that change it %>
+      <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-base-content/70"
+         data-desktop-downloads-target="folder"></p>
+    </header>
+    <ul class="min-h-0 flex-1 overflow-y-auto p-1" data-desktop-downloads-target="list"></ul>
+  </section>
+  <%# The icons the rows are drawn with %>
+  <template data-desktop-downloads-target="icon" data-icon="file"><%= icon(:document_text, class: "size-5 shrink-0 opacity-60") %></template>
+  <template data-desktop-downloads-target="icon" data-icon="folder"><%= icon(:folder) %></template>
+  <template data-desktop-downloads-target="icon" data-icon="close"><%= icon(:x_mark) %></template>
+</div>

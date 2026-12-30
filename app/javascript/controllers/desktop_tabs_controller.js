@@ -20,15 +20,23 @@ const FADE = 24
 //
 // state: { groups: [{ id, number, title, subtitle, local, home, active, tools: { tool => url },
 //          tabs: [{ id, title, tool, active }] }], windows: bool }
+//
+// The downloads button slides in once the shell says there are downloads
+// (window.overbeeTabStrip.downloads), bright while there's one I haven't
+// looked at, with a pie behind it filling as the ones going come in, or a
+// wedge going round while one's size isn't known. A click asks the shell to
+// open their list under it. An older shell never says, and it stays hidden.
+//
+// downloads: { count, active, progress: 0..1 or null, unseen: bool }
 export default class extends Controller {
-  static targets = ["groups", "icon", "scroller", "scrollLeft", "scrollRight"]
+  static targets = ["groups", "icon", "scroller", "scrollLeft", "scrollRight", "downloads", "downloadsButton", "downloadsPie"]
   // signed out, the strip is the title bar alone, and the shell holds its
   // tabs back until it's ready, once signed in (desktop/signed_out)
   static values = { signedOut: Boolean }
 
   connect() {
     if (this.signedOutValue) return
-    window.overbeeTabStrip = { update: (state) => this.render(state) }
+    window.overbeeTabStrip = { update: (state) => this.render(state), downloads: (state) => this.renderDownloads(state) }
     this.onWheel = (event) => this.wheel(event)
     this.element.addEventListener("wheel", this.onWheel, { passive: false })
     this.resizeObserver = new ResizeObserver(() => this.updateOverflow())
@@ -41,6 +49,7 @@ export default class extends Controller {
     delete window.overbeeTabStrip
     this.element.removeEventListener("wheel", this.onWheel)
     this.resizeObserver?.disconnect()
+    clearTimeout(this.pieTimer)
   }
 
   scrollTabsLeft() {
@@ -121,6 +130,43 @@ export default class extends Controller {
 
   fullscreen() {
     sendToShell({ type: "action", action: "fullscreen" })
+  }
+
+  // The shell opens the list under the button, or closes it, as it's open
+  toggleDownloads() {
+    const { x, y, width, height } = this.downloadsButtonTarget.getBoundingClientRect()
+    sendToShell({ type: "downloads", action: "toggle", rect: { x, y, width, height } })
+  }
+
+  renderDownloads({ count = 0, active = 0, progress = null, unseen = false } = {}) {
+    const shown = count > 0
+    this.downloadsTarget.toggleAttribute("data-shown", shown)
+    this.downloadsTarget.inert = !shown
+    const button = this.downloadsButtonTarget
+    button.classList.toggle("text-info", unseen)
+    button.classList.toggle("bg-info/15", unseen)
+    button.classList.toggle("opacity-60", !unseen)
+    button.title = unseen ? "Downloads: new" : "Downloads"
+    button.setAttribute("aria-label", button.title)
+    this.renderPie(active, progress)
+  }
+
+  // Shown while any are going, filled as they come in; once they're done,
+  // full, then gone
+  renderPie(active, progress) {
+    const pie = this.downloadsPieTarget
+    clearTimeout(this.pieTimer)
+    if (active) {
+      this.pieShown = true
+      pie.classList.remove("opacity-0")
+      pie.classList.toggle("animate-spin", progress === null)
+      pie.style.background = pieBackground(progress === null ? 0.25 : progress)
+    } else if (this.pieShown) {
+      this.pieShown = false
+      pie.classList.remove("animate-spin")
+      pie.style.background = pieBackground(1)
+      this.pieTimer = setTimeout(() => pie.classList.add("opacity-0"), 300)
+    }
   }
 
   render(state) {
@@ -252,6 +298,13 @@ export default class extends Controller {
   icon(name) {
     return this.iconTargets.find((template) => template.dataset.icon === name).content.cloneNode(true)
   }
+}
+
+// A pie of the info colour, filled to turn (0..1) over a faint ring of it
+function pieBackground(turn) {
+  const filled = "color-mix(in oklab, var(--color-info) 45%, transparent)"
+  const rest = "color-mix(in oklab, var(--color-info) 12%, transparent)"
+  return `conic-gradient(${filled} ${turn}turn, ${rest} 0)`
 }
 
 function element(tag, className) {

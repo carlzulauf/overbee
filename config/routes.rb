@@ -22,6 +22,7 @@ Rails.application.routes.draw do
   # The desktop app's tab strip (desktop/)
   get "desktop/tabs" => "desktop#tabs", :as => :desktop_tabs
   get "desktop/signed_out" => "desktop#signed_out", :as => :desktop_signed_out
+  get "desktop/downloads" => "desktop#downloads", :as => :desktop_downloads
   get "stats" => "stats#show"
   # Every project's attachments and chats, searched at once
   get "search" => "searches#show"

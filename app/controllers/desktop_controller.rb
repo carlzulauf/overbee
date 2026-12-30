@@ -1,11 +1,17 @@
 # The desktop app's tab strip (desktop/), a page of its own above its tabs,
-# which the app fills in with them (desktop_tabs_controller.js)
+# which the app fills in with them (desktop_tabs_controller.js), and the list
+# of its downloads, under the strip's button, which it fills in with those
+# (desktop_downloads_controller.js)
 class DesktopController < ApplicationController
   helper ToolIcons
 
   skip_before_action :require_sign_in!, :recheck_if_due!, only: :signed_out
 
   def tabs
+    render layout: "plain"
+  end
+
+  def downloads
     render layout: "plain"
   end
 

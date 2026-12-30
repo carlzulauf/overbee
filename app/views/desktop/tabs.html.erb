@@ -32,6 +32,20 @@
           data-action="desktop-tabs#fullscreen">
     <%= icon(:arrows_pointing_out) %>
   </button>
+  <%# Downloads, which slides in once there are any, and out once they're all dismissed: bright while there's one
+      I haven't looked at, with a pie behind it of how far along the ones going are, and their list under it, which
+      the app shows in a view of its own (desktop/downloads) %>
+  <div class="-ml-2 w-0 shrink-0 overflow-hidden opacity-0 transition-[width,margin,opacity] duration-300 ease-out
+              data-[shown]:ml-0 data-[shown]:w-6 data-[shown]:opacity-100"
+       inert data-desktop-tabs-target="downloads">
+    <button type="button" class="btn btn-ghost btn-xs btn-square relative isolate transition-colors duration-300"
+            title="Downloads" aria-label="Downloads" aria-haspopup="dialog"
+            data-desktop-tabs-target="downloadsButton" data-action="desktop-tabs#toggleDownloads">
+      <span class="absolute inset-0 -z-10 rounded-full opacity-0 transition-opacity duration-500"
+            data-desktop-tabs-target="downloadsPie"></span>
+      <%= icon(:arrow_down_tray) %>
+    </button>
+  </div>
   <button type="button" class="btn btn-ghost btn-xs btn-square shrink-0" title="Quit" aria-label="Quit"
           data-action="desktop-tabs#quit">
     <%= icon(:x_mark) %>

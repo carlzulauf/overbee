@@ -18,12 +18,12 @@
   </div>
   <% unless @status.up_to_date? %>
     <% if @status.deploying? %>
-      <button type="button" class="btn btn-primary self-start" disabled>
+      <button type="button" class="btn btn-primary self-center" disabled>
         <span class="loading loading-spinner loading-sm"></span>
         Deploying…
       </button>
     <% elsif @status.deployable? %>
-      <%= button_to deploy_path, class: "btn btn-primary", form: {class: "self-start"} do %>
+      <%= button_to deploy_path, class: "btn btn-primary", form: {class: "self-center"} do %>
         <%= icon(:rocket_launch) %>
         Deploy <%= @status.short(@status.latest) %>
       <% end %>

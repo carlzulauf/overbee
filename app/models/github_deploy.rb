@@ -1,14 +1,14 @@
 require "open3"
 
-# A deploy started by a push to main on GitHub, which tells overbee with a
-# webhook (GithubWebhooksController): pushed by hand, or by a pull request
-# merging. It runs bin/deploy_latest as bin/deploy does, as a transient
-# user unit, overbee-deploy-<time>-<sha>, outside this overbee's service,
-# so the restart it ends with doesn't stop it. Nothing waits for it here:
+# A deploy of main, started by the Deploy button (DeploysController) once
+# GitHub's webhook has said main's moved (DeployStatus). It runs
+# bin/deploy_latest as bin/deploy does, as a transient user unit,
+# overbee-deploy-<time>-<sha>, outside this overbee's service, so the
+# restart it ends with doesn't stop it. Nothing waits for it here:
 # `journalctl --user -u overbee-deploy-*` on this machine has its output.
 #
-# Only production deploys like this (overbee.yml's github_deploys), and only
-# for a push signed with the webhook's secret, which the credentials have as
+# Only production deploys itself (overbee.yml's github_deploys), and only
+# it takes GitHub's webhook, signed with the secret the credentials have as
 # github_webhook_secret.
 #
 #   GithubDeploy.new(sha: "a692595...").start!  # => "overbee-deploy-20261211-101500-a692595"
@@ -17,7 +17,11 @@ class GithubDeploy
 
   BRANCH = "refs/heads/main"
 
-  def self.enabled? = OVERBEE[:github_deploys].present? && secret.present?
+  # Whether this overbee deploys itself
+  def self.deployable? = OVERBEE[:github_deploys].present?
+
+  # Whether it takes GitHub's webhook
+  def self.enabled? = deployable? && secret.present?
 
   def self.secret = Rails.application.credentials.github_webhook_secret
 
@@ -28,9 +32,8 @@ class GithubDeploy
     ActiveSupport::SecurityUtils.secure_compare(expected, signature)
   end
 
-  # Whether a push event's payload is one to deploy for: main moved, not
-  # deleted
-  def self.deploys?(payload)
+  # Whether a push event's payload moved main, rather than deleting it
+  def self.main_moved?(payload)
     payload["ref"] == BRANCH && !payload["deleted"]
   end
 

@@ -1,0 +1,34 @@
+<div id="<%= ID %>" class="flex flex-col gap-3">
+  <div class="flex items-start gap-3">
+    <% if @status.up_to_date? %>
+      <%= icon(:check_circle, class: "size-8 shrink-0 text-success") %>
+    <% else %>
+      <%= icon(:exclamation_triangle, class: "size-8 shrink-0 text-warning") %>
+    <% end %>
+    <div class="flex min-w-0 flex-col gap-1">
+      <h2 class="card-title text-base"><%= headline %></h2>
+      <p class="text-sm opacity-70">
+        <% if @status.up_to_date? %>
+          Running <%= commit_link(@status.deployed) %>, the latest on main.
+        <% else %>
+          The latest on main is <%= commit_link(@status.latest) %>. Running <%= commit_link(@status.deployed) %>.
+        <% end %>
+      </p>
+    </div>
+  </div>
+  <% unless @status.up_to_date? %>
+    <% if @status.deploying? %>
+      <button type="button" class="btn btn-primary self-start" disabled>
+        <span class="loading loading-spinner loading-sm"></span>
+        Deploying…
+      </button>
+    <% elsif @status.deployable? %>
+      <%= button_to deploy_path, class: "btn btn-primary", form: {class: "self-start"} do %>
+        <%= icon(:rocket_launch) %>
+        Deploy <%= @status.short(@status.latest) %>
+      <% end %>
+    <% else %>
+      <p class="text-sm opacity-70">This overbee doesn't deploy itself.</p>
+    <% end %>
+  <% end %>
+</div>

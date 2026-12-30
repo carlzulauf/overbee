@@ -5,6 +5,7 @@
     <%= link_to @title, href, class: "btn btn-ghost text-xl" %>
   </div>
   <% if @user %>
+    <%= turbo_stream_from DeployStatus::STREAM %>
     <button type="button" popovertarget="<%= MENU_ID %>" style="anchor-name: --<%= MENU_ID %>"
             class="btn btn-ghost btn-circle avatar avatar-placeholder" aria-label="Account">
       <div class="w-10 rounded-full bg-neutral text-neutral-content">
@@ -23,6 +24,8 @@
           <%= link_to menu_item(:models, "Models"), models_path, class: "btn btn-outline btn-secondary w-full" %>
           <%= link_to menu_item(:connectors, "Connectors"), connectors_path, class: "btn btn-outline btn-secondary w-full" %>
           <%= button_to menu_item(:sign_out, "Sign out"), sign_out_path, method: :delete, class: "btn btn-outline btn-error w-full", form: {class: "w-full"} %>
+          <%# Only while overbee's behind main (DeployStatus), kept up to date by its stream %>
+          <%= render DeployMenuComponent.new(status: deploy_status) %>
         </div>
       </div>
     </div>

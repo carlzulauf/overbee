@@ -48,6 +48,8 @@ class AppHeaderComponent < ApplicationComponent
     icon(MENU_ICONS.fetch(item), class: "size-4 shrink-0") + tag.span(label, class: "flex-1 text-center")
   end
 
+  def deploy_status = DeployStatus.current
+
   def initials
     @user.display_name.split.filter_map { |word| word[0] if word.match?(/\A\p{L}/) }.first(2).join.upcase
   end

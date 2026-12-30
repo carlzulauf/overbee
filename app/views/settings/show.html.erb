@@ -2,7 +2,7 @@
 <% content_for :main_class, "max-w-5xl" %>
 <% content_for :footer, true %>
 
-<% sections = { "terminal-emulator" => "Terminal emulator", "projects-open-in" => "Projects open in",
+<% sections = { "deployed" => "Deployed", "terminal-emulator" => "Terminal emulator", "projects-open-in" => "Projects open in",
                 "context" => "Context", "web-search" => "Web search", "trusted-media" => "Trusted media", "cli-sign-ins" => "CLI sign-ins", "shortcuts" => "Keyboard shortcuts" } %>
 
 <h1 class="text-lg font-semibold">Settings</h1>
@@ -18,6 +18,13 @@
   </nav>
 
   <div class="flex min-w-0 flex-1 flex-col gap-4">
+    <%# Whether overbee's running what's on main, with a button to deploy it when it isn't (DeployStatus) %>
+    <section id="deployed" class="card card-sm scroll-mt-16 bg-base-100 shadow-sm" data-section-nav-target="section">
+      <div class="card-body">
+        <%= render DeployStatusComponent.new(status: DeployStatus.current) %>
+      </div>
+    </section>
+
     <section id="terminal-emulator" class="card card-sm scroll-mt-16 bg-base-100 shadow-sm" data-section-nav-target="section">
       <div class="card-body">
         <h2 class="card-title text-base">Terminal emulator</h2>

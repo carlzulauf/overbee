@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 # Deploys origin/main on overbee's machine, in its checkout: pulls it, then
-# runs bin/deploy_on_server, as it's just been pulled. Both bin/deploy and a
-# push to main on GitHub (GithubWebhooksController) start it, each as a
+# runs bin/deploy_on_server, as it's just been pulled. Both bin/deploy and
+# overbee's Deploy button (DeploysController) start it, each as a
 # transient user unit, overbee-deploy-<time>, so it goes on to the end
 # however the SSH session or the overbee that started it ends.
 #
 # One runs at a time: another waits for the one going to finish, then pulls.
 # One that finds what it pulled is what's deployed already says so and
-# stops, so pushes that come close together are deployed once, by whichever
-# gets there first, and bin/deploy, whose own push started one, waits for
-# it rather than deploying again. What's deployed is only written once a
+# stops, so deploys started close together deploy once, by whichever gets
+# there first. What's deployed is only written once a
 # deploy has succeeded, so one that failed is tried again. --force deploys
 # all the same.
 #

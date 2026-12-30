@@ -1399,6 +1399,12 @@ module Execute
       # end at once
       IRB.conf[:PROMPT_MODE] = :DEFAULT
       input = IRB::RelineInputMethod.new(IRB::RegexpCompletor.new)
+      # It opened IOs of its own on STDIN's descriptor and STDOUT's, which
+      # (STDOUT being a Stream) is the terminal's. Replaced here, they'd
+      # close those descriptors whenever they're collected, the terminal's
+      # mid-session on a busy machine, ending the REPL with what was typed
+      # unread.
+      %i[@stdin @stdout].each { |name| input.instance_variable_get(name).autoclose = false }
       input.instance_variable_set(:@stdin, terminal)
       input.instance_variable_set(:@stdout, terminal)
       IRB::Irb.new(IRB::WorkSpace.new(TOPLEVEL_BINDING), input).run(IRB.conf)

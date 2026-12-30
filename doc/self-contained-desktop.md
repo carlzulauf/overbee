@@ -466,9 +466,17 @@ a flake, on this machine or a remote one:
 
 ### As built
 
-- **`OVERBEE_SERVER`** is set by the wrapper, with `--set-default`, so it
-  can still be pointed elsewhere. `OVERBEE_ROOT` wins when it's set, and
-  runs the checkout's `bin/native` in its dev shell as before.
+- **The packaged server** is the wrapper's `OVERBEE_PACKAGED_SERVER`, the
+  `server` setting's default, so `--server`, `OVERBEE_SERVER` or
+  `desktop.yml` can point it elsewhere (`desktop/settings.js`). `root`
+  (`--root`, `OVERBEE_ROOT`) wins when it's set, and runs the checkout's
+  `bin/native` in its dev shell as before.
+- **Settings:** every one is a flag, an environment variable, and a key in
+  `$XDG_CONFIG_HOME/overbee/desktop.yml` (`~/.config` by default), in that
+  order, read with the `yaml` npm package, which the package gets from
+  `desktop/package-lock.json` (`importNpmLock`). A bad value or an unknown
+  key gets a warning on stderr and is skipped. `checks.desktop` runs
+  `desktop/test/` with node's test runner.
 - **Single instance:** the server starts in `do_startup`, which only the
   primary instance runs, and `do_activate` presents the window there is.
   It's one window, since the tabs' state (`tabs.json`) is one.
@@ -484,9 +492,10 @@ a flake, on this machine or a remote one:
   the server when the app is killed, and does within a second. The server
   starts through bash, which closes the descriptors it would inherit from
   Chromium, as Python's `close_fds` did.
-- **SearXNG, for `web_search`:** the wrapper sets `OVERBEE_SEARXNG` to
-  `nix/searxng.nix`'s `overbee-searxng`. In native mode (no `--url`), the
-  app checks `127.0.0.1:8888/healthz` (`OVERBEE_SEARXNG_PORT`), and when
+- **SearXNG, for `web_search`:** the wrapper sets `OVERBEE_PACKAGED_SEARXNG`
+  to `nix/searxng.nix`'s `overbee-searxng`, the `searxng` setting's default.
+  In native mode (no `url`), the app checks `127.0.0.1:8888/healthz`
+  (`searxng-port`, which the server and SearXNG are told), and when
   nothing answers, starts it beside the server, the same way (its own
   process group, the pipe watchdog, `searxng.log` beside `server.log`), and
   stops it when it quits. One that was already answering is used and left

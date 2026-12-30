@@ -72,6 +72,14 @@ To install it on NixOS, add overbee to your flake's inputs and its overlay to ni
 
 That puts `overbee-desktop` on your PATH, and Overbee in your app launcher. It runs its own local server on `127.0.0.1:3337`, with its data in `~/.local/share/overbee`. Set `OVERBEE_URL` or pass `--url` to point it at another overbee instead.
 
+Each of its flags can be set in `~/.config/overbee/desktop.yml` too (or under `$XDG_CONFIG_HOME`), by the flag's name, so it opens your overbee with no arguments, from the app launcher too:
+
+```yaml
+url: https://overbee.example.com
+```
+
+A flag wins over its environment variable, and the variable wins over the file. `overbee-desktop --help` lists them all: `url`, `native-port`, `searxng-port`, `root`, `server` and `searxng`.
+
 If you want to tinker with overbee desktop, clone the repo and run this from it:
 
 ```

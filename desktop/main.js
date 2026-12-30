@@ -10,14 +10,18 @@
 // desktop shortcuts, which the window takes before any page sees them (Ctrl+W,
 // Ctrl+Tab, F11...).
 //
-// With no OVERBEE_URL or --url, it opens this machine's own overbee, the
-// native environment on 127.0.0.1:3337, starting it if it isn't running: the
-// package's overbee-server (OVERBEE_SERVER), or a checkout's bin/native when
-// OVERBEE_ROOT names one. The server it started stops when it quits. So does
-// the SearXNG it starts beside it, for web_search, the package's
-// (OVERBEE_SEARXNG), when nothing answers on SearXNG's port already.
+// With no url setting, it opens this machine's own overbee, the native
+// environment on 127.0.0.1:3337, starting it if it isn't running: the
+// package's overbee-server (server), or a checkout's bin/native when root
+// names one. The server it started stops when it quits. So does the SearXNG
+// it starts beside it, for web_search, the package's (searxng), when nothing
+// answers on SearXNG's port already.
 //
-//     overbee-desktop [--url URL]
+// Each setting is a flag, an environment variable, or a key in
+// ~/.config/overbee/desktop.yml (settings.js):
+//
+//     overbee-desktop [--url URL] [--native-port PORT] [--searxng-port PORT]
+//                     [--root DIR] [--server PATH] [--searxng PATH]
 
 const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, clipboard, ipcMain, nativeImage, session, shell } = require("electron")
 const { spawn } = require("node:child_process")
@@ -26,6 +30,14 @@ const http = require("node:http")
 const https = require("node:https")
 const os = require("node:os")
 const path = require("node:path")
+const settings = require("./settings")
+
+// Electron's argv has Chromium's switches and the app's directory too
+const SETTINGS = settings.load({ argv: process.argv.slice(1) })
+if (SETTINGS.help) {
+  process.stdout.write(settings.usage())
+  process.exit(0)
+}
 
 const APP_ID = "io.mrks.Overbee"
 const TOOLS = ["home", "rbbot", "terminal", "editor"]
@@ -35,9 +47,9 @@ const CACHE = path.join(xdg("XDG_CACHE_HOME", ".cache"), "overbee-desktop")
 const STATE_DIR = path.join(xdg("XDG_STATE_HOME", ".local/state"), "overbee-desktop")
 const STATE = path.join(STATE_DIR, "tabs.json")
 const SERVER_LOG = path.join(STATE_DIR, "server.log")
-const NATIVE_PORT = parseInt(process.env.OVERBEE_NATIVE_PORT || "3337", 10)
+const NATIVE_PORT = SETTINGS.nativePort
 // SearXNG's, where the native overbee looks for it (config/environments/native.rb)
-const SEARXNG_PORT = parseInt(process.env.OVERBEE_SEARXNG_PORT || "8888", 10)
+const SEARXNG_PORT = SETTINGS.searxngPort
 const SEARXNG_LOG = path.join(STATE_DIR, "searxng.log")
 const STRIP_HEIGHT = 40
 
@@ -917,17 +929,17 @@ const onPath = (name) => (process.env.PATH || "").split(":").some((dir) => {
   try { fs.accessSync(path.join(dir, name), fs.constants.X_OK); return true } catch { return false }
 })
 
-// How to run this machine's own overbee: from a checkout when OVERBEE_ROOT
-// names one, for working on overbee, in its dev shell, or else the packaged
-// server the wrapper names (OVERBEE_SERVER). [command, args, cwd], or null.
+// How to run this machine's own overbee: from a checkout when root names
+// one, for working on overbee, in its dev shell, or else the server setting,
+// the packaged one by default. [command, args, cwd], or null.
 function serverCommand() {
-  const root = process.env.OVERBEE_ROOT
+  const root = SETTINGS.root
   if (root) {
     if (!fs.existsSync(path.join(root, "bin/native"))) return null
     if (onPath("direnv")) return ["direnv", ["exec", root, "bin/native"], root]
     return ["nix", ["develop", root, "--command", "bin/native"], root]
   }
-  const server = process.env.OVERBEE_SERVER
+  const server = SETTINGS.server
   if (server) {
     try {
       fs.accessSync(server, fs.constants.X_OK)
@@ -940,12 +952,12 @@ function serverCommand() {
 }
 
 // SearXNG, for web_search, which the native overbee looks for on its port
-// (OVERBEE_SEARXNG_PORT, 8888): the package's overbee-searxng
-// (OVERBEE_SEARXNG), started beside the server when nothing answers there,
+// (searxng-port, 8888): the package's overbee-searxng, or the searxng
+// setting, started beside the server when nothing answers there,
 // and stopped with it. One that was running already is left as it is.
 // [command, args, cwd], or null.
 function searxngCommand() {
-  const searxng = process.env.OVERBEE_SEARXNG
+  const searxng = SETTINGS.searxng
   if (!searxng) return null
   try {
     fs.accessSync(searxng, fs.constants.X_OK)
@@ -967,14 +979,16 @@ function spawnClean(command, args, options) {
 
 // The server, in a process group of its own, which the app stops when it
 // quits (stopStarted). tmux sessions it started outlive it, in their own
-// systemd scopes. Its output goes to SERVER_LOG.
+// systemd scopes. Its output goes to SERVER_LOG. It's told SearXNG's port,
+// where it looks for it, as SearXNG is, however the port was set.
 function startNative(found) {
-  return startDetached(found, { log: SERVER_LOG, what: "the server", env: { PORT: String(NATIVE_PORT) } })
+  const env = { PORT: String(NATIVE_PORT), OVERBEE_SEARXNG_PORT: String(SEARXNG_PORT) }
+  return startDetached(found, { log: SERVER_LOG, what: "the server", env })
 }
 
 // SearXNG, as the server is, with its output in SEARXNG_LOG
 function startSearxng(found) {
-  return startDetached(found, { log: SEARXNG_LOG, what: "SearXNG" })
+  return startDetached(found, { log: SEARXNG_LOG, what: "SearXNG", env: { OVERBEE_SEARXNG_PORT: String(SEARXNG_PORT) } })
 }
 
 // A command in a process group of its own, with its output in log, which
@@ -984,7 +998,9 @@ function startDetached([command, args, cwd], { log: logPath, what, env: extra = 
   const log = fs.openSync(logPath, "a")
   const env = { ...process.env, ...extra }
   // the wrapper's, for this app alone
-  for (const name of ["CHROME_DESKTOP", "OVERBEE_DESKTOP_BASH", "ELECTRON_FORCE_IS_PACKAGED", "ELECTRON_RUN_AS_NODE"]) delete env[name]
+  const wrappers = ["CHROME_DESKTOP", "OVERBEE_DESKTOP_BASH", "OVERBEE_PACKAGED_SERVER", "OVERBEE_PACKAGED_SEARXNG",
+    "ELECTRON_FORCE_IS_PACKAGED", "ELECTRON_RUN_AS_NODE"]
+  for (const name of wrappers) delete env[name]
   const child = spawnClean(command, args, { cwd, env, detached: true, stdio: ["ignore", log, log] })
   fs.closeSync(log)
   child.on("error", () => {})
@@ -1080,21 +1096,6 @@ function waitingWindow(text) {
   return waiting
 }
 
-function parseArgs(argv) {
-  let url = process.env.OVERBEE_URL || null
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === "--url" && argv[i + 1]) url = argv[++i]
-    else if (argv[i].startsWith("--url=")) url = argv[i].slice(6)
-    else if (argv[i] === "--help" || argv[i] === "-h") {
-      process.stdout.write(`usage: overbee-desktop [--url URL]\n\n  --url URL  the overbee to open (OVERBEE_URL), or else this machine's own on port ${NATIVE_PORT}
-             (OVERBEE_NATIVE_PORT), started if it isn't running: the packaged server
-             (OVERBEE_SERVER), or a checkout's (OVERBEE_ROOT)\n`)
-      process.exit(0)
-    }
-  }
-  return url
-}
-
 // Puts the package's desktop entry and icon in ~/.local/share, where GNOME
 // finds them. On Wayland the shell ignores a window's own icon: it shows the
 // icon of the desktop entry named for the window's app id (APP_ID), and run
@@ -1173,8 +1174,7 @@ function touchIconTheme(userShare) {
 // that's running, which owns the server, if it started one.
 
 function main() {
-  // Electron's argv has Chromium's switches and the app's directory too
-  const url = parseArgs(process.argv.slice(1))
+  const url = SETTINGS.url
   const base = (url || `http://localhost:${NATIVE_PORT}`).replace(/\/+$/, "")
   const native = !url
 
@@ -1277,7 +1277,7 @@ function main() {
     if (native && !(await answering(base))) {
       const found = serverCommand()
       if (found) server = startNative(found)
-      else failure = "No overbee answers here, and there's none to start. Set OVERBEE_ROOT to a checkout, or OVERBEE_URL."
+      else failure = `No overbee answers here, and there's none to start. Set root to a checkout, or url, in ${settings.configPath()}.`
     }
 
     // the windows open last time, or one of the home tab

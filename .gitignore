@@ -47,5 +47,9 @@
 # nix build's out-link
 /result*
 
+# The desktop app's npm dependencies, from npm install in desktop/ (the
+# package gets its own, from desktop/package-lock.json)
+/desktop/node_modules
+
 # Python bytecode, from running the desktop app from the checkout
 __pycache__/

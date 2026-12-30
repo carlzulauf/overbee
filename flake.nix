@@ -110,9 +110,17 @@
             --add-flags $out/share/rbbot-cli/exe/rbbot
         '';
 
+        # The desktop app's npm dependencies (desktop/package-lock.json):
+        # yaml, to read desktop.yml. Each package is fetched by the lock's
+        # integrity hash, so there's no hash here to keep up to date.
+        desktopModules = pkgs.importNpmLock.buildNodeModules {
+          npmRoot = ./desktop;
+          nodejs = pkgs.nodejs;
+        };
+
         # The desktop app (desktop/): an Electron window of Chromium tabs onto
         # an overbee, run with `nix run .#desktop`, which starts the packaged
-        # server (OVERBEE_SERVER) when this machine's isn't running.
+        # server (OVERBEE_PACKAGED_SERVER) when this machine's isn't running.
         desktop = pkgs.stdenv.mkDerivation {
           pname = "overbee-desktop";
           version = pkgs.lib.trim (builtins.readFile ./VERSION);
@@ -121,7 +129,8 @@
           dontBuild = true;
           installPhase = ''
             mkdir -p $out/bin $out/share/overbee-desktop $out/share/applications
-            cp main.js preload.js package.json $out/share/overbee-desktop/
+            cp main.js preload.js settings.js package.json $out/share/overbee-desktop/
+            cp -r ${desktopModules}/node_modules $out/share/overbee-desktop/
             # The nav bar's bee, as the app's icon under its app id: its CSS
             # colours as the light theme's (emerald's neutral and warning),
             # since an icon has no stylesheet, on a square canvas, and a PNG
@@ -137,6 +146,9 @@
             # some other way may not set. CHROME_DESKTOP is its app id there,
             # which GNOME matches to the .desktop file and its icon. The
             # server starts through bash, which closes what it'd inherit.
+            # The packaged server and SearXNG are only defaults: a flag,
+            # OVERBEE_SERVER or OVERBEE_SEARXNG, or desktop.yml overrides
+            # them (desktop/settings.js).
             # Electron 44 (Chromium 152) or later, which renders to the
             # display's colour space (GNOME's gamma 2.2) as Chrome does, so
             # pages' dark colours match Chrome's. Electron 43 (Chromium 150)
@@ -146,8 +158,8 @@
               --add-flags $out/share/overbee-desktop \
               --set CHROME_DESKTOP io.mrks.Overbee.desktop \
               --set-default OVERBEE_DESKTOP_BASH ${pkgs.bash}/bin/bash \
-              --set-default OVERBEE_SERVER ${overbee}/bin/overbee-server \
-              --set-default OVERBEE_SEARXNG ${searxng}/bin/overbee-searxng
+              --set OVERBEE_PACKAGED_SERVER ${overbee}/bin/overbee-server \
+              --set OVERBEE_PACKAGED_SEARXNG ${searxng}/bin/overbee-searxng
             substitute overbee-desktop.desktop $out/share/applications/io.mrks.Overbee.desktop \
               --replace-fail "Exec=overbee-desktop" "Exec=$out/bin/overbee-desktop"
           '';
@@ -203,6 +215,16 @@
             abort "rbbot-ruby: #{result.stderr}" unless result.stdout == "1
 "
           '
+          touch $out
+        '';
+
+        # The desktop app's settings (desktop/settings.js): its flags, their
+        # environment variables and desktop.yml, with node's test runner
+        checks.desktop = pkgs.runCommand "overbee-desktop-check" { } ''
+          cp -r ${./desktop} desktop && chmod -R u+w desktop
+          rm -rf desktop/node_modules
+          ln -s ${desktopModules}/node_modules desktop/node_modules
+          HOME=$TMPDIR ${pkgs.nodejs}/bin/node --test desktop/test/
           touch $out
         '';
 

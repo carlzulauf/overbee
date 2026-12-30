@@ -18,6 +18,11 @@ CI.run do
   # 16 cores and 32 threads, 32 processes were slower, and flaky.
   step "Tests: RSpec", "bundle exec parallel_rspec -n #{Parallel.physical_processor_count} spec"
 
+  # The desktop app's settings, with node's test runner and the npm
+  # dependencies the package gets (the flake's checks.desktop)
+  system = `nix eval --impure --raw --expr builtins.currentSystem`.strip
+  step "Tests: desktop app", "nix build --no-link --print-build-logs .#checks.#{system}.desktop"
+
   # With its own bundle, outside the one bin/ci runs in
   Bundler.with_unbundled_env do
     step "Tests: rbbot CLI", "cd rbbot-cli && (bundle check || bundle install) && bundle exec rspec"

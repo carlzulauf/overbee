@@ -2,13 +2,15 @@ import { Controller } from "@hotwired/stimulus"
 
 // A chat's history. It stays scrolled to the bottom as the reply streams in,
 // unless I've scrolled up, and opens at a message when the URL names one
-// (as a search result does). Broadcasts replace a message whole, so tool
+// (as a search result does). The page has only the end of a long history
+// (see ChatHistory), and loads what's before it as I scroll up to the top
+// of it. Broadcasts replace a message whole, so tool
 // calls and thinking I've opened or closed are put back as I left them. Messages I've
 // queued come after it, and keep it at the bottom too. Each time the page
 // is subscribed to the chat, again after a dropped connection, anything
 // broadcast while it wasn't is fetched.
 export default class extends Controller {
-  static targets = ["scroller", "messages", "queued"]
+  static targets = ["scroller", "messages", "queued", "older"]
 
   connect() {
     this.disclosures = new Map()
@@ -26,6 +28,40 @@ export default class extends Controller {
   disconnect() {
     this.observer?.disconnect()
     this.sourceObserver?.disconnect()
+    this.olderObserver?.disconnect()
+  }
+
+  // The marker above the history when there's more before it, which loads
+  // the messages before it once it's within a screen of being seen, and
+  // again for the next marker, until the history's long enough to scroll
+  olderTargetConnected(marker) {
+    this.olderObserver ??= new IntersectionObserver((entries) => {
+      for (const entry of entries) if (entry.isIntersecting) this.loadOlder(entry.target)
+    }, { root: this.hasScrollerTarget ? this.scrollerTarget : null, rootMargin: "100% 0px 0px 0px" })
+    this.olderObserver.observe(marker)
+  }
+
+  olderTargetDisconnected(marker) {
+    this.olderObserver?.unobserve(marker)
+  }
+
+  // The messages before the marker in its place, with the next marker if
+  // there are more, keeping the messages I'm looking at where they are
+  async loadOlder(marker) {
+    if (this.loadingOlder) return
+    this.loadingOlder = true
+    try {
+      const response = await fetch(marker.dataset.url, { headers: { Accept: "text/html" } })
+      if (!response.ok || !marker.isConnected) return
+      const older = document.createElement("template")
+      older.innerHTML = await response.text()
+      const shown = marker.nextElementSibling
+      const top = shown?.getBoundingClientRect().top
+      marker.replaceWith(older.content)
+      if (shown) this.scrollerTarget.scrollTop += shown.getBoundingClientRect().top - top
+    } finally {
+      this.loadingOlder = false
+    }
   }
 
   scrolled() {
@@ -64,12 +100,23 @@ export default class extends Controller {
   showTarget() {
     const id = decodeURIComponent(window.location.hash.slice(1))
     const target = id && document.getElementById(id)
-    if (!target || !this.element.contains(target)) return false
+    if (!target || !this.element.contains(target)) return this.openAt(id)
     target.closest("details")?.setAttribute("open", "")
     if (target.tagName === "DETAILS") target.open = true
     target.classList.add("highlighted")
     this.pinned = false
     requestAnimationFrame(() => target.scrollIntoView({ block: "center" }))
+    return true
+  }
+
+  // A message or tool call further back than the page's history goes, as a
+  // link from before the page had only part of it names one, loaded again
+  // from that message on
+  openAt(id) {
+    const url = new URL(window.location.href)
+    if (!/^(message|tool_call)_\d+$/.test(id) || url.searchParams.get("at") === id) return false
+    url.searchParams.set("at", id)
+    window.location.replace(url)
     return true
   }
 
@@ -85,7 +132,7 @@ export default class extends Controller {
     const reconnected = this.subscribedBefore
     this.subscribedBefore = true
     if (!reconnected && this.element.querySelector(".chat-status")?.dataset.status !== "generating") return
-    const response = await fetch(window.location.href, { headers: { Accept: "text/html" } })
+    const response = await fetch(this.shownUrl(), { headers: { Accept: "text/html" } })
     if (!response.ok) return
     const page = new DOMParser().parseFromString(await response.text(), "text/html")
     const messages = page.getElementById(this.messagesTarget.id)
@@ -95,6 +142,16 @@ export default class extends Controller {
     const status = this.element.querySelector(".chat-status")
     const freshStatus = status && page.getElementById(status.id)
     if (freshStatus && !newer(status, freshStatus)) status.replaceWith(freshStatus)
+  }
+
+  // The page from the first message it shows on, so it has those I've loaded
+  // by scrolling up, as well as any newer
+  shownUrl() {
+    const url = new URL(window.location.href)
+    url.hash = ""
+    const first = this.messagesTarget.querySelector(":scope > .message[id]")
+    if (first) url.searchParams.set("at", first.id)
+    return url
   }
 
   // The fetched messages in place of the page's, but for any a broadcast

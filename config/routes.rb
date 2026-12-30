@@ -206,7 +206,7 @@ Rails.application.routes.draw do
           # The chat as a file, to import into another overbee (see ChatTransfer)
           get :export
         end
-        resources :messages, only: :create
+        resources :messages, only: [:index, :create]
         # Sending it to another machine's overbee (see ChatDestination)
         resources :sends, only: [:index, :create], controller: "chat_sends"
         resources :compactions, only: [:create, :show], constraints: {id: /\d+/}

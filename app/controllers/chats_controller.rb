@@ -31,11 +31,14 @@ class ChatsController < ApplicationController
     @app_header = rbbot_header
   end
 
+  # The chat, with the end of its history, or from the message or tool call
+  # whose DOM id is at (see ChatHistory)
   def show
     @host = Host.enabled.find_by(name: params[:host_name]) or return head(:not_found)
     @project = HostProjects.for(@host).find(params[:key]) or
       return redirect_to(root_url, alert: "There's no project #{params[:key]} on #{@host.name}")
     @chat = @project.persisted? && @project.chats.find_by(id: params[:id]) or return head(:not_found)
+    @history = ChatHistory.new(@chat, at: params[:at])
     @project.touch_access!
     @app_header = rbbot_header
   end

@@ -136,7 +136,7 @@ RSpec.describe "a project's page", type: :request do
       get "/hosts/local/projects/overbee"
       rows = Nokogiri::HTML(response.body).css("#uploads p.text-xs")
       expect(rows.first.text.squish).to end_with("ago · from Draw a chart")
-      expect(rows.first.at_css("a")["href"]).to eq("/hosts/local/projects/overbee/chats/#{chat.id}#message_#{message.id}")
+      expect(rows.first.at_css("a")["href"]).to eq("/hosts/local/projects/overbee/chats/#{chat.id}?at=message_#{message.id}#message_#{message.id}")
       expect(rows.last.text).not_to include("from")
     end
 

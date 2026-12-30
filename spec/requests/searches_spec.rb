@@ -52,7 +52,7 @@ RSpec.describe "the global search", type: :request do
     expect(titles).to eq(["invoice-april.png", "Accounts", "Invoices to send", "invoice-march.pdf"])
     result = page.css("[aria-label='Search results'] li")[1]
     expect(result.at_css("mark").text.downcase).to eq("invoice")
-    expect(result.at_css("a.font-medium")["href"]).to eq("/hosts/remote/projects/dotfiles/chats/#{messaged.id}#message_#{messaged.messages.last.id}")
+    expect(result.at_css("a.font-medium")["href"]).to eq("/hosts/remote/projects/dotfiles/chats/#{messaged.id}?at=message_#{messaged.messages.last.id}#message_#{messaged.messages.last.id}")
   end
 
   it "shows a chat once, at its newest matching message" do

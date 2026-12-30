@@ -25,7 +25,7 @@ class SearchResultComponent < ApplicationComponent
 
   def path
     if attachment? then host_project_upload_path(@host, @project, upload)
-    else host_project_chat_path(@host, @project, chat, anchor: @result.anchor)
+    else host_project_chat_path(@host, @project, chat, at: @result.anchor, anchor: @result.anchor)
     end
   end
 

@@ -240,7 +240,7 @@ RSpec.describe "rbbot's chats", type: :request do
         get "#{base}/chats", params: {q: "gemfile"}
         links = page.css("turbo-frame#chat_list li a")
         expect(links.map { |link| link["href"] }).to contain_exactly(
-          "#{base}/chats/#{archived.id}#message_#{message.id}", "#{base}/chats/#{active.id}#tool_call_#{call.id}"
+          "#{base}/chats/#{archived.id}?at=message_#{message.id}#message_#{message.id}", "#{base}/chats/#{active.id}?at=tool_call_#{call.id}#tool_call_#{call.id}"
         )
         expect(links.map { |link| link["data-turbo-frame"] }.uniq).to eq(["_top"])
         expect(page.css("mark").map(&:text).map(&:downcase)).to eq(["gemfile", "gemfile"])
@@ -525,6 +525,36 @@ RSpec.describe "rbbot's chats", type: :request do
 
       post "#{base}/chats/#{chat.id}/unarchive"
       expect(chat.reload).not_to be_archived
+    end
+
+    describe "a long chat's history" do
+      let!(:messages) { Array.new(20) { |i| chat.messages.create!(role: "user", content: "Message #{i}") } }
+      let(:chat_path) { "#{base}/chats/#{chat.id}" }
+
+      before { stub_const("ChatHistory::PAGE", 8) }
+
+      def shown = page.css(".message").map { it["id"] }
+      def ids(range) = messages[range].map { "message_#{it.id}" }
+
+      it "opens with its end, after a marker that loads the page before it, and so on to the start" do
+        get chat_path
+        expect(shown).to eq(ids(12..19))
+        marker = page.at_css("#older_chat_#{chat.id}[data-chat-target=older]")
+        expect(marker["data-url"]).to eq("#{chat_path}/messages?before=#{messages[12].id}")
+
+        get marker["data-url"]
+        expect(response.body).not_to include("<html")
+        expect(shown).to eq(ids(4..11))
+        get page.at_css("#older_chat_#{chat.id}")["data-url"]
+        expect(shown).to eq(ids(0..3))
+        expect(page.at_css("#older_chat_#{chat.id}")).to be_nil
+      end
+
+      it "opens from the message a link names" do
+        get chat_path, params: {at: "message_#{messages[3].id}"}
+        expect(shown).to eq(ids(3..19))
+        expect(page.at_css("#older_chat_#{chat.id}")["data-url"]).to end_with("before=#{messages[3].id}")
+      end
     end
   end
 end

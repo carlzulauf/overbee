@@ -13,7 +13,7 @@ class ChatListComponent < ApplicationComponent
 
   def archived_count = @archived_count ||= chats.archived.count
 
-  def result_path(result) = host_project_chat_path(@project.host, @project, result.chat, anchor: result.anchor)
+  def result_path(result) = host_project_chat_path(@project.host, @project, result.chat, at: result.anchor, anchor: result.anchor)
 
   def empty_item(text) = tag.li(text, class: "hidden px-2 py-1 text-sm opacity-60 only:block")
 end

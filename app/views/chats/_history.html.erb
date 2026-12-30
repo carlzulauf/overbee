@@ -1,0 +1,9 @@
+<%# A window of a chat's history (see ChatHistory), after a marker that loads the messages before it once it's scrolled into view (chat_controller.js) %>
+<% chat = history.chat %>
+<% if history.older? %>
+  <div id="<%= dom_id(chat, :older) %>" class="chat-older flex items-center justify-center gap-2 py-2 text-sm opacity-60" data-chat-target="older"
+       data-url="<%= host_project_chat_messages_path(chat.project.host, chat.project, chat, before: history.older_cursor) %>">
+    <span class="loading loading-spinner loading-sm"></span> Loading earlier messages…
+  </div>
+<% end %>
+<%= render MessageComponent.with_collection(history.messages) %>

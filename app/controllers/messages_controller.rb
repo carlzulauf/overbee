@@ -1,4 +1,5 @@
-# My next message in a chat, which starts the model's reply, or, while the
+# A chat's earlier messages, which its page loads as I scroll up, and my
+# next message in it, which starts the model's reply, or, while the
 # model's replying, is queued until the model can take it (see Chat#queue!).
 # /compact compacts the chat instead, once the model's done. A draft's
 # waits in it, unsent, until it's started (see Chat#add_to_draft!).
@@ -6,6 +7,12 @@ class MessagesController < ApplicationController
   include ChatScoped
 
   before_action :find_chat
+
+  # The messages before another (before), which the chat's page puts above
+  # those it shows as I scroll up to them (see ChatHistory)
+  def index
+    render partial: "chats/history", locals: {history: ChatHistory.new(@chat, before: params.require(:before))}
+  end
 
   def create
     content = params[:content].to_s.strip

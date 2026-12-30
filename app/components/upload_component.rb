@@ -26,7 +26,8 @@ class UploadComponent < ApplicationComponent
   def origin_link
     chat, message = Attachments.origin(@upload, @project)
     return unless chat
-    safe_join([" · from ", link_to(chat.title_or_default, host_project_chat_path(@project.host, @project, chat, anchor: (dom_id(message) if message)),
+    at = dom_id(message) if message
+    safe_join([" · from ", link_to(chat.title_or_default, host_project_chat_path(@project.host, @project, chat, at:, anchor: at),
       class: "link link-hover", data: {turbo_frame: "_top"})])
   end
 end

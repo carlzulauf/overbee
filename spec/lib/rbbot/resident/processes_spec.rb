@@ -64,10 +64,11 @@ RSpec.describe Rbbot::Resident do
     expect(output).to include("xterm-256color Reline::ANSI")
   end
 
-  # As it is when there's no Pry, as there isn't with the specs' extensions
+  # As it is when there's no Pry, as there isn't with the specs' extensions.
+  # A garbage collection mid-session once closed the terminal under IRB.
   it "runs IRB on the REPL's terminal when there's no Pry" do
     run(%(Gem.paths = {"GEM_PATH" => Gem.default_dir}\n$LOAD_PATH.reject! { it.include?("/pry-") }\n1))
-    output = repl("6 * 7").gsub(/\e\[[\d;?]*[A-Za-z]/, "")
+    output = repl("6 * 7") { run("GC.start\n1") }.gsub(/\e\[[\d;?]*[A-Za-z]/, "")
     expect(output).to include("so it's IRB").and include("irb(main):001> 6 * 7").and include("=> 42")
   end
 

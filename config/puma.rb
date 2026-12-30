@@ -79,5 +79,8 @@ after_booted do
     # Waits the models set wake their chats once they're over, kept in the
     # database, so one that came due while overbee was down wakes now
     ChatWait.monitor
+    # Chats nobody's used in a week, past each project's 25 most recent,
+    # are archived hourly
+    ChatArchiver.monitor
   end
 end

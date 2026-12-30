@@ -97,6 +97,10 @@ const SESSION_PATH = /^\/hosts\/([^/]+)\/sessions\/([^/]+)$/
 const PAGE_TAB = /^\/(settings|models)(?:\/|$)/
 // Pages a tab goes through as it is, wherever they lead
 const PASS_THROUGH = /^\/(editors\/|auth\/|sign_in|sign_out|cli\/|rails\/)/
+// Files overbee sends as downloads, an upload's, a shared one's, a chat's
+// export: they download from the tab they're clicked in, which stays as it
+// was, rather than going to the home tab for a page that never comes
+const DOWNLOAD_PATH = /\/(download|export)$/
 // How long a click, or a form's post, stands for the navigation it starts
 const GESTURE_MS = 1000
 
@@ -530,7 +534,8 @@ class Window {
       }
       return
     }
-    if (PASS_THROUGH.test(new URL(uri).pathname) || posted) return
+    const pathname = new URL(uri).pathname
+    if (PASS_THROUGH.test(pathname) || DOWNLOAD_PATH.test(pathname) || posted) return
     if (this.navigate(uri, { fromTab: tab, scripted: !clicked })) event.preventDefault()
   }
 
@@ -545,6 +550,7 @@ class Window {
   onOpenWindow(tab, { url }) {
     if (!/^https?:/.test(url)) return { action: "deny" }
     if (!url.startsWith(this.origin)) shell.openExternal(url)
+    else if (DOWNLOAD_PATH.test(new URL(url).pathname)) tab.view.webContents.downloadURL(url)
     else if (!PASS_THROUGH.test(new URL(url).pathname)) this.navigate(url, { fromTab: tab })
     return { action: "deny" }
   }

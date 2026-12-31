@@ -162,6 +162,14 @@ then pulls, and stops there if that's deployed already. `bin/deploy` says how it
 deploy went. `bin/deploy --force`
 deploys again what's deployed already.
 
+Before it migrates, each deploy copies the database to `storage/backups/` on nax
+(`bin/backup_database`), and keeps the last 5. The deploy stops if the copy fails.
+To go back to one, stop `overbee.service`, move `storage/production.sqlite3` and its
+`-wal` and `-shm` files aside, copy the backup into its place, and start it again.
+A migration that rebuilds a table others cascade from, as adding a foreign key
+does in SQLite, needs `disable_ddl_transaction!`; without it, it's refused
+(`config/initializers/sqlite_table_rebuilds.rb`), as it would delete their rows.
+
 A chat's model deploys with `bin/deploy_from_chat` (see the `deploy-overbee`
 skill) and then ends its turn. That script runs `bin/deploy` detached, logging to
 `tmp/deploys/`. When the deploy is done, it runs `bin/rails chat:wake` on nax, which

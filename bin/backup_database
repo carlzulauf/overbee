@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Copies production's database to storage/backups/<time>.sqlite3 before a
+# deploy migrates it (see bin/deploy_on_server), keeping the last 5. SQLite
+# makes the copy (VACUUM INTO), so it's whole though overbee's writing to it.
+# The deploy stops, before it's migrated anything, if this fails.
+#
+#   bin/backup_database [database] [directory]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+database="${1:-storage/production.sqlite3}"
+backups="${2:-storage/backups}"
+keep=5
+[ -f "$database" ] || { echo "There's no $database to back up yet"; exit 0; }
+
+mkdir -p "$backups"
+chmod 700 "$backups"
+backup="$backups/$(date +%Y%m%d-%H%M%S).sqlite3"
+ruby="${OVERBEE_BACKUP_RUBY:-.runtime/bin/overbee-env}"
+[ -x "$ruby" ] || ruby=
+$ruby bundle exec ruby -rsqlite3 -e '
+  database, backup = ARGV
+  SQLite3::Database.new(database, readonly: true) do |db|
+    db.busy_timeout = 30_000
+    db.execute("VACUUM INTO ?", [backup])
+  end
+  SQLite3::Database.new(backup, readonly: true) do |db|
+    result = db.get_first_value("PRAGMA quick_check")
+    abort "The backup is damaged: #{result}" unless result == "ok"
+  end
+' "$database" "$backup"
+echo "Backed up $database to $backup"
+
+# The oldest, past the last few. Only this script names files so.
+find "$backups" -maxdepth 1 -name '[0-9]*-[0-9]*.sqlite3' | sort -r | tail -n +$((keep + 1)) | while read -r old; do rm -- "$old"; done

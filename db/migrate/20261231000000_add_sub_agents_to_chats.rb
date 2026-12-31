@@ -4,7 +4,12 @@
 # whether it's asked the parent a question that's not been answered, and the
 # last message it reported, so a report is sent once. Messages, and those
 # queued, keep who they're from.
+#
+# Outside a transaction, since adding a foreign key to chats rebuilds it
+# (see ForeignKeysOffForRebuilds): run in one, this deleted production's messages.
 class AddSubAgentsToChats < ActiveRecord::Migration[8.1]
+  disable_ddl_transaction!
+
   def change
     add_reference :chats, :parent, foreign_key: {to_table: :chats, on_delete: :nullify}, index: true
     add_column :chats, :spawned_by_tool_call_id, :integer

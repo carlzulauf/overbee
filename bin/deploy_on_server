@@ -12,6 +12,7 @@ nix develop --command bash -c '
   bundle install --quiet
   RAILS_ENV=production SECRET_KEY_BASE_DUMMY=1 bin/rails assets:precompile
 '
+bin/backup_database
 RAILS_ENV=production .runtime/bin/overbee-env bin/rails db:prepare
 
 mkdir -p "$HOME/.config/systemd/user"

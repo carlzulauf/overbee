@@ -1,6 +1,6 @@
 require "rails_helper"
 
-# list_attachments, read_attachment and upload_attachment, through
+# list_attachments, read_attachment, upload_attachment and share_attachment, through
 # Rbbot::Tools.call, as the model calls them, in a chat's project
 RSpec.describe "Rbbot's attachment tools" do
   let(:directory) { Dir.mktmpdir("rbbot") }
@@ -29,9 +29,9 @@ RSpec.describe "Rbbot's attachment tools" do
   end
 
   it "are there only in a chat" do
-    expect(Rbbot::Tools.available(context).map(&:name)).to include("list_attachments", "read_attachment", "upload_attachment")
+    expect(Rbbot::Tools.available(context).map(&:name)).to include("list_attachments", "read_attachment", "share_attachment", "upload_attachment")
     without = Rbbot::Context.new(host: hosts(:local), directory:)
-    expect(Rbbot::Tools.available(without).map(&:name)).not_to include("list_attachments", "read_attachment", "upload_attachment")
+    expect(Rbbot::Tools.available(without).map(&:name)).not_to include("list_attachments", "read_attachment", "share_attachment", "upload_attachment")
   end
 
   describe "list_attachments" do
@@ -167,6 +167,58 @@ RSpec.describe "Rbbot's attachment tools" do
         File.write(File.join(directory, "notes.txt"), "hello\n")
         expect(call("upload_attachment", {"path" => "notes.txt"})).to eq("The copy wasn't made: Not that one.")
         expect(project.uploads).to be_empty
+      end
+    end
+  end
+
+  describe "share_attachment" do
+    before { Setting.public_url = "https://overbee.example.com" }
+
+    it "shares one publicly once approved, with its links and the Markdown that shows an image on GitHub" do
+      shot = attach("shot [1].png", "image/png", png(10, 10))
+      result = call("share_attachment", {"id" => shot.id})
+      share = AttachmentShare.shared.sole
+      url = "https://overbee.example.com/s/#{share.slug}"
+      expect(result).to eq("Shared shot [1].png (image/png, 36 Bytes) publicly. Its page: #{url}\nIts file: #{url}/file\n" \
+        "Markdown for GitHub: ![shot \\[1\\].png](#{url}/file)")
+      expect(decisions.sole).to eq([:share, {summary: "Share shot [1].png (image/png, 36 Bytes) publicly, at #{url}"}])
+      expect(call("share_attachment", {"id" => shot.id})).to start_with("shot [1].png (image/png, 36 Bytes) is already shared publicly. Its page: #{url}\n")
+      expect(decisions.size).to eq(1)
+    end
+
+    it "links to a video's page, which plays it, as GitHub only links to one" do
+      clip = attach("clip.mp4", "video/mp4")
+      url = call("share_attachment", {"id" => clip.id})[%r{Its page: (\S+)}, 1]
+      expect(call("share_attachment", {"id" => clip.id})).to end_with("Markdown for GitHub: [clip.mp4](#{url})")
+    end
+
+    it "stops sharing one without asking, keeping its slug for next time" do
+      shot = attach("shot.png", "image/png")
+      call("share_attachment", {"id" => shot.id})
+      slug = AttachmentShare.sole.slug
+      expect(call("share_attachment", {"id" => shot.id, "public" => false})).to eq("shot.png (image/png, 4 Bytes) is no longer shared: its links are gone.")
+      expect(AttachmentShare.sole).to have_attributes(public: false, slug:)
+      expect(call("share_attachment", {"id" => shot.id, "public" => false})).to eq("shot.png (image/png, 4 Bytes) isn't shared.")
+      expect(decisions.size).to eq(1)
+    end
+
+    it "doesn't share without a public URL, nor another project's" do
+      shot = attach("shot.png", "image/png")
+      Setting.public_url = ""
+      expect(call("share_attachment", {"id" => shot.id})).to start_with("Error: there's no public URL for overbee")
+      theirs = attach("theirs.png", "image/png", to: hosts(:local).projects.create!(key: "other", directory: "/x"))
+      expect(call("share_attachment", {"id" => theirs.id})).to eq("Error: there's no attachment #{theirs.id} in this project. list_attachments lists them.")
+      expect(AttachmentShare.shared).to be_empty
+      expect(decisions).to be_empty
+    end
+
+    context "declined" do
+      let(:approve) { false }
+
+      it "shares nothing" do
+        shot = attach("shot.png", "image/png")
+        expect(call("share_attachment", {"id" => shot.id})).to eq("Error: sharing was declined: Not that one.")
+        expect(AttachmentShare.shared).to be_empty
       end
     end
   end

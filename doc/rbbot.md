@@ -372,6 +372,7 @@ counts, for a running cost per chat.
 | `list_attachments` | Lists the project's attachments, newest first, with the Markdown that shows each |
 | `read_attachment` | Reads an attachment's text, or its image for the model to look at, or copies it onto the host (`save_to`) |
 | `upload_attachment` | Uploads a file from the host to the project's attachments |
+| `share_attachment` | Shares an attachment publicly, or stops, giving its links at the public URL Settings sets, and the Markdown that shows it in a GitHub PR |
 | `wait` | Ends the model's turn, and wakes it with a message once some minutes have passed, or once a condition it gave is true |
 | `web_search` | Searches the web with SearXNG or Brave, as Settings sets up, and is only offered when one is |
 

@@ -3,14 +3,16 @@ module Rbbot
   #
   # Whatever asks for it is an approver: a callable taking (kind, payload,
   # context) and returning an Approval. kind is :script, :edit, :transfer,
-  # :wait or :connector.
+  # :wait, :share or :connector.
   # A script's payload has :source (as it will run) and :original (as the
   # model wrote it), which are the same now that nothing is autocorrected; an
   # edit's has :path and :diff; and a transfer's, a file copied onto or off
   # the host (see Context#transfer), has :summary, a sentence saying what's
   # copied where, and :source, the Ruby that does it on the host; and a
   # wait's (see Rbbot::Tools::Wait), :summary, how long and how often, and
-  # :source, its condition, run on the host till it's true; and a
+  # :source, its condition, run on the host till it's true; and a share's,
+  # an attachment shared publicly (see Rbbot::Tools::ShareAttachment),
+  # :summary, what's shared at what link; and a
   # connector's call (see Rbbot::ConnectorTool), :connector, :tool and
   # :arguments, which is asked even on auto-run.
   #

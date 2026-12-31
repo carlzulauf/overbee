@@ -23,6 +23,19 @@ class AttachmentShare < ApplicationRecord
     find_or_initialize_by(attachment:) { it.slug = random_slug }
   end
 
+  # Where links start: Setting.public_url once it's set, so a link made
+  # over the tailnet works for anyone, or else the address of the request
+  # it's made in; nil with neither
+  def self.base_url(request = nil) = Setting.public_url || request&.base_url
+
+  def self.url_prefix(request = nil) = base_url(request)&.then { "#{it}/s/" }
+
+  # Its page, and its file itself, served as it is, which an <img> or a
+  # GitHub PR can show (nil without a base_url)
+  def url(request = nil) = self.class.url_prefix(request)&.then { "#{it}#{slug}" }
+
+  def file_url(request = nil) = url(request)&.then { "#{it}/file" }
+
   # RANDOM_LENGTH characters no share has yet
   def self.random_slug
     loop do

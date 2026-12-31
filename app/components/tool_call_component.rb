@@ -21,6 +21,7 @@ class ToolCallComponent < ApplicationComponent
     "list_attachments" => :paper_clip,
     "read_attachment" => :paper_clip,
     "upload_attachment" => :paper_clip,
+    "share_attachment" => :share,
     "activate_skill" => :book_open,
     "wait" => :clock
   }.freeze

@@ -7,13 +7,17 @@ module Rbbot
     # with the chat and the tool call, so the project page can say where it
     # came from.
     class UploadAttachment < Tool
-      description <<~TEXT.squish
-        Uploads a file from the host to the project's attachments, such as a screenshot
-        you took or a chart you drew, so the user can see it in the chat and keep it.
-        It returns the new attachment's id and the Markdown that shows it in your reply,
-        to copy as it is: ![name](attachment:ID). Uploading needs the user's approval.
-        Files can be #{Attachments::LIMIT.to_fs(:human_size)} at most.
-      TEXT
+      def description(context = nil)
+        <<~TEXT.squish
+          Uploads a file from the host to the project's attachments, such as a screenshot
+          you took or a chart you drew, so the user can see it in the chat and keep it.
+          It returns the new attachment's id and the Markdown that shows it in your reply,
+          to copy as it is: ![name](attachment:ID). That Markdown works only in overbee: to show
+          it elsewhere, as in a GitHub pull request, share it with #{tool(:share_attachment, context)}.
+          Uploading needs the user's approval. Files can be #{Attachments::LIMIT.to_fs(:human_size)} at most.
+        TEXT
+      end
+
       parameters properties: {
         path: {type: "string", description: "The file's path on the host, relative to the project's directory or absolute"},
         name: {type: "string", description: "The attachment's filename, the file's own by default"}

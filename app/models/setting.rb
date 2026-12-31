@@ -22,4 +22,24 @@ class Setting < ApplicationRecord
     raise ArgumentError, "unknown lint mode #{mode.inspect}" unless Rbbot::LintMode.valid?(mode)
     set(:lint_mode, mode)
   end
+
+  # The address overbee is reached at from the internet, such as
+  # https://overbee.example.com, which public share links start with,
+  # wherever they're made (see AttachmentShare.url_prefix); nil until set
+  def self.public_url = get(:public_url).presence
+
+  # Saves it, without a trailing slash, or forgets it when blank. Raises
+  # ArgumentError unless it's an http(s) URL with a host.
+  def self.public_url=(url)
+    url = url.to_s.strip.chomp("/")
+    if url.empty?
+      where(key: "public_url").delete_all
+    else
+      uri = URI.parse(url)
+      raise ArgumentError, "isn't an http or https URL" unless uri.is_a?(URI::HTTP) && uri.host.present?
+      set(:public_url, url)
+    end
+  rescue URI::InvalidURIError
+    raise ArgumentError, "isn't a URL"
+  end
 end

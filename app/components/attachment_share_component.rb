@@ -16,8 +16,9 @@ class AttachmentShareComponent < ApplicationComponent
 
   def self.form_id(upload) = "attachment_share_#{upload.id}"
 
-  # The link's start, at the address the page is being seen at
-  def self.url_prefix(request) = "#{request.base_url}/s/"
+  # The link's start: the public URL set in Settings, or the address the
+  # page is being seen at (AttachmentShare.url_prefix)
+  def self.url_prefix(request) = AttachmentShare.url_prefix(request)
 
   def initialize(share:, url_prefix:, read_only: false)
     @share, @url_prefix, @read_only = share, url_prefix, read_only

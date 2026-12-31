@@ -86,6 +86,16 @@ RSpec.describe "sharing a project's upload publicly", type: :request do
     expect(response.headers["Content-Disposition"]).to start_with("attachment")
   end
 
+  it "starts its link with the public URL set in Settings, whatever address the page is seen at" do
+    Setting.public_url = "https://overbee.example.com"
+    share(public: "1", slug: "Ab12")
+    expect(response.body).to include("https://overbee.example.com/s/Ab12")
+
+    sign_out
+    get "/s/Ab12"
+    expect(Nokogiri::HTML(response.body).at_css("#attachment-share-#{upload.id} input[readonly]")["value"]).to eq("https://overbee.example.com/s/Ab12")
+  end
+
   it "changes its slug, the old link going nowhere, and won't take one that's taken or malformed" do
     share(public: "1", slug: "Ab12")
     share(slug: "my-chart")

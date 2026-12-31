@@ -3,7 +3,7 @@
 <% content_for :footer, true %>
 
 <% sections = { "deployed" => "Deployed", "terminal-emulator" => "Terminal emulator", "projects-open-in" => "Projects open in",
-                "context" => "Context", "web-search" => "Web search", "trusted-media" => "Trusted media", "cli-sign-ins" => "CLI sign-ins", "shortcuts" => "Keyboard shortcuts" } %>
+                "context" => "Context", "web-search" => "Web search", "sharing" => "Sharing", "trusted-media" => "Trusted media", "cli-sign-ins" => "CLI sign-ins", "shortcuts" => "Keyboard shortcuts" } %>
 
 <h1 class="text-lg font-semibold">Settings</h1>
 
@@ -90,6 +90,23 @@
     </section>
 
     <%= render "settings/web_search" %>
+
+    <%# The address public share links start with (Setting.public_url) %>
+    <section id="sharing" class="card card-sm scroll-mt-16 bg-base-100 shadow-sm" data-section-nav-target="section">
+      <div class="card-body">
+        <h2 class="card-title text-base">Sharing</h2>
+        <p class="text-sm opacity-70">
+          The address overbee is reached at from the internet, which links to attachments shared publicly start with,
+          including those the <code>share_attachment</code> tool gives models for pull requests. Without one, a link
+          starts with the address you're at, and models get no link.
+        </p>
+        <%= form_with url: public_url_path, method: :patch, class: "join w-full max-w-md", data: { turbo: false } do |form| %>
+          <%= form.url_field :url, value: Setting.public_url, placeholder: "https://overbee.example.com",
+                autocomplete: "off", spellcheck: false, aria: { label: "Public URL" }, class: "input input-sm join-item flex-1" %>
+          <%= form.submit "Save", class: "btn btn-sm btn-primary join-item" %>
+        <% end %>
+      </div>
+    </section>
 
     <%# The domains whose media rbbot's chats load by themselves (TrustedMediaHost) %>
     <section id="trusted-media" class="card card-sm scroll-mt-16 bg-base-100 shadow-sm" data-section-nav-target="section">

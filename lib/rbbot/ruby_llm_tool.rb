@@ -58,6 +58,8 @@ module Rbbot
         "Edit #{payload[:path]}?\n\n```diff\n#{payload[:diff].chomp}\n```"
       when :transfer, :wait
         "#{payload[:summary]}?\n\n```ruby\n#{payload[:source].chomp}\n```"
+      when :share
+        "#{payload[:summary]}?"
       when :connector
         "Call #{payload[:connector]}'s #{payload[:tool]}?\n\n```json\n#{JSON.pretty_generate(payload[:arguments].to_h)}\n```"
       else

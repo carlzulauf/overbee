@@ -226,16 +226,17 @@ RSpec.describe "the Models page", type: :request do
 
       expect(response).to redirect_to("/models/servers/#{server.id}")
       follow_redirect!
-      expect(page.text).to include("Added Claude (personal), with 3 models, all disabled")
-      expect(page.at_css("a[aria-current=page]").css("span").map(&:text)).to eq(["Claude (personal)", "Claude subscription", "0 / 3"])
+      expect(page.text).to include("Added Claude (personal), with 6 models, all disabled")
+      expect(page.at_css("a[aria-current=page]").css("span").map(&:text)).to eq(["Claude (personal)", "Claude subscription", "0 / 6"])
       expect(page.at_css("#model-server-name + p").text).to include("Claude subscription · #{server.config_dir}")
       account = page.at_css("#account_model_server_#{server.id}")
       expect(account.css("dt").map(&:text)).to eq(["Plan", "Email", "Organization", "Login expires"])
       expect(account.css("dd").map { |dd| dd.text.squish }).to eq(["Pro", "me@example.com", "Example Organization", "in 12 days"])
       expect(account.at_css("#usage_limits_model_server_#{server.id}")).to be_nil
       rows = page.css("li.list-row[data-model-list-target=row]")
-      expect(rows.map { |row| row.at_css(".font-medium").text }).to eq(["Claude Haiku 5.5", "Claude Opus 5.5", "Claude Sonnet 5.5"])
-      expect(rows.map { |row| row.at_css("button[popovertarget^=context_]").text.squish }).to eq(["1M · compacts at 400k"] * 3)
+      expect(rows.map { |row| row.at_css(".font-medium").text }).to eq(["Claude Fable 5.2", "Claude Haiku 5.5", "Claude Opus 5.5", "Claude Opus 5.6", "Claude Sonnet 5.5",
+        "Claude Sonnet 5.6"])
+      expect(rows.map { |row| row.at_css("button[popovertarget^=context_]").text.squish }).to eq(["1M · compacts at 400k"] * 6)
       expect(page.at_css("[popover]#edit-model-server input[name='model_server[config_dir]']")["value"]).to eq(server.config_dir)
     end
 

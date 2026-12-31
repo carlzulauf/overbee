@@ -16,6 +16,9 @@ class ClaudeCli
   # each as a ModelServerClient::Listing. A plan may give a model less context
   # than this, which its replies say, and that replaces it (see ModelServer).
   MODELS = [
+    ModelServerClient::Listing.new(id: "claude-fable-5-2", name: "Claude Fable 5.2", context_length: 1_000_000, max_context_length: nil, supports_tools: true),
+    ModelServerClient::Listing.new(id: "claude-opus-5-6", name: "Claude Opus 5.6", context_length: 1_000_000, max_context_length: nil, supports_tools: true),
+    ModelServerClient::Listing.new(id: "claude-sonnet-5-6", name: "Claude Sonnet 5.6", context_length: 1_000_000, max_context_length: nil, supports_tools: true),
     ModelServerClient::Listing.new(id: "claude-opus-5-5", name: "Claude Opus 5.5", context_length: 1_000_000, max_context_length: nil, supports_tools: true),
     ModelServerClient::Listing.new(id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", context_length: 1_000_000, max_context_length: nil, supports_tools: true),
     ModelServerClient::Listing.new(id: "claude-haiku-5-5", name: "Claude Haiku 5.5", context_length: 1_000_000, max_context_length: nil, supports_tools: true)

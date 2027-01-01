@@ -30,7 +30,7 @@
         <%= arch_packet http, dur: 1.2, delay: 0.6 %>
       </svg>
     </div>
-    <figcaption>Each page says which project and tool it is (a JSON script tag in its head) and which shortcuts are the shell's; <%= arch_file "app/javascript/desktop.js" %> posts both to <code>window.overbeeShell</code>, which <%= arch_file "desktop/preload.js" %> puts in every frame and hands to the shell over IPC. Following a link to a project's tool opens it in a tab of its own instead of letting Turbo swap it in, so switching leaves a terminal or editor exactly as it was.</figcaption>
+    <figcaption>Each page says which project and tool it is (a JSON script tag in its head) and which shortcuts are the shell's; <%= arch_file "app/javascript/desktop.js" %> posts both to <code>window.overbeeShell</code>, which <%= arch_file "desktop/preload.js" %> puts in every frame and hands to the shell over IPC. The shell, not Turbo, follows every link, in the tab it belongs in: each of a project's tools has its own, its attachments open in its Project tab, and Overbee's name goes home in the Overbee tab. So switching leaves a terminal or editor exactly as it was.</figcaption>
   </figure>
 
   <div class="arch-grid">

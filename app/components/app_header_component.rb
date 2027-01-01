@@ -1,7 +1,7 @@
 # The bar across the top of every signed-in page but the terminal, with a
-# logo in the middle and a title on the left, both linking home, or to href
-# when a page gives one. Overbee's pages have the bee, rbbot's its own logo,
-# and a project's page a honeycomb cell.
+# logo in the middle and a title on the left. The title links home, as the
+# logo does unless a page gives it a place of its own. Overbee's pages have
+# the bee, rbbot's its own logo, and a project's page a honeycomb cell.
 class AppHeaderComponent < ApplicationComponent
   MENU_ID = "account-menu"
 
@@ -23,21 +23,17 @@ class AppHeaderComponent < ApplicationComponent
     project: [logo("project.svg", "block size-12"), "absolute top-1/2 left-1/2 z-10 -translate-1/2"]
   }
 
-  # The logo links to href and is named title, unless the page gives it a
+  # The logo links home and is named title, unless the page gives it a
   # place and name of its own, as rbbot's and a project's pages do
-  def initialize(user:, theme:, logo: :bee, title: "Overbee", href: nil, logo_href: nil, logo_label: nil)
+  def initialize(user:, theme:, logo: :bee, title: "Overbee", logo_href: nil, logo_label: nil)
     @user, @theme = user, theme
-    @logo, @title, @href = logo, title, href
+    @logo, @title = logo, title
     @logo_href, @logo_label = logo_href, logo_label
-  end
-
-  def href
-    @href || root_path
   end
 
   def logo
     svg, classes = LOGOS.fetch(@logo)
-    link_to svg, @logo_href || href, aria: {label: @logo_label || @title}, class: classes
+    link_to svg, @logo_href || root_path, aria: {label: @logo_label || @title}, class: classes
   end
 
   # The icon of each of the menu's buttons

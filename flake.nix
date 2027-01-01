@@ -129,7 +129,7 @@
           dontBuild = true;
           installPhase = ''
             mkdir -p $out/bin $out/share/overbee-desktop $out/share/applications
-            cp main.js preload.js settings.js package.json $out/share/overbee-desktop/
+            cp *.js package.json $out/share/overbee-desktop/
             cp -r ${desktopModules}/node_modules $out/share/overbee-desktop/
             # The nav bar's bee, as the app's icon under its app id: its CSS
             # colours as the light theme's (emerald's neutral and warning),

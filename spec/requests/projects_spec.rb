@@ -59,13 +59,13 @@ RSpec.describe "a project", type: :request do
         expect(page.at_css("#project-chat")).to be_present
       end
 
-      it "has Overbee's name reload rbbot's page in the desktop app, which has its own way home" do
+      it "has Overbee's name go home, and rbbot's logo to a new chat, in the desktop app too" do
         get "/hosts/local/projects/overbee/chats/new",
           headers: {"User-Agent" => "Mozilla/5.0 AppleWebKit/605.1.15 (KHTML, like Gecko) OverbeeDesktop/1"}
 
         navbar = Nokogiri::HTML(response.body).at_css(".navbar")
         expect(navbar.at_css("a.btn").text).to eq("Overbee")
-        expect(navbar.at_css("a.btn")["href"]).to eq("/hosts/local/projects/overbee/chats/new")
+        expect(navbar.at_css("a.btn")["href"]).to eq("/")
         expect(navbar.at_css("a[aria-label=rbbot]")["href"]).to eq("/hosts/local/projects/overbee/chats/new")
       end
 

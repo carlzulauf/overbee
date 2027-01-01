@@ -122,7 +122,7 @@ class ApplicationController < ActionController::Base
   # with the ways to the project's other tools
   def desktop_page_info
     return unless @host && @project
-    tool = {"projects" => "home", "chats" => "rbbot", "compactions" => "rbbot", "terminals" => "terminal", "editors" => "editor"}[controller_name]
+    tool = {"projects" => "home", "attachments" => "home", "chats" => "rbbot", "compactions" => "rbbot", "terminals" => "terminal", "editors" => "editor"}[controller_name]
     return unless tool
     tools = {"home" => host_project_path(@host, @project), "rbbot" => new_host_project_chat_path(@host, @project)}
     tools["terminal"] = new_host_project_terminal_path(@host, @project) if @project.terminal?

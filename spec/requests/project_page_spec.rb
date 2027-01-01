@@ -153,6 +153,8 @@ RSpec.describe "a project's page", type: :request do
       expect(response).to have_http_status(:ok)
       page = Nokogiri::HTML(response.body)
       expect(page.at_css("h1 a")["href"]).to eq("/hosts/local/projects/overbee")
+      # the desktop app's Project tab
+      expect(JSON.parse(page.at_css("script#overbee-page").text)).to include("key" => "overbee", "tool" => "home")
       expect(page.css("nav[aria-label=Tools] a")).not_to be_empty
       expect(page.css("nav[aria-label=Tools] a[aria-current]")).to be_empty
       expect(page.at_css("##{ProjectMenuComponent::ID}")).to be_nil

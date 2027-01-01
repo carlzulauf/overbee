@@ -90,8 +90,9 @@ const NAMED_KEYS = new Set([
   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
 ])
 
-// /hosts/<host>/projects/<key>[/terminal/new|/editor|/chats/...], or a session's terminal
-const PROJECT_PATH = /^\/hosts\/([^/]+)\/projects\/([^/]+)(?:\/(editor)$|\/(terminal)\/new$|\/(chats|compactions)\b.*|$)/
+// /hosts/<host>/projects/<key>[/terminal/new|/editor|/chats/...|/attachments/1],
+// or a session's terminal. An attachment's page, and its file, are the Project tab's.
+const PROJECT_PATH = /^\/hosts\/([^/]+)\/projects\/([^/]+)(?:\/(editor)$|\/(terminal)\/new$|\/(chats|compactions)\b.*|\/(?:attachments|uploads)\/\d+$|$)/
 const SESSION_PATH = /^\/hosts\/([^/]+)\/sessions\/([^/]+)$/
 // Pages with a tab of their own, which a link to them goes back to: Settings, Models
 const PAGE_TAB = /^\/(settings|models)(?:\/|$)/
@@ -418,11 +419,12 @@ class Window {
     contents.on("did-finish-load", () => owner().onLoad(tab))
     contents.on("did-fail-load", (_e, code, _d, _u, isMainFrame) => isMainFrame && code !== -3 && owner().onLoad(tab))
     contents.on("close", () => owner().closeTab(tab))
-    // beside the rest of its project's tabs, or after the one it came from
+    // beside the rest of its project's tabs, or after the one it came from,
+    // and the rest of that one's project's
     const group = tab.group
     let index = null
     if (group !== "home") this.tabs.forEach((t, i) => { if (t.group === group) index = i })
-    if (index === null && after && this.tabs.includes(after)) index = this.tabs.indexOf(after)
+    if (index === null && after && this.tabs.includes(after)) index = this.tabs.findLastIndex((t) => t.group === after.group)
     this.attach(tab, index === null ? this.tabs.length : index + 1)
     contents.loadURL(uri)
     if (show) this.showTab(tab)
@@ -551,7 +553,7 @@ class Window {
     if (!/^https?:/.test(url)) return { action: "deny" }
     if (!url.startsWith(this.origin)) shell.openExternal(url)
     else if (DOWNLOAD_PATH.test(new URL(url).pathname)) tab.view.webContents.downloadURL(url)
-    else if (!PASS_THROUGH.test(new URL(url).pathname)) this.navigate(url, { fromTab: tab })
+    else if (!PASS_THROUGH.test(new URL(url).pathname) && !this.navigate(url, { fromTab: tab })) tab.view.webContents.loadURL(url)
     return { action: "deny" }
   }
 
@@ -563,10 +565,12 @@ class Window {
       const same = this.tabs.find((t) => sameIdent(t.ident, target)) || null
       if (same && same === fromTab) return false
       if (same) {
-        // rbbot's tab goes to the chat, or to a new one with the message it's
-        // given (a pull request's Review), as its tab's already on a new chat
+        // Project's tab goes to the page or attachment, and rbbot's to the
+        // chat, or to a new one with the message it's given (a pull request's
+        // Review), as its tab's already on a new chat. A terminal or editor
+        // stays as it was.
         const wanted = new URL(uri)
-        if (target[2] === "rbbot" && (wanted.pathname !== safePath(same.uri) || wanted.search)) same.view.webContents.loadURL(uri)
+        if (["home", "rbbot"].includes(target[2]) && (wanted.pathname !== safePath(same.uri) || wanted.search)) same.view.webContents.loadURL(uri)
         this.showTab(same)
         return true
       }
@@ -941,7 +945,9 @@ class Window {
   restartTool(tab) {
     if (!tab.ident || tab.ident[2] === "terminal") return
     const page = tab.page || this.tabs.find((t) => t.group === tab.group && t.page)?.page
-    const start = page?.tools?.[tab.ident[2]]
+    const [host, key, tool] = tab.ident
+    // an attachment's file, in a tab that's shown no page yet, says no tools
+    const start = page?.tools?.[tool] || (tool === "home" && `/hosts/${encodeURIComponent(host)}/projects/${encodeURIComponent(key)}`)
     if (start && safePath(this.base + start) !== safePath(tab.uri)) tab.view.webContents.loadURL(this.base + start)
   }
 

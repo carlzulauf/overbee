@@ -164,10 +164,7 @@ class ChatsController < ApplicationController
     Connector.where(id: Array(ids).compact_blank).order(:id).ids
   end
 
-  # Overbee's name on the left goes home, but in the desktop app, which has
-  # its own way home, it reloads rbbot's page, as rbbot's logo does
   def rbbot_header
-    new_chat = new_host_project_chat_path(@host, @project)
-    {logo: :rbbot, logo_label: "rbbot", logo_href: new_chat, href: (new_chat if desktop?)}
+    {logo: :rbbot, logo_label: "rbbot", logo_href: new_host_project_chat_path(@host, @project)}
   end
 end

@@ -46,11 +46,7 @@ class Widgets::ShowFileComponent < Widgets::BaseComponent
     Markdown.highlight(pretty, "json")
   end
 
-  # Highlighted, as Rouge guesses its language by its name, or plain
-  def code
-    lexer = Rouge::Lexer.guess_by_filename(file.name)
-    Markdown.highlight(file.text, (lexer.tag unless lexer == Rouge::Lexers::PlainText))
-  end
+  def code = Markdown.highlight_file(file.text, file.name)
 
   def size = number_to_human_size(file.size)
 end

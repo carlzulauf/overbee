@@ -296,6 +296,13 @@ RSpec.describe "widgets' components", type: :component do
       expect(shown("notes.txt", text: "just <b>text</b>").at_css("pre.highlight").text).to eq("just <b>text</b>")
     end
 
+    it "highlights a file whose extension is several languages', or that only its #! line names" do
+      expect(Markdown.highlight_file("int main;", "a.h")).to include("<span")
+      expect(Markdown.highlight_file("#!/usr/bin/env ruby\nputs 1", "console")).to include("<span")
+      expect(Markdown.highlight_file(%({"a": 1}), "config.jsonc")).to include("<span")
+      expect(Markdown.highlight_file("just words", "notes")).not_to include("<span")
+    end
+
     it "renders Markdown, and makes JSON pretty" do
       expect(shown("README.md", text: "# Hi").at_css(".markdown h1").text).to eq("Hi")
       expect(shown("data.json", text: '{"a":[1,2]}').at_css("pre.highlight").text).to eq(%({\n  "a": [\n    1,\n    2\n  ]\n}))

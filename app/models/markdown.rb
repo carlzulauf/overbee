@@ -86,6 +86,16 @@ module Markdown
     end
   end
 
+  # Extensions Rouge doesn't know, and the language to read each as
+  LANGUAGES = {".jsonc" => "json", ".json5" => "json"}
+
+  # A file's source, highlighted as its name says, or its #! line, or plain
+  def highlight_file(source, name)
+    # Some extensions are several languages', such as .h: the first will do
+    language = LANGUAGES[File.extname(name).downcase] || Rouge::Lexer.guesses(filename: name, source:).first&.tag
+    highlight(source, language)
+  end
+
   # Source as a highlighted <pre>, in language (a name or alias Rouge
   # knows), or plain if there isn't one
   def highlight(source, language = nil)

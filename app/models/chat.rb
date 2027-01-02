@@ -70,6 +70,8 @@ class Chat < ApplicationRecord
   has_many :tool_calls, through: :messages
   has_many :scripts, -> { order(:id) }, dependent: :nullify
   has_many :queued_messages, -> { order(:id) }, dependent: :delete_all, inverse_of: :chat
+  # What each user's typed in it and not sent
+  has_many :inputs, class_name: "ChatInput", dependent: :delete_all, inverse_of: :chat
   # The waits the model's set, to be woken by (see ChatWait)
   has_many :waits, -> { order(:id) }, class_name: "ChatWait", dependent: :delete_all, inverse_of: :chat
   # Those that aren't over yet (one at most), to preload for the sidebar

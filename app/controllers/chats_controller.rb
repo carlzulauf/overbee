@@ -3,6 +3,7 @@
 # reaches the page over Turbo Streams (see ChatReply).
 class ChatsController < ApplicationController
   include ChatScoped
+  include KeepsChatInput
 
   before_action :find_chat, except: [:index, :new, :create, :show]
 
@@ -28,6 +29,7 @@ class ChatsController < ApplicationController
       return redirect_to(root_url, alert: "There's no project #{params[:key]} on #{@host.name}")
     @project.touch_access!
     @message = params[:message].to_s
+    @input = saved_input
     @app_header = rbbot_header
   end
 
@@ -39,6 +41,7 @@ class ChatsController < ApplicationController
       return redirect_to(root_url, alert: "There's no project #{params[:key]} on #{@host.name}")
     @chat = @project.persisted? && @project.chats.find_by(id: params[:id]) or return head(:not_found)
     @history = ChatHistory.new(@chat, at: params[:at])
+    @input = saved_input(@chat)
     @project.touch_access!
     @app_header = rbbot_header
   end
@@ -50,6 +53,7 @@ class ChatsController < ApplicationController
     @project = HostProjects.for(@host).find(params[:key]) or return head(:not_found)
     content = params[:content].to_s.strip
     draft = params[:draft].present?
+    keep_input(params[:content])
     return redirect_to(new_host_project_chat_url(@host, @project), alert: "Write a message first", status: :see_other) if content.empty? && !draft
     return redirect_to(new_host_project_chat_url(@host, @project), alert: "There's nothing to compact yet", status: :see_other) if Compaction.command(content)
 
@@ -65,9 +69,11 @@ class ChatsController < ApplicationController
     @chat = @project.chats.create!(llm_model: model, effort:, auto_run:, draft:)
     if draft
       @chat.add_to_draft!(content) if content.present?
+      clear_input
       return redirect_to_chat
     end
     @chat.ask!(content)
+    clear_input
     log_activity("chat", host: @host.name, project: @project.key, chat: @chat.id, model: model.model_id)
     redirect_to_chat
   end

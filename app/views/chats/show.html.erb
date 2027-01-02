@@ -10,6 +10,6 @@
     <%= render ChatMenuComponent.new(chat: @chat) %>
   <% end %>
   <% page.with_chat do %>
-    <%= render "chats/chat", chat: @chat, history: @history %>
+    <%= render "chats/chat", chat: @chat, history: @history, input: @input %>
   <% end %>
 <% end %>

@@ -30,7 +30,7 @@
         <%= arch_packet "#{json} L 530 180 L 612 180", dur: 1.8, delay: 0.9, kind: "model" %>
       </svg>
     </div>
-    <figcaption>The HTML is rendered by the same ViewComponents the page is drawn with (messages, tool calls, the status line, the queue), so a broadcast and a reload agree. A page fetches the chat again whenever its socket reconnects, in case it missed one. A running script's output is broadcast every half second, the last 64 KB of each stream. Messages sent while the model is working wait in a queue below the chat, and go to the model at the next chance (see the engines' table).</figcaption>
+    <figcaption>The HTML is rendered by the same ViewComponents the page is drawn with (messages, tool calls, the status line, the queue), so a broadcast and a reload agree. A page fetches the chat again whenever its socket reconnects, in case it missed one. A running script's output is broadcast every half second, the last 64 KB of each stream. Messages sent while the model is working wait in a queue below the chat, and go to the model at the next chance (see the engines' table). What's typed and not sent is saved too, as it's typed, for each user and chat (<%= arch_file "app/models/chat_input.rb" %>), so it's there on coming back.</figcaption>
   </figure>
 
   <h3>Signing the CLI in: a device flow</h3>

@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { markupOf, patch, codeSpansIn, textOf, offsetOf, pointAt } from "markup"
+import { SavedInput } from "saved_input"
 
 // The message input: grows with what's typed, up to its max height, and
 // Enter sends, Shift+Enter being a new line. On a touch screen Enter is a
@@ -21,6 +22,9 @@ import { markupOf, patch, codeSpansIn, textOf, offsetOf, pointAt } from "markup"
 // (uploads, the project page's own URL), and each gets a line in the
 // message saying it's attached, with its id, which the model reads and the
 // bubble shows the file for (MessageComponent).
+//
+// What's typed is saved until it's sent, and is there on coming back to the
+// chat, or to the project's new chat (saved_input.js).
 //
 // A new chat's message can come from Search chats, by the New chat button
 // (SidebarController#newChat): filled in here, or handed over, through this
@@ -49,7 +53,7 @@ const UNDO_LIMIT = 200
 
 export default class extends Controller {
   static targets = ["input", "editor", "picker"]
-  static values = { uploads: String }
+  static values = { uploads: String, saveUrl: String, savedClient: String, savedVersion: Number, prefill: String }
 
   connect() {
     this.depth = 0
@@ -57,18 +61,39 @@ export default class extends Controller {
     this.redos = []
     this.selected = () => this.caretMoved()
     document.addEventListener("selectionchange", this.selected)
-    this.show(this.inputTarget.value)
+    if (this.saveUrlValue) this.saved = new SavedInput(this.saveUrlValue)
+    this.leaving = () => this.saved?.flush()
+    window.addEventListener("pagehide", this.leaving)
+    this.show(this.saved?.restore({ text: this.text, client: this.savedClientValue, version: this.savedVersionValue }) ?? this.text)
     // Not Turbo's preview of a cached page, but the page itself, after it
-    if (this.element.id === "new_chat" && !document.documentElement.hasAttribute("data-turbo-preview")) {
-      const text = takeHandOff()
-      if (text && this.inputTarget.value === "") this.place(text)
-      // A message the page came with, as a PR's Review button gives it
-      else if (this.inputTarget.value !== "") this.place(this.inputTarget.value)
-    }
+    if (!document.documentElement.hasAttribute("data-turbo-preview")) this.begin()
   }
 
   disconnect() {
     document.removeEventListener("selectionchange", this.selected)
+    window.removeEventListener("pagehide", this.leaving)
+    this.leaving()
+  }
+
+  // The caret goes after what was typed before, and a new chat's message
+  // from elsewhere after that, on lines of its own, so neither is lost. One
+  // the page came with, as a PR's Review button gives it, isn't saved until
+  // it's changed, or looking at one PR after another would pile them up.
+  begin() {
+    const handedOff = this.element.id === "new_chat" ? takeHandOff() : null
+    if (handedOff) this.place(this.withSaved(handedOff))
+    else if (this.prefillValue) this.place(this.withSaved(this.prefillValue), { save: false })
+    else if (this.text !== "") {
+      this.editorTarget.focus({ preventScroll: true })
+      this.select(this.text.length)
+    }
+    // Turbo's copy of the page has it in its text
+    this.prefillValue = ""
+  }
+
+  withSaved(text) {
+    if (this.text.trim() === "") return text
+    return this.text.includes(text) ? this.text : `${this.text.trimEnd()}\n\n${text}`
   }
 
   // Search chats' text, from the New chat button
@@ -77,8 +102,8 @@ export default class extends Controller {
   }
 
   // The message's text, with the caret at its end
-  place(text) {
-    this.change(text, [text.length, text.length])
+  place(text, { save = true } = {}) {
+    this.change(text, [text.length, text.length], "replace", { save })
     this.editorTarget.focus()
     this.select(text.length)
   }
@@ -152,9 +177,10 @@ export default class extends Controller {
   // kept for undo: a run of typing is undone together, a pause, or
   // something else, as deleting or pasting, starting another. Says whether
   // any of the editor's lines were drawn again.
-  change(text, [start, caret], kind = "replace") {
+  change(text, [start, caret], kind = "replace", { save = true } = {}) {
     const now = Date.now()
     if (text !== this.text) {
+      if (save) this.save(text)
       const run = kind === this.lastKind && now - this.lastChange < UNDO_PAUSE_MS
       if (!run) this.undos = [...this.undos, { text: this.text, caret: this.caret ?? this.text.length }].slice(-UNDO_LIMIT)
       this.redos = []
@@ -163,6 +189,16 @@ export default class extends Controller {
     this.lastChange = now
     this.caret = caret
     return this.show(text, start, caret)
+  }
+
+  // Changed by hand, a message that came in the page's address is an input
+  // like any other, so reloading the page mustn't add it again
+  save(text) {
+    this.saved?.keep(text)
+    const url = new URL(window.location)
+    if (this.element.id !== "new_chat" || !url.searchParams.has("message")) return
+    url.searchParams.delete("message")
+    window.history.replaceState(window.history.state, "", url)
   }
 
   undo() {
@@ -179,6 +215,7 @@ export default class extends Controller {
     to.push({ text: this.text, caret: this.caret ?? this.text.length })
     this.lastKind = null
     this.caret = state.caret
+    this.save(state.text)
     this.show(state.text)
     this.select(state.caret)
   }
@@ -334,18 +371,32 @@ export default class extends Controller {
 
   // A blank message isn't sent
   submit(event) {
-    if (this.text.trim() !== "") return
+    if (this.text.trim() !== "") {
+      this.submitted = this.text
+      const { client, version } = this.saved?.sending() || {}
+      this.element.elements.input_client.value = client ?? ""
+      this.element.elements.input_version.value = version ?? ""
+      return
+    }
     event.preventDefault()
     event.stopImmediatePropagation()
     this.editorTarget.focus()
   }
 
-  // The message is in the chat by its broadcast, so the input's cleared
+  // The message is in the chat by its broadcast, so the input's cleared, but
+  // for what's been typed since. Not sent, it's still there, and still saved.
   sent(event) {
-    if (!event.detail.success) return
+    if (!event.detail.success) {
+      this.saved?.keep(this.text)
+      return
+    }
+    const submitted = this.submitted ?? this.text
+    const rest = this.text.startsWith(submitted) ? this.text.slice(submitted.length) : this.text
     this.undos = []
     this.redos = []
-    this.caret = 0
-    this.show("")
+    this.caret = rest.length
+    this.saved?.sent(rest)
+    this.show(rest)
+    if (rest !== "") this.select(rest.length)
   }
 }

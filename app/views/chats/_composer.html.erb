@@ -3,10 +3,13 @@
     hidden content field the form sends. While the model works,
     Send queues the message, and Stop (application.css) beside it submits the stop form. Files dropped or pasted on it
     go to the project's attachments, uploads, with a line in the message saying so, as do files picked with the
-    paper clip, whose input isn't the form's, so a file never goes with the message itself. %>
+    paper clip, whose input isn't the form's, so a file never goes with the message itself. What's typed is saved to
+    input_url until it's sent, and input is what was (see ChatInput); prefill is a message to start with. %>
 <% chat = local_assigns[:chat] %>
+<% input = local_assigns[:input] %>
 <%= form_with url: url, id: id, class: "composer flex items-end gap-2 rounded-box border border-base-300 bg-base-100 p-2 shadow-sm focus-within:border-primary",
-      data: { controller: "composer", composer_uploads_value: local_assigns[:uploads],
+      data: { controller: "composer", composer_uploads_value: local_assigns[:uploads], composer_prefill_value: local_assigns[:prefill].presence,
+              composer_save_url_value: local_assigns[:input_url], composer_saved_client_value: input&.client, composer_saved_version_value: input&.version,
               action: "submit->composer#submit turbo:submit-end->composer#sent dragenter->composer#enter dragover->composer#over dragleave->composer#leave drop->composer#drop" } do |form| %>
   <% if local_assigns[:uploads] %>
     <label class="composer-attach btn btn-ghost btn-sm btn-square" title="Attach files" aria-label="Attach files">
@@ -14,7 +17,9 @@
       <input type="file" multiple class="hidden" form="" data-composer-target="picker" data-action="change->composer#pick">
     </label>
   <% end %>
-  <%= form.text_area :content, value: local_assigns[:content], hidden: true, data: { composer_target: "input", action: "composer:fill->composer#fill" } %>
+  <%= form.text_area :content, value: input&.content, hidden: true, data: { composer_target: "input", action: "composer:fill->composer#fill" } %>
+  <%= form.hidden_field :input_client, id: nil %>
+  <%= form.hidden_field :input_version, id: nil %>
   <div contenteditable="true" role="textbox" aria-multiline="true" aria-label="Message" autofocus spellcheck="true"
        class="composer-editor max-h-60 min-h-9 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-2 py-1.5 leading-6 outline-none"
        data-placeholder="<%= placeholder %>"

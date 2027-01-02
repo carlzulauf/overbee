@@ -4,6 +4,8 @@ class User < ApplicationRecord
   # Machines the rbbot CLI is signed in on
   has_many :cli_tokens, dependent: :delete_all
   has_many :cli_logins, dependent: :delete_all
+  # Messages typed and not sent
+  has_many :chat_inputs, dependent: :delete_all
 
   def self.sign_in!(auth)
     info = auth.extra.raw_info

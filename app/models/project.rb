@@ -9,6 +9,8 @@
 class Project < ApplicationRecord
   belongs_to :host
   has_many :chats, dependent: :destroy
+  # Messages typed and not sent, its new chat's among them
+  has_many :chat_inputs, dependent: :delete_all
   # Files dropped on its landing page
   has_many_attached :uploads
   # What its page shows (see Widgets)

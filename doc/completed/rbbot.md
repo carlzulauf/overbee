@@ -1180,10 +1180,11 @@ runs as a one-off through the runner. The plan and what was built are in
   overbee's own, so they load without a click, and show only as
   `UploadsController::INLINE` would serve them: an image, a video or audio
   player (an SVG as an `<img>`, which runs no script), a link that opens an
-  HTML page, a PDF or plain text, and a link to download anything else.
-  Opened by itself, an attachment is served sandboxed (`sandbox
-  allow-scripts`, no `allow-same-origin`), so an SVG's or a page's script runs in
-  an opaque origin, fetching nothing. My messages stay as typed, but the
+  HTML page or a PDF, or the page of a text file (`AttachmentView`), and a
+  link to download anything else. Opened by itself, an attachment is served
+  sandboxed (`sandbox allow-scripts`, no `allow-same-origin`), so an SVG's
+  script runs in an opaque origin, fetching nothing. An HTML page isn't: its
+  scripts run in overbee's own origin, with all it can do. My messages stay as typed, but the
   `[Attached: …, attachment:ID]` line the composer puts in for a file
   dropped or pasted on it (uploaded to the project, as on its page) shows
   the file the same way.

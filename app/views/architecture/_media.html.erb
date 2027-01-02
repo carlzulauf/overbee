@@ -52,7 +52,7 @@
         <tr><th><code>![alt](https://…/x.png)</code></th><td>An image, linked to itself</td><td>Loads by itself only from a trusted host; anything else waits for a click</td></tr>
         <tr><th>A video or audio file's URL, a YouTube or Vimeo link</th><td>A player, YouTube's from <code>youtube-nocookie.com</code></td><td>The same trust, with the player given only the video's id</td></tr>
         <tr><th>A tweet's link</th><td>Twitter's own embed, in the page's theme</td><td>The same trust</td></tr>
-        <tr><th><code>attachment:ID</code></th><td>An image, video or audio inline; an HTML page, PDF or text a link that opens it; anything else a link to download</td><td>The chat's project only; HTML is never in the chat, and opens sandboxed</td></tr>
+        <tr><th><code>attachment:ID</code></th><td>An image, video or audio inline; an HTML page or PDF a link that opens it; text under 1 MB a link to its page, highlighted; anything else a link to download</td><td>The chat's project only; HTML is never in the chat, but opens unsandboxed</td></tr>
         <tr><th><code>```html embed</code>, or the model's <code>&lt;script&gt;</code></th><td>An iframe whose page is that HTML</td><td><code>sandbox="allow-scripts"</code>, without <code>allow-same-origin</code>, and a CSP</td></tr>
       </tbody>
     </table>
@@ -61,6 +61,6 @@
   <div class="arch-grid">
     <div class="arch-surprise"><strong>Why media waits for a click.</strong> A model that read something hostile could put what it read in an image URL, and the page would send it the moment it rendered. So media loads by itself only from hosts without a dot (the tailnet, the local network), <code>.local</code> ones, and the domains listed on the settings page (<code>TrustedMediaHost</code>). An IP address is never trusted, as <code>http://3232235777</code> is a browser's 192.168.1.1, and nor is a percent-escaped name.</div>
     <div class="arch-surprise"><strong>A script in an opaque origin.</strong> An embed runs in <code>&lt;iframe sandbox srcdoc&gt;</code> with no <code>allow-same-origin</code>, so it can't read overbee's cookies or page, or act as you. One that loads only from trusted hosts runs by itself, under a CSP that lets it fetch from those alone. One that names any other host waits for a click.</div>
-    <div class="arch-surprise"><strong>An SVG is a page.</strong> In an <code>&lt;img&gt;</code> an SVG never runs its script. Opened by itself it could, so an upload is served with <code>Content-Security-Policy: … sandbox allow-scripts</code>, and its script runs in an origin of its own, away from overbee.</div>
+    <div class="arch-surprise"><strong>An SVG is a page.</strong> In an <code>&lt;img&gt;</code> an SVG never runs its script. Opened by itself it could, so an upload is served with <code>Content-Security-Policy: … sandbox allow-scripts</code>, and its script runs in an origin of its own, away from overbee. An HTML upload has no such limit, so that a game can be shared as a file: its script runs as overbee's own pages' do, so only upload, or approve, a page you'd trust with overbee.</div>
   </div>
 </section>

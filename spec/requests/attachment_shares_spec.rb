@@ -33,8 +33,8 @@ RSpec.describe "sharing a project's upload publicly", type: :request do
 
     page = Nokogiri::HTML(response.body)
     buttons = page.css("[aria-label='File actions'] .btn")
-    expect(buttons.map { it["title"] }).to eq(%w[Share Download Delete])
-    expect(buttons.map { it["aria-label"] }).to eq(%w[Share Download Delete])
+    expect(buttons.map { it["title"] }).to eq(["Share", "View Raw", "Download", "Delete"])
+    expect(buttons.map { it["aria-label"] }).to eq(["Share", "View Raw", "Download", "Delete"])
     expect(buttons.map { it.text.strip }).to all(be_empty)
     expect(buttons.first["popovertarget"]).to eq("attachment-share-#{upload.id}")
 
@@ -70,7 +70,7 @@ RSpec.describe "sharing a project's upload publicly", type: :request do
     page = Nokogiri::HTML(response.body)
     expect(page.at_css(".navbar")).to be_nil
     expect(page.css("nav[aria-label=Tools]")).to be_empty
-    expect(page.css("[aria-label='File actions'] .btn").map { it["title"] }).to eq(%w[Share Download])
+    expect(page.css("[aria-label='File actions'] .btn").map { it["title"] }).to eq(["Share", "View Raw", "Download"])
     expect(page.text).not_to include("attachment:#{upload.id}")
     expect(page.at_css("main img")["src"]).to eq("/s/Ab12/file")
     link = page.at_css("#attachment-share-#{upload.id} input[readonly]")
@@ -82,6 +82,9 @@ RSpec.describe "sharing a project's upload publicly", type: :request do
     expect(response.body).to eq("png")
     expect(response.headers["Content-Disposition"]).to start_with("inline")
     expect(response.headers["Content-Security-Policy"]).to include("sandbox")
+    get "/s/Ab12?raw=true"
+    expect(response.body).to eq("png")
+    expect(response.headers["Content-Disposition"]).to start_with("inline")
     get "/s/Ab12/download"
     expect(response.headers["Content-Disposition"]).to start_with("attachment")
   end

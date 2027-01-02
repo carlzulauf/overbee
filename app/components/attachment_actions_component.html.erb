@@ -6,6 +6,10 @@
   <% end %>
   <button type="button" popovertarget="<%= popover_id %>"
           title="Share" aria-label="Share" class="<%= button_class %>"><%= icon(:share) %></button>
+  <% if @raw_path %>
+    <%= link_to icon(:document_text), @raw_path, title: "View Raw", aria: { label: "View Raw" },
+          class: button_class, target: "_blank", rel: "noopener", data: { turbo: false } %>
+  <% end %>
   <%= link_to icon(:arrow_down_tray), @download_path, title: "Download", aria: { label: "Download" },
         class: button_class, data: { turbo: false } %>
   <% if @delete_path %>

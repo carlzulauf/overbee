@@ -1,6 +1,7 @@
 # An upload shared publicly (AttachmentShare), at /s/:slug, to anyone with
 # the link, signed in or not: its page, as a project's own has it but with
-# no nav bar or project header, and no Delete, and its file. One that isn't
+# no nav bar or project header, and no Delete, and its file, by itself with
+# raw=true. One that isn't
 # shared, or no longer is, isn't found.
 class SharedAttachmentsController < ApplicationController
   include ServesUploads
@@ -9,7 +10,8 @@ class SharedAttachmentsController < ApplicationController
   before_action :find_share
 
   def show
-    @kind = Attachments.kind(@upload.content_type)
+    return serve_raw(@upload) if params[:raw] == "true"
+    @view = AttachmentView.new(@upload)
   end
 
   def file

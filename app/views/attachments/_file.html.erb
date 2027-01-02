@@ -1,6 +1,6 @@
 <%# An upload's card, on its project's page for it (attachments/show) and on its page shared publicly
-    (shared_attachments/show): its name and details, Open for what the browser shows in a tab, the Share,
-    Download and Delete buttons (AttachmentActionsComponent), and the file, a page, PDF or text framed. Without delete_path there's no
+    (shared_attachments/show): its name and details, the Share, View Raw, Download and Delete buttons
+    (AttachmentActionsComponent), and the file (AttachmentViewComponent). Without delete_path there's no
     Delete, and without reference no attachment:ID. share is the Share popover's content (AttachmentShareComponent). %>
 <section class="flex flex-col gap-4 rounded-box bg-base-100 p-4 shadow-md">
   <header class="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -13,28 +13,8 @@
         <time datetime="<%= upload.created_at.iso8601 %>" title="<%= l(upload.created_at, format: :long) %>"><%= time_ago_in_words(upload.created_at) %> ago</time>
       </p>
     </div>
-    <% if kind == :inline %>
-      <%= link_to "Open", file_path, target: "_blank", rel: "noopener", class: "btn btn-sm btn-ghost shrink-0", data: { turbo: false } %>
-    <% end %>
-    <%= render AttachmentActionsComponent.new(upload:, download_path:, delete_path: local_assigns[:delete_path], share:) %>
+    <%= render AttachmentActionsComponent.new(upload:, raw_path:, download_path:, delete_path: local_assigns[:delete_path], share:) %>
   </header>
 
-  <div class="grid place-items-center">
-    <% case kind %>
-    <% when :video %>
-      <%= tag.video src: file_path, controls: true, preload: "metadata", title: upload.filename.to_s, class: "max-h-[75vh] w-full max-w-5xl rounded-box bg-black" %>
-    <% when :audio %>
-      <%= tag.audio src: file_path, controls: true, preload: "metadata", title: upload.filename.to_s, class: "w-full max-w-xl" %>
-    <% when :image %>
-      <%= image_tag file_path, alt: upload.filename.to_s, class: "max-h-[75vh] max-w-full rounded-box" %>
-    <% when :inline %>
-      <%# Served sandboxed (UploadsController::SANDBOX) whatever frames it; the frame's own sandbox would stop
-          the browser's PDF viewer, so only a page gets one too, as the Show file widget's does %>
-      <%= tag.iframe src: file_path, title: upload.filename.to_s,
-            sandbox: ("allow-scripts" unless upload.content_type == "application/pdf"),
-            class: "h-[75vh] w-full rounded-box border border-base-300 bg-white" %>
-    <% else %>
-      <p class="py-8 text-sm opacity-60">This kind of file isn't shown here. Download it to open it.</p>
-    <% end %>
-  </div>
+  <%= render AttachmentViewComponent.new(view:, file_path:, attachments:) %>
 </section>

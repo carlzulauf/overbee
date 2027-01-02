@@ -21,7 +21,8 @@ rbbot --host http://nax:3336       # any of these, against another overbee
 rbbot --login / --logout           # sign in again, or out, at that overbee
 ```
 
-Status: built on branch `rbbot-cli`, ready to merge; dotbox's half waits on that (see As built).
+Status: complete. Built, merged and deployed, and dotbox installs it (see As
+built). It's had little use, and signing in to overbee.mrks.io from it is untried.
 
 ## Progress
 
@@ -31,9 +32,9 @@ Status: built on branch `rbbot-cli`, ready to merge; dotbox's half waits on that
 - [x] 4. The CLI's package and commands: `--login`, `--logout`, `--list`, `--list-models`
 - [x] 5. `--system-prompt`: `Rbbot::SystemPrompt`, its endpoint, and the view
 - [x] 6. The session: output, input, keys, tool calls, approval
-- [x] 7. Resume, reconnecting, and the web and terminal together, by hand (on frix in development; nax once deployed)
-- [x] 8. dotbox: overbee's flake as an input, `rbbot` on every machine (on dotbox's `rbbot-cli` branch, to lock once this is merged)
-- [x] 9. Docs: README, and `doc/rbbot.md`'s "As built"
+- [x] 7. Resume, reconnecting, and the web and terminal together, by hand (on frix in development)
+- [x] 8. dotbox: overbee's flake as an input, `rbbot` on every machine
+- [x] 9. Docs: README, and `doc/completed/rbbot.md`'s "As built"
 
 ## Core concept
 
@@ -656,7 +657,7 @@ that's fallen behind the server.
 | `rbbot-cli/` | New: the gem (see Installing) |
 | `bin/rbbot`, `bin/rbbot-cli-lock` | New: the CLI under its own bundle, for development; the lock and `gemset.nix` made together |
 | `flake.nix` | `packages.rbbot`, `apps.rbbot`, `checks.rbbot`; `bundix` in the dev shell |
-| `README.md`, `doc/rbbot.md` | The CLI, and installing it |
+| `README.md`, `doc/completed/rbbot.md` | The CLI, and installing it |
 | dotbox's `nix/flake.nix`, `nix/includes/defaults.nix` | Overbee as an input, and `rbbot` on every machine |
 
 ## Testing
@@ -720,7 +721,7 @@ that's fallen behind the server.
    on nax.
 8. **dotbox**: overbee's flake as an input, and `rbbot` in
    `includes/defaults.nix`, then a rebuild of each machine.
-9. **Docs**: README's rbbot section, with installing, and `doc/rbbot.md`'s "As built", with
+9. **Docs**: README's rbbot section, with installing, and `doc/completed/rbbot.md`'s "As built", with
    anything here that turned out otherwise.
 
 ## As built
@@ -760,17 +761,15 @@ Built as planned, but for these:
   by Esc, Stop by Esc, Ctrl+O both ways, Ctrl+L after a resize, Ctrl+C
   twice, `--resume` from another directory, a message sent from another
   client streaming in, and overbee restarted with the session open, which
-  reconnected and carried on. Not yet on nax, nor against
-  overbee.mrks.io, which needs this deployed.
+  reconnected and carried on. Not yet against overbee.mrks.io: as of
+  2027-01-01, no CLI sign-in is kept there.
 - **No end-to-end spec in a PTY** against the test server yet. The gem's
   specs cover the renderer, the transcript's units, the screen's redraws,
   the keys and the line editor, and overbee's cover the API, the device
   flow, the channel and the system prompt.
-- **dotbox's half is on dotbox's `rbbot-cli` branch**: overbee as an input
-  and `rbbot` in `includes/defaults.nix`, built with dotbox's nixpkgs by
-  overriding the input with this branch. It can't be locked until this is
-  on overbee's `main`, which `git+ssh://git@mrks.io/overbee` fetches: then
-  `nix flake update overbee` in dotbox, merge, and `bin/install_nix --nax`.
+- **dotbox's half is on its `main`**: overbee as an input, now from GitHub
+  (`github:carlzulauf/overbee`), and `rbbot` in `nix/includes/defaults.nix`.
+  A machine gets it at its next rebuild: nax has it, and khoa doesn't yet.
 - **The token estimate runs low.** A Claude chat measured 4,012 tokens in
   its first reply where `--system-prompt` estimated 2,124, though Claude
   Code adds framing of its own there; see the open question.
@@ -793,11 +792,8 @@ Built as planned, but for these:
   and a tool's schema is mostly JSON. Measured `input_tokens` from a
   chat's first reply would let the server learn the ratio per model,
   rather than leaving it fixed.
-- **dotbox fetches overbee over SSH** (`git+ssh://git@mrks.io/overbee`),
-  so a rebuild needs a key mrks.io takes, which a freshly installed machine
-  may not have yet, and dotbox's public lock names the repo. A tarball of
-  `rbbot-cli/` alone, served by overbee, or a public mirror of it, would
-  avoid both.
+- **dotbox fetched overbee over SSH**, so a rebuild needed a key mrks.io
+  takes. Answered: it comes from GitHub now.
 - **Tokens don't ask underbee.** A session checks with underbee now and
   then, and a token only goes when a session's check finds me revoked. A
   token with no session left in use isn't checked at all.

@@ -5,6 +5,16 @@ idle ✓). This plan adds the same for `pi` sessions. Most of the work is in the
 pi environment, since pi has nothing that reports its state to tmux today. The
 overbee changes are small.
 
+Status: complete. Both parts were built on 2026-11-12 (see As built, at the
+end). The plan is as it was written, so "today" in it is before that.
+
+## Progress
+
+- [x] Part 1: pi's `tmux-state.ts` extension, in dotbox-private
+- [x] Part 1: the status bar's badge, in dotbox's `tmux.conf`
+- [x] Part 2: overbee reads `@pi` and shows either agent
+- [x] Rollout: installed on frix, nax and khoa
+
 ## How Claude's state gets to overbee today
 
 1. Claude Code hooks in dotbox-private's
@@ -208,7 +218,7 @@ change triggers a window-strip update with no other change.
   `tmux.windows(...)`'s `agent`. Cover pi alone, Claude alone, and both with
   `waiting` winning. Add a unit example for `Tmux.agent_state` with
   `("idle", "busy") → "busy"`, `("", nil) → nil`, and `("bogus", "idle") → "idle"`.
-- `doc/daisy_ui.md` mentions `ClaudeSummaryComponent` and `data-claude`. Leave
+- `doc/completed/daisy_ui.md` mentions `ClaudeSummaryComponent` and `data-claude`. Leave
   it as history.
 
 ## Verified against the pi in `ovb:4`
@@ -257,3 +267,19 @@ confirms a tool call.
   is no longer in the window. That's left out here.
 - Hosts without the extension just never set `@pi`, and look the same as
   today.
+
+## As built
+
+As designed:
+
+- **dotbox-private** has the extension as written above (`50596e0`).
+- **dotbox**'s `tmux.conf` has `@agent-state`, falling back from `@claude` to
+  `@pi` (`125e46c`). `@claude-indicator` kept its name.
+- **overbee** (`4c18901`): `Tmux::WINDOW_FORMAT` reads both options,
+  `Tmux.agent_state` picks the most urgent, and `AgentSummaryComponent` and the
+  terminal's window strip show it, with specs for pi alone, Claude alone and
+  both.
+
+Checked on 2027-01-01: the extension is linked on frix, nax and khoa. xps and
+nixd were offline, so they weren't checked. Nothing records the two tests left
+for after install, a real compaction and a dialog in the middle of a run.

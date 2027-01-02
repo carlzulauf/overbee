@@ -3,14 +3,27 @@
 rbbot as an MCP client: remote MCP servers, configured once in overbee and
 offered to every model as rbbot tools, with their resources, prompts,
 elicitation and sampling. That means Ollama's, OpenRouter's, and Claude's
-through `claude -p` (see `claude_too.md`), which gets them from rbbot's own
+through `claude -p` (see `../completed/claude_too.md`), which gets them from rbbot's own
 MCP server, `Rbbot::McpServer`, like any other rbbot tool.
 
-Status: a first cut is built, enough for N2's server: connectors over
-streamable HTTP, signing in with OAuth (the pasted loopback callback) or a
+Status: ongoing. A first cut is built, enough for N2's server, and in use
+on nax: connectors over streamable HTTP, signing in with OAuth (the pasted loopback callback) or a
 header, tools with policies, approval, and a chat's connectors. See As
 built, at the end, for what's in and what isn't yet. It replaces
 `mcp_connectors.md`, which planned tools alone, for Atlassian.
+
+## Progress
+
+The phases are described under Phases.
+
+- [ ] 1. Connectors with a header (built, but for what As built lists as not yet; monday untried)
+- [x] 2. OAuth, with the pasted loopback callback: N2 works (overbee's own callback and the client metadata document wait for a server that takes them)
+- [ ] 3. Resources for the model
+- [ ] 4. Resources in the composer
+- [ ] 5. Prompts
+- [ ] 6. Elicitation
+- [ ] 7. Sampling
+- [ ] 8. Later: stdio, listening between replies, searching tools on demand
 
 ## Scope
 
@@ -477,7 +490,7 @@ useful without MCP:
 | `app/views/connectors/`, `app/components/` | The page; the Connectors menu; connector calls, elicitations and sampling in `ToolCallComponent` |
 | `config/routes.rb` | `/connectors`, `/connectors/oauth/callback`, `/connectors/oauth/client.json` |
 | `app/views/architecture/` | The client beside the server, and the trust table's row for connectors |
-| `doc/rbbot.md` | Tools, Decisions, and an "As built" section once built |
+| `doc/completed/rbbot.md` | Tools, Decisions, and an "As built" section once built |
 
 ## Testing
 
@@ -601,3 +614,6 @@ Tried by hand against N2's real server, from a Claude chat (Haiku, through
 error result. Signing in reached N2's own consent page with overbee's
 registration; the Google step needs a person, so the code exchange and
 refresh are covered by specs against stubbed endpoints.
+
+Since then, on nax: I've signed in to N2 for real, and as of 2027-01-01 the
+connector's connected, and chats have called four of its five tools, 32 times.

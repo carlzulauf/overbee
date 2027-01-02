@@ -1,5 +1,8 @@
 # Extending rbbot
 
+Status: complete. Both ways are built and in use. This is a guide, kept up to
+date as they change, rather than a plan.
+
 rbbot can be extended in two ways, both by adding a Ruby file to overbee's
 repository, which is found without registering it anywhere:
 
@@ -229,4 +232,4 @@ tool doesn't depend on the client.
 Tools are specced in `spec/lib/rbbot/tools_spec.rb`, through
 `Rbbot::Tools.call`, the way the model calls them, with real scripts on the
 local host. Its registry spec lists every tool's name, so a new one goes
-there too. Then add it to the Tools table in `doc/rbbot.md`.
+there too. Then add it to the Tools table in `doc/completed/rbbot.md`.

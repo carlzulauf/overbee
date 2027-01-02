@@ -1,5 +1,7 @@
 # Performant tests log
 
+Status: ongoing, by design: each round of work on the suite adds an entry.
+
 An ongoing record of the test suite's speed: what was measured, what
 changed, and what it bought. The goal is a suite that tells us quickly that
 overbee behaves as expected: mostly fast unit specs, a handful of

@@ -6,7 +6,8 @@ main one runs a Ruby script. Forcing the work into readable, linted Ruby makes
 everything the model does easy to read and audit, both while it happens and
 later.
 
-Status: built, and about to go to nax. The plan comes first, then "As
+Status: complete. Built, and in daily use on nax. This is also the reference
+for how rbbot works, kept up to date as it changes. The plan comes first, then "As
 built", with the details and where they differ, then what's left for later
 and the open questions.
 
@@ -382,7 +383,7 @@ counts, for a running cost per chat.
 | `message_parent` | An agent's message to the chat that started it: a question, which ends its turn, or something to pass on |
 
 The agent tools are planned and described in
-[sub-agents/index.html](sub-agents/index.html): a chat's own four, and
+[sub-agents/index.html](../ongoing/sub-agents/index.html): a chat's own four, and
 `message_parent`, which only an agent has. Agents can't start agents.
 
 `wait` is how a model waits longer than a script can: for CI, a review, a
@@ -437,7 +438,7 @@ DuckDuckGo's HTML in scripts, which it blocks.
   environment looks for SearXNG at `127.0.0.1:8888` (`config.x.searxng_url`;
   `OVERBEE_SEARXNG_URL` sets one anywhere), and the desktop app starts the
   package's (`nix/searxng.nix`) when nothing answers there (see
-  [self-contained-desktop.md](self-contained-desktop.md)). A URL saved in
+  [self-contained-desktop.md](../ongoing/self-contained-desktop.md)). A URL saved in
   Settings takes its place.
 - **Hidden without one.** With neither ready (SearXNG answering its
   `/healthz`, checked at most once a minute, or Brave with its key), the tool
@@ -1249,7 +1250,7 @@ here for them:
 ### Connectors
 
 MCP servers' tools in rbbot's chats, configured once on the Connectors
-page, are in [mcp.md](mcp.md), with its own "As built". What changed here
+page, are in [mcp.md](../ongoing/mcp.md), with its own "As built". What changed here
 for them:
 
 - **`Rbbot::Tools.available`** adds the chat's connectors' tools
@@ -1288,7 +1289,6 @@ its own "As built". What changed here for it:
 - A shared library of helpers scripts can `require` (see Search). Ruby
   extensions are the start of one, loaded into every script rather than
   required, and written by hand rather than gathered from scripts.
-- Putting a `ruby` on a host that has none (see Where scripts run).
 
 ## Open questions
 

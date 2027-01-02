@@ -3,11 +3,11 @@
 rbbot with Claude's models, Opus and Sonnet, on my own subscriptions: the
 personal Pro plan, and the work Team plan. The model gets rbbot's tools and
 nothing else, and works the way rbbot's other models do. Connectors, such
-as N2's and monday's, come as rbbot tools (see `mcp.md`), so
+as N2's and monday's, come as rbbot tools (see `../ongoing/mcp.md`), so
 Claude gets them the same way.
 
-Status: built, on branch `claude-too`. Step 5, setting it up on nax, is
-mine to do by hand (see Steps). The plan comes first, then "As built", with
+Status: complete. Built, and in daily use on nax with both subscriptions
+(see On nax, under As built). The plan comes first, then "As built", with
 the details and where they differ, then the questions that came up and how
 they were decided.
 
@@ -24,9 +24,9 @@ questions were answered (see Decided).
 - [x] 2b. `ClaudeCli`, `ClaudeReply` on auto-run, recording, figures, caps, the init check, the fake `claude`
 - [x] 3. Approval, Stop and restarts
 - [x] 4. Sessions and switching, `/name`, usage limits
-- [x] Docs: this plan's findings, and `doc/rbbot.md`'s "As built"
+- [x] Docs: this plan's findings, and `doc/completed/rbbot.md`'s "As built"
 - [x] Effort, picked per chat beside the model, and each reply's API-equivalent cost kept
-- [ ] 5. nax (by hand): `claude-code` in its packages, the two logins, a smoke test on each (see Steps)
+- [x] 5. nax (by hand): `claude-code` in its packages, the two logins, and both in use (see On nax)
 
 ## Why the CLI
 
@@ -205,7 +205,7 @@ streams they recorded, scrubbed, are the specs' fixtures, in
   `claude` starts as a stdio MCP server, which just passes lines to a Unix
   socket the reply listens on. The tool code, `Rbbot::Context` and
   approvals are what RubyLLM's chats use, and so are connectors' tools,
-  once `mcp.md` is built.
+  once `../ongoing/mcp.md` is built.
 - **Claude Code runs the loop.** It calls the model, calls tools, keeps the
   conversation in its session file, and compacts it when it gets long.
   Overbee records what the stream shows, for the page, search, and a later
@@ -333,7 +333,7 @@ claude -p
     start, so `activate_skill`'s enum of skills is the skills then, as it
     is for RubyLLM's chats. A connector's tools are in it when the chat has
     them, named to fit Claude's 64-character limit with the `mcp__rbbot__`
-    prefix (see `mcp.md`).
+    prefix (see `../ongoing/mcp.md`).
   - `tools/call`: finds the `ToolCall` by `_meta["claudecode/toolUseId"]`
     (see Recording), marks it running, sets `context.tool_call_id`, and
     runs `Rbbot::Tools.call(name, arguments, context)`. The text comes back
@@ -710,6 +710,17 @@ On frix, with the real `claude`, the personal login, Sonnet, and Opus once:
 - `--effort` at `medium` and `max` on Sonnet in print mode, and a bad value,
   which `claude` warns of and ignores.
 
+### On nax
+
+Checked on 2027-01-01. `claude` is in nax's packages, and both servers are
+on the Models page: the personal one, in `~/.config/claude-personal`, and the
+work one, in `~/.config/claude-unabridged` (`claude-work` in the steps
+below). Chats have run on each: over 11,000 replies since 2026-11-20, nearly
+all on the work account.
+
+Not recorded anywhere: step 5's check that restarting overbee while a Claude
+chat waits on me leaves no `claude` behind.
+
 ## Changes, by file
 
 | Where | What |
@@ -739,7 +750,7 @@ On frix, with the real `claude`, the personal login, Sonnet, and Opus once:
 | `config/application.rb`, `config/database.yml` | Room in the job and database pools for waiting replies |
 | `config/environments/test.rb` | The fake `claude`, and the chats' directory under `tmp/` |
 | `spec/support/bin/claude`, `spec/support/claude_stubs.rb`, `spec/fixtures/files/claude/` | The fake, its helpers, and the recorded streams |
-| `doc/rbbot.md` | Core concept's models, and a Claude part in "As built" |
+| `doc/completed/rbbot.md` | Core concept's models, and a Claude part in "As built" |
 
 ## Testing
 
@@ -818,7 +829,7 @@ On frix, with the real `claude`, the personal login, Sonnet, and Opus once:
 
 The connectors set up in claude.ai (Atlassian's, on the work account) could
 be passed through to Claude instead. Atlassian is now reached with `acli`
-(see `mcp.md`), so this matters less. It was tried on the personal account, whose Claude Docs and
+(see `../ongoing/mcp.md`), so this matters less. It was tried on the personal account, whose Claude Docs and
 Trello connectors work as Atlassian's would:
 
 - **They need `--strict-mcp-config` off,** since it keeps them out. Off, they

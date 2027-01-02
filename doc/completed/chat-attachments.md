@@ -20,7 +20,8 @@ This builds on embedded media (`Markdown::Media`, `Markdown::Trust`,
 from absolute http(s) URLs, loaded by themselves from trusted hosts and on a
 click from the rest.
 
-Status: built, steps 1 to 8 (see As built, at the end).
+Status: complete. All eight steps are built, and in daily use on nax (see
+As built, at the end).
 
 ## Progress
 
@@ -220,8 +221,8 @@ otherwise.
    for it, with request specs.
 7. **Attaching to my messages** (1 d, optional). The composer's drop zone,
    the attached line, the bubble's rendering.
-8. **Docs, instructions and the system prompt** (0.25 d). `doc/rbbot.md`,
-   `doc/rbbot-cli.md`, and a bullet in `lib/rbbot/instructions.md`: that
+8. **Docs, instructions and the system prompt** (0.25 d). `doc/completed/rbbot.md`,
+   `doc/completed/rbbot-cli.md`, and a bullet in `lib/rbbot/instructions.md`: that
    the project has attachments, and how to show one (`![alt](attachment:ID)`).
    Check `rbbot --system-prompt` for the tools' descriptions.
 

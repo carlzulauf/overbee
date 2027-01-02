@@ -6,10 +6,24 @@ be turned off per model and per chat. overbee is the only thing that
 compacts: each model server's own compaction is switched off, so what the
 model's given and what overbee records stay the same conversation.
 
-This was the plan, now built: how it works is under "Auto-compaction" in
-`rbbot.md` (The chat). Kept here are what was decided, what was checked
-(so it needn't be checked again), what validation found, and what's left to
-check after deploying.
+Status: complete. Built, and live on nax since 2026-12-19 (PR #13). How it
+works, in detail, is under "Auto-compaction" in `rbbot.md` (The chat). Kept
+here are what was decided, what was checked (so it needn't be checked
+again), what validation found, and what was built (see As built).
+
+## Progress
+
+- [x] 1. The thresholds, and working out when a chat's due
+- [x] 2. Claude Code's and RubyLLM's own compaction switched off, and one that happens anyway logged
+- [x] 3. Compaction records: what triggered each, and the model that wrote it
+- [x] 4. Summaries written however the conversation fits: whole, from the records, or in pieces
+- [x] 5. Compacting before my message
+- [x] 6. Compacting after an overflow
+- [x] 7. Carrying on after a compaction
+- [x] 8. Compacting between rounds of tool calls
+- [x] 9. The Models page, the chat's ⋮ menu, labels, the status line, the API and the CLI
+- [x] 10. Docs
+- [x] 11. Checked in production, 2027-01-01 (see Validation)
 
 ## Decisions
 
@@ -183,18 +197,45 @@ are covered by specs from recorded streams
 PR #12's `compaction_mid_turn.jsonl`), and the interrupt was checked by
 hand against `claude` on frix.
 
-**After deploying** (with the deploy-overbee skill, `bin/deploy_from_chat`):
+**In production**, checked on nax on 2027-01-01, 13 days after the deploy:
 
-- Refresh OpenRouter's models on the Models page, so glm-5.3-flash's length
-  is 1M (and its threshold 400k).
-- List every model's threshold on nax, and check it against the table above:
-  `bin/rails runner` with `LlmModel.pickable.map { [it.label,
-  it.auto_compact_threshold] }`.
-- Run the probe (appendix) with overbee's `REPLY_ENV` and
-  `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=1`, and expect no `compact_boundary`.
-- A day later, look for `compact_boundary` newer than the deploy in
-  `~/.config/claude-*/projects/*overbee-claude-chats*/*.jsonl`, and for the
-  tripwire's warning in the log. Expect neither.
+- [x] **Thresholds**: every model's is as the default rule says: 400k for
+  those with 1M, 200k for Ollama's with 256k. OpenRouter's glm is now
+  glm-5.3-flashx, at 1,048,576 and 400k, so the stale length is gone.
+- [x] **Claude Code hasn't compacted** a session since the deploy: the
+  newest `compact_boundary` in its session files is from half an hour
+  before it, and the tripwire's warning isn't in the log. The probe wasn't
+  run again, as real chats have shown the same: two Claude chats got to
+  400k, past the 367k to 385k where Claude Code used to compact them.
+- [x] **overbee has**, three times, all `mid_reply`: two Claude chats, at
+  401,457 and 400,878 tokens, and a Qwen4 one on Ollama, at 400,346.
+
+No chat there has yet been compacted by `before_message` or `overflow`.
+Those rest on the specs and the runs in development above.
+
+## As built
+
+Built in the plan's steps, except that carrying on (7) came before overflow
+(6), which needs it.
+
+- **The threshold and the estimate**: `LlmModel#auto_compact_threshold`,
+  `Chat#context_estimate` and `Chat#compaction_due?`.
+- **Compacting**: `Compaction` picks how the summary's written, and
+  `Compaction::Pieces` writes it in pieces. `Chat#compaction_summarizer`
+  picks the model.
+- **Stopping between rounds**: `Tool#halt` in `ChatReply`, and an interrupt
+  in `ClaudeReply`.
+- **Others' compaction**: switched off in `ClaudeCli::REPLY_ENV` and
+  `ChatReply`, with the tripwire in `ClaudeReply#notice_compaction`.
+- **The switches**: `LlmModelRowComponent` for a model, and
+  `ChatCompactItemComponent` for a chat.
+
+Where it differs from the plan:
+
+- **Ollama doesn't always refuse a conversation that's too long**, as the
+  plan had it. On `/v1` it mostly drops the oldest messages and answers from
+  the rest, so `ChatReply#truncated?` notices that and takes it as an
+  overflow (see What was checked).
 
 ## Not doing
 

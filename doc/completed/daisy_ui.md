@@ -9,6 +9,9 @@ The first pass (commit `34c8348`) restyled daisyUI to match the old hand-built
 design: a custom theme, sizes overridden to the pixel, and ~40 lines of CSS
 fighting component defaults. This replaces that with the defaults.
 
+Status: complete. The UI is built this way, and the rules below still hold for
+new pages, but for what As built says.
+
 ## Rules
 
 - **Themes:** daisyUI's stock `emerald` for light and `abyss` for dark
@@ -79,3 +82,14 @@ nothing until it's added to the list.
 - `public/*.html` error pages, which don't load the app's CSS.
 - The emulators' own stylesheets, their dark ANSI palettes, and the terminal's
   font (`FONT` in `terminal_controller.js`).
+
+## As built
+
+Pages above is as it was in November 2026. Since then:
+
+- **`ClaudeSummaryComponent` is `AgentSummaryComponent`**, which shows pi's
+  state too (see [pi_too.md](pi_too.md)).
+- **There's more custom CSS than the rule allows.** `application.css` also
+  styles what daisyUI has no component for, mostly in rbbot's chats: replies'
+  Markdown, highlighted code, the composer, attachments and tool output, as
+  well as the nav bar's bee and the dashboard's columns.

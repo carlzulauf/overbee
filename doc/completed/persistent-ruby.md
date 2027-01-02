@@ -10,13 +10,14 @@ as they run, and query them through an `Execute` constant. A project can
 also have a process of its own, not tied to any chat, for interactive work
 such as `Execute.init_rails`.
 
-Today every script is a fresh `ruby -` (see `Rbbot::Runner`), run in the
+Before this, every script was a fresh `ruby -` (see `Rbbot::Runner`), run in the
 project's dev shell with rbbot's prelude. Measured locally for `puts 1`,
 that costs about 300 ms: roughly 120 ms of `nix develop`, 100–120 ms of
 prelude (mostly ActiveSupport) and 50–60 ms of Ruby start-up. Nothing
 survives between scripts, so every script reloads whatever data it needs.
 
-Status: built, on the persistent-ruby branch (see "As built").
+Status: complete. All eight steps are built, and in daily use on nax since
+2026-11-29 (see "As built").
 
 ## Progress
 
@@ -342,7 +343,7 @@ style with standard, which doesn't:
 7. **CLI `/pry`** (1.5–2 d). Slash commands, the raw-mode WebSocket terminal,
    token auth on the endpoint.
 8. **Docs, instructions and the system prompt** (0.5–1 d). What the model
-   needs to know about persistent, parallel state; `doc/rbbot.md`; this doc's
+   needs to know about persistent, parallel state; `doc/completed/rbbot.md`; this doc's
    "As built".
 
 That's about 13–17 days in all. Each step ships on its own. Steps 1–3 give a

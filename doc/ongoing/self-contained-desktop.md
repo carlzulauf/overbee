@@ -19,10 +19,10 @@ can be, so it fits a nix workflow and could be released. Two things about it
 aren't normal: it's a Rails app, and it ships a daemon (the editor) to other
 machines.
 
-Status: steps 1 to 7 are built, and the flake check covers them in a
-sandbox with no tmux, tproj or ruby. What's left is trying them where the
-sandbox can't: a fresh machine with no clone, and an SSH host getting
-rbbot-ruby by `nix copy` (step 8).
+Status: ongoing. Steps 1 to 7 are built, and the flake check covers them in a
+sandbox with no tmux, tproj or ruby. SSH hosts get rbbot-ruby by `nix copy`,
+and run scripts with it or their project's ruby. What's left is trying the
+app on a fresh machine with no clone (step 8).
 
 ## Progress
 
@@ -32,10 +32,10 @@ rbbot-ruby by `nix copy` (step 8).
 - [x] 3. Gem spike: the bundle built from the lock, offline, during the build
 - [x] 4. The `overbee` package: the app, its bundle, CSS built, a read-only root, `overbee-server`
 - [x] 5. Tools: tmux, the MCP bridge's ruby, git and diff, systemd-run
-- [x] 6. rbbot scripts run in the project's flake, locally and over SSH (over SSH untried)
+- [x] 6. rbbot scripts run in the project's flake, locally and over SSH
 - [x] 7. Desktop: starts the packaged server, single instance, logs under XDG
 - [ ] 8. A flake check that boots the packaged server (done, `checks.overbee`), and a fresh machine with no clone (by hand, to do)
-- [ ] 9. Docs: README, and this doc's "As built"
+- [x] 9. Docs: README, and this doc's "As built", under each step
 
 ## Decisions
 
@@ -445,8 +445,9 @@ a flake, on this machine or a remote one:
   store's. Without a flake they still go in `~/.cache/overbee/rbbot/gems`.
 - **A flake git doesn't track yet** counts as no flake, since nix won't
   read it.
-- **Still to check:** a run over SSH, which the specs only cover as a
-  command.
+- **Over SSH**, checked on 2027-01-01: nax has run scripts in projects on
+  frix, phx and xtv, overbee's own flake among them, and khoa has the
+  rbbot-ruby that `nix copy` sent it, with its GC root.
 
 ## 7. The desktop app
 
@@ -514,8 +515,10 @@ a flake, on this machine or a remote one:
 - `checks.overbee`: boots the packaged server against a database in the
   build's temporary directory, and checks that `/up` answers 200.
 - By hand: a machine with no clone installs overbee-desktop and opens it.
-  The server starts and the dashboard shows. Quitting stops the server, and
-  tmux sessions it started live on.
+The server starts and the dashboard shows. Quitting stops the server, and
+tmux sessions it started live on. Still to do. xtv would serve: it has
+overbee-desktop and no clone, and hasn't run a server of its own yet (as of
+2027-01-01, it has no `~/.local/share/overbee`).
 
 ## Packaging as a normal nix application
 

@@ -101,8 +101,7 @@ RSpec.describe "a project's page", type: :request do
 
       get "/hosts/local/projects/overbee/uploads/#{html.id}"
       expect(response.headers["Content-Disposition"]).to start_with("inline")
-      expect(response.headers["Content-Security-Policy"]).to include("sandbox allow-scripts")
-      expect(response.headers["Content-Security-Policy"]).not_to include("allow-same-origin")
+      expect(response.headers["Content-Security-Policy"]).to be_nil
 
       get "/hosts/local/projects/overbee/uploads/#{zip.id}"
       expect(response.headers["Content-Disposition"]).to start_with("attachment")
@@ -163,21 +162,52 @@ RSpec.describe "a project's page", type: :request do
       expect(page.text).to include("clip.mp4", "attachment:#{clip.id}")
     end
 
-    it "frames a page, a PDF or text on its own page, a page sandboxed, and a binary file not at all" do
+    it "frames a page, with nothing held back, and a PDF on its own page, and says why a binary file isn't shown" do
       post "/hosts/local/projects/overbee/uploads", params: {files: [file("x.html", "text/html", "<p>hi</p>"),
-        file("doc.pdf", "application/pdf", "%PDF"), file("a.zip", "application/zip")]}
+        file("doc.pdf", "application/pdf", "%PDF"), file("a.zip", "application/zip", "PK\0\0")]}
       html, pdf, zip = project.uploads.sort_by(&:id)
       frame = ->(upload) {
         get "/hosts/local/projects/overbee/attachments/#{upload.id}"
         Nokogiri::HTML(response.body).at_css("main iframe")
       }
 
-      expect(frame.call(html).to_h).to include("src" => "/hosts/local/projects/overbee/uploads/#{html.id}", "sandbox" => "allow-scripts")
-      expect(Nokogiri::HTML(response.body).at_css("main a[target=_blank]")["href"]).to eq("/hosts/local/projects/overbee/uploads/#{html.id}")
+      expect(frame.call(html)["src"]).to eq("/hosts/local/projects/overbee/uploads/#{html.id}")
+      expect(frame.call(html)["sandbox"]).to be_nil
       expect(frame.call(pdf)["src"]).to eq("/hosts/local/projects/overbee/uploads/#{pdf.id}")
-      expect(frame.call(pdf)["sandbox"]).to be_nil
       expect(frame.call(zip)).to be_nil
-      expect(response.body).to include("isn't shown here")
+      expect(response.body).to include("This is a binary file (application/zip)", "Download it to open it.")
+    end
+
+    it "shows text on its own page as the Show file widget does, but JSON as it's written" do
+      post "/hosts/local/projects/overbee/uploads", params: {files: [file("a.yml", "text/x-yaml", "abbr: dotb"),
+        file("a.json", "application/json", %({"a":1})), file("a.md", "text/markdown", "# Title\n\n[it](attachment:0)")]}
+      yaml, json, markdown = project.uploads.sort_by(&:id).map do |upload|
+        get "/hosts/local/projects/overbee/attachments/#{upload.id}"
+        Nokogiri::HTML(response.body).at_css("main [data-view]")
+      end
+
+      expect(yaml.at_css("pre.highlight .na").text).to eq("abbr")
+      expect(json.at_css("pre.highlight").text).to eq(%({"a":1}))
+      expect(json.css("pre.highlight span")).not_to be_empty
+      expect(markdown.at_css(".markdown h1").text).to eq("Title")
+      expect(markdown.text).to include("attachment 0 not found")
+    end
+
+    it "views a file raw, by itself in the browser, between Share and Download" do
+      post "/hosts/local/projects/overbee/uploads", params: {files: [file("a.yml", "text/x-yaml", "a: 1"),
+        file("x.html", "text/html", "<p>hi</p>"), file("logo.svg", "image/svg+xml", "<svg xmlns='http://www.w3.org/2000/svg'/>")]}
+      yaml, html, svg = project.uploads.sort_by(&:id).map do |upload|
+        get "/hosts/local/projects/overbee/attachments/#{upload.id}"
+        button = Nokogiri::HTML(response.body).at_css("[aria-label='File actions'] .btn[title='View Raw']")
+        expect(button["href"]).to eq("/hosts/local/projects/overbee/attachments/#{upload.id}?raw=true")
+        get button["href"]
+        expect(response.headers["Content-Disposition"]).to start_with("inline")
+        [response.body, response.headers["Content-Type"], response.headers["Content-Security-Policy"]]
+      end
+
+      expect(yaml).to match(["a: 1", "text/plain; charset=utf-8", a_string_including("sandbox")])
+      expect(html).to match(["<p>hi</p>", a_string_starting_with("text/html"), nil])
+      expect(svg).to match([a_string_including("<svg"), a_string_starting_with("image/svg+xml"), a_string_including("sandbox")])
     end
 
     it "plays a video from the list in a dialog, and shows anything else's extension" do

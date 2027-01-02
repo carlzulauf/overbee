@@ -11,8 +11,8 @@
 #
 # What's shown inline follows UploadsController::INLINE, what the browser
 # is served inline: images (SVG among them, which an <img> never runs
-# script in), video and audio. HTML, PDF and plain text are a link that
-# opens them in a tab, sandboxed (UploadsController::SANDBOX).
+# script in), video and audio. HTML and PDF are a link that opens them in a
+# tab, and text, of any type, one that opens its page (AttachmentView).
 class Attachments
   # The most a model can upload, or copy onto a host, in bytes
   LIMIT = 100.megabytes
@@ -124,7 +124,21 @@ class Attachments
   # The bytes, in overbee's own storage, as UploadsController serves them
   def self.file(upload) = ActiveStorage::Blob.service.path_for(upload.blob.key)
 
+  # What takes the place of a reference to one that isn't found, if it's
+  # not to be said which (see SharedAttachments)
+  def placeholder = nil
+
+  # The file itself
   def path(upload) = routes.host_project_upload_path(project.host, project, upload)
+
+  # Its page (AttachmentsController)
+  def page_path(upload) = routes.host_project_attachment_path(project.host, project, upload)
+
+  # Where a link to it goes: its page, for text it shows, or the file
+  def open_path(upload) = AttachmentView.new(upload).readable? ? page_path(upload) : path(upload)
+
+  # Whether a link to it opens it, rather than downloading it
+  def opens?(upload) = self.class.kind(upload.content_type) != :download || AttachmentView.new(upload).readable?
 
   def download_path(upload) = routes.download_host_project_upload_path(project.host, project, upload)
 

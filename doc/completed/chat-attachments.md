@@ -61,8 +61,9 @@ As built, at the end).
   download link with its name and size, never an `<img>` or an `<iframe>`.
   (SVG and HTML were downloads at first: SVG became an image once uploads
   were served with `sandbox allow-scripts` and no `allow-same-origin`, and
-  HTML, under the same sandbox, a page that opens in a tab and is framed on
-  the attachment's own page.)
+  HTML a page that opens in a tab and is framed on the attachment's own
+  page. HTML has since lost the sandbox, so games and the like work, and
+  text of any type opens its page, highlighted: see `AttachmentView`.)
 - **Display is Markdown, not a tool.** The model already writes Markdown to
   show things. The tools that return an attachment (`list_attachments`,
   `upload_attachment`) also give the line to display it, so the model can

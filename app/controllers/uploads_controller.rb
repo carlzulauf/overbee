@@ -5,8 +5,9 @@ class UploadsController < ApplicationController
   include ServesUploads
 
   PER_PAGE = 10
-  # What a project's own files are served with, here and by a Show file
-  # widget (ProjectWidgetsController#file). Sandboxed without
+  # What a project's own files are served with, here, but for an HTML upload
+  # (ServesUploads), and by a Show file widget
+  # (ProjectWidgetsController#file). Sandboxed without
   # allow-same-origin: an SVG's or a page's own script runs, in an opaque
   # origin that can't reach overbee's cookies or pages, and fetches nothing
   # from elsewhere.
@@ -15,8 +16,8 @@ class UploadsController < ApplicationController
     "X-Content-Type-Options" => "nosniff"
   }
   # What a browser may show in place: anything else downloads instead. An
-  # SVG or an HTML page opened by itself can run its own script, but
-  # SANDBOX keeps that in an origin of its own, away from overbee.
+  # SVG opened by itself can run its own script, but SANDBOX keeps that in
+  # an origin of its own, away from overbee. An HTML page's isn't kept so.
   INLINE = %r{\A(image/(png|jpeg|gif|webp|avif|bmp|svg\+xml)|video/.+|audio/.+|application/pdf|text/plain|text/html|application/xhtml\+xml)\z}
 
   before_action :find_project

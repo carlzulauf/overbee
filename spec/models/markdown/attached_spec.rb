@@ -5,8 +5,8 @@ RSpec.describe Markdown::Attached do
   let(:attachments) { Attachments.new(project) }
   let(:base) { "/hosts/local/projects/app/uploads" }
 
-  def attach(filename, content_type, to: project)
-    to.uploads.attach(io: StringIO.new("data"), filename:, content_type:, identify: false)
+  def attach(filename, content_type, to: project, body: "data")
+    to.uploads.attach(io: StringIO.new(body), filename:, content_type:, identify: false)
     to.uploads.includes(:blob).order(:id).last
   end
 
@@ -39,11 +39,13 @@ RSpec.describe Markdown::Attached do
     expect(html.at_css("audio")["id"]).to eq("message_1_media_1")
   end
 
-  it "links to a PDF or text to open it, and anything else to download it" do
+  it "links to a PDF to open it, text to open its page, and anything else to download it" do
     pdf = attach("report.pdf", "application/pdf")
-    zip = attach("logs.zip", "application/zip")
-    html = render("![](attachment:#{pdf.id}) ![](attachment:#{zip.id})")
-    open, download = html.css(".attachment-file a")
+    yaml = attach("tproj.yml", "text/x-yaml")
+    zip = attach("logs.zip", "application/zip", body: "PK\0\0")
+    html = render("![](attachment:#{pdf.id}) ![](attachment:#{yaml.id}) ![](attachment:#{zip.id})")
+    open, text, download = html.css(".attachment-file a")
+    expect(text.to_h).to include("href" => "/hosts/local/projects/app/attachments/#{yaml.id}", "class" => "attachment-open")
     expect(open.to_h).to include("href" => "#{base}/#{pdf.id}", "class" => "attachment-open", "target" => "_blank")
     expect(open.text).to eq("report.pdf")
     expect(download["href"]).to eq("#{base}/#{zip.id}/download")
@@ -66,10 +68,10 @@ RSpec.describe Markdown::Attached do
     expect(Attachments.markdown(page)).to eq("[page.html](attachment:#{page.id})")
   end
 
-  it "links to a file from a link" do
+  it "links to a text file's page from a link" do
     log = attach("access.log", "text/plain")
     link = render("[the log](attachment:#{log.id})").at_css("a")
-    expect(link.to_h).to eq("href" => "#{base}/#{log.id}", "target" => "_blank", "rel" => "noopener noreferrer")
+    expect(link.to_h).to eq("href" => "/hosts/local/projects/app/attachments/#{log.id}", "target" => "_blank", "rel" => "noopener noreferrer")
     expect(link.text).to eq("the log")
   end
 

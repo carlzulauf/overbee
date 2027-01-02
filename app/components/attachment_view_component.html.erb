@@ -1,0 +1,21 @@
+<div class="grid min-w-0 grid-cols-1 <%= "place-items-center" unless kind.in?(%i[markdown code]) %>" data-view="<%= kind %>">
+  <% case kind %>
+  <% when :video %>
+    <%= tag.video src: file_path, controls: true, preload: "metadata", title: name, class: "max-h-[75vh] w-full max-w-5xl rounded-box bg-black" %>
+  <% when :audio %>
+    <%= tag.audio src: file_path, controls: true, preload: "metadata", title: name, class: "w-full max-w-xl" %>
+  <% when :image %>
+    <%= image_tag file_path, alt: name, class: "max-h-[75vh] max-w-full rounded-box" %>
+  <% when :html %>
+    <%= tag.iframe src: file_path, title: name, allowfullscreen: true,
+          class: "h-[75vh] w-full rounded-box border border-base-300 bg-white" %>
+  <% when :pdf %>
+    <%= tag.iframe src: file_path, title: name, class: "h-[75vh] w-full rounded-box border border-base-300 bg-white" %>
+  <% when :markdown %>
+    <div class="markdown min-w-0"><%= markdown %></div>
+  <% when :code %>
+    <div class="min-w-0 overflow-x-auto rounded-box text-xs"><%= code %></div>
+  <% else %>
+    <p class="py-8 text-sm opacity-60"><%= why_not %> Download it to open it.</p>
+  <% end %>
+</div>

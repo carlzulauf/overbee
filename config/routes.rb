@@ -195,6 +195,8 @@ Rails.application.routes.draw do
         constraints: {name: /(chat|project)-\d+/} do
         get :socket, on: :member
       end
+      # What's typed in the new chat page's message input, saved unsent
+      resource :new_chat_input, path: "chats/new/input", only: :update, controller: "chat_inputs"
       # An exported chat's file, imported from the new chat page
       resources :chat_imports, path: "chats/import", only: :create
       resources :chats, only: [:index, :new, :create, :show, :update], constraints: {id: /\d+/} do
@@ -213,6 +215,8 @@ Rails.application.routes.draw do
           get :export
         end
         resources :messages, only: [:index, :create]
+        # What's typed in its message input, saved unsent
+        resource :input, only: :update, controller: "chat_inputs"
         # Sending it to another machine's overbee (see ChatDestination)
         resources :sends, only: [:index, :create], controller: "chat_sends"
         resources :compactions, only: [:create, :show], constraints: {id: /\d+/}

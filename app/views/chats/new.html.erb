@@ -12,6 +12,6 @@
     <% end %>
   <% end %>
   <% page.with_chat do %>
-    <%= render "chats/new", project: @project, message: @message %>
+    <%= render "chats/new", project: @project, message: @message, input: @input %>
   <% end %>
 <% end %>

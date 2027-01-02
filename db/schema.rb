@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_31_000000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_120000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -81,6 +81,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_000000) do
     t.json "datacenters", default: [], null: false
     t.string "privacy_policy_url"
     t.index ["model_server_id", "slug"], name: "index_catalog_providers_on_model_server_id_and_slug", unique: true
+  end
+
+  create_table "chat_inputs", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "project_id", null: false
+    t.integer "chat_id"
+    t.text "content", default: "", null: false
+    t.string "client"
+    t.bigint "version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["chat_id"], name: "index_chat_inputs_on_chat_id"
+    t.index ["project_id"], name: "index_chat_inputs_on_project_id"
+    t.index ["user_id", "chat_id"], name: "index_chat_inputs_on_user_id_and_chat_id", unique: true, where: "chat_id IS NOT NULL"
+    t.index ["user_id", "project_id"], name: "index_chat_inputs_on_new_chat", unique: true, where: "chat_id IS NULL"
   end
 
   create_table "chat_slug_aliases", force: :cascade do |t|
@@ -458,6 +473,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_000000) do
   add_foreign_key "catalog_endpoints", "model_servers"
   add_foreign_key "catalog_models", "model_servers"
   add_foreign_key "catalog_providers", "model_servers"
+  add_foreign_key "chat_inputs", "chats", on_delete: :cascade
+  add_foreign_key "chat_inputs", "projects", on_delete: :cascade
+  add_foreign_key "chat_inputs", "users", on_delete: :cascade
   add_foreign_key "chat_slug_aliases", "chats"
   add_foreign_key "chat_waits", "chats", on_delete: :cascade
   add_foreign_key "chats", "chats", column: "parent_id", on_delete: :nullify

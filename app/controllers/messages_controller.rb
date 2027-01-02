@@ -5,6 +5,7 @@
 # waits in it, unsent, until it's started (see Chat#add_to_draft!).
 class MessagesController < ApplicationController
   include ChatScoped
+  include KeepsChatInput
 
   before_action :find_chat
 
@@ -16,6 +17,7 @@ class MessagesController < ApplicationController
 
   def create
     content = params[:content].to_s.strip
+    keep_input(params[:content], @chat)
     return redirect_to_chat(alert: "Write a message first") if content.empty?
     return redirect_to_chat(alert: "This chat is archived") if @chat.archived?
     return redirect_to_chat(alert: "Pick another model for this chat") unless @chat.usable_model
@@ -30,6 +32,7 @@ class MessagesController < ApplicationController
     else
       @chat.ask!(content)
     end
+    clear_input(@chat)
     done
   rescue Chat::CompactionError => e
     redirect_to_chat(alert: e.message)

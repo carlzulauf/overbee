@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # spawn_agent, message_agent, list_agents, list_models and message_parent
-# (see doc/sub-agents/index.html), called as the model calls them
+# (see doc/ongoing/sub-agents/index.html), called as the model calls them
 RSpec.describe "Rbbot's agent tools" do
   include ActiveJob::TestHelper
 

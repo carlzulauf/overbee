@@ -1,4 +1,4 @@
-# The rbbot CLI's API, as JSON (see doc/rbbot-cli.md): signed in by a
+# The rbbot CLI's API, as JSON (see doc/completed/rbbot-cli.md): signed in by a
 # CliToken as a bearer and nothing else, so no cookie is read and there's
 # nothing for CSRF to protect. Each action calls what the web's controllers
 # call. Errors are {"error": "..."}, saying what to do about them.

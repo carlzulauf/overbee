@@ -1,6 +1,6 @@
 # The rbbot CLI's sign-ins: a token for each machine it's signed in on,
 # kept by its digest, and the logins it asks me to approve in the browser
-# to get one (see doc/rbbot-cli.md)
+# to get one (see doc/completed/rbbot-cli.md)
 class CreateCliTokensAndLogins < ActiveRecord::Migration[8.1]
   def change
     create_table :cli_tokens do |t|

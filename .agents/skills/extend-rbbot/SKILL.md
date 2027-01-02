@@ -6,8 +6,8 @@ description: Add a tool or a Ruby extension to overbee's rbbot. Use when asked t
 # Extending rbbot
 
 How to do this is written up for people and agents alike in
-`doc/rbbot_extending.md`, at the root of the overbee repository
-(`../../../doc/rbbot_extending.md` from this skill). Read it all before
+`doc/completed/rbbot_extending.md`, at the root of the overbee repository
+(`../../../doc/completed/rbbot_extending.md` from this skill). Read it all before
 starting: it says which of the two to choose, how each is written, and how to
 test it.
 
@@ -28,10 +28,10 @@ When done:
 
 - Run `bundle exec rspec spec/lib/rbbot` and `bundle exec standardrb` on the
   files changed. A new tool's name goes in the registry spec in
-  `spec/lib/rbbot/tools_spec.rb`, and in the Tools table in `doc/rbbot.md`.
+  `spec/lib/rbbot/tools_spec.rb`, and in the Tools table in `doc/completed/rbbot.md`.
   A new gem goes in overbee's Gemfile too, with requirements that fit
   `Gemfile.lock`.
 - Try it as the doc's "Trying it" says, and show what the model now reads
   (`Rbbot::Tools::ExecuteRuby.new.description`, or the tool's own).
 - If the way extensions or tools work has changed, update
-  `doc/rbbot_extending.md` to match.
+  `doc/completed/rbbot_extending.md` to match.

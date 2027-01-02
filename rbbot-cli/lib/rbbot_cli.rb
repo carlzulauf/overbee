@@ -5,7 +5,7 @@ require "io/console"
 
 # A terminal interface to overbee's rbbot chats, as a client of overbee's
 # API and Action Cable: replies run on the server, as they do for the web,
-# and either can carry a chat on (see overbee's doc/rbbot-cli.md).
+# and either can carry a chat on (see overbee's doc/completed/rbbot-cli.md).
 module RbbotCli
   # Something to tell the person, and stop
   class Error < StandardError; end

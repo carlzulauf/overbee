@@ -1,6 +1,6 @@
 # An MCP server rbbot connects to, over streamable HTTP, whose tools are
 # offered to the models in the chats that have it (see Rbbot::ConnectorTool).
-# The word is claude.ai's, so it's what the page says. See doc/mcp.md.
+# The word is claude.ai's, so it's what the page says. See doc/ongoing/mcp.md.
 #
 # It signs in with nothing, a header (such as monday's
 # `Authorization: Bearer <token>`), or OAuth, which overbee does itself, with

@@ -3,7 +3,7 @@ module Rbbot
   # scripts can use what it adds without requiring anything: a gem, helper
   # methods, classes. Each extension is a file in lib/rbbot/ext/, found by
   # listing the directory, and is run on the chat's host, by the host's ruby,
-  # not in overbee. See doc/rbbot_extending.md.
+  # not in overbee. See doc/completed/rbbot_extending.md.
   #
   # Comments at the top of the file tell overbee what the extension needs and
   # what to tell the model:

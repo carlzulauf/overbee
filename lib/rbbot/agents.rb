@@ -1,6 +1,6 @@
 module Rbbot
   # What the agent tools share (spawn_agent, message_agent, list_agents,
-  # list_models and message_parent; see doc/sub-agents/index.html): a chat
+  # list_models and message_parent; see doc/ongoing/sub-agents/index.html): a chat
   # whose model starts agents is their parent, and each agent is a child
   # chat, in the same project, that the parent's model refers to by its slug.
   module Agents

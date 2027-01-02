@@ -1,4 +1,4 @@
-# A child chat's report to its parent (see doc/sub-agents/index.html): once
+# A child chat's report to its parent (see doc/ongoing/sub-agents/index.html): once
 # a turn its parent's model started (Chat#turn_for_parent?) is over, what the
 # child's model said last is sent to the parent as a message from overbee,
 # which wakes it, or waits in its queue while it's replying, as a wait's

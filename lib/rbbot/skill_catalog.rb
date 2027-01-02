@@ -2,7 +2,7 @@ require "rubygems/package"
 
 module Rbbot
   # The skills a chat can activate, in the Agent Skills format (see
-  # doc/rbbot.md), from six scopes, each overriding the ones before it by
+  # doc/completed/rbbot.md), from six scopes, each overriding the ones before it by
   # name. The first three are the server's, scanned here each time a
   # catalog's made: rbbot's own in lib/rbbot/skills/, then ~/.agents/skills/
   # and ~/.config/overbee/skills/ (under XDG_CONFIG_HOME). The last three are

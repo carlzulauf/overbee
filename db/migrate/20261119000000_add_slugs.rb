@@ -1,5 +1,5 @@
 # Slugs for chats and models, which the rbbot CLI takes (see
-# doc/rbbot-cli.md). Existing chats and models get theirs, oldest first, as
+# doc/completed/rbbot-cli.md). Existing chats and models get theirs, oldest first, as
 # they would have been given.
 class AddSlugs < ActiveRecord::Migration[8.1]
   # SQLite drops a column by rebuilding the table, and in a transaction its

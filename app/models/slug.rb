@@ -1,6 +1,6 @@
 # Slugs for chats and models, which the rbbot CLI takes in a shell: short,
 # unique, and only lowercase ASCII letters, digits, "." and "-" (see
-# doc/rbbot-cli.md).
+# doc/completed/rbbot-cli.md).
 #
 # A chat's comes from its title's first words, up to WORDS of them or
 # LENGTH characters: "Lint the pipeline's errors" is lint-the-pipelines-errors. A

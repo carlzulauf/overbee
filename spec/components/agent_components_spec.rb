@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # Agents (child chats) in the sidebar, their parent's spawn_agent calls and
-# their own chat pages (see doc/sub-agents/index.html)
+# their own chat pages (see doc/ongoing/sub-agents/index.html)
 RSpec.describe "Agents in the page", type: :component do
   let(:project) { hosts(:local).projects.create!(key: "app", directory: "/src/app") }
   let(:server) { ModelServer.new(name: "frix", base_url: "http://frix:11434/v1", kind: "ollama").tap { it.save!(validate: false) } }

@@ -1,5 +1,5 @@
 #!/usr/bin/env ruby
-# rbbot's chats in a terminal (see overbee's doc/rbbot-cli.md)
+# rbbot's chats in a terminal (see overbee's doc/completed/rbbot-cli.md)
 require_relative "../lib/rbbot_cli"
 
 exit RbbotCli::CLI.new(ARGV).run

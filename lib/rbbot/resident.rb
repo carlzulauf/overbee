@@ -2,7 +2,7 @@ module Rbbot
   # Resident Ruby processes: one per chat on its host, which runs every
   # execute_ruby script the chat's model writes, so what one script defines
   # is there for the next. A project can have one too, for its REPL. See
-  # doc/persistent-ruby.md.
+  # doc/completed/persistent-ruby.md.
   #
   # The process is resident/server.rb, run on the host in the project's dev
   # shell (Runner::LAUNCH), listening on a Unix socket in a private

@@ -3,7 +3,7 @@ module Rbbot
     # Starts an agent: a child chat, in the same project, nested under this
     # one in the sidebar, where I can watch it, approve its scripts and
     # message it, with the task as its first message, from this chat's model
-    # (see doc/sub-agents/index.html). It doesn't wait for the agent: the
+    # (see doc/ongoing/sub-agents/index.html). It doesn't wait for the agent: the
     # model ends its turn, and the agent's report wakes it (AgentReport), so
     # nothing's held in a thread that a restart would cut short.
     #

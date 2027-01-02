@@ -1,4 +1,4 @@
-# Chats that start other chats (see doc/sub-agents/index.html): a child
+# Chats that start other chats (see doc/ongoing/sub-agents/index.html): a child
 # chat's parent, the parent's spawn_agent call that started it, who started
 # the turn it's on (its report goes to the parent when the parent did),
 # whether it's asked the parent a question that's not been answered, and the

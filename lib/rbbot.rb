@@ -1,4 +1,4 @@
-# rbbot, a project chat whose models work by writing Ruby (see doc/rbbot.md).
+# rbbot, a project chat whose models work by writing Ruby (see doc/completed/rbbot.md).
 # This is its engine: linting and running scripts on hosts, recording them as
 # Scripts, its tools and skills, and the environment probe. The chat itself,
 # its models and its loop, are built on top of Rbbot::Context and

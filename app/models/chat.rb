@@ -76,7 +76,7 @@ class Chat < ApplicationRecord
   has_many :pending_waits, -> { waiting }, class_name: "ChatWait", inverse_of: false
   has_many :slug_aliases, class_name: "ChatSlugAlias", dependent: :delete_all, inverse_of: :chat
   # A child chat's parent, whose model started it with spawn_agent, and a
-  # parent's children (see AgentReport, and doc/sub-agents/index.html)
+  # parent's children (see AgentReport, and doc/ongoing/sub-agents/index.html)
   belongs_to :parent, class_name: "Chat", optional: true, inverse_of: :children
   has_many :children, -> { order(:id) }, class_name: "Chat", foreign_key: :parent_id, dependent: :nullify, inverse_of: :parent
   # Those not archived, to preload for the sidebar, which nests them

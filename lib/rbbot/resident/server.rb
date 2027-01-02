@@ -2,7 +2,7 @@
 # runs every execute_ruby script of its chat, each in a thread of its own,
 # all evaluated in TOPLEVEL_BINDING, so locals, instance variables, globals,
 # methods, classes and loaded gems carry over from one script to the next.
-# A REPL can attach to it too (attach.rb). See doc/persistent-ruby.md.
+# A REPL can attach to it too (attach.rb). See doc/completed/persistent-ruby.md.
 #
 # This file isn't part of overbee: it's run on the host, by the project's
 # ruby, in its dev shell (Rbbot::Runner::LAUNCH), which client.rb starts it

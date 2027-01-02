@@ -1,5 +1,5 @@
 <section id="rbbot" class="arch-chapter" data-architecture-target="chapter">
-  <p class="arch-kicker">Chapter 5 · <%= arch_file "lib/rbbot/" %> · <%= arch_file "doc/rbbot.md" %></p>
+  <p class="arch-kicker">Chapter 5 · <%= arch_file "lib/rbbot/" %> · <%= arch_file "doc/completed/rbbot.md" %></p>
   <h2>rbbot &amp; <code>execute_ruby</code></h2>
   <p class="arch-lede">
     rbbot is a chat in a project's directory whose model works almost entirely by <strong>writing Ruby</strong>.
@@ -146,7 +146,7 @@
     <div class="arch-card"><h4><code>search_history</code></h4>Searches the project's chats, or other projects' when asked: messages, thinking, scripts and their output, and other tool calls, in one FTS5 index (<code>HistorySearch</code>, each word as a quoted prefix, bm25-ranked together), filtered by kind, chat and date. It reads an entry whole by its ref, or a chat a page at a time, so a model can reuse what worked, or pick up where another chat left off. The sidebar's search (<code>ChatSearch</code>) and the search across projects use the same index.</div>
     <div class="arch-card"><h4><code>activate_skill</code></h4><%= arch_link "Agent Skills", "https://agentskills.io/specification" %> from the server's <%= arch_file "lib/rbbot/skills/" %>, <code>~/.agents/skills</code> and <code>~/.config/overbee/skills</code>, and the project's <code>.agents/skills</code>, <code>.overbee/skills</code> and <code>.rbbot/skills</code>, by progressive disclosure: names and descriptions up front, a body when it's activated, or typed as <code>/name</code>.</div>
     <div class="arch-card"><h4><code>wait</code></h4>Ends the model's turn, and saves a <code>ChatWait</code>, which <code>ChatWait.monitor</code> wakes the chat from with the model's note: after some minutes, or once an approved condition, run on the host as a script of its own, comes true. Kept in the database, so a restart loses nothing; my messages meanwhile don't end it.</div>
-    <div class="arch-card"><h4>Your own</h4>Every class in <%= arch_file "lib/rbbot/tools/" %> is a tool, found by listing the directory. The <code>extend-rbbot</code> skill and <%= arch_file "doc/rbbot_extending.md" %> say how. Settings' Context section turns any skill, extension or tool off (<code>ContextToggle</code>, which keeps only what's off), with a preview of the system prompt and tools a new chat is given.</div>
+    <div class="arch-card"><h4>Your own</h4>Every class in <%= arch_file "lib/rbbot/tools/" %> is a tool, found by listing the directory. The <code>extend-rbbot</code> skill and <%= arch_file "doc/completed/rbbot_extending.md" %> say how. Settings' Context section turns any skill, extension or tool off (<code>ContextToggle</code>, which keeps only what's off), with a preview of the system prompt and tools a new chat is given.</div>
   </div>
 
   <div class="arch-grid">

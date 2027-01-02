@@ -100,7 +100,7 @@ nix run github:carlzulauf/overbee#rbbot -- --host http://localhost:3337
 
 Or add `pkgs.rbbot` to `environment.systemPackages`, with the overlay from the desktop instructions above.
 
-It talks to my overbee unless told otherwise, so point it at yours with `--host` or `RBBOT_HOST`: `http://localhost:3337` for the desktop app's server, or `http://localhost:3335` for `bin/dev`. Neither needs a sign-in. See [doc/rbbot-cli.md](doc/rbbot-cli.md) for the rest.
+It talks to my overbee unless told otherwise, so point it at yours with `--host` or `RBBOT_HOST`: `http://localhost:3337` for the desktop app's server, or `http://localhost:3335` for `bin/dev`. Neither needs a sign-in. See [doc/completed/rbbot-cli.md](doc/completed/rbbot-cli.md) for the rest.
 
 To run rbbot from a local clone of this repo, install its gems once, then run it:
 

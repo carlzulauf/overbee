@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # What a chat keeps for its agents, and an agent for its parent (see
-# doc/sub-agents/index.html): who each message is from, who a turn's for,
+# doc/ongoing/sub-agents/index.html): who each message is from, who a turn's for,
 # and the family archived together
 RSpec.describe Chat do
   include ActiveJob::TestHelper

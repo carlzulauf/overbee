@@ -1,7 +1,7 @@
 module Rbbot
   module Tools
     # An agent's message to the chat whose model started it (see
-    # doc/sub-agents/index.html): a question, after which the agent ends its
+    # doc/ongoing/sub-agents/index.html): a question, after which the agent ends its
     # turn without a report, as the question's its report, until the parent's
     # answer starts its next turn; or something else for it, as what I said
     # in a turn I started, which isn't reported. It wakes the parent, or waits

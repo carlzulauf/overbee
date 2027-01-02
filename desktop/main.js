@@ -176,14 +176,23 @@ const windowFor = (contents) => windows.find((w) => w.owns(contents)) || null
 
 // The strip's session: one of its own, which only its zoom is, as Chromium
 // zooms an origin, every view onto it, and the strip is overbee's too. Its
-// requests go through the tabs' session, with their cookies. Once, for every
-// window's strip: a protocol is only handled once.
+// requests go through the tabs' session, with their cookies. Its WebSocket,
+// the cable notifications come on, can't, as only http and https can be
+// handled, so it's given overbee's cookies, or overbee turns it away as
+// signed out. Once, for every window's strip: a protocol is only handled once.
 let stripSessionMade = null
-function stripSession() {
+function stripSession(origin) {
   if (stripSessionMade) return stripSessionMade
   const ses = session.fromPartition("overbee-strip")
   ses.protocol.handle("http", (request) => session.defaultSession.fetch(request, { bypassCustomProtocolHandlers: true }))
   ses.protocol.handle("https", (request) => session.defaultSession.fetch(request, { bypassCustomProtocolHandlers: true }))
+  const cable = origin.replace(/^http/, "ws")
+  ses.webRequest.onBeforeSendHeaders({ urls: ["ws://*/*", "wss://*/*"] }, async ({ url, requestHeaders }, callback) => {
+    if (new URL(url).origin !== cable) return callback({ requestHeaders })
+    const cookies = await session.defaultSession.cookies.get({ url: url.replace(/^ws/, "http") }).catch(() => [])
+    const Cookie = cookies.map(({ name, value }) => `${name}=${value}`).join("; ")
+    callback({ requestHeaders: Cookie ? { ...requestHeaders, Cookie } : requestHeaders })
+  })
   ses.setUserAgent(session.defaultSession.getUserAgent())
   stripSessionMade = ses
   return ses
@@ -228,7 +237,7 @@ class Window {
     this.win.on("focus", () => { lastFocused = this })
     this.win.on("closed", () => this.onClosed())
 
-    this.strip = this.makeView(stripSession())
+    this.strip = this.makeView(stripSession(this.origin))
     this.strip.webContents.on("did-start-navigation", (details) => {
       if (details.isMainFrame && !details.isSameDocument) this.stripReady = false
     })
@@ -757,7 +766,7 @@ class Window {
   }
 
   makePanel() {
-    this.panel = this.makeView(stripSession())
+    this.panel = this.makeView(stripSession(this.origin))
     const contents = this.panel.webContents
     this.panel.setBackgroundColor("#00000000")
     contents.on("dom-ready", () => {

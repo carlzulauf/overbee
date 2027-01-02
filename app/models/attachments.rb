@@ -11,8 +11,9 @@
 #
 # What's shown inline follows UploadsController::INLINE, what the browser
 # is served inline: images (SVG among them, which an <img> never runs
-# script in), video and audio. HTML and PDF are a link that opens them in a
-# tab, and text, of any type, one that opens its page (AttachmentView).
+# script in), video and audio. Anything else is a link. An image and a link
+# both go to the file's page (AttachmentsController), which has View Raw and
+# Download.
 class Attachments
   # The most a model can upload, or copy onto a host, in bytes
   LIMIT = 100.megabytes
@@ -33,7 +34,8 @@ class Attachments
   def self.id(reference) = reference.to_s.strip[REFERENCE, 1]&.to_i
 
   # How a file of content_type is shown: :image, :video or :audio inline,
-  # :inline as a link that opens it (HTML, PDF, plain text), or :download
+  # or as a link: :inline for what the browser opens by itself (HTML, PDF,
+  # plain text), and :download for the rest
   def self.kind(content_type)
     type = content_type.to_s
     if type.match?(IMAGE) then :image
@@ -131,16 +133,8 @@ class Attachments
   # The file itself
   def path(upload) = routes.host_project_upload_path(project.host, project, upload)
 
-  # Its page (AttachmentsController)
+  # Its page (AttachmentsController), where a link to it goes
   def page_path(upload) = routes.host_project_attachment_path(project.host, project, upload)
-
-  # Where a link to it goes: its page, for text it shows, or the file
-  def open_path(upload) = AttachmentView.new(upload).readable? ? page_path(upload) : path(upload)
-
-  # Whether a link to it opens it, rather than downloading it
-  def opens?(upload) = self.class.kind(upload.content_type) != :download || AttachmentView.new(upload).readable?
-
-  def download_path(upload) = routes.download_host_project_upload_path(project.host, project, upload)
 
   private
 

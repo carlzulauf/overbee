@@ -23,10 +23,6 @@ class SharedAttachments < Attachments
 
   def page_path(upload) = share(upload).url(@request)
 
-  def open_path(upload) = page_path(upload)
-
-  def opens?(_upload) = true
-
   private
 
   def share(upload)

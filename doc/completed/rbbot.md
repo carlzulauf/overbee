@@ -1179,9 +1179,9 @@ runs as a one-off through the runner. The plan and what was built are in
   query for each id a render), so another project's id is "not found". They're
   overbee's own, so they load without a click, and show only as
   `UploadsController::INLINE` would serve them: an image, a video or audio
-  player (an SVG as an `<img>`, which runs no script), a link that opens an
-  HTML page or a PDF, or the page of a text file (`AttachmentView`), and a
-  link to download anything else. Opened by itself, an attachment is served
+  player (an SVG as an `<img>`, which runs no script), and a link for
+  anything else. Images and links go to the attachment's page
+  (`AttachmentsController`), which has View Raw and Download. Opened by itself, an attachment is served
   sandboxed (`sandbox allow-scripts`, no `allow-same-origin`), so an SVG's
   script runs in an opaque origin, fetching nothing. An HTML page isn't: its
   scripts run in overbee's own origin, with all it can do. My messages stay as typed, but the

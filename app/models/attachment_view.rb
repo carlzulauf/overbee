@@ -46,11 +46,8 @@ class AttachmentView
   end
 
   # Whether it looks like text, from its start, and isn't something the
-  # browser shows itself. Cheap enough to ask of each link in a message.
+  # browser shows itself
   def text? = browser_kind.nil? && !head.include?("\0") && utf8?(head)
-
-  # Whether its page shows its text
-  def readable? = text? && size < TEXT_LIMIT
 
   # What the browser's told it is, when it's viewed raw
   def raw_type = text? ? PLAIN : content_type.presence || "application/octet-stream"

@@ -144,7 +144,6 @@
   .media-loaded { display: contents; }
   /* The project's files that don't show in the page (Markdown::Attached) */
   .attachment-file a::before { content: "↗ "; text-decoration: none; display: inline-block; margin-right: 0.15em; }
-  .attachment-file a.attachment-download::before { content: "⤓ "; }
   .attachment-file small { opacity: 0.6; }
 }
 

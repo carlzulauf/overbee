@@ -8,9 +8,9 @@ module Markdown
   # attribute, which #show and #links resolve after, against the chat's
   # project. They're served by overbee itself (UploadsController), so
   # they're trusted, and shown inline only as UploadsController::INLINE
-  # would serve them: an image (SVG too) or video or audio plays, HTML and
-  # PDF are a link that opens them in a tab, text one that opens its page,
-  # and anything else is a link to download it.
+  # would serve them: an image (SVG too) shows, video or audio plays, and
+  # anything else is a link. Images and links go to the file's page
+  # (AttachmentsController), never to the file by itself.
   module Attached
     ATTRIBUTE = "data-attachment"
 
@@ -44,7 +44,7 @@ module Markdown
       path = attachments.path(upload)
       alt = img["alt"].presence || upload.filename.to_s
       case Attachments.kind(upload.content_type)
-      when :image then image(img, path, alt)
+      when :image then image(img, path, attachments.page_path(upload), alt)
       when :video, :audio then player(img, path, alt, Attachments.kind(upload.content_type))
       else
         img.ancestors("a").empty? ? img.replace(file(img.document, upload, attachments, alt)) : text(img, alt)
@@ -52,14 +52,13 @@ module Markdown
       end
     end
 
-    # After #show: links to attachments, to its page for text, or to the
-    # file, which the browser opens or downloads by its type; or their text
-    # when it isn't found, or the placeholder in place of it all
+    # After #show: links to attachments, to their pages, or their text when
+    # one isn't found, or the placeholder in place of it all
     def links(fragment, attachments)
       fragment.css("a[#{ATTRIBUTE}]").each do |link|
         id = link.remove_attribute(ATTRIBUTE).value.to_i
         upload = attachments&.find(id)
-        next link["href"] = attachments.open_path(upload) if upload
+        next link["href"] = attachments.page_path(upload) if upload
         next text(link, attachments.placeholder) if attachments&.placeholder
         note = attachments ? " (attachment #{id} not found)" : " (#{Attachments::SCHEME}#{id})"
         link.add_next_sibling(link.document.create_text_node(note))
@@ -67,11 +66,11 @@ module Markdown
       end
     end
 
-    def image(img, path, alt)
+    def image(img, path, page_path, alt)
       shown = img.document.create_element("img", "src" => path, "alt" => alt, "loading" => "lazy")
       img.replace(shown)
       linked = shown.ancestors("a").empty?
-      shown.wrap(shown.document.create_element("a", "href" => path)) if linked
+      shown.wrap(shown.document.create_element("a", "href" => page_path)) if linked
       Media::Shown.new(shown, linked ? shown.parent : shown, "image", [path])
     end
 
@@ -82,14 +81,11 @@ module Markdown
       Media::Shown.new(shown, shown, kind.to_s, [path])
     end
 
-    # A link to a file that isn't shown in the page: HTML, PDF and text open
-    # in a tab, the rest download, with its type and size
+    # A link to the page of a file that isn't shown in the chat, with its
+    # type and size
     def file(document, upload, attachments, label)
-      opens = attachments.opens?(upload)
       span = document.create_element("span", "class" => "attachment-file")
-      span << document.create_element("a", label,
-        "href" => opens ? attachments.open_path(upload) : attachments.download_path(upload),
-        "class" => opens ? "attachment-open" : "attachment-download")
+      span << document.create_element("a", label, "href" => attachments.page_path(upload))
       span << document.create_text_node(" ")
       span << document.create_element("small", "(#{type_name(upload)}, #{upload.byte_size.to_fs(:human_size)})")
       span

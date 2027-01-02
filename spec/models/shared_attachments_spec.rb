@@ -20,7 +20,7 @@ RSpec.describe SharedAttachments do
     zip = attach("logs.zip", "application/zip", slug: "logs")
     html = render("![a chart](attachment:#{chart.id}) [the logs](attachment:#{zip.id}) ![](attachment:#{zip.id})")
     expect(html.at_css("img")["src"]).to eq("https://overbee.test/s/chart/file")
-    expect(html.css("a").map { it["href"] }).to eq(%w[https://overbee.test/s/chart/file https://overbee.test/s/logs https://overbee.test/s/logs])
+    expect(html.css("a").map { it["href"] }).to eq(%w[https://overbee.test/s/chart https://overbee.test/s/logs https://overbee.test/s/logs])
     expect(html.to_html).not_to include("/hosts/")
   end
 

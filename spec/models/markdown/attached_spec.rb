@@ -4,6 +4,7 @@ RSpec.describe Markdown::Attached do
   let(:project) { hosts(:local).projects.create!(key: "app", directory: "/src/app") }
   let(:attachments) { Attachments.new(project) }
   let(:base) { "/hosts/local/projects/app/uploads" }
+  let(:pages) { "/hosts/local/projects/app/attachments" }
 
   def attach(filename, content_type, to: project, body: "data")
     to.uploads.attach(io: StringIO.new(body), filename:, content_type:, identify: false)
@@ -14,12 +15,12 @@ RSpec.describe Markdown::Attached do
     Nokogiri::HTML5.fragment(Markdown.to_html(text, id:, trust: Markdown::Trust.none, attachments:))
   end
 
-  it "shows an image, linked to itself, whatever the trusted hosts" do
+  it "shows an image, linked to its page, whatever the trusted hosts" do
     chart = attach("chart.png", "image/png")
     html = render("![the chart](attachment:#{chart.id})")
     img = html.at_css("a > img")
     expect(img["src"]).to eq("#{base}/#{chart.id}")
-    expect(img.parent["href"]).to eq("#{base}/#{chart.id}")
+    expect(img.parent.to_h).to eq("href" => "#{pages}/#{chart.id}", "target" => "_blank", "rel" => "noopener noreferrer")
     expect(img["alt"]).to eq("the chart")
     expect(img["id"]).to eq("message_1_media_0")
     expect(html.css(".media-blocked, template")).to be_empty
@@ -39,17 +40,16 @@ RSpec.describe Markdown::Attached do
     expect(html.at_css("audio")["id"]).to eq("message_1_media_1")
   end
 
-  it "links to a PDF to open it, text to open its page, and anything else to download it" do
+  it "links to the page of a PDF, text, or anything else it doesn't show" do
     pdf = attach("report.pdf", "application/pdf")
     yaml = attach("tproj.yml", "text/x-yaml")
     zip = attach("logs.zip", "application/zip", body: "PK\0\0")
     html = render("![](attachment:#{pdf.id}) ![](attachment:#{yaml.id}) ![](attachment:#{zip.id})")
-    open, text, download = html.css(".attachment-file a")
-    expect(text.to_h).to include("href" => "/hosts/local/projects/app/attachments/#{yaml.id}", "class" => "attachment-open")
-    expect(open.to_h).to include("href" => "#{base}/#{pdf.id}", "class" => "attachment-open", "target" => "_blank")
-    expect(open.text).to eq("report.pdf")
-    expect(download["href"]).to eq("#{base}/#{zip.id}/download")
-    expect(download.parent.at_css("small").text).to eq("(ZIP, 4 Bytes)")
+    links = html.css(".attachment-file a")
+    expect(links.map { it["href"] }).to eq([pdf, yaml, zip].map { "#{pages}/#{it.id}" })
+    expect(links.map { it["target"] }.uniq).to eq(["_blank"])
+    expect(links.map(&:text)).to eq(%w[report.pdf tproj.yml logs.zip])
+    expect(links.last.parent.at_css("small").text).to eq("(ZIP, 4 Bytes)")
     expect(html.css("img")).to be_empty
   end
 
@@ -64,15 +64,18 @@ RSpec.describe Markdown::Attached do
     page = attach("page.html", "text/html")
     html = render("<img src=\"attachment:#{page.id}\">")
     expect(html.css("img, iframe")).to be_empty
-    expect(html.at_css("a.attachment-open")["href"]).to eq("#{base}/#{page.id}")
+    expect(html.at_css(".attachment-file a")["href"]).to eq("#{pages}/#{page.id}")
     expect(Attachments.markdown(page)).to eq("[page.html](attachment:#{page.id})")
   end
 
-  it "links to a text file's page from a link" do
-    log = attach("access.log", "text/plain")
-    link = render("[the log](attachment:#{log.id})").at_css("a")
-    expect(link.to_h).to eq("href" => "/hosts/local/projects/app/attachments/#{log.id}", "target" => "_blank", "rel" => "noopener noreferrer")
-    expect(link.text).to eq("the log")
+  it "links to a file's page from a link, whatever its type" do
+    types = {"access.log" => "text/plain", "chart.png" => "image/png", "page.html" => "text/html", "logs.zip" => "application/zip"}
+    types.each do |filename, type|
+      file = attach(filename, type)
+      link = render("[the file](attachment:#{file.id})").at_css("a")
+      expect(link.to_h).to eq("href" => "#{pages}/#{file.id}", "target" => "_blank", "rel" => "noopener noreferrer")
+      expect(link.text).to eq("the file")
+    end
   end
 
   it "doesn't find another project's files, or ones that are gone" do
